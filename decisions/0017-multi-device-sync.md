@@ -104,6 +104,22 @@ exposing an attackable device-management surface.
   comes only from verified `about.pestoinfo`. Never shows device ids, fingerprints, "Online"/"Connected", or a Remove
   button (per-device removal requires a future rekey ADR).
 
+- **Concurrent text and note edits:** Optional `textEdited`/`textVersions` fields on `SyncItemRecord` and
+  `noteEdited`/`noteVersions` on `SyncCuration` carry bounded causal version vectors (`SyncVersionVector`,
+  `maxEntries = 32`), stored locally inside sealed `ItemMetadata` so older builds remain compatible. When two devices
+  edit the same clip's text concurrently (`SyncVersionVector.compare == .concurrent`), the higher `textEdited` stamp
+  wins the original clip while the losing text is preserved as one deterministic conflict copy whose UUID is derived
+  from `(originalID, losingEdit)`. Only the device that authored `losingEdit` emits the conflict copy into its own log
+  (single-emitter rule); peers materialize it locally with `syncDirty = false` under `losingEdit`, honoring tombstones
+  and preserving `alwaysCovered`, `isNSFW`, `sensitivity`, and collection membership. Concurrent `userNote` edits merge
+  deterministically in place (`SyncVersionVector.mergeNotes`).
+- **Same-key reinstall retirement:** When a reinstalled device retains its Keychain device keys under a new `deviceID`,
+  `SyncFolderService.retirePreviousInstallsIfReady` retires the older same-key record only after its entire log and
+  `head.pestohead` have been ingested with no gaps and no activity after the new install's `createdAt`: it adopts the
+  old install's clips, flushes them to its own log, writes a signed `left/<oldID>` departure marker, and removes
+  `devices/<oldID>/`. When Keychain keys were also wiped, no departure is forged; `SyncDeviceEntry.footer` surfaces a
+  contextual Reset Sync hint whenever two entries share a name.
+
 ## Consequences
 - The folder provider sees only existence of sync, device count, file sizes and timing — never clip content, names or
   deduped blob identity.
@@ -114,7 +130,8 @@ exposing an attackable device-management surface.
   `SyncControllerTests`, `SyncFileAvailabilityTests`, `SyncTextEditTests`, `SyncCancellationTests`,
   `SyncFolderBookmarkTests`, `SyncPairingOfferTests`, `SyncPairingCodeControllerTests`, `SyncPairingCodeGuardTests`,
   `SyncPairingCodeTimingTests`, `SyncDeviceListTests`, `SyncNetworkScanTests`, `SyncCaptureMethodTests`,
-  `SyncClearHistoryTests`, `SyncCopiedAtTests`, `SyncFolderLocationTests`, `SyncApproverTests`.
+  `SyncClearHistoryTests`, `SyncCopiedAtTests`, `SyncFolderLocationTests`, `SyncApproverTests`,
+  `SyncEditConflictTests`, `SyncReinstallRetirementTests`.
 
 ## Docs affected
 `AGENTS.md` (security invariant 2, sync pitfall), `Sources/Core/Sync/CLAUDE.md`, `docs/sync-design.md`,

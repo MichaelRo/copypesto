@@ -25,7 +25,16 @@ public extension StorageService {
         let forms = ContentHash.candidates(for: plainHash, key: key)
         if forms.contains(item.contentHash) { return .unchanged }
         let before = ClipSnapshot(item: item, linkPreviewFile: linkPreviews.sealedFile(for: id))
-        try replaceText(of: item, with: text, plainHash: plainHash, key: key)
+        let syncClock = SyncJournal.isApplyingRemote ? nil : SyncJournal.clock(for: modelContainer)
+        try replaceText(of: item, with: text, plainHash: plainHash, key: key) { edited in
+            guard let syncClock else { return }
+            let editStamp = syncClock.next()
+            edited.updateMetadata {
+                $0.textEditedClock = editStamp.encoded
+                $0.textVersions = SyncVersionVector.incremented($0.textVersions ?? [:], for: syncClock.deviceID)
+            }
+            edited.stampEdit(editStamp)
+        }
         if item.isPinned { try followSnippets(after: item) }
         recordReplacement(of: item, before: before, kind: .text)
         return .saved

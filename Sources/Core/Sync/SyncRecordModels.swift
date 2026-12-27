@@ -26,6 +26,10 @@ public struct SyncCuration: Codable, Equatable, Sendable {
     /// choice no scan can reproduce stays hidden on the other device. Absent from records written before it existed
     /// and for a clip that holds no secret; never `credential`. A build that predates it ignores it.
     public var sensitivity: String?
+    /// When `userNote` was last edited, for deterministic concurrent-note merging (ADR 0017). Absent on older records.
+    public var noteEdited: SyncStamp?
+    /// Causal version vector for `userNote` edits (ADR 0017). Absent on older records.
+    public var noteVersions: [String: UInt64]?
 
     public init() {}
 }
@@ -47,10 +51,19 @@ public struct SyncItemRecord: Codable, Equatable, Sendable {
     /// When the clip's words and curation last changed, in a record written because the clip was only copied again
     /// (ADR 0017). Absent when the record's own stamp says it. A build that predates it goes by the record's stamp.
     public var edited: SyncStamp?
+    /// When the clip's text body was last edited, distinct from curation edits (ADR 0017). Absent on older records.
+    public var textEdited: SyncStamp?
+    /// Causal version vector for text edits on this clip (ADR 0017). Absent on older records.
+    public var textVersions: [String: UInt64]?
 
     /// Never later than the record, whatever it claims.
     public func editStamp(in record: SyncStamp) -> SyncStamp {
         edited.map { min($0, record) } ?? record
+    }
+
+    /// Never later than the record, whatever it claims.
+    public func textEditStamp(in record: SyncStamp) -> SyncStamp? {
+        textEdited.map { min($0, record) }
     }
 
     public init(id: UUID, plainHash: String, mimeType: String, timestamp: Date) {

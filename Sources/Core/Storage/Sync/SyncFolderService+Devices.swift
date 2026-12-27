@@ -211,4 +211,121 @@ extension SyncFolderService {
         saveWater()
         scheduleSoon()
     }
+
+    /// Cryptographic same-key self-retirement after a reinstall where Keychain device keys survived under a new
+    /// `deviceID` (ADR 0017). Only retires an older record carrying this exact device's public keys once its entire
+    /// log and `head.pestohead` have been ingested with no gaps and no activity after this install was created:
+    /// adopts its clips, flushes them into this device's log, writes a signed `left/<oldID>` marker, and removes the
+    /// old device folder so peers cleanly drop the duplicate entry.
+    func retirePreviousInstallsIfReady(_ current: SyncGroup) async throws {
+        guard let ownRecord = current.devices.first(where: { $0.deviceID == identity.deviceID }) else { return }
+        let alreadyDeparted = water.departed ?? []
+        let candidates = current.devices.filter { record in
+            record.deviceID != identity.deviceID
+                && record.keys == identity.keys.publicKeys
+                && !alreadyDeparted.contains(record.deviceID)
+                && (record.createdAt < ownRecord.createdAt
+                    || (record.createdAt == ownRecord.createdAt && record.deviceID < ownRecord.deviceID))
+        }
+        guard !candidates.isEmpty else { return }
+        let trust = current.trust(pinnedKeys: pinnedKeys)
+        for oldRecord in candidates {
+            let oldID = oldRecord.deviceID
+            let mark = self.mark(oldID, current)
+            guard mark?.holes?.isEmpty != false else { continue }
+            let readSequence = mark?.sequence ?? 0
+            let check = RetirementCheck(
+                oldID: oldID, readSequence: readSequence, ownCreatedAt: ownRecord.createdAt,
+                found: current, trust: trust, layout: layout, isReadable: isReadable
+            )
+            let ready = await Self.isPreviousInstallReadyToRetireOffMain(check)
+            guard ready, !isStopped, !Task.isCancelled else { continue }
+            try await storage.adoptClips(fromDevices: [oldID])
+            try await write(current)
+            guard !isStopped, !Task.isCancelled else { return }
+            // Never delete `devices/<oldID>/` if any adopted or pending-analysis clips remain unflushed.
+            guard try await !storage.hasPendingSyncRows() else { continue }
+            let signature = try SyncDeparture.signed(
+                vaultID: current.vault.vaultID, epoch: current.epoch, deviceID: oldID, by: identity.keys
+            )
+            let writeContext = makeWriteContext(found: current)
+            try await Self.writeSelfRetirementOffMain(oldID: oldID, signature: signature, context: writeContext)
+            water.depart(oldID)
+            water.forget(oldID)
+            saveWater()
+            logger.info("Retired previous install \(oldID, privacy: .public) holding the same device keys")
+        }
+    }
+
+    private struct RetirementCheck {
+        let oldID: String
+        let readSequence: UInt64
+        let ownCreatedAt: Date
+        let found: SyncGroup
+        let trust: SyncTrust
+        let layout: SyncFolderLayout
+        let isReadable: @Sendable (URL) -> Bool
+    }
+
+    @concurrent
+    private static func isPreviousInstallReadyToRetireOffMain(_ check: RetirementCheck) async -> Bool {
+        let logDir = check.layout.log(check.oldID)
+        let logDirExists = FileManager.default.fileExists(atPath: logDir.path)
+        if logDirExists {
+            let entries = (try? FileManager.default.contentsOfDirectory(atPath: logDir.path)) ?? []
+            if entries.contains(where: { $0.hasSuffix(".icloud") }) { return false }
+        }
+        let pending = await pendingSegmentsOffMain(
+            logDirectory: logDir, after: check.readSequence, holes: []
+        )
+        guard pending.isEmpty else { return false }
+        let headURL = check.layout.head(check.oldID)
+        let placeholderURL = headURL.deletingLastPathComponent()
+            .appendingPathComponent(".\(headURL.lastPathComponent).icloud")
+        let headExists = FileManager.default.fileExists(atPath: headURL.path)
+            || FileManager.default.fileExists(atPath: placeholderURL.path)
+        guard headExists else {
+            // If `log/` exists without `head.pestohead`, iCloud may still be hydrating the head file.
+            return !logDirExists && check.readSequence == 0
+        }
+        guard check.isReadable(headURL),
+              let data = SyncSmallFile.read(headURL),
+              let head = try? SyncHead.open(
+                  data, syncKey: check.found.key, trust: check.trust,
+                  deviceID: check.oldID, epoch: check.found.epoch
+              ) else { return false }
+        guard head.writtenAt <= check.ownCreatedAt else { return false }
+        return check.readSequence >= head.lastSequence
+    }
+
+    @concurrent
+    private static func writeSelfRetirementOffMain(
+        oldID: String,
+        signature: Data,
+        context: WriteContext
+    ) async throws {
+        let marker = context.layout.leftMarker(oldID)
+        let folder = context.layout.device(oldID)
+        #if os(macOS)
+        try FileManager.default.createDirectory(
+            at: marker.deletingLastPathComponent(), withIntermediateDirectories: true
+        )
+        try context.folderProbe.willWrite(marker)
+        try context.folderProbe.write(signature, to: marker)
+        if FileManager.default.fileExists(atPath: folder.path) {
+            try FileManager.default.removeItem(at: folder)
+        }
+        #else
+        try await runCoordinated {
+            try FileManager.default.createDirectory(
+                at: marker.deletingLastPathComponent(), withIntermediateDirectories: true
+            )
+            try context.folderProbe.willWrite(marker)
+            try context.folderProbe.write(signature, to: marker, presenter: context.filePresenter)
+            if FileManager.default.fileExists(atPath: folder.path) {
+                try FileManager.default.removeItem(at: folder)
+            }
+        }
+        #endif
+    }
 }

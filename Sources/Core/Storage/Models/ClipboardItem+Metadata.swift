@@ -122,7 +122,21 @@ public extension ClipboardItem {
 
     var userNote: String? {
         get { metadata.userNote }
-        set { if metadata.userNote != newValue { updateMetadata { $0.userNote = newValue } } }
+        set {
+            guard metadata.userNote != newValue else { return }
+            let syncClock: SyncClock? = if !SyncJournal.isApplyingRemote, let context = modelContext {
+                SyncJournal.clock(for: context.container)
+            } else {
+                nil
+            }
+            updateMetadata {
+                $0.userNote = newValue
+                if let syncClock {
+                    $0.noteEditedClock = syncClock.next().encoded
+                    $0.noteVersions = SyncVersionVector.incremented($0.noteVersions ?? [:], for: syncClock.deviceID)
+                }
+            }
+        }
     }
 
     var ogTitle: String? {

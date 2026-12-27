@@ -306,10 +306,23 @@ extension StorageService {
             var descriptor = FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.id == id })
             descriptor.fetchLimit = 1
             guard let item = try modelContext.fetch(descriptor).first else { continue }
+            let priorMetadata = item.metadata
             target.writeContent(to: item, in: modelContext)
             if kind == .made {
                 item.isPinned = target.isPinned
                 if !item.isPinned { item.setShortcut(nil) }
+            }
+            if !SyncJournal.isApplyingRemote, let syncClock = SyncJournal.clock(for: modelContainer) {
+                let editStamp = syncClock.next()
+                item.updateMetadata { metadata in
+                    metadata.noteEditedClock = priorMetadata.noteEditedClock
+                    metadata.noteVersions = priorMetadata.noteVersions
+                    metadata.textEditedClock = editStamp.encoded
+                    metadata.textVersions = SyncVersionVector.incremented(
+                        priorMetadata.textVersions ?? [:], for: syncClock.deviceID
+                    )
+                }
+                item.stampEdit(editStamp)
             }
             lastItemStore.clear(ifItemID: id)
             applied.append((item, target))
@@ -380,9 +393,19 @@ extension StorageService {
 
     private func writeMetadata(_ state: ClipFieldState, fields: Set<ClipField>, to item: ClipboardItem) {
         guard !fields.isDisjoint(with: [.title, .note, .tags, .icon, .order, .mark, .sensitive]) else { return }
+        let noteClock: SyncClock? = fields.contains(.note) && !SyncJournal.isApplyingRemote
+            ? SyncJournal.clock(for: modelContainer) : nil
         item.updateMetadata { metadata in
             if fields.contains(.title) { metadata.customTitle = state.customTitle }
-            if fields.contains(.note) { metadata.userNote = state.userNote }
+            if fields.contains(.note) {
+                metadata.userNote = state.userNote
+                if let noteClock {
+                    metadata.noteEditedClock = noteClock.next().encoded
+                    metadata.noteVersions = SyncVersionVector.incremented(
+                        metadata.noteVersions ?? [:], for: noteClock.deviceID
+                    )
+                }
+            }
             if fields.contains(.tags) { metadata.tags = state.tags }
             if fields.contains(.icon) { metadata.customSymbolName = state.customSymbolName }
             if fields.contains(.order) { metadata.collectionOrder = state.collectionOrder }

@@ -92,7 +92,7 @@ extension StorageService {
         ))
     }
 
-    private struct RemoteApply {
+    struct RemoteApply {
         let meta: SyncItemRecord
         let payload: Data
         let stamp: SyncStamp
@@ -111,7 +111,7 @@ extension StorageService {
     /// Settles the stamps after a record about a clip this device has: the later edit's stamp stays with the clip, and
     /// so does the later change's. An edit made here that the record's sender did not have goes out again under a stamp
     /// later than the record, for the devices that go by the record alone.
-    private func settle(_ item: ClipboardItem, stamp stampR: SyncStamp, edit: SyncStamp) {
+    func settle(_ item: ClipboardItem, stamp stampR: SyncStamp, edit: SyncStamp) {
         let held = stamp(item.editClock)
         if stampR > stamp(item.changeClock) {
             let clock = SyncJournal.clock(for: modelContainer)
@@ -145,9 +145,13 @@ extension StorageService {
         item.syncEmittedClock = stamp.encoded
     }
 
-    private func apply(_ curation: SyncCuration, to item: ClipboardItem) throws {
+    func applyCuration(
+        _ curation: SyncCuration,
+        to item: ClipboardItem,
+        preservingMergedNote: Bool = false
+    ) throws {
         item.customTitle = curation.customTitle
-        item.userNote = curation.userNote
+        if !preservingMergedNote { item.userNote = curation.userNote }
         item.tags = curation.tags
         item.customSymbolName = curation.customSymbolName
         item.mark = curation.mark
@@ -313,26 +317,43 @@ extension StorageService {
         adoptCopiedAgain(meta.curation.copiedAgainAt, on: same)
         let edit = meta.editStamp(in: stampR)
         let isLaterEdit = edit > stamp(same.editClock)
-        guard isLaterEdit || stampR > stamp(same.changeClock) else {
+        let textState = textConflictCheck(local: same, remoteMeta: meta, remoteStamp: stampR)
+        applyTextCausalState(
+            to: same,
+            versions: textState.mergedVersions,
+            winningTextEdit: meta.textEditStamp(in: stampR)
+        )
+        let noteResult = reconcileUserNote(
+            on: same, curation: meta.curation, remoteStamp: stampR, remoteEdit: edit, isLaterEdit: isLaterEdit
+        )
+        let remoteStampNewer = stampR > stamp(same.changeClock)
+        guard isLaterEdit || remoteStampNewer || noteResult.noteChanged else {
             if modelContext.hasChanges { try saveOrRollback() }
             summary.ignored += 1
             return
         }
-        if isLaterEdit { try apply(meta.curation, to: same) }
+        if isLaterEdit { try applyCuration(meta.curation, to: same, preservingMergedNote: noteResult.preserveLocalNote)
+        }
         settle(same, stamp: stampR, edit: edit)
+        if noteResult.noteChanged || (isLaterEdit && noteResult.preserveLocalNote),
+           remoteStampNewer,
+           let clock = SyncJournal.clock(for: modelContainer)
+        {
+            same.stampEdit(clock.next())
+        }
         try saveOrRollback()
         summary.updated += 1
     }
 
     /// A re-copy counts even in a record whose edits lose to this device's. The clip's fingerprint follows, so taking
     /// it is not mistaken for a change made here and sent back.
-    private func adoptCopiedAgain(_ date: Date?, on item: ClipboardItem) {
+    func adoptCopiedAgain(_ date: Date?, on item: ClipboardItem) {
         let wasSettled = item.syncFingerprint == item.syncFingerprintValue()
         item.adoptCopiedAgain(date)
         if wasSettled { item.syncFingerprint = item.syncFingerprintValue() }
     }
 
-    private func deleteOwnTombstones(id: UUID) throws {
+    func deleteOwnTombstones(id: UUID) throws {
         // A later record undoes this clip's own deletion; a deletion of the same text under another id stays, so an
         // older record of that text cannot come back.
         let descriptor = FetchDescriptor<DeletedItemTombstone>(predicate: #Predicate { $0.id == id })
@@ -366,13 +387,17 @@ extension StorageService {
             adoptCopiedAgain(meta.curation.copiedAgainAt, on: liveLookalike)
             var replacedStill = false
             let isLaterEdit = remote.edit > stamp(liveLookalike.editClock)
+            let noteResult = reconcileUserNote(
+                on: liveLookalike, curation: meta.curation, remoteStamp: stampR, remoteEdit: remote.edit,
+                isLaterEdit: isLaterEdit
+            )
             if isLaterEdit {
                 if wasFolded, meta.mimeType == "com.compuserve.gif" {
                     replacedStill = try replaceStillWithGIF(
                         liveLookalike, data: payload, signals: gifSignals, dimensions: gifDimensions
                     )
                 }
-                try apply(meta.curation, to: liveLookalike)
+                try applyCuration(meta.curation, to: liveLookalike, preservingMergedNote: noteResult.preserveLocalNote)
             }
             if isLaterEdit || stampR > stamp(liveLookalike.changeClock) {
                 settle(liveLookalike, stamp: stampR, edit: remote.edit)
@@ -411,21 +436,16 @@ extension StorageService {
         summary: inout SyncApplySummary
     ) async throws {
         let (meta, payload, stampR) = (remote.meta, remote.payload, remote.stamp)
-        // The same clip with new text (an edit, a snippet edited, text appended): the old text goes, the new text
-        // comes, even when another clip here holds it.
-        guard remote.edit > stamp(known.editClock) else {
-            if remote.clearsOwnTombstone { try deleteOwnTombstones(id: meta.id) }
-            if stampR > stamp(known.changeClock) {
-                adoptCopiedAgain(meta.curation.copiedAgainAt, on: known)
-                settle(known, stamp: stampR, edit: remote.edit)
-                summary.updated += 1
-            } else {
-                summary.ignored += 1
-            }
-            if modelContext.hasChanges { try saveOrRollback() }
+        let textState = textConflictCheck(local: known, remoteMeta: meta, remoteStamp: stampR)
+        let remoteTextWins = textState.remoteTextWins(remoteEdit: remote.edit, localEditClock: stamp(known.editClock))
+        guard remoteTextWins else {
+            try await applyLosingRemoteEdit(known, remote: remote, textState: textState, summary: &summary)
             return
         }
         let knownID = known.id
+        let localConflictSpec = textState.isConcurrent
+            ? localConflictCopySpec(from: known, losingEdit: textState.localEdit)
+            : nil
         let willUpgradeGIF = meta.mimeType == "com.compuserve.gif" && Self.canReplaceStill(known, with: payload)
         let gifSignals = willUpgradeGIF ? await MediaDecoding.current.pictureSignals(from: payload) : nil
         let gifDimensions = willUpgradeGIF ? await MediaDecoding.current.pixelDimensions(of: payload) : nil
@@ -438,7 +458,11 @@ extension StorageService {
                 if remote.clearsOwnTombstone { try deleteOwnTombstones(id: meta.id) }
                 liveKnown.adoptFirstCopy(meta.curation.copiedAt ?? meta.timestamp)
                 liveKnown.adoptCopiedAgain(meta.curation.copiedAgainAt)
-                try apply(meta.curation, to: liveKnown)
+                let noteResult = reconcileUserNote(
+                    on: liveKnown, curation: meta.curation, remoteStamp: stampR, remoteEdit: remote.edit,
+                    isLaterEdit: true
+                )
+                try applyCuration(meta.curation, to: liveKnown, preservingMergedNote: noteResult.preserveLocalNote)
                 settle(liveKnown, stamp: stampR, edit: remote.edit)
                 try saveOrRollback()
             } catch {
@@ -448,22 +472,10 @@ extension StorageService {
             ThumbnailService.invalidate(id: liveKnown.id)
             BarcodeDetector.invalidate(id: liveKnown.id)
         } else if let text = Self.editableText(payload, mimeType: meta.mimeType, of: liveKnown) {
-            // Replaced in place, so what only this device holds about the clip stays with it.
-            do {
-                if remote.clearsOwnTombstone { try deleteOwnTombstones(id: meta.id) }
-                liveKnown.adoptFirstCopy(meta.curation.copiedAt ?? meta.timestamp)
-                liveKnown.adoptCopiedAgain(meta.curation.copiedAgainAt)
-                try replaceText(
-                    of: liveKnown, with: text, plainHash: meta.plainHash, key: try? encryption.loadOrCreateKey(),
-                    mimeType: meta.mimeType
-                ) { item in
-                    try apply(meta.curation, to: item)
-                    settle(item, stamp: stampR, edit: remote.edit)
-                }
-            } catch {
-                modelContext.rollback()
-                throw error
-            }
+            try await applyWinningTextReplacement(
+                text: text, remote: remote,
+                textState: textState, localConflictSpec: localConflictSpec, summary: &summary
+            )
         } else {
             try deleteItems(ids: [meta.id], reason: .merged)
             try await insertRemote(remote, keepsSameText: true, checksLookalikePicture: false)
@@ -518,7 +530,19 @@ extension StorageService {
             inserted.sourceDominantColorHex = Self.adoptedSourceColor(
                 current: inserted.sourceDominantColorHex, arrived: meta.sourceColorHex
             )
-            try apply(meta.curation, to: inserted)
+            try applyCuration(meta.curation, to: inserted)
+            applyTextCausalState(
+                to: inserted,
+                versions: SyncVersionVector.sanitized(meta.textVersions),
+                winningTextEdit: meta.textEditStamp(in: stamp)
+            )
+            let noteVersions = SyncVersionVector.sanitized(meta.curation.noteVersions)
+            inserted.updateMetadata {
+                if !noteVersions.isEmpty { $0.noteVersions = noteVersions }
+                if let noteEdited = meta.curation.noteEdited {
+                    $0.noteEditedClock = min(noteEdited, stamp).encoded
+                }
+            }
             inserted.adoptFirstCopy(meta.curation.copiedAt)
             inserted.adoptCopiedAgain(meta.curation.copiedAgainAt)
             inserted.syncArrived = true

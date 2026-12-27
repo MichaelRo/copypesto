@@ -115,6 +115,14 @@ public extension StorageService {
         let trimmedTitle = title?.trimmingCharacters(in: .whitespacesAndNewlines)
         item.customTitle = trimmedTitle?.isEmpty == false ? trimmedTitle : nil
         if pinning { item.isPinned = true }
+        if !SyncJournal.isApplyingRemote, let syncClock = SyncJournal.clock(for: modelContainer) {
+            let editStamp = syncClock.next()
+            item.updateMetadata {
+                $0.textEditedClock = editStamp.encoded
+                $0.textVersions = SyncVersionVector.incremented($0.textVersions ?? [:], for: syncClock.deviceID)
+            }
+            item.stampEdit(editStamp)
+        }
         PreviewTextCache.shared.clear()
         try ensureSnippetsCollection()
         try saveOrRollback()

@@ -87,6 +87,7 @@ struct ClipboardCard: View {
     @State var tagText = ""
     @State var suppressNextSingleClick = false
     @State var selfMenuAnchor = CardMenuAnchor()
+    @State var wantsAccessibilityMenuHost = false
     @State var isNSFWRevealed = false
     @State var revealedSecret: HiddenClipReveal.RevealedClip?
     @State var decodedJWT: JWTDecodeResult?
@@ -202,16 +203,7 @@ struct ClipboardCard: View {
                 guard previewsAllowed, item.type == .file else { return }
                 missingFileCount = await FileClip.missing(inText: item.displayPreviewText).count
             }
-            .overlay {
-                CardMenuOverlayView(
-                    isFocused: isFocused,
-                    isEnabled: !isRenamingTitle,
-                    selfAnchor: selfMenuAnchor,
-                    focusAnchor: focusAnchor,
-                    onWillOpen: closeDetailForGood,
-                    buildMenu: { buildNativeContextMenu(anchorView: $0, useAccessibleColorSubmenu: $1 ? true : nil) }
-                )
-            }
+            .overlay { cardMenuOverlay }
             .gatedDrag(allowed: concealment.allowsDrag) {
                 closeDetailForGood()
                 actions.dragStarted?(item)
@@ -235,7 +227,7 @@ struct ClipboardCard: View {
             // default activation (Return in the rotor, double-tap) without this.
             // Pastes, hidden or not (ADR 0003); Show is its own action.
             .accessibilityAction { actions.click?(item, .activate) }
-            .accessibilityAction(.showMenu) { selfMenuAnchor.showActions(context: "voiceOver") }
+            .accessibilityAction(.showMenu) { openAccessibilityMenu() }
             .accessibilityAction(named: "Show") {
                 if canRevealHidden { toggleShown() }
             }

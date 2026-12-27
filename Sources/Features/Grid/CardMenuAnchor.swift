@@ -66,6 +66,24 @@ final class CardMenuHostView: NSView {
     var onWillOpen: (() -> Void)?
     var isContextMenuEnabled = true
 
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        // Transparent click-catcher only: disable AppKit's custom-drawing CABackingStore (576 KB/view @2x).
+        wantsLayer = true
+        layerContentsRedrawPolicy = .never
+    }
+
+    @available(*, unavailable)
+    required init?(coder _: NSCoder) {
+        nil
+    }
+
+    override var wantsUpdateLayer: Bool {
+        true
+    }
+
+    override func updateLayer() {}
+
     override func isAccessibilityElement() -> Bool {
         false
     }
@@ -100,6 +118,11 @@ final class CardMenuHostView: NSView {
 }
 
 struct CardMenuOverlayView: NSViewRepresentable {
+    final class Coordinator {
+        weak var selfAnchor: CardMenuAnchor?
+        weak var focusAnchor: CardMenuAnchor?
+    }
+
     let isFocused: Bool
     let isEnabled: Bool
     let selfAnchor: CardMenuAnchor
@@ -107,22 +130,30 @@ struct CardMenuOverlayView: NSViewRepresentable {
     let onWillOpen: @MainActor () -> Void
     let buildMenu: @MainActor (NSView, Bool) -> NSMenu?
 
-    func makeNSView(context _: Context) -> CardMenuHostView {
+    func makeCoordinator() -> Coordinator {
+        Coordinator()
+    }
+
+    func makeNSView(context: Context) -> CardMenuHostView {
         let view = CardMenuHostView()
-        sync(view)
+        sync(view, coordinator: context.coordinator)
         return view
     }
 
-    func updateNSView(_ view: CardMenuHostView, context _: Context) {
-        sync(view)
+    func updateNSView(_ view: CardMenuHostView, context: Context) {
+        sync(view, coordinator: context.coordinator)
     }
 
-    static func dismantleNSView(_ view: CardMenuHostView, coordinator _: ()) {
+    static func dismantleNSView(_ view: CardMenuHostView, coordinator: Coordinator) {
+        coordinator.selfAnchor?.unregister(view)
+        coordinator.focusAnchor?.unregister(view)
         view.buildMenu = nil
         view.onWillOpen = nil
     }
 
-    private func sync(_ view: CardMenuHostView) {
+    private func sync(_ view: CardMenuHostView, coordinator: Coordinator) {
+        coordinator.selfAnchor = selfAnchor
+        coordinator.focusAnchor = focusAnchor
         view.isContextMenuEnabled = isEnabled
         view.onWillOpen = onWillOpen
         view.buildMenu = buildMenu

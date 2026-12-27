@@ -89,7 +89,38 @@ extension GridView {
         )
     }
 
+    func handleHistoryLockChange(_ locked: Bool) {
+        if locked {
+            pendingDelete = nil
+            selection.clear()
+            hideSecretsGeneration += 1
+            quickLookController.close()
+            displayLimit = Self.initialDisplayLimit
+            displayedItems = []
+            displayedIndexByID = [:]
+            cachedFilteredItems = []
+            cachedFilteredIDs = []
+            appliedFilterKey = nil
+        } else {
+            appliedFilterKey = nil
+            syncFilterIfNeeded(isUpdate: false)
+        }
+    }
+
+    /// End: the oldest clip of the list, laid out or not.
+    func focusLastClip() {
+        ActivityGate.shared.noteActivity()
+        guard let id = cachedFilteredIDs.last else { return }
+        if focusedID == id, displayedItems.last?.id == id {
+            scrollTrigger.request = ShelfScrollRequest(id: id, animated: false)
+            return
+        }
+        focusClip(id, at: cachedFilteredIDs.count - 1)
+        keyboardRevealedID = id
+    }
+
     func syncFilterIfNeeded(isUpdate: Bool) {
+        guard !appState.isHistoryLocked else { return }
         let key = liveFilterKey()
         guard key != appliedFilterKey else { return }
         applyFiltered(computeFiltered(), isUpdate: isUpdate)
@@ -102,7 +133,9 @@ extension GridView {
     /// index (plain values); only the clips that pass are looked up, and a clip found by meaning is added after the
     /// same scope and chips.
     func computeFiltered() -> Filtered {
-        guard let store = appState.historyStore, let index = store.searchIndex() else { return Filtered() }
+        guard !appState.isHistoryLocked, let store = appState.historyStore, let index = store.searchIndex() else {
+            return Filtered()
+        }
         let query = appState.searchText.trimmingCharacters(in: .whitespaces)
         let filter = shelfFilter
         var smart: ((UUID) -> Bool)?

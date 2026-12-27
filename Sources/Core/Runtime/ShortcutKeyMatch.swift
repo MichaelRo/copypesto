@@ -18,8 +18,19 @@ enum ShortcutKeyMatch {
     }
 
     static func isNonLatinLetter(_ text: String) -> Bool {
-        guard let scalar = text.unicodeScalars.first, scalar.properties.isAlphabetic else { return false }
+        guard let scalar = text.unicodeScalars.first else { return false }
+        let value = scalar.value
         let latinExtendedAdditional: ClosedRange<UInt32> = 0x1E00...0x1EFF
-        return scalar.value >= 0x0370 && !latinExtendedAdditional.contains(scalar.value)
+        if scalar.properties.isAlphabetic {
+            return value >= 0x0370 && !latinExtendedAdditional.contains(value)
+        }
+        // Non-Latin punctuation (e.g. Arabic comma "،", CJK "、"/"，" /"「"/"」", Hebrew punctuation) still needs
+        // key-position fallback for ⌘,, ⌘[ and ⌘], while ASCII/Latin punctuation stays untouched.
+        return switch value {
+        case 0x0590...0x06FF, 0x3000...0x303F, 0xFE10...0xFE6F, 0xFF01...0xFF65:
+            true
+        default:
+            false
+        }
     }
 }

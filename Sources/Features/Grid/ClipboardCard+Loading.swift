@@ -26,6 +26,22 @@ struct CardLoadKey: Hashable {
 let cardLoadingLogger = Logger(subsystem: AppIdentity.logSubsystem, category: "CardLoading")
 
 extension ClipboardCard {
+    /// Blank frame rendered while History Lock is on so SwiftUI never decrypts preview or metadata during a lock pass.
+    @ViewBuilder
+    var bodyContent: some View {
+        if previewsAllowed {
+            cardWithModifiers
+        } else {
+            Color.clear
+                .frame(width: cardDimensions.width, height: cardDimensions.height)
+                .accessibilityHidden(true)
+        }
+    }
+
+    var fileCheckKey: String {
+        previewsAllowed && item.type == .file ? item.contentHash : ""
+    }
+
     var loadKey: CardLoadKey {
         CardLoadKey(
             id: item.id,

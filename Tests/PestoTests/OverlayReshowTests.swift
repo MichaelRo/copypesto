@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MIT
 import AppKit
+import PestoCore
+import SwiftUI
 import Testing
 @testable import Pesto
 
@@ -65,5 +67,28 @@ struct OverlayReshowTests {
         #expect(completed)
         controller.hide()
         await settle(0.5)
+    }
+
+    @Test("dropping a clip outside the shelf dismisses instead of stealing focus; inside drops keep it open")
+    func whenDragEndsOutsideOrInside_thenDismissesOnlyWhenCleared() {
+        #expect(OverlayWindowController.shouldDismissAfterDrag(phase: .cleared()))
+        #expect(OverlayWindowController.shouldDismissAfterDrag(phase: .cleared(chipEnteredAt: 1.0)))
+        #expect(!OverlayWindowController.shouldDismissAfterDrag(phase: .insidePanel))
+    }
+
+    @Test("delete confirmation with a long clip preview fits inside Compact card shelf height")
+    func whenDeleteConfirmationHasLongName_thenFitsInsideCompactShelfHeight() {
+        let longLine = String(repeating: "very long clipboard text ", count: 12)
+        let view = ShelfDeleteConfirmation(
+            count: 3,
+            undoableCount: 2,
+            named: .clip(longLine),
+            onConfirm: {},
+            onCancel: {}
+        )
+        let host = NSHostingController(rootView: view.defaultAppStorage(AppDefaults.store))
+        let size = host.sizeThatFits(in: CGSize(width: 300, height: 1000))
+        let compactGridHeight = CardSize.compact.cardCGSize.height + ShelfHeight.liftRoom + ShelfHeight.bottomSlot
+        #expect(size.height <= compactGridHeight)
     }
 }

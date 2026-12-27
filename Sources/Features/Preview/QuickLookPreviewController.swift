@@ -43,11 +43,28 @@ final class QuickLookPreviewController: NSObject, QLPreviewPanelDataSource, QLPr
         // Pesto is not the active app while its shelf is open, so a key preview would hear nothing: the keys would go
         // to the app behind it. The shelf or floating window keeps them, and closes the preview on Esc, Space and ⌘Y.
         let host = NSApp.keyWindow.flatMap { $0 is QLPreviewPanel ? nil : $0 }
+        let maxManagedLevel = NSWindow.Level.statusBar.rawValue + 1
+        let visibleLevels = NSApp.windows
+            .filter { $0.isVisible && !($0 is QLPreviewPanel) && $0.level.rawValue <= maxManagedLevel }
+            .map(\.level)
+        if let panel {
+            panel.level = Self.previewLevel(hostLevel: host?.level, visibleWindowLevels: visibleLevels)
+        }
         panel?.orderFrontRegardless()
         host?.makeKey()
-        // Left to itself the panel raises some kinds and not others: a GIF's preview opened behind the app in front.
-        if let panel, let host { panel.level = NSWindow.Level(rawValue: host.level.rawValue + 1) }
         fitToDisplay(panel)
+    }
+
+    /// Places the Quick Look panel strictly above the shelf, floating window, and any visible Clip or New Clip window
+    /// (even when `host` is nil because the floating window was not key or the preview updated while itself key).
+    static func previewLevel(
+        hostLevel: NSWindow.Level?,
+        visibleWindowLevels: [NSWindow.Level]
+    )
+    -> NSWindow.Level {
+        let base = max(NSWindow.Level.floating.rawValue, hostLevel?.rawValue ?? NSWindow.Level.floating.rawValue)
+        let highest = visibleWindowLevels.map(\.rawValue).max() ?? base
+        return NSWindow.Level(rawValue: max(base, highest) + 1)
     }
 
     /// The panel can leave without the will-close notification reaching this controller (its own Esc, or macOS

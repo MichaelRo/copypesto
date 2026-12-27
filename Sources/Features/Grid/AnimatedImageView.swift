@@ -191,6 +191,10 @@ private final class AnimatedGIFClock {
         guard !views.isEmpty else { return stopTimerIfIdle() }
         let uptime = ProcessInfo.processInfo.systemUptime
         for view in views {
+            guard view.isSeen else {
+                remove(view)
+                continue
+            }
             guard let rep = bitmapRep(in: view.image) else { continue }
             syncFrame(for: view, rep: rep, uptime: uptime)
         }

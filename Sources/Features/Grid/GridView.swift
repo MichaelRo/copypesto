@@ -124,7 +124,7 @@ struct GridView: View {
     }
 
     var filterKey: FilterKey {
-        guard isHostVisible else {
+        guard isHostVisible, !appState.isHistoryLocked else {
             return appliedFilterKey ?? Self.emptyFilterKey
         }
         return liveFilterKey()
@@ -339,12 +339,7 @@ struct GridView: View {
             }
         }
         .onChange(of: appState.isHistoryLocked) { _, locked in
-            if locked {
-                pendingDelete = nil
-                selection.clear()
-                hideSecretsGeneration += 1
-                quickLookController.close()
-            }
+            handleHistoryLockChange(locked)
         }
         .onChange(of: isPrivacyBlurred) { _, blurred in
             if blurred {
@@ -453,7 +448,7 @@ struct GridView: View {
             syncFilterIfNeeded(isUpdate: false)
         }
         .onChange(of: filterKey) { _, key in
-            guard isHostVisible, key != appliedFilterKey else { return }
+            guard isHostVisible, !appState.isHistoryLocked, key != appliedFilterKey else { return }
             let scopeChanged = key.collectionID != appliedFilterKey?.collectionID
                 || key.showPinnedOnly != appliedFilterKey?.showPinnedOnly
             applyFiltered(computeFiltered(), isUpdate: true)
@@ -462,8 +457,11 @@ struct GridView: View {
         }
     }
 
+    @ViewBuilder
     private var cardStack: some View {
-        cardRow
+        if !appState.isHistoryLocked {
+            cardRow
+        }
     }
 }
 

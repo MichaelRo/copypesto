@@ -53,15 +53,7 @@ extension GridView {
         appState.pendingFocusClipID = nil
     }
 
-    /// End: the oldest clip of the list, laid out or not.
-    func focusLastClip() {
-        ActivityGate.shared.noteActivity()
-        guard let id = cachedFilteredIDs.last else { return }
-        focusClip(id, at: cachedFilteredIDs.count - 1)
-        keyboardRevealedID = id
-    }
-
-    private func focusClip(_ id: UUID, at index: Int) {
+    func focusClip(_ id: UUID, at index: Int) {
         setDisplayLimit(ShelfPagination.limitToInclude(index: index, currentLimit: displayLimit))
         focusedIndex = index
         focusedID = id

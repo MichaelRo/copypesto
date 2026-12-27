@@ -125,10 +125,10 @@ struct ClipboardCard: View {
     }
 
     var body: some View {
-        RenderProbe.timed("CardBodyUs") { cardWithModifiers }
+        RenderProbe.timed("CardBodyUs") { bodyContent }
     }
 
-    private var cardWithModifiers: some View {
+    var cardWithModifiers: some View {
         let blurred = isBlurredAsSensitive
         let covered = isCoveredForPrivacy
         let concealed = covered || blurred
@@ -197,8 +197,8 @@ struct ClipboardCard: View {
                 await loadThumbnailIfNeeded()
                 await loadURLMetadataIfNeeded()
             }
-            .task(id: item.displayPreviewText) {
-                guard item.type == .file else { return }
+            .task(id: fileCheckKey) {
+                guard previewsAllowed, item.type == .file else { return }
                 missingFileCount = await FileClip.missing(inText: item.displayPreviewText).count
             }
             .background { if isFocused, let focusAnchor { FocusedCardAnchorView(anchor: focusAnchor) } }

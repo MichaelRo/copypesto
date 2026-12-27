@@ -67,6 +67,9 @@ struct ShelfCommandTests {
         #expect(ShelfCommand.resolve(characters: "ф", keyCode: 0) == .selectAll)
         #expect(ShelfCommand.resolve(characters: "κ", keyCode: 40) == .actions)
         #expect(ShelfCommand.resolve(characters: "צ", keyCode: 46) == nil, "M is no command")
+        #expect(ShelfCommand.resolve(characters: "،", keyCode: 43) == .settings)
+        #expect(ShelfCommand.resolve(characters: "「", keyCode: 33) == .previousCollection)
+        #expect(ShelfCommand.resolve(characters: "」", keyCode: 30) == .nextCollection)
     }
 
     @Test("the Latin letter macOS gives with ⌘ held is used before the key's position")

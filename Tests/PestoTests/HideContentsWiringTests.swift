@@ -2,6 +2,7 @@
 import AppKit
 import Foundation
 import PestoCore
+import SwiftUI
 import Testing
 @testable import Pesto
 
@@ -257,6 +258,60 @@ extension HostedGlobals {
             let lockedCard = ClipboardCard(item: imageItem, isPrivacyBlurred: false, previewsAllowed: false)
             let provider = lockedCard.makeItemProvider()
             #expect(provider.registeredTypeIdentifiers == ["\(AppIdentity.bundleID).clip-id"])
+        }
+
+        @Test("Rendering a locked ClipboardCard never decrypts or repopulates PreviewTextCache (B37)")
+        func whenCardRendersWhileLocked_thenPreviewTextCacheStaysEmpty() throws {
+            let item = ClipboardItem(
+                type: .text,
+                previewText: "",
+                contentHash: UUID().uuidString,
+                byteSize: 20,
+                deviceID: "test",
+                sequenceNumber: 1
+            )
+            let encryption = BlobEncryption()
+            let sealed = try encryption.encrypt(
+                Data("sealed locked preview".utf8),
+                associatedData: BlobEncryption.associatedData(itemID: item.id, field: .preview)
+            )
+            item.previewCiphertext = sealed.ciphertext
+            item.previewNonce = sealed.nonce
+            item.previewAADBound = true
+            item.previewText = ""
+
+            let sealedMeta = try encryption.encrypt(
+                JSONEncoder().encode(ItemMetadata(customTitle: "Private Title")),
+                associatedData: BlobEncryption.associatedData(itemID: item.id, field: .metadata)
+            )
+            item.metadataCiphertext = sealedMeta.ciphertext
+            item.metadataNonce = sealedMeta.nonce
+
+            LockCachePurge.clearAll()
+            defer { LockCachePurge.clearAll() }
+
+            let lockedCard = ClipboardCard(item: item, isPrivacyBlurred: false, previewsAllowed: false)
+                .environment(AppState())
+                .defaultAppStorage(AppDefaults.store)
+            let lockedHost = NSHostingController(rootView: lockedCard)
+            _ = lockedHost.sizeThatFits(in: CGSize(width: 240, height: 220))
+
+            #expect(PreviewTextCache.shared.isEmpty)
+            #expect(PreviewTextCache.shared.text(id: item.id, nonce: sealed.nonce) { nil } == nil)
+            #expect(PreviewTextCache.shared.metadata(id: item.id, nonce: sealedMeta.nonce) { nil } == nil)
+
+            // Prove the item actually decrypts when unlocked so the assertion above is not vacuous.
+            let unlockedCard = ClipboardCard(item: item, isPrivacyBlurred: false, previewsAllowed: true)
+                .environment(AppState())
+                .defaultAppStorage(AppDefaults.store)
+            let unlockedHost = NSHostingController(rootView: unlockedCard)
+            _ = unlockedHost.sizeThatFits(in: CGSize(width: 240, height: 220))
+
+            #expect(PreviewTextCache.shared.text(id: item.id, nonce: sealed.nonce) { nil } == "sealed locked preview")
+            #expect(
+                PreviewTextCache.shared.metadata(id: item.id, nonce: sealedMeta.nonce) { nil }?.customTitle
+                    == "Private Title"
+            )
         }
 
         @Test("In-shelf hard-secret confirmation resolves on confirm, hide, lock, and rejects re-entrancy")

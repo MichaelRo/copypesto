@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 import Foundation
 import Observation
+import PestoCore
 import Testing
 @testable import Pesto
 
@@ -195,6 +196,51 @@ extension HostedGlobals {
             #expect(state.draggingPinboardID == nil)
             #expect(state.draggingItemID == nil)
             #expect(!state.isDragging)
+        }
+
+        @Test("dropping a collection chip in a gap computes reorder even when liveOrder was not set")
+        func whenChipDropsInGapWithoutLiveOrder_thenResolvedOrderReorders() {
+            let a = UUID(), b = UUID(), c = UUID()
+            let base = [a, b, c]
+            let slots: [UUID: CGRect] = [
+                a: CGRect(x: 0, y: 0, width: 80, height: 28),
+                b: CGRect(x: 88, y: 0, width: 80, height: 28),
+                c: CGRect(x: 176, y: 0, width: 80, height: 28)
+            ]
+
+            let viaBar = ChipRowDropDelegate.fallbackOrder(
+                source: a,
+                baseOrder: base,
+                insertionBar: CollectionReorder.InsertionBar(target: c, side: .after),
+                slots: slots,
+                pointerX: 250
+            )
+            #expect(viaBar == [b, c, a])
+
+            let viaPointer = ChipRowDropDelegate.fallbackOrder(
+                source: a,
+                baseOrder: base,
+                insertionBar: nil,
+                slots: slots,
+                pointerX: 250
+            )
+            #expect(viaPointer == [b, c, a])
+        }
+
+        @Test("ending a chip drag in the floating window restores floating window focus")
+        func whenChipDragEndsInPinnedWindow_thenPinnedFocusHandlerFires() async {
+            let state = AppState()
+            state.isPinnedWindowVisible = true
+            state.isOverlayVisible = false
+            var pinnedRestored = 0
+            var shelfRestored = 0
+            state.onPinnedDragEnded = { pinnedRestored += 1 }
+            state.onDragEnded = { shelfRestored += 1 }
+
+            state.pinboardDragEnded()
+
+            #expect(await waitUntil { pinnedRestored == 1 })
+            #expect(shelfRestored == 0)
         }
     }
 }

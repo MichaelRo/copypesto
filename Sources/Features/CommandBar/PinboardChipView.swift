@@ -275,7 +275,7 @@ struct ChipRowDropDelegate: DropDelegate {
         frozenFrames = nil
     }
 
-    func performDrop(info _: DropInfo) -> Bool {
+    func performDrop(info: DropInfo) -> Bool {
         defer {
             liveOrder = nil
             insertionBar = nil
@@ -283,9 +283,44 @@ struct ChipRowDropDelegate: DropDelegate {
             appState.isDragging = false
             appState.draggingPinboardID = nil
         }
-        guard appState.draggingPinboardID != nil, let order = liveOrder, order != baseOrder else { return false }
+        guard let source = appState.draggingPinboardID else { return false }
+        let order: [UUID]? = if let bar = insertionBar, bar.target != source {
+            CollectionReorder.order(baseOrder, moving: source, relativeTo: bar.target, side: bar.side)
+        } else if let liveOrder, liveOrder != baseOrder {
+            liveOrder
+        } else {
+            Self.fallbackOrder(
+                source: source,
+                baseOrder: baseOrder,
+                insertionBar: insertionBar,
+                slots: frozenFrames ?? frames,
+                pointerX: info.location.x
+            )
+        }
+        guard let order, order != baseOrder else { return false }
         onCommit(order)
         return true
+    }
+
+    /// Computes the drop order when `dropUpdated` last hit a child chip instead of the row background (so `liveOrder`
+    /// was nil while `insertionBar` or `pointerX` still names the drop slot).
+    static func fallbackOrder(
+        source: UUID,
+        baseOrder: [UUID],
+        insertionBar: CollectionReorder.InsertionBar?,
+        slots: [UUID: CGRect],
+        pointerX: CGFloat
+    )
+    -> [UUID]? {
+        if let bar = insertionBar, bar.target != source {
+            return CollectionReorder.order(baseOrder, moving: source, relativeTo: bar.target, side: bar.side)
+        }
+        let others = baseOrder.filter { $0 != source }
+        let mids = others.compactMap { slots[$0]?.midX }
+        guard mids.count == others.count, !others.isEmpty else { return nil }
+        let current = baseOrder.firstIndex(of: source) ?? 0
+        let index = CollectionReorder.insertionIndex(slotMidXs: mids, pointerX: pointerX, currentIndex: current)
+        return CollectionReorder.order(baseOrder, moving: source, toIndex: index)
     }
 }
 
@@ -296,11 +331,18 @@ extension AppState {
         pinboardDragWatchdog.task = nil
     }
 
-    /// Dropped, cancelled or cut short, a chip drag leaves the shelf without the keyboard. The drop handlers, which run
-    /// now, finish first.
+    /// Dropped, cancelled or cut short, a chip drag leaves the shelf or floating window without the keyboard.
+    /// The drop handlers, which run now, finish first.
     func pinboardDragEnded() {
         cancelPinboardDragWatchdog()
-        Task { @MainActor [weak self] in self?.onDragEnded?() }
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            if isPinnedWindowVisible, !isOverlayVisible {
+                onPinnedDragEnded?()
+            } else {
+                onDragEnded?()
+            }
+        }
     }
 
     func clearDragState() {
@@ -321,7 +363,7 @@ extension AppState {
         _ id: UUID,
         isButtonDown: @escaping @MainActor () -> Bool = { NSEvent.pressedMouseButtons & 1 == 1 },
         pollInterval: Duration = .milliseconds(100),
-        settleDelay: Duration = .milliseconds(200)
+        settleDelay: Duration = .milliseconds(500)
     ) {
         pinboardDragWatchdog.token &+= 1
         let token = pinboardDragWatchdog.token

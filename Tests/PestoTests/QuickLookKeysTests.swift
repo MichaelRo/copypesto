@@ -24,6 +24,23 @@ struct QuickLookKeysTests {
         ))
         #expect(QuickLookPreviewController.closesPreview(event) == key.closes)
     }
+
+    @Test("Quick Look opens strictly above the shelf, floating window, and visible Clip window even when host is nil")
+    func whenChoosingPreviewLevel_thenAlwaysAboveFloatingAndVisibleWindows() {
+        let nilHost = QuickLookPreviewController.previewLevel(hostLevel: nil, visibleWindowLevels: [])
+        #expect(nilHost.rawValue > NSWindow.Level.floating.rawValue)
+
+        let floatingHost = QuickLookPreviewController.previewLevel(
+            hostLevel: .floating, visibleWindowLevels: [.floating]
+        )
+        #expect(floatingHost.rawValue > NSWindow.Level.floating.rawValue)
+
+        let clipWindowLevel = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 1)
+        let withClipWindow = QuickLookPreviewController.previewLevel(
+            hostLevel: .floating, visibleWindowLevels: [.floating, clipWindowLevel]
+        )
+        #expect(withClipWindow.rawValue > clipWindowLevel.rawValue)
+    }
 }
 
 struct KeyPress {

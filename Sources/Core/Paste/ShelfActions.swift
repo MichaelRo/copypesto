@@ -147,8 +147,13 @@ public extension PasteStack.Item {
     init?(clip item: ClipboardItem) {
         let display = item.displayPreviewText
         // The stack panel shows `previewText` unless there is a label; a secret shows its mask there as it does on its
-        // card (invariant 4).
-        let shown = item.localizedMaskedPreview ?? display
+        // card (invariant 4). An unrecognized future sensitivity raw value still stays masked rather than falling back
+        // to plaintext.
+        let shown = if item.sensitivityRaw != nil {
+            item.localizedMaskedPreview ?? String(localized: "Hidden clip")
+        } else {
+            display
+        }
         let label = Self.panelLabel(of: item)
         let isText = item.type == .text || item.type == .code
         if let blob = item.blob {
@@ -181,7 +186,9 @@ public extension PasteStack.Item {
 
     /// The person's title, a cover's name for what it hides, or a picture's size; nil when the clip's text says it.
     private static func panelLabel(of item: ClipboardItem) -> String? {
-        if let title = item.customTitle, !title.isEmpty { return title }
+        if let title = item.customTitle?.trimmingCharacters(in: .whitespacesAndNewlines), !title.isEmpty {
+            return title
+        }
         if item.localizedMaskedPreview != nil { return nil }
         let isPicture = item.type == .image
         if CardConcealment(item: item, nsfwMode: .current()).isConcealed {

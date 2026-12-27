@@ -12,6 +12,7 @@ import SwiftUI
 final class PinnedWindowController: NSObject {
     private var panel: NSPanel?
     private let appState: AppState
+    private var focusGeneration = 0
 
     init(appState: AppState) {
         self.appState = appState
@@ -77,7 +78,27 @@ final class PinnedWindowController: NSObject {
         // own level; the hosting view sits between them as its own AX node and needs a label too.
         hosting.setAccessibilityLabel(String(localized: "Floating window"))
         p.contentView = hosting
+        appState.onPinnedDragEnded = { [weak self] in
+            self?.retakeKeyFocus()
+        }
         panel = p
+    }
+
+    /// Re-acquires key status on a `.nonactivatingPanel` after a drag ends while another app is frontmost
+    /// (`Sources/Features/Overlay/CLAUDE.md`): bare `makeKeyAndOrderFront` is a no-op until AppKit resets focus.
+    private func retakeKeyFocus() {
+        guard appState.isPinnedWindowVisible, let panel else { return }
+        focusGeneration &+= 1
+        let generation = focusGeneration
+        if NSWorkspace.shared.frontmostApplication == .current {
+            panel.makeKeyAndOrderFront(nil)
+            return
+        }
+        NSApp.deactivate()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
+            guard let self, focusGeneration == generation, appState.isPinnedWindowVisible else { return }
+            self.panel?.makeKeyAndOrderFront(nil)
+        }
     }
 
     private func defaultFrame() -> NSRect {

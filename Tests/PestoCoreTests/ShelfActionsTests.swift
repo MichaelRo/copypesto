@@ -213,6 +213,9 @@ struct ShelfActionsTests {
         picture.customTitle = "Kitchen plan"
         #expect(PasteStack.Item(clip: picture)?.label == "Kitchen plan")
 
+        picture.customTitle = "   \n  "
+        #expect(PasteStack.Item(clip: picture)?.label == "Picture, 1200 × 800")
+
         #expect(try PasteStack.Item(clip: clip("plain words", withBlob: false))?.label == nil)
 
         let covered = try clip("my private words", withBlob: false)
@@ -221,6 +224,13 @@ struct ShelfActionsTests {
         let item = try #require(PasteStack.Item(clip: covered))
         #expect(item.label == "Hidden clip")
         #expect(item.textToWrite == "my private words", "it still pastes what it holds")
+
+        let unknownSecret = try clip("super-secret-value", withBlob: false)
+        unknownSecret.sensitivityRaw = "future_unknown_category"
+        let unknownItem = try #require(PasteStack.Item(clip: unknownSecret))
+        #expect(unknownItem.isProtected)
+        #expect(!unknownItem.previewText.contains("super-secret-value"))
+        #expect(unknownItem.previewText == "Hidden clip")
     }
 
     @Test("quick paste last takes the second clip when the newest one is what is on the clipboard")

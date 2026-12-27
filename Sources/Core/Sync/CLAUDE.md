@@ -37,8 +37,10 @@ touches the store lives in `Core/Storage/Sync/` (journal, outbox, `applySync`, `
   `BookmarkedSyncFolder` (the picked folder as a security-scoped bookmark in `Setting.syncFolderBookmark`, held open
   from `resolve` or `choose` to `relinquish`, in balance). `SyncController` only ever sees the URL. A stale bookmark
   that still opens the folder is made again and stored (Apple's pattern); one that does not, or an unresolvable one,
-  is a repair ("Choose the folder again"), never a state that reads as working. The iOS `SyncFolderWatcher` has no
-  `deinit { stop() }`: `NSFileCoordinator` retains a presenter until it is removed, so `stop()` is the only way out.
+  is a repair ("Choose the folder again"), never a state that reads as working. The iOS `SyncFolderWatcher` registers
+  and removes itself on a dedicated serial queue (never `presentedItemOperationQueue`, which deadlocks against
+  concurrent `NSFileCoordinator` writes), and `SyncFolderService.deinit` cancels tasks, removes the save observer and
+  calls `watcher?.stop()` so presenters never leak.
 - **An iPhone's folder is held per holder** (`MobileSync.Holder`: the app in front, a background refresh) and let go
   when the last one is done; `SyncFolderService.stop()` cancels the pass in flight, and `applySync` checks for
   cancellation between records, so a pass never runs on after the security scope ended.

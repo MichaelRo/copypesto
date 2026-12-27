@@ -29,6 +29,9 @@ extension SyncFolderService {
         let identity: SyncIdentity
         let folderProbe: FolderProbe
         let now: @Sendable () -> Date
+        #if !os(macOS)
+        let filePresenter: SyncFolderWatcher?
+        #endif
     }
 
     @concurrent
@@ -159,10 +162,23 @@ extension SyncFolderService {
         snapshot: Bool
     ) async throws
     -> (sequence: UInt64, hash: String) {
-        try writeBlobsOffMain(
-            outbox.blobs, context.found, layout: context.layout,
-            deviceID: context.identity.deviceID, folderProbe: context.folderProbe
-        )
+        #if os(macOS)
+        try writeSegmentBody(outbox: outbox, context: context, ownLast: ownLast, snapshot: snapshot)
+        #else
+        try await runCoordinated {
+            try writeSegmentBody(outbox: outbox, context: context, ownLast: ownLast, snapshot: snapshot)
+        }
+        #endif
+    }
+
+    private nonisolated static func writeSegmentBody(
+        outbox: SyncOutbox,
+        context: WriteContext,
+        ownLast: (sequence: UInt64, hash: String),
+        snapshot: Bool
+    ) throws
+    -> (sequence: UInt64, hash: String) {
+        try writeBlobsOffMain(outbox.blobs, context: context)
         let (first, firstOverflow) = ownLast.sequence.addingReportingOverflow(1)
         let countMinusOne = UInt64(max(0, outbox.records.count - 1))
         let (last, lastOverflow) = first.addingReportingOverflow(countMinusOne)
@@ -186,7 +202,11 @@ extension SyncFolderService {
                 try writer.append(numbered)
             }
             try context.folderProbe.willWrite(url)
+            #if os(macOS)
             let manifest = try writer.finish(to: url, now: context.now())
+            #else
+            let manifest = try writer.finish(to: url, now: context.now(), filePresenter: context.filePresenter)
+            #endif
             return try (last, manifest.hash())
         } catch {
             writer.abandon()
@@ -194,20 +214,20 @@ extension SyncFolderService {
         }
     }
 
-    nonisolated static func writeBlobsOffMain(
-        _ blobs: [String: Data],
-        _ found: SyncGroup,
-        layout: SyncFolderLayout,
-        deviceID: String,
-        folderProbe: FolderProbe
-    ) throws {
+    private nonisolated static func writeBlobsOffMain(_ blobs: [String: Data], context: WriteContext) throws {
         guard !blobs.isEmpty else { return }
-        try FileManager.default.createDirectory(at: layout.blobs(deviceID), withIntermediateDirectories: true)
+        let deviceID = context.identity.deviceID
+        try FileManager.default.createDirectory(at: context.layout.blobs(deviceID), withIntermediateDirectories: true)
         for (name, payload) in blobs {
-            let url = layout.blobs(deviceID).appendingPathComponent(SyncBlobFile.fileName(name))
+            let url = context.layout.blobs(deviceID).appendingPathComponent(SyncBlobFile.fileName(name))
             guard !FileManager.default.fileExists(atPath: url.path) else { continue }
-            try folderProbe.willWrite(url)
-            try folderProbe.writeData(SyncBlobFile.seal(payload, name: name, syncKey: found.key), url)
+            try context.folderProbe.willWrite(url)
+            let sealed = try SyncBlobFile.seal(payload, name: name, syncKey: context.found.key)
+            #if os(macOS)
+            try context.folderProbe.write(sealed, to: url)
+            #else
+            try context.folderProbe.write(sealed, to: url, presenter: context.filePresenter)
+            #endif
         }
     }
 
@@ -223,10 +243,16 @@ extension SyncFolderService {
             signerKeyID: context.identity.keys.publicKeys.keyID
         )
         let url = context.layout.head(context.identity.deviceID)
+        let sealed = try head.sealed(syncKey: context.found.key, signedBy: context.identity.keys)
+        #if os(macOS)
         try context.folderProbe.willWrite(url)
-        try context.folderProbe.writeData(
-            head.sealed(syncKey: context.found.key, signedBy: context.identity.keys), url
-        )
+        try context.folderProbe.write(sealed, to: url)
+        #else
+        try await runCoordinated {
+            try context.folderProbe.willWrite(url)
+            try context.folderProbe.write(sealed, to: url, presenter: context.filePresenter)
+        }
+        #endif
     }
 
     @concurrent

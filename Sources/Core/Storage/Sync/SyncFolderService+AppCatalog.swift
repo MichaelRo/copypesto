@@ -25,8 +25,18 @@ extension SyncFolderService {
                 signerKeyID: identity.keys.publicKeys.keyID
             )
             let url = layout.appCatalog(identity.deviceID)
+            let sealed = try catalog.sealed(syncKey: found.key, signedBy: identity.keys)
+            #if os(macOS)
             try folderProbe.willWrite(url)
-            try folderProbe.writeData(catalog.sealed(syncKey: found.key, signedBy: identity.keys), url)
+            try folderProbe.write(sealed, to: url)
+            #else
+            let probe = folderProbe
+            let presenter = activeFilePresenter
+            try await Self.runCoordinated {
+                try probe.willWrite(url)
+                try probe.write(sealed, to: url, presenter: presenter)
+            }
+            #endif
             writtenCatalog = entries
             catalogCheckedAt = sequence
             catalogEpoch = found.epoch

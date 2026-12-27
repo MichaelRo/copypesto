@@ -110,15 +110,18 @@ import Synchronization
 /// folder's provider brings down. The service's poll still runs.
 final class SyncFolderWatcher: NSObject, NSFilePresenter, Sendable {
     private struct LifecycleState {
-        var isStarted = false
-        var isStopped = false
+        var wantsRunning = false
         var isRegistered = false
+        var isReconciling = false
     }
 
     let presentedItemURL: URL?
     let presentedItemOperationQueue: OperationQueue
     private let onChange: @Sendable () -> Void
     private let state = Mutex(LifecycleState())
+    /// Presenter registration and removal must run off `presentedItemOperationQueue`: `NSFileCoordinator` dispatches
+    /// presenter callbacks onto that queue while arbitrating concurrent writes, so registering on it deadlocks.
+    private let registrationQueue = DispatchQueue(label: "net.copypesto.pesto.sync.presenter-lifecycle")
 
     init(url: URL, latency _: TimeInterval = 0.3, onChange: @escaping @Sendable () -> Void) {
         presentedItemURL = url
@@ -129,53 +132,59 @@ final class SyncFolderWatcher: NSObject, NSFilePresenter, Sendable {
     }
 
     func start() {
-        let shouldEnqueue = state.withLock { current -> Bool in
-            guard !current.isStarted else { return false }
-            current.isStarted = true
-            current.isStopped = false
-            return true
-        }
-        guard shouldEnqueue else { return }
-        presentedItemOperationQueue.addOperation {
-            let shouldAdd = self.state.withLock { !$0.isStopped }
-            guard shouldAdd else { return }
-            NSFileCoordinator.addFilePresenter(self)
-            let stoppedDuringAdd = self.state.withLock { current -> Bool in
-                if current.isStopped {
-                    return true
-                }
-                current.isRegistered = true
-                return false
-            }
-            if stoppedDuringAdd {
-                NSFileCoordinator.removeFilePresenter(self)
-            }
-        }
+        scheduleReconcile(wantsRunning: true)
     }
 
     func stop() {
-        let removeNow = state.withLock { current -> Bool in
-            current.isStopped = true
-            if current.isRegistered {
-                current.isRegistered = false
-                return true
-            }
-            return false
+        scheduleReconcile(wantsRunning: false)
+    }
+
+    private func scheduleReconcile(wantsRunning: Bool) {
+        let shouldEnqueue = state.withLock { current -> Bool in
+            current.wantsRunning = wantsRunning
+            guard !current.isReconciling else { return false }
+            current.isReconciling = true
+            return true
         }
-        if removeNow {
-            NSFileCoordinator.removeFilePresenter(self)
+        guard shouldEnqueue else { return }
+        registrationQueue.async { [self] in
+            reconcileRegistration()
+        }
+    }
+
+    private func reconcileRegistration() {
+        while true {
+            let action = state.withLock { current -> Bool? in
+                if current.wantsRunning != current.isRegistered {
+                    return current.wantsRunning
+                }
+                current.isReconciling = false
+                return nil
+            }
+            guard let shouldRegister = action else { return }
+            if shouldRegister {
+                NSFileCoordinator.addFilePresenter(self)
+            } else {
+                NSFileCoordinator.removeFilePresenter(self)
+            }
+            state.withLock { $0.isRegistered = shouldRegister }
         }
     }
 
     func presentedItemDidChange() {
-        onChange()
+        notifyIfRunning()
     }
 
     func presentedSubitemDidChange(at _: URL) {
-        onChange()
+        notifyIfRunning()
     }
 
     func presentedSubitemDidAppear(at _: URL) {
+        notifyIfRunning()
+    }
+
+    private func notifyIfRunning() {
+        guard state.withLock({ $0.wantsRunning }) else { return }
         onChange()
     }
 }

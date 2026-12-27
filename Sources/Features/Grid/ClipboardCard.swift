@@ -86,7 +86,6 @@ struct ClipboardCard: View {
     @State var showTagPopover = false
     @State var tagText = ""
     @State var suppressNextSingleClick = false
-    @State var selfMenuAnchor = CardMenuAnchor()
     @State var isNSFWRevealed = false
     @State var revealedSecret: HiddenClipReveal.RevealedClip?
     @State var decodedJWT: JWTDecodeResult?
@@ -126,7 +125,14 @@ struct ClipboardCard: View {
     }
 
     var body: some View {
-        RenderProbe.timed("CardBodyUs") { bodyContent }
+        RenderProbe.timed("CardBodyUs") {
+            if previewsAllowed {
+                registerMenuProvider()
+            } else {
+                focusAnchor?.unregisterProvider(for: item.id)
+            }
+            return bodyContent
+        }
     }
 
     var cardWithModifiers: some View {
@@ -202,7 +208,7 @@ struct ClipboardCard: View {
                 guard previewsAllowed, item.type == .file else { return }
                 missingFileCount = await FileClip.missing(inText: item.displayPreviewText).count
             }
-            .overlay { cardMenuOverlay }
+            .onDisappear { focusAnchor?.unregisterProvider(for: item.id) }
             .gatedDrag(allowed: concealment.allowsDrag) {
                 closeDetailForGood()
                 actions.dragStarted?(item)

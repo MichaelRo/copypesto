@@ -9,9 +9,10 @@ final class ShelfScrollTrigger {
     var request: ShelfScrollRequest?
     var scrollToStartToken = 0
     var leadingItemID: UUID?
-    /// Stored outside `@State` and `@Observable` so crossing the 200 pt threshold mid-scroll never invalidates
-    /// `ShelfScrollContainer.body` or rebuilds `cardRow`.
+    /// Stored outside `@State` and `@Observable` so live scroll geometry updates never invalidate
+    /// `ShelfScrollContainer.body` or rebuild `cardRow`.
     @ObservationIgnored var scrolledPastStart = false
+    @ObservationIgnored var scrollOffsetX: CGFloat = 0
 
     func scrollToStart(firstItemID: UUID? = nil) {
         request = nil
@@ -37,22 +38,23 @@ struct ShelfScrollContainer<Content: View>: View {
             .id(deepResetToken)
             .scrollPosition($scrollPosition)
             .onScrollGeometryChange(
-                for: Bool.self,
+                for: CGFloat.self,
                 of: { geometry in
-                    let offsetFromLeading: CGFloat = if layoutDirection == .rightToLeft {
+                    if layoutDirection == .rightToLeft {
                         max(0, geometry.contentSize.width + geometry.contentInsets.leading - geometry.visibleRect.maxX)
                     } else {
                         max(0, geometry.visibleRect.minX + geometry.contentInsets.leading)
                     }
-                    return offsetFromLeading > 200
                 },
-                action: { _, past in
-                    trigger.scrolledPastStart = past
+                action: { _, offset in
+                    trigger.scrollOffsetX = offset
+                    trigger.scrolledPastStart = offset > 200
                 }
             )
             .onChange(of: trigger.scrollToStartToken) { _, _ in
                 if trigger.scrolledPastStart {
                     trigger.scrolledPastStart = false
+                    trigger.scrollOffsetX = 0
                     scrollPosition = ScrollPosition(edge: .leading)
                     deepResetToken &+= 1
                 } else {

@@ -300,27 +300,23 @@ struct CardContextMenuBuilderTests {
         #expect(pasteAlt.isAlternate && pasteAlt.title == "Paste as File")
     }
 
-    @Test("CardMenuAnchor tracks the live view in a window and computes visible center safely")
-    func whenCardMenuAnchorTracksHostViews_thenUsesLiveVisibleCenter() throws {
-        let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 400, height: 200), styleMask: [.borderless],
-            backing: .buffered, defer: false
-        )
-        window.isReleasedWhenClosed = false
-        let live = CardMenuHostView(frame: NSRect(x: 300, y: 0, width: 200, height: 200))
-        window.contentView?.addSubview(live)
-
-        let anchor = CardMenuAnchor()
-        anchor.register(live)
-        autoreleasepool { anchor.register(CardMenuHostView()) }
-
-        #expect(anchor.liveView === live)
-        #expect(anchor.isOnScreen)
-        let center = try #require(CardMenuAnchor.visibleCenter(in: live))
-        #expect(center == NSPoint(x: 50, y: 100))
-
-        let offscreen = CardMenuHostView(frame: NSRect(x: 900, y: 0, width: 200, height: 200))
-        window.contentView?.addSubview(offscreen)
-        #expect(CardMenuAnchor.visibleCenter(in: offscreen) == nil)
+    @Test("CardMenuAnchor hit-tests LTR, RTL, scrolled offsets, gaps, lift room, and computes visible centers")
+    func whenCardMenuAnchorHitTestsShelf_thenHandlesLTRRTLScrollAndGaps() throws {
+        let bounds = NSRect(x: 0, y: 0, width: 600, height: 220)
+        let cardSize = CGSize(width: 200, height: 180)
+        let ltr0 = CardMenuAnchor.Geometry(bounds: bounds, scrollOffsetX: 0, cardSize: cardSize, isRTL: false)
+        let ltrScrolled = CardMenuAnchor.Geometry(bounds: bounds, scrollOffsetX: 208, cardSize: cardSize, isRTL: false)
+        let rtl0 = CardMenuAnchor.Geometry(bounds: bounds, scrollOffsetX: 0, cardSize: cardSize, isRTL: true)
+        let rtlScrolled = CardMenuAnchor.Geometry(bounds: bounds, scrollOffsetX: 208, cardSize: cardSize, isRTL: true)
+        // verticalPad = (220 - 180) / 2 = 20; card 0 at x=[16, 216], gap=(216, 224), card 1 at x=[224, 424]
+        #expect(CardMenuAnchor.cardIndex(at: NSPoint(x: 50, y: 110), in: ltr0, itemCount: 5) == 0)
+        #expect(CardMenuAnchor.cardIndex(at: NSPoint(x: 220, y: 110), in: ltr0, itemCount: 5) == nil)
+        #expect(CardMenuAnchor.cardIndex(at: NSPoint(x: 50, y: 10), in: ltr0, itemCount: 5) == nil)
+        #expect(CardMenuAnchor.cardIndex(at: NSPoint(x: 50, y: 110), in: ltrScrolled, itemCount: 5) == 1)
+        #expect(CardMenuAnchor.cardIndex(at: NSPoint(x: 550, y: 110), in: rtl0, itemCount: 5) == 0)
+        #expect(CardMenuAnchor.cardIndex(at: NSPoint(x: 550, y: 110), in: rtlScrolled, itemCount: 5) == 1)
+        let center0 = try #require(CardMenuAnchor.cardCenter(at: 0, in: ltr0))
+        #expect(center0 == NSPoint(x: 116, y: 110))
+        #expect(CardMenuAnchor.cardCenter(at: 10, in: ltr0) == nil)
     }
 }

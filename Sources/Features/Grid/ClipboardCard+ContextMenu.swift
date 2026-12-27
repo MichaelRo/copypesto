@@ -8,22 +8,21 @@ import UniformTypeIdentifiers
 // MARK: - Native AppKit Context Menu
 
 extension ClipboardCard {
-    /// Zero-backing-store `NSView` context-menu host mounted on realized cards so right-clicks work immediately even
-    /// when the shelf opens or scrolls under a stationary cursor (`wantsUpdateLayer = true` avoids the 576 KB/card
-    /// `CABackingStore`).
-    var cardMenuOverlay: some View {
-        CardMenuOverlayView(
-            isFocused: isFocused,
-            isEnabled: !isRenamingTitle,
-            selfAnchor: selfMenuAnchor,
-            focusAnchor: focusAnchor,
-            onWillOpen: closeDetailForGood,
-            buildMenu: { buildNativeContextMenu(anchorView: $0, useAccessibleColorSubmenu: $1 ? true : nil) }
+    /// Registers this card's live menu builder with `GridView`'s single shelf-level `CardMenuAnchor` so right-clicks,
+    /// `⌘K`, and VoiceOver open native `NSMenu`s with zero per-card `NSViewRepresentable` overhead.
+    func registerMenuProvider() {
+        focusAnchor?.registerProvider(
+            for: item.id,
+            provider: .init(
+                isEnabled: { !isRenamingTitle },
+                onWillOpen: closeDetailForGood,
+                buildMenu: { buildNativeContextMenu(anchorView: $0, useAccessibleColorSubmenu: $1 ? true : nil) }
+            )
         )
     }
 
     func openAccessibilityMenu() {
-        selfMenuAnchor.showActions(context: "voiceOver")
+        focusAnchor?.showMenu(for: item.id, context: "voiceOver")
     }
 
     @MainActor

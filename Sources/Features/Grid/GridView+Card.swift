@@ -6,6 +6,18 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 extension GridView {
+    var shelfMenuOverlay: some View {
+        ShelfMenuOverlayView(
+            anchor: focusAnchor,
+            scrollTrigger: scrollTrigger,
+            cardSize: cardDimensions,
+            isRTL: layoutDirection == .rightToLeft,
+            itemCount: { displayedItems.count },
+            itemIDAt: { displayedItems.indices.contains($0) ? displayedItems[$0].id : nil },
+            indexOfItem: { displayedIndexByID[$0] }
+        )
+    }
+
     private static let hoverLogger = Logger(subsystem: AppIdentity.logSubsystem, category: "HoverCard")
 
     private func loadHoverClip(

@@ -4,71 +4,134 @@ import os
 import PestoCore
 import SwiftUI
 
-/// Opens a card's native `NSMenu` directly from the keyboard (`⌘K`) or VoiceOver (`AXShowMenu`) without forging
-/// synthetic mouse events.
+/// Coordinates native AppKit `NSMenu` presentation across the entire shelf using a **single** shelf-level
+/// zero-backing-store `NSView` (`ShelfMenuHostView`) instead of one `NSViewRepresentable` per card. That preserves
+/// RenderBox layer-flattening across all cards while guaranteeing frame-1 right-clicks (even under a stationary
+/// cursor),
+/// `⌘K` keyboard menus, and VoiceOver `AXShowMenu`.
 @MainActor
 final class CardMenuAnchor {
     private static let logger = Logger(subsystem: AppIdentity.logSubsystem, category: "ShelfActions")
+    nonisolated static let cardSpacing: CGFloat = 8
+    nonisolated static let leadingMargin: CGFloat = 16
 
-    private struct WeakHost {
-        weak var view: CardMenuHostView?
+    struct Provider {
+        let isEnabled: @MainActor () -> Bool
+        let onWillOpen: @MainActor () -> Void
+        let buildMenu: @MainActor (NSView, Bool) -> NSMenu?
     }
 
-    private var registered: [WeakHost] = []
+    private var providers: [UUID: Provider] = [:]
+    private weak var hostView: ShelfMenuHostView?
 
-    func register(_ view: CardMenuHostView) {
-        registered.removeAll { $0.view == nil || $0.view === view }
-        registered.append(WeakHost(view: view))
+    func registerHost(_ view: ShelfMenuHostView) {
+        hostView = view
     }
 
-    func unregister(_ view: CardMenuHostView) {
-        registered.removeAll { $0.view == nil || $0.view === view }
+    func unregisterHost(_ view: ShelfMenuHostView) {
+        if hostView === view { hostView = nil }
     }
 
-    var liveView: CardMenuHostView? {
-        registered.last { $0.view?.window != nil }?.view
+    func registerProvider(for id: UUID, provider: Provider) {
+        providers[id] = provider
     }
 
-    var isOnScreen: Bool {
-        liveView.flatMap(Self.visibleCenter(in:)) != nil
+    func unregisterProvider(for id: UUID) {
+        providers.removeValue(forKey: id)
     }
 
-    /// Center of the card's currently visible bounds, in the view's own coordinate space.
-    static func visibleCenter(in view: NSView) -> NSPoint? {
-        let seen = view.visibleRect.intersection(view.bounds)
-        guard !seen.isEmpty else { return nil }
-        return NSPoint(x: seen.midX, y: seen.midY)
+    func provider(for id: UUID) -> Provider? {
+        providers[id]
     }
 
-    func showActionsWhenReady(context: String = "") async {
-        let ready = await PollUntil.holds(timeout: .seconds(1), interval: .milliseconds(50)) { [weak self] in
-            self?.isOnScreen == true
+    func isCardOnScreen(at index: Int) -> Bool {
+        guard let hostView, hostView.window != nil else { return false }
+        return hostView.visibleCardCenter(at: index) != nil
+    }
+
+    func showActionsWhenReady(for id: UUID, atIndex index: Int, context: String = "") async {
+        if !isCardOnScreen(at: index) {
+            let ready = await PollUntil.holds(timeout: .seconds(1), interval: .milliseconds(30)) { [weak self] in
+                self?.isCardOnScreen(at: index) == true
+            }
+            Self.logger.notice("[wait] cardMenuReady=\(ready, privacy: .public) \(context, privacy: .public)")
         }
-        Self.logger.notice("[wait] cardMenuReady=\(ready, privacy: .public) \(context, privacy: .public)")
-        showActions(context: context)
+        showMenu(for: id, atIndex: index, context: context)
     }
 
-    func showActions(context: String = "") {
-        guard let view = liveView, view.window != nil else {
-            Self.logger.notice("[end] outcome=no-focused-card-menu-view \(context, privacy: .public)")
+    func showMenu(for id: UUID, atIndex index: Int? = nil, context: String = "") {
+        guard let hostView, hostView.window != nil, let provider = providers[id], provider.isEnabled() else {
+            Self.logger.notice("[end] outcome=no-card-menu-provider \(context, privacy: .public)")
             return
         }
-        view.showContextMenu()
+        let point = index.flatMap { hostView.visibleCardCenter(at: $0) }
+            ?? hostView.centerForItem(id)
+            ?? NSPoint(x: hostView.bounds.midX, y: hostView.bounds.midY)
+        provider.onWillOpen()
+        guard let menu = provider.buildMenu(hostView, true) else { return }
+        menu.popUp(positioning: nil, at: point, in: hostView)
+    }
+
+    struct Geometry {
+        let bounds: NSRect
+        let scrollOffsetX: CGFloat
+        let cardSize: CGSize
+        var spacing: CGFloat = CardMenuAnchor.cardSpacing
+        var leadingMargin: CGFloat = CardMenuAnchor.leadingMargin
+        let isRTL: Bool
+    }
+
+    /// O(1) hit-test from a point in `ShelfMenuHostView`'s flipped bounds to the displayed card index.
+    /// Returns `nil` for clicks in the 8 pt gap, leading/trailing margins, vertical lift room, or past the last card.
+    static func cardIndex(at point: NSPoint, in geometry: Geometry, itemCount: Int) -> Int? {
+        guard itemCount > 0, geometry.cardSize.width > 0, geometry.cardSize.height > 0,
+              geometry.bounds.contains(point) else { return nil }
+        let verticalPad = max(0, (geometry.bounds.height - geometry.cardSize.height) / 2)
+        guard point.y >= verticalPad, point.y <= verticalPad + geometry.cardSize.height else { return nil }
+        let fromLeading = geometry.isRTL ? (geometry.bounds.width - point.x) : point.x
+        let contentX = fromLeading + geometry.scrollOffsetX - geometry.leadingMargin
+        guard contentX >= 0 else { return nil }
+        let stride = geometry.cardSize.width + geometry.spacing
+        let index = Int(floor(contentX / stride))
+        guard index >= 0, index < itemCount else { return nil }
+        let withinCard = contentX - CGFloat(index) * stride
+        guard withinCard <= geometry.cardSize.width else { return nil }
+        return index
+    }
+
+    /// Visible center point of card `index` in `ShelfMenuHostView`'s flipped bounds, or `nil` when scrolled offscreen.
+    static func cardCenter(at index: Int, in geometry: Geometry) -> NSPoint? {
+        guard index >= 0, geometry.bounds.width > 0, geometry.bounds.height > 0 else { return nil }
+        let stride = geometry.cardSize.width + geometry.spacing
+        let leading = geometry.leadingMargin + CGFloat(index) * stride - geometry.scrollOffsetX
+        let minX = geometry.isRTL ? (geometry.bounds.width - leading - geometry.cardSize.width) : leading
+        let cardRect = NSRect(
+            x: minX,
+            y: max(0, (geometry.bounds.height - geometry.cardSize.height) / 2),
+            width: geometry.cardSize.width,
+            height: geometry.cardSize.height
+        )
+        let visible = cardRect.intersection(geometry.bounds)
+        guard !visible.isEmpty, visible.width >= 1 else { return nil }
+        return NSPoint(x: visible.midX, y: visible.midY)
     }
 }
 
-/// Transparent AppKit view overlaid on a `ClipboardCard` that responds exclusively to right-clicks, Control-clicks,
-/// and programmatic `⌘K` / VoiceOver `AXShowMenu` triggers, letting all left-clicks, drags, hovers, and scrolls pass
+/// Single transparent zero-backing-store AppKit overlay on `GridView` that intercepts right-clicks and Control-clicks
+/// on cards in O(1), letting all left-clicks, drags, hovers, scrolls, inline rename menus, and background clicks pass
 /// untouched to SwiftUI.
 @MainActor
-final class CardMenuHostView: NSView {
-    var buildMenu: ((NSView, Bool) -> NSMenu?)?
-    var onWillOpen: (() -> Void)?
-    var isContextMenuEnabled = true
+final class ShelfMenuHostView: NSView {
+    weak var anchor: CardMenuAnchor?
+    weak var scrollTrigger: ShelfScrollTrigger?
+    var cardSize: CGSize = .zero
+    var isRTL = false
+    var itemCount: (() -> Int)?
+    var itemIDAt: ((Int) -> UUID?)?
+    var indexOfItem: ((UUID) -> Int?)?
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
-        // Transparent click-catcher only: disable AppKit's custom-drawing CABackingStore (576 KB/view @2x).
         wantsLayer = true
         layerContentsRedrawPolicy = .never
     }
@@ -76,6 +139,10 @@ final class CardMenuHostView: NSView {
     @available(*, unavailable)
     required init?(coder _: NSCoder) {
         nil
+    }
+
+    override var isFlipped: Bool {
+        true
     }
 
     override var wantsUpdateLayer: Bool {
@@ -92,76 +159,96 @@ final class CardMenuHostView: NSView {
         nil
     }
 
+    private var currentGeometry: CardMenuAnchor.Geometry {
+        CardMenuAnchor.Geometry(
+            bounds: bounds,
+            scrollOffsetX: scrollTrigger?.scrollOffsetX ?? 0,
+            cardSize: cardSize,
+            isRTL: isRTL
+        )
+    }
+
+    private func hitCardProvider(at localPoint: NSPoint) -> CardMenuAnchor.Provider? {
+        if window?.firstResponder is NSText { return nil }
+        let count = itemCount?() ?? 0
+        guard let index = CardMenuAnchor.cardIndex(at: localPoint, in: currentGeometry, itemCount: count),
+              let id = itemIDAt?(index),
+              let provider = anchor?.provider(for: id),
+              provider.isEnabled() else { return nil }
+        return provider
+    }
+
+    func visibleCardCenter(at index: Int) -> NSPoint? {
+        CardMenuAnchor.cardCenter(at: index, in: currentGeometry)
+    }
+
+    func centerForItem(_ id: UUID) -> NSPoint? {
+        indexOfItem?(id).flatMap(visibleCardCenter(at:))
+    }
+
     override func hitTest(_ point: NSPoint) -> NSView? {
-        guard isContextMenuEnabled, let event = NSApp.currentEvent else { return nil }
+        guard let event = NSApp.currentEvent else { return nil }
         // Only intercept the press that begins a context menu — never `.rightMouseUp`, which lingers as
         // `NSApp.currentEvent` after dismissal and would trap hover/cursor/AX hit tests.
         let isContextClick = event.type == .rightMouseDown
             || (event.type == .leftMouseDown && event.modifierFlags.contains(.control))
         guard isContextClick else { return nil }
+        let local = convert(point, from: superview)
+        guard hitCardProvider(at: local) != nil else { return nil }
         return super.hitTest(point)
     }
 
-    override func menu(for _: NSEvent) -> NSMenu? {
-        guard isContextMenuEnabled else { return nil }
-        onWillOpen?()
-        return buildMenu?(self, false)
-    }
-
-    func showContextMenu() {
-        guard isContextMenuEnabled, window != nil,
-              let center = CardMenuAnchor.visibleCenter(in: self) else { return }
-        onWillOpen?()
-        guard let menu = buildMenu?(self, true) else { return }
-        menu.popUp(positioning: nil, at: center, in: self)
+    override func menu(for event: NSEvent) -> NSMenu? {
+        let local = convert(event.locationInWindow, from: nil)
+        guard let provider = hitCardProvider(at: local) else { return nil }
+        provider.onWillOpen()
+        return provider.buildMenu(self, false)
     }
 }
 
-struct CardMenuOverlayView: NSViewRepresentable {
+struct ShelfMenuOverlayView: NSViewRepresentable {
     final class Coordinator {
-        weak var selfAnchor: CardMenuAnchor?
-        weak var focusAnchor: CardMenuAnchor?
+        weak var anchor: CardMenuAnchor?
     }
 
-    let isFocused: Bool
-    let isEnabled: Bool
-    let selfAnchor: CardMenuAnchor
-    let focusAnchor: CardMenuAnchor?
-    let onWillOpen: @MainActor () -> Void
-    let buildMenu: @MainActor (NSView, Bool) -> NSMenu?
+    let anchor: CardMenuAnchor
+    let scrollTrigger: ShelfScrollTrigger
+    let cardSize: CGSize
+    let isRTL: Bool
+    let itemCount: @MainActor () -> Int
+    let itemIDAt: @MainActor (Int) -> UUID?
+    let indexOfItem: @MainActor (UUID) -> Int?
 
     func makeCoordinator() -> Coordinator {
         Coordinator()
     }
 
-    func makeNSView(context: Context) -> CardMenuHostView {
-        let view = CardMenuHostView()
+    func makeNSView(context: Context) -> ShelfMenuHostView {
+        let view = ShelfMenuHostView()
         sync(view, coordinator: context.coordinator)
         return view
     }
 
-    func updateNSView(_ view: CardMenuHostView, context: Context) {
+    func updateNSView(_ view: ShelfMenuHostView, context: Context) {
         sync(view, coordinator: context.coordinator)
     }
 
-    static func dismantleNSView(_ view: CardMenuHostView, coordinator: Coordinator) {
-        coordinator.selfAnchor?.unregister(view)
-        coordinator.focusAnchor?.unregister(view)
-        view.buildMenu = nil
-        view.onWillOpen = nil
+    static func dismantleNSView(_ view: ShelfMenuHostView, coordinator: Coordinator) {
+        coordinator.anchor?.unregisterHost(view)
+        view.itemCount = nil
+        view.itemIDAt = nil
+        view.indexOfItem = nil
     }
 
-    private func sync(_ view: CardMenuHostView, coordinator: Coordinator) {
-        coordinator.selfAnchor = selfAnchor
-        coordinator.focusAnchor = focusAnchor
-        view.isContextMenuEnabled = isEnabled
-        view.onWillOpen = onWillOpen
-        view.buildMenu = buildMenu
-        selfAnchor.register(view)
-        if isFocused {
-            focusAnchor?.register(view)
-        } else {
-            focusAnchor?.unregister(view)
-        }
+    private func sync(_ view: ShelfMenuHostView, coordinator: Coordinator) {
+        coordinator.anchor = anchor
+        view.anchor = anchor
+        view.scrollTrigger = scrollTrigger
+        view.cardSize = cardSize
+        view.isRTL = isRTL
+        view.itemCount = itemCount
+        view.itemIDAt = itemIDAt
+        view.indexOfItem = indexOfItem
+        anchor.registerHost(view)
     }
 }

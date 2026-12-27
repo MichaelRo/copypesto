@@ -171,9 +171,11 @@ public enum Setting {
     // MARK: State this Mac keeps about itself (never exported)
 
     public static let settingsWindowFrame = SettingKey("settingsWindowFrame", default: "")
-    /// The pane Settings was last on, so it opens there again.
-    /// The person chose "Continue Without Auto-Paste" in setup, so an update does not ask for Accessibility again.
+    /// The person chose Not Now in the welcome, so an update does not ask for Accessibility again.
     public static let declinedAutoPaste = SettingKey("declinedAutoPaste", default: false)
+    /// macOS allowed Pesto to paste on this Mac at least once.
+    public static let hadAccessibility = SettingKey("hadAccessibility", default: false)
+    /// The pane Settings was last on, so it opens there again.
     public static let lastSettingsPane = SettingKey("lastSettingsPane", default: "General")
     public static let pinnedWindowFrame = SettingKey("pinnedWindowFrame", default: "")
     public static let samplesSeeded = SettingKey("samplesSeeded", default: false)
@@ -271,7 +273,8 @@ public enum Setting {
         togglePinnedWindowHotkeyKeyCode.name, togglePinnedWindowHotkeyModifiers.name,
         toggleCaptureHotkeyKeyCode.name, toggleCaptureHotkeyModifiers.name,
         toggleClipContentsHotkeyKeyCode.name, toggleClipContentsHotkeyModifiers.name,
-        settingsWindowFrame.name, lastSettingsPane.name, declinedAutoPaste.name, pinnedWindowFrame.name,
+        settingsWindowFrame.name, lastSettingsPane.name, declinedAutoPaste.name, hadAccessibility.name,
+        pinnedWindowFrame.name,
         samplesSeeded.name, importOffered.name, loginItemOffered.name, onboardingDefaultsOffered.name,
         welcomeShown.name, autoFillTipShown.name, addCopiesTipShown.name,
         dismissedSnippetSuggestions.name,

@@ -5,6 +5,7 @@ import Testing
 @testable import PestoMobile
 
 @Suite("Settings' Other Devices says what the toggle adds, with sync on and off")
+@MainActor
 struct OtherDevicesSectionTests {
     @Test("sync off: Universal Clipboard is how another device's copy arrives, and off keeps this device's copies only")
     func whenSyncIsOff_thenTheFooterExplainsUniversalClipboard() {

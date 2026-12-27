@@ -3,472 +3,171 @@ import AppKit
 import PestoCore
 import SwiftUI
 
+/// The welcome (ADR 0012): what Pesto does with the paste permission, then a page to try it and the last choices.
 struct OnboardingView: View {
     var appState: AppState
-    @Environment(\.pestoAccent) var accent
-    @State private var pollingTimer: Timer?
-    @State var shelfIntroduced = false
-    @State private var shelfTried = false
-    @State var pastingConfirmed = false
-    @State private var moreOptionsOpen = false
-    @AppStorage(Setting.biometricLockEnabled) private var biometricLockEnabled: Bool
-    private let lockMethod = LockMethod.current()
-    @State var accessibilityGranted = false
-    @State private var accessibilitySkipped = false
-    @State private var keychainGranted = false
-    @State private var keychainError: String?
-    @State var isSettingUpKeychain = false
-    @State var navigation = StepNavigation(stepCount: OnboardingProgress.stepCount)
+    var size = OnboardingView.windowSize
+    /// The permission was on and is gone: the page says that in place of the invitation.
+    var lostPermission = false
+    @State var movedOn = false
+    /// The person went to System Settings from here, so the page says what is still open when they come back.
+    @State var askedForAccess = false
+    /// The permission was on when the welcome opened, so the page says there is nothing to do.
+    @State private var wasAlreadyOn: Bool
+    @State private var keyReady = BlobEncryption.isKeyAvailable
+    @State private var isCreatingKey = false
+    @State private var keyError: String?
+    @State private var retry: (() -> Void)?
+    @State private var loginItemChange: LoginItemChange?
+    @Environment(\.pestoSurface) private var surface
 
-    var progress: OnboardingProgress {
-        OnboardingProgress(
-            accessibilityGranted: accessibilityGranted,
-            keyReady: keychainGranted,
-            accessibilitySkipped: accessibilitySkipped,
-            shelfIntroduced: shelfIntroduced,
-            pastingConfirmed: pastingConfirmed
-        )
+    static let windowSize = CGSize(width: 520, height: 690)
+
+    init(
+        appState: AppState, size: CGSize = OnboardingView.windowSize, lostPermission: Bool = false,
+        movedOn: Bool = false, askedForAccess: Bool = false
+    ) {
+        self.appState = appState
+        self.size = size
+        self.lostPermission = lostPermission
+        _movedOn = State(initialValue: movedOn)
+        _askedForAccess = State(initialValue: askedForAccess)
+        _wasAlreadyOn = State(initialValue: appState.hasAccessibilityPermission)
     }
 
-    private var shortcutLabel: String {
-        HotkeyDescription.overlay(
-            storedKeyCode: AppDefaults.store.value(for: Setting.overlayHotkeyKeyCode),
-            storedModifiers: AppDefaults.store.value(for: Setting.overlayHotkeyModifiers)
-        )
+    private var progress: OnboardingProgress {
+        OnboardingProgress(keyReady: keyReady, movedOn: movedOn)
     }
 
-    static let windowSize = CGSize(width: 480, height: 700)
+    /// The window's size on a display with this much room: a small one gets a shorter window, not one cut off.
+    static func size(in visibleFrame: CGRect?) -> CGSize {
+        guard let visibleFrame else { return windowSize }
+        return CGSize(width: windowSize.width, height: min(windowSize.height, visibleFrame.height - 16))
+    }
+
+    private var access: OnboardingWelcomePage.Access {
+        if appState.hasAccessibilityPermission { return wasAlreadyOn ? .alreadyOn : .granted }
+        if askedForAccess { return .stillOff }
+        return lostPermission ? .lost : .off
+    }
 
     var body: some View {
         ZStack {
-            Color(nsColor: .windowBackgroundColor).ignoresSafeArea()
-
-            // The window is fixed, but a long caption or a larger text size must not cut the last line off: the content
-            // scrolls when it is taller than the window.
-            GeometryReader { proxy in
-                ScrollView {
-                    VStack(spacing: 0) {
-                        progressDots
-                            .padding(.top, 44)
-
-                        Spacer(minLength: 20)
-
-                        screenContent
-                            .id(progress.screen)
-
-                        Spacer(minLength: 20)
-
-                        actionSection
-                            .padding(.horizontal, 48)
-                            .padding(.bottom, 28)
-                    }
-                    .frame(minHeight: proxy.size.height)
+            surface.ignoresSafeArea()
+            Group {
+                switch progress.screen {
+                case .welcome:
+                    OnboardingWelcomePage(
+                        access: access, isCompact: size.height < Self.windowSize.height,
+                        isBusy: isCreatingKey, failure: keyError.map { ($0, { retry?() }) },
+                        turnOn: { createKey(then: askForAccess) },
+                        goOn: { createKey(then: moveOn) }
+                    )
+                case .practice:
+                    OnboardingPracticePage(
+                        appState: appState, loginItemChange: loginItemChange, back: stepBack, done: finish
+                    )
                 }
-                .scrollBounceBehavior(.basedOnSize)
             }
+            .transition(.opacity)
         }
-        .frame(width: Self.windowSize.width, height: Self.windowSize.height)
-        // The window's own title (set even though hidden, for VoiceOver) doesn't satisfy this
-        // node's own description requirement — same two-level pattern as OverlayRootView (review
-        // A-15). `.contain`, not `.ignore`, keeps every step and button individually reachable.
+        .frame(width: size.width, height: size.height)
+        // The window's own title doesn't satisfy this node's description requirement: the same two-level pattern as
+        // OverlayRootView. `.contain`, not `.ignore`, keeps every control reachable.
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Welcome to Pesto")
-        .onChange(of: appState.isOverlayVisible) { _, visible in
-            if visible { shelfTried = true }
-        }
-        .background { keyboardShortcuts }
-        .onChange(of: progress.screen) { _, screen in navigation.arrive(at: screen.rawValue) }
-        .onAppear { checkAndStartPolling() }
-        .onDisappear { stopPolling() }
-    }
-
-    // MARK: - Screens
-
-    private func stepLabel(_ title: String) -> String {
-        "Step \(progress.screen.rawValue) of \(OnboardingProgress.stepCount). \(title)"
-    }
-
-    @ViewBuilder
-    private var screenContent: some View {
-        switch progress.screen {
-        case .shelf:
-            shelfContent
-        case .pasting:
-            pastingContent
-        case .lock:
-            lastStepContent
-        }
-    }
-
-    @ViewBuilder
-    private func heroPicture(symbol: String, art: String?) -> some View {
-        if let art {
-            Image(art)
-                .resizable()
-                .scaledToFit()
-                .frame(width: 228, height: 152)
-                .settleOnAppear(.hop)
-                .padding(.horizontal, 28)
-                .padding(.vertical, 10)
-                .background(BrandBackdropView().clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous)))
-                .accessibilityHidden(true)
-        } else {
-            Image(systemName: symbol)
-                .font(.system(size: 60))
-                .foregroundStyle(accent)
-                .frame(width: 136, height: 136)
-                .background(RoundedRectangle(cornerRadius: 36).fill(Color.primary.opacity(0.07)))
+        .background {
+            Button("Close", action: closeWindow)
+                .keyboardShortcut(.cancelAction)
+                .opacity(0)
+                .focusable(false)
                 .accessibilityHidden(true)
         }
-    }
-
-    private func hero(symbol: String, art: String? = nil, title: String, text: String) -> some View {
-        VStack(spacing: 14) {
-            heroPicture(symbol: symbol, art: art)
-            Text(LocalizedStringKey(title))
-                .font(.title2.bold())
-                .padding(.top, 6)
-            Text(text)
-                .font(.callout)
-                .pestoQuiet()
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: 340)
+        .onChange(of: appState.hasAccessibilityPermission) { _, granted in
+            guard granted else {
+                wasAlreadyOn = false
+                return
+            }
+            announceGrant()
+            if askedForAccess, progress.screen == .welcome { moveOn() }
         }
-        .padding(.horizontal, 48)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(stepLabel("\(title). \(text)"))
+        .task { await followPermission() }
     }
 
-    private var shelfContent: some View {
-        VStack(spacing: 16) {
-            heroPicture(symbol: "keyboard", art: "IllustrationWelcome")
-            Text("Open the shelf from anywhere")
-                .font(.title2.bold())
-                .padding(.top, 6)
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityLabel(stepLabel("Open the shelf from anywhere, with \(shortcutLabel)"))
-            ShortcutKeycaps(label: shortcutLabel)
-                .scaleEffect(1.5)
-                .padding(.vertical, 10)
-                .accessibilityHidden(true)
-            Text(shelfTried ? "That's your shelf. It starts empty. Esc closes it." :
-                "Press it now. It starts empty. Esc closes it.")
-                .font(.callout)
-                .foregroundStyle(.primary.opacity(0.75))
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: 340)
-                .accessibilityIdentifier(AccessibilityID.onboardingShelfTried)
-            Button("Change the Shortcut") {
-                appState.pendingSettingsSection = SettingsSection.shortcuts.rawValue
-                appState.openSettingsFromOverlay?()
-            }
-            .buttonStyle(.pestoLink)
-            .font(.callout)
-            Label(
-                keychainGranted
-                    ? "Encryption key created in your Keychain"
-                    : "Pesto creates its encryption key in your Keychain when you continue",
-                systemImage: keychainGranted ? "checkmark.circle.fill" : "key.fill"
-            )
-            .font(.caption)
-            .foregroundStyle(.primary.opacity(0.85))
-            .multilineTextAlignment(.center)
-            .padding(.horizontal, 48)
+    // MARK: - Moving
+
+    private func askForAccess() {
+        askedForAccess = true
+        AccessibilityPermission.turnOn()
+    }
+
+    private func moveOn() {
+        if !appState.hasAccessibilityPermission {
+            AppDefaults.store.set(true, for: Setting.declinedAutoPaste)
+            PermissionCompanionController.shared.stop()
         }
-        .padding(.horizontal, 24)
-        .accessibilityIdentifier(AccessibilityID.onboardingShelfStep)
+        // Applied before the switches are drawn: one that changes as the page appears is drawn in the wrong color.
+        OnboardingDefaults.applyOnce()
+        loginItemChange = LoginItemSetupDefault.applyOnce(service: LoginItemService())
+        appState.prepareWelcomeSamples?()
+        withAnimation(Motion.animation(.pestoMove)) { movedOn = true }
     }
 
-    private var lastStepContent: some View {
-        VStack(spacing: 20) {
-            VStack(spacing: 8) {
-                Image(systemName: "checkmark")
-                    .font(.system(size: 22, weight: .bold))
-                    .foregroundStyle(.white)
-                    .frame(width: 48, height: 48)
-                    .background(Circle().fill(accent))
-                    .accessibilityHidden(true)
-                Text("Pesto is ready.")
-                    .font(.title2.bold())
-                    .padding(.top, 4)
-                    .accessibilityAddTraits(.isHeader)
-                    .accessibilityLabel(stepLabel("Pesto is ready"))
-                Text("Pesto lives in your menu bar. Press \(shortcutLabel) anywhere to open the shelf.")
-                    .font(.callout)
-                    .foregroundStyle(.primary.opacity(0.85))
-                Text("Two choices, both optional. You can review all of them later in Settings.")
-                    .font(.callout)
-                    .foregroundStyle(.primary.opacity(0.75))
-            }
-
-            if !moreOptionsOpen {
-                OnboardingCardStrip()
-            }
-
-            choicesCard
-        }
+    private func announceGrant() {
+        let on = String(localized: "Accessibility is on. Pesto can paste for you.")
+        let back = String(localized: "Press Command Tab to go back to Pesto.")
+        let staysInSettings = AssistiveNavigation.isOn && !NSApp.isActive
+        Announcer.announce(staysInSettings ? "\(on) \(back)" : on, priority: .high)
     }
 
-    private var choicesCard: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            if appState.authenticationAvailability != .unavailable {
-                lockToggle
-            }
-            LoginItemToggle(title: "Launch Pesto at login", appliesSetupDefault: true)
-            Button {
-                withAnimation(Motion.animation(.pestoMove)) { moreOptionsOpen.toggle() }
-            } label: {
-                HStack(spacing: 4) {
-                    Text("More options")
-                    Image(systemName: "chevron.right")
-                        .font(.caption2.weight(.semibold))
-                        .rotationEffect(.degrees(moreOptionsOpen ? 90 : 0))
-                    Spacer(minLength: 0)
-                }
-                .padding(.vertical, 2)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.pestoLink)
-            .accessibilityIdentifier(AccessibilityID.onboardingMoreOptions)
-            .accessibilityValue(moreOptionsOpen ? "Expanded" : "Collapsed")
-            if moreOptionsOpen {
-                OnboardingMoreOptions(appState: appState)
-            }
-        }
-        .onAppear { OnboardingDefaults.applyOnce() }
-        .toggleStyle(.switch)
-        .controlSize(.small)
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
-        .background(RoundedRectangle(cornerRadius: 12).fill(Color.primary.opacity(0.05)))
-        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.primary.opacity(0.1)))
-        .padding(.horizontal, 48)
+    private func stepBack() {
+        withAnimation(Motion.animation(.pestoMove)) { movedOn = false }
     }
 
-    private var accessibilityDescription: String {
-        if accessibilityGranted {
-            return "Accessibility Access is on, so Pesto can press ⌘V for you in the app you were using."
-        }
-        if accessibilitySkipped {
-            return "Skipped. Pesto will copy the clip and you press ⌘V. You can turn this on later."
-        }
-        return "Accessibility Access lets Pesto press ⌘V for you in the app you were using. "
-            + "Without it, Pesto copies the clip and you press ⌘V."
-    }
-
-    // MARK: - Actions
-
-    private var actionSection: some View {
-        VStack(spacing: 14) {
-            switch progress.screen {
-            case .shelf:
-                VStack(spacing: 10) {
-                    Button {
-                        setupKeychain()
-                    } label: {
-                        if isSettingUpKeychain {
-                            HStack(spacing: 8) {
-                                ProgressView().controlSize(.small)
-                                Text("Creating encryption key…")
-                            }
-                            .frame(maxWidth: .infinity)
-                        } else {
-                            Text(keychainError == nil ? "Continue" : "Try Again").frame(maxWidth: .infinity)
-                        }
-                    }
-                    .buttonStyle(.pestoProminent)
-                    .controlSize(.large)
-                    .keyboardShortcut(.defaultAction)
-                    .disabled(isSettingUpKeychain)
-                    .accessibilityIdentifier(AccessibilityID.onboardingContinueButton)
-
-                    if let error = keychainError {
-                        Text(error)
-                            .font(.caption)
-                            .foregroundStyle(Color.statusBad)
-                            .multilineTextAlignment(.center)
-                    }
-                }
-            case .pasting:
-                VStack(spacing: 10) {
-                    if accessibilityGranted {
-                        Button {
-                            pastingConfirmed = true
-                        } label: {
-                            Text("Continue").frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(.pestoProminent)
-                        .controlSize(.large)
-                        .keyboardShortcut(.defaultAction)
-                        .accessibilityIdentifier(AccessibilityID.onboardingContinueButton)
-                    } else {
-                        Button {
-                            requestAccessibility()
-                        } label: {
-                            Label("Open Accessibility Settings", systemImage: "hand.raised.fill")
-                                .frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(.pestoProminent)
-                        .controlSize(.large)
-                        .keyboardShortcut(.defaultAction)
-                        Button("Continue Without Auto-Paste") {
-                            accessibilitySkipped = true
-                            pastingConfirmed = true
-                            AppDefaults.store.set(true, for: Setting.declinedAutoPaste)
-                        }
-                        .buttonStyle(.pestoLink)
-                        .accessibilityIdentifier(AccessibilityID.onboardingSkipAccessibilityButton)
-                        Text(
-                            "You can browse and copy clips, and press ⌘V to paste them yourself. "
-                                + "Auto-paste can be enabled anytime in System Settings."
-                        )
-                        .font(.caption)
-                        .pestoQuiet()
-                        .multilineTextAlignment(.center)
-                    }
-                }
-            case .lock:
-                Button {
-                    closeWindow()
-                } label: {
-                    Text("Get Started").frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.pestoProminent)
-                .controlSize(.large)
-                .keyboardShortcut(.defaultAction)
-                .accessibilityIdentifier(AccessibilityID.onboardingGetStartedButton)
-            }
-
-            if progress.canStepBack {
-                Button("Back") { stepBack() }
-                    .buttonStyle(.pestoLink)
-                    .font(.callout)
-                    .help("Go back a page (Left Arrow)")
-                    .accessibilityIdentifier(AccessibilityID.onboardingBackButton)
-            }
-
-            HStack(spacing: 6) {
-                Image(systemName: "lock.shield.fill")
-                    .pestoCaption()
-                Text("What you copy is encrypted on this Mac.")
-                    .pestoCaption()
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-    }
-
-    // MARK: - Polling
-
-    private func checkAndStartPolling() {
-        accessibilityGranted = AccessibilityAccess.isTrusted
-        keychainGranted = BlobEncryption.isKeyAvailable
-
-        guard !progress.isComplete else { return }
-
-        // Poll only for Accessibility (the system dialog is out-of-process).
-        // The key is created by the first step's Continue button, so the Keychain prompt follows a click.
-        pollingTimer = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: true) { _ in
-            Task { @MainActor in
-                let trusted = AccessibilityAccess.isTrusted
-                if trusted != self.accessibilityGranted {
-                    withAnimation(Motion.animation()) { self.accessibilityGranted = trusted }
-                    if trusted { Announcer.announce(String(localized: "Accessibility is on. Auto-paste is ready.")) }
-                }
-                if self.accessibilityGranted { self.stopPolling() }
-            }
-        }
-    }
-
-    func setupKeychain() {
-        isSettingUpKeychain = true
-        keychainError = nil
-        Task {
-            do {
-                // loadOrCreateKey() is silent on a fresh production install.
-                // On dev builds with a changed signing identity, macOS may surface
-                // an "Allow access?" system dialog inline — the UX the user requested.
-                _ = try BlobEncryption().loadOrCreateKey()
-                withAnimation(Motion.animation()) {
-                    keychainGranted = true
-                    isSettingUpKeychain = false
-                    shelfIntroduced = true
-                }
-            } catch {
-                isSettingUpKeychain = false
-                keychainError = "Couldn\u{2019}t create the encryption key in your Keychain. "
-                    + "Click Try Again."
-                Announcer.announce(keychainError ?? "", priority: .high)
-            }
-        }
-    }
-
-    private func stopPolling() {
-        pollingTimer?.invalidate()
-        pollingTimer = nil
-    }
-
-    private func requestAccessibility() {
-        // The prompt is what adds Pesto to the Accessibility list; the settings pane alone leaves it absent.
-        AccessibilityPermission.requestWithPrompt()
-        AccessibilityPermission.openSystemSettings()
+    private func finish() {
+        AppDefaults.store.set(true, for: Setting.hasOnboarded)
+        appState.onboardingCompleted?()
+        closeWindow()
     }
 
     private func closeWindow() {
-        AppDefaults.store.set(true, for: Setting.hasOnboarded)
-        appState.onboardingCompleted?()
         NSApp.windows.first { $0.identifier?.rawValue == AccessibilityID.onboardingWindow }?.close()
     }
-}
 
-private extension OnboardingView {
-    var lockToggle: some View {
-        Toggle(isOn: Binding(
-            get: { biometricLockEnabled },
-            set: { wantsOn in
-                guard wantsOn else {
-                    biometricLockEnabled = false
-                    return
-                }
-                if HistoryLockPolicy.canSwitchOn(using: UserAuthenticator.current) {
-                    biometricLockEnabled = true
-                    HistoryLockPolicy.lockWasSwitchedOn()
-                }
-            }
-        )) {
-            VStack(alignment: .leading, spacing: 1) {
-                Text(lockMethod.settingsToggleTitle)
-                Text("Require \(lockMethod.name) to view history.").pestoCaption()
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
+    // MARK: - Work
+
+    /// The system's permission changes in another process and says nothing, so it is read once a second while the
+    /// welcome is open.
+    private func followPermission() async {
+        while !Task.isCancelled {
+            try? await Task.sleep(for: .seconds(1))
+            appState.recheckAccessibility()
         }
-        .accessibilityIdentifier(AccessibilityID.onboardingLockToggle)
     }
 
-    /// The step that asks for Accessibility, with the note about macOS's own pasteboard alert where it can still
-    /// appear.
-    var pastingContent: some View {
-        VStack(spacing: 12) {
-            hero(
-                symbol: "hand.point.up.left",
-                title: "Let Pesto paste for you",
-                text: accessibilityDescription
-            )
-            .accessibilityIdentifier(AccessibilityID.onboardingAccessibilityStep)
-            // The keys it presses for you, drawn as the first step draws the shortcut that opens the shelf.
-            ShortcutKeycaps(label: "\u{2318}V")
-                .scaleEffect(1.5)
-                .padding(.vertical, 14)
-                .accessibilityHidden(true)
-            if PasteboardCaptureAccess.current().asksOrWillAsk {
-                Text(
-                    "macOS will also ask whether Pesto may read what you copy. Choose Allow, or it cannot remember."
+    /// Both ways off the first page create the key, so macOS's question about the Keychain, if it has one, follows a
+    /// click.
+    private func createKey(then next: @escaping () -> Void) {
+        guard !isCreatingKey else { return }
+        guard !keyReady else { return next() }
+        isCreatingKey = true
+        keyError = nil
+        retry = { createKey(then: next) }
+        Task {
+            defer { isCreatingKey = false }
+            do {
+                _ = try BlobEncryption().loadOrCreateKey()
+                keyReady = true
+                next()
+            } catch {
+                let message = String(
+                    localized: """
+                    Pesto couldn\u{2019}t create its encryption key in your Keychain, so it can\u{2019}t save clips \
+                    yet. If macOS asks, choose Always Allow.
+                    """
                 )
-                .font(.caption)
-                .foregroundStyle(.primary.opacity(0.75))
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: 340)
-                .accessibilityIdentifier(AccessibilityID.onboardingPasteboardNote)
+                keyError = message
+                Announcer.announce(message, priority: .high)
             }
         }
     }

@@ -32,7 +32,7 @@ pair of pull requests.
 | `fill-in-prompt.png` | snapshot baseline `FillInPromptTests/test_allKindsOfField_light` (record snapshots to retake) | guide (`using-pesto.md`) |
 | `about.png` | `AboutWindowTests` | guide (`settings.md`) |
 | `history-locked.png` | `HistoryLockTests` | guide (`privacy-and-security.md`), `docs/testing.md` |
-| `onboarding.png`, `onboarding-welcome.png`, `onboarding-ready.png` | `OnboardingAndStatesTests` | guide (`getting-started.md`) |
+| `onboarding.png` (the permission panel), `onboarding-welcome.png`, `onboarding-ready.png` | `OnboardingAndStatesTests` | guide (`getting-started.md`) |
 | `theme-basil-light.png`, `theme-basil-dark.png` | `ThemeShelfTests` | README |
 | `theme-parmesan-light.png`, `theme-parmesan-dark.png` | `ThemeShelfTests` | README, guide (`settings.md`, light) |
 | `theme-pine-nut-light.png`, `theme-pine-nut-dark.png` | `ThemeShelfTests` | README |

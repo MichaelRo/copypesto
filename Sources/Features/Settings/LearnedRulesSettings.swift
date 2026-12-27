@@ -6,10 +6,11 @@ import SwiftUI
 /// Settings → Privacy → Learned from your choices (ADR 0003): the switch, what Treat as Secret, Not a Secret and Mark
 /// as Sensitive taught on this Mac, Forget per rule and Forget All, and a site or an app added by hand (ADR 0003). A
 /// text rule shows only the app it came from; Show reads the text from the live history after Touch ID or the
-/// password, and Hide, or closing Settings, puts it away.
+/// password, and Hide, a cover, or closing Settings puts it away.
 struct LearnedRulesSettings: View {
     @Environment(AppState.self) private var appState: AppState
     @AppStorage(Setting.learnsFromChoices) private var learnsFromChoices: Bool
+    @AppStorage(Setting.screenSharingPrivacy) private var screenSharingPrivacy: Bool
     @State private var rows: [LearnedRuleRow] = []
     @State private var confirmsForgettingAll = false
     @State private var peeked = LearnedRulePeeks()
@@ -86,6 +87,9 @@ struct LearnedRulesSettings: View {
         .onDisappear { peeked.hideAll() }
         .onChange(of: appState.isHistoryLocked) { _, locked in
             if locked { peeked.hideAll() }
+        }
+        .onChange(of: appState.isContentCovered(screenSharingPrivacy: screenSharingPrivacy)) { _, covered in
+            if covered { peeked.hideAll() }
         }
         .onReceive(learnedRulesChanged) { _ in reload() }
     }

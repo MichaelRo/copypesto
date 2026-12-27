@@ -85,6 +85,9 @@ struct LearnedRulesSettingsView: View {
         .onChange(of: appState.isHistoryLocked) { _, locked in
             if locked { peeked.hideAll() }
         }
+        .onChange(of: appState.secretReveal.isContentCovered) { _, covered in
+            if covered { peeked.hideAll() }
+        }
         .onReceive(learnedRulesChanged) { _ in reload() }
     }
 

@@ -16,10 +16,15 @@ struct BackgroundWork {
         end: { UIApplication.shared.endBackgroundTask($0) }
     )
 
-    /// Begun at once, before any work is scheduled; `finish()` when the work is done.
-    func hold(_ name: String) -> Hold {
+    /// Begun at once, before any work is scheduled; `finish()` when the work is done. `onExpire` stops what is left
+    /// when
+    /// iOS says the time is up.
+    func hold(_ name: String, onExpire: @escaping @MainActor () -> Void = {}) -> Hold {
         let hold = Hold(end: end)
-        hold.identifier = begin(name) { [weak hold] in hold?.finish() }
+        hold.identifier = begin(name) { [weak hold] in
+            onExpire()
+            hold?.finish()
+        }
         if hold.expiredEarly { hold.finish() }
         return hold
     }

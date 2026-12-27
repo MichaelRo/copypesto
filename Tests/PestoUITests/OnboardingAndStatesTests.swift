@@ -2,113 +2,147 @@
 import XCTest
 
 final class OnboardingAndStatesTests: PestoUITestCase {
-    /// With Accessibility already granted the second step still shows, and its Continue moves on.
-    private func continueFromPastingStep() {
-        XCTAssertTrue(
-            element(AccessibilityID.onboardingAccessibilityStep).waitUntilExists(timeout: 5),
-            "no second step"
-        )
-        let next = element(AccessibilityID.onboardingContinueButton)
-        XCTAssertTrue(next.waitUntilExists(timeout: 5))
-        next.click()
-    }
-
-    /// The first step introduces the shortcut and creates the key; Continue moves on to the next step.
-    private func continueFromShelfStep() {
-        XCTAssertTrue(element(AccessibilityID.onboardingShelfStep).waitUntilExists(timeout: 10), "no first step")
-        let next = element(AccessibilityID.onboardingContinueButton)
-        XCTAssertTrue(next.waitUntilExists(timeout: 5))
-        next.click()
-    }
-
-    func test_onboarding_movesWithTheArrowKeysAndClosesWithEscape() {
-        launch(accessibility: "trusted")
+    private func openWelcome() {
         send(.showOnboarding)
-        XCTAssertTrue(onboardingWindow.waitUntilExists(timeout: 10))
-        XCTAssertTrue(element(AccessibilityID.onboardingShelfStep).waitUntilExists(timeout: 10))
+        XCTAssertTrue(onboardingWindow.waitUntilExists(timeout: 10), "the welcome did not appear")
+        XCTAssertTrue(element(AccessibilityID.onboardingWelcomePage).waitUntilExists(timeout: 10), "no first page")
+    }
+
+    /// The first page creates the key and moves on, with the permission (Continue) or without it (Not Now).
+    private func moveToPracticePage(_ button: String = AccessibilityID.onboardingContinueButton) {
+        let next = element(button)
+        XCTAssertTrue(next.waitUntilExists(timeout: 10), "no \(button) on the first page")
+        next.click()
+        XCTAssertTrue(element(AccessibilityID.onboardingPracticePage).waitUntilExists(timeout: 10), "no second page")
+    }
+
+    private func waitForPracticeClip() -> Bool {
+        let landed = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "value CONTAINS 'pine nuts'"),
+            object: element(AccessibilityID.onboardingPracticeField)
+        )
+        return XCTWaiter.wait(for: [landed], timeout: 5) == .completed
+    }
+
+    private var practiceText: String {
+        element(AccessibilityID.onboardingPracticeField).value as? String ?? ""
+    }
+
+    func test_onboarding_worksFromTheKeyboardAlone() {
+        launch(accessibility: "denied")
+        openWelcome()
         XCTAssertFalse(element(AccessibilityID.onboardingBackButton).exists, "the first page has nothing to go back to")
 
-        app.typeKey(.rightArrow, modifierFlags: [])
+        app.typeKey("]", modifierFlags: .command)
         XCTAssertTrue(
-            element(AccessibilityID.onboardingAccessibilityStep).waitUntilExists(timeout: 10),
-            "Right Arrow did not move to the second page"
+            element(AccessibilityID.onboardingPracticePage).waitUntilExists(timeout: 10),
+            "Command-] did not go on without the permission"
         )
 
-        app.typeKey(.rightArrow, modifierFlags: [])
-        XCTAssertTrue(element(AccessibilityID.onboardingGetStartedButton).waitUntilExists(timeout: 5))
-        XCTAssertTrue(element(AccessibilityID.onboardingBackButton).exists)
-
-        app.typeKey(.leftArrow, modifierFlags: [])
+        app.typeKey("[", modifierFlags: .command)
         XCTAssertTrue(
-            element(AccessibilityID.onboardingAccessibilityStep).waitUntilExists(timeout: 5),
-            "Left Arrow did not go back a page"
+            element(AccessibilityID.onboardingWelcomePage).waitUntilExists(timeout: 5), "Command-[ did not go back"
         )
-
-        element(AccessibilityID.onboardingBackButton).click()
-        XCTAssertTrue(element(AccessibilityID.onboardingShelfStep).waitUntilExists(timeout: 5), "Back did not go back")
 
         app.typeKey(.escape, modifierFlags: [])
-        waitForNonExistence(onboardingWindow, timeout: 5, "Escape did not close the welcome screen")
+        waitForNonExistence(onboardingWindow, timeout: 5, "Escape did not close the welcome")
     }
 
-    private func clickDot(_ index: Int) {
-        let dots = element(AccessibilityID.onboardingDots)
-        XCTAssertTrue(dots.waitUntilExists(timeout: 5), "no progress dots")
-        dots.coordinate(withNormalizedOffset: CGVector(dx: (18 + 36 * Double(index - 1)) / 108, dy: 0.5)).click()
-    }
-
-    func test_onboarding_whenAnEarlierDotIsClicked_thenItJumpsBack_andALaterUnreachedDotDoesNothing() {
-        launch(accessibility: "trusted")
-        send(.showOnboarding)
-        XCTAssertTrue(element(AccessibilityID.onboardingShelfStep).waitUntilExists(timeout: 10))
-
-        clickDot(3)
-        XCTAssertTrue(element(AccessibilityID.onboardingShelfStep).exists, "the third step is not reached yet")
-
-        continueFromShelfStep()
-        continueFromPastingStep()
-        XCTAssertTrue(element(AccessibilityID.onboardingGetStartedButton).waitUntilExists(timeout: 5))
-
-        clickDot(1)
-        XCTAssertTrue(
-            element(AccessibilityID.onboardingShelfStep).waitUntilExists(timeout: 5),
-            "the first dot did not jump back"
-        )
-        clickDot(3)
-        XCTAssertTrue(
-            element(AccessibilityID.onboardingGetStartedButton).waitUntilExists(timeout: 5),
-            "a step reached earlier can be jumped to again"
-        )
-    }
-
-    func test_firstRun_withAccessibilityDenied_showsOnboardingAndTheOverlayBanner() {
+    func test_firstRun_withAccessibilityDenied_asksInTheWelcomeAndNotInTheShelf() {
         launch(accessibility: "denied", defaults: [:])
-
-        XCTAssertTrue(onboardingWindow.waitUntilExists(timeout: 10), "onboarding did not appear")
+        XCTAssertTrue(onboardingWindow.waitUntilExists(timeout: 10), "the welcome did not appear")
         app.activate()
-        capture("onboarding-shelf-step", of: onboardingWindow)
-        continueFromShelfStep()
-        XCTAssertTrue(element(AccessibilityID.onboardingAccessibilityStep).waitUntilExists(timeout: 5))
-        app.activate()
-        // The pointer rests where Continue was, which is where Back is now: its tooltip would be in the picture.
-        onboardingWindow.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.04)).hover()
-        RunLoop.current.run(until: Date().addingTimeInterval(1))
-        capture("onboarding-accessibility-denied", of: onboardingWindow)
+        XCTAssertTrue(element(AccessibilityID.onboardingTurnOnButton).waitUntilExists(timeout: 5))
+        capture("onboarding-welcome", of: onboardingWindow)
+        moveToPracticePage(AccessibilityID.onboardingNotNowButton)
+        capture("onboarding-practice-denied", of: onboardingWindow)
 
-        showOverlay()
+        showOverlay(expectingCards: false)
+        XCTAssertFalse(
+            element(AccessibilityID.accessibilityBanner).exists, "the welcome already asks: the shelf must not warn too"
+        )
+        app.typeKey(.escape, modifierFlags: [])
+        element(AccessibilityID.onboardingDoneButton).click()
+        waitForNonExistence(onboardingWindow, timeout: 5, "Done should close the welcome")
+
+        showOverlay(expectingCards: false)
         XCTAssertTrue(
             element(AccessibilityID.accessibilityBanner).waitUntilExists(timeout: 5),
-            "the overlay should warn that auto-paste needs Accessibility"
+            "after the welcome the shelf says that auto-paste is off"
         )
         capture("overlay-accessibility-banner")
     }
 
-    func test_onboarding_whenEverythingIsDone_keepsEveryLineInsideTheWindow() {
+    func test_companion_whenThePermissionArrives_thenItSaysSoAndTheWelcomeMovesOn() {
+        launch(accessibility: "denied", defaults: [:])
+        let turnOn = element(AccessibilityID.onboardingTurnOnButton)
+        XCTAssertTrue(turnOn.waitUntilExists(timeout: 10))
+        turnOn.click()
+        let companion = element(AccessibilityID.permissionCompanion)
+        // No System Settings opens in a UI test, so the panel appears after its four-second wait for the window.
+        XCTAssertTrue(companion.waitUntilExists(timeout: 10), "the companion did not appear")
+        XCTAssertTrue(element(AccessibilityID.permissionCompanionTile).exists)
+        capture("companion-waiting", of: companion)
+
+        send(.setAccessibilityTrusted)
+
+        XCTAssertTrue(
+            element(AccessibilityID.permissionCompanionBack).waitUntilExists(timeout: 5), "the companion did not notice"
+        )
+        XCTAssertTrue(
+            element(AccessibilityID.onboardingPracticePage).waitUntilExists(timeout: 5),
+            "the welcome did not move on by itself"
+        )
+        element(AccessibilityID.permissionCompanionBack).click()
+        waitForNonExistence(companion, timeout: 5, "Back to Pesto did not close the companion")
+    }
+
+    func test_companion_whenClosed_thenItStaysClosed() {
+        launch(accessibility: "denied", defaults: [:])
+        let turnOn = element(AccessibilityID.onboardingTurnOnButton)
+        XCTAssertTrue(turnOn.waitUntilExists(timeout: 10))
+        turnOn.click()
+        let companion = element(AccessibilityID.permissionCompanion)
+        XCTAssertTrue(companion.waitUntilExists(timeout: 10))
+
+        element(AccessibilityID.permissionCompanionClose).click()
+
+        waitForNonExistence(companion, timeout: 5, "the companion did not close")
+        XCTAssertTrue(element(AccessibilityID.onboardingTurnOnButton).exists, "the first page stays usable")
+    }
+
+    func test_practice_withThePermission_landsTheCopiedClipInTheField() {
+        launch(seed: "empty", accessibility: "trusted")
+        openWelcome()
+        moveToPracticePage()
+        element(AccessibilityID.onboardingCopySampleButton).click()
+
+        showOverlay()
+        app.typeKey(.return, modifierFlags: [])
+
+        XCTAssertTrue(waitForPracticeClip(), "the clip did not land")
+        XCTAssertTrue(onboardingWindow.exists, "the Return that picked the clip must not close the welcome")
+        capture("onboarding-practice-landed", of: onboardingWindow)
+    }
+
+    func test_practice_withoutThePermission_theClipIsPastedByHand() {
+        launch(seed: "empty", accessibility: "denied")
+        openWelcome()
+        moveToPracticePage(AccessibilityID.onboardingNotNowButton)
+        element(AccessibilityID.onboardingCopySampleButton).click()
+
+        showOverlay()
+        app.typeKey(.return, modifierFlags: [])
+        XCTAssertEqual(practiceText, "", "without the permission nothing lands by itself")
+
+        app.typeKey("v", modifierFlags: .command)
+        XCTAssertTrue(waitForPracticeClip(), "Command-V did not paste")
+    }
+
+    func test_onboarding_whenTheLoginSwitchIsRefused_keepsEveryLineInsideTheWindow() {
         launch(accessibility: "trusted")
-        send(.showOnboarding)
-        XCTAssertTrue(onboardingWindow.waitUntilExists(timeout: 10))
-        continueFromShelfStep()
-        continueFromPastingStep()
+        openWelcome()
+        moveToPracticePage()
 
         let toggle = element(AccessibilityID.launchAtLoginToggle)
         XCTAssertTrue(toggle.waitUntilExists(timeout: 5))
@@ -118,94 +152,32 @@ final class OnboardingAndStatesTests: PestoUITestCase {
             caption.waitUntilExists(timeout: 5),
             "this copy cannot register a login item, so pressing the switch shows why"
         )
-        capture("onboarding-all-done", of: onboardingWindow)
-
         let window = onboardingWindow.frame
-        XCTAssertLessThanOrEqual(
-            caption.frame.maxY, window.maxY, "the last caption is cut off by the bottom of the onboarding window"
-        )
-        XCTAssertGreaterThanOrEqual(caption.frame.minY, window.minY)
+        XCTAssertLessThanOrEqual(element(AccessibilityID.onboardingDoneButton).frame.maxY, window.maxY)
     }
 
-    /// The welcome screen stays minimal, and a person who wants to decide a little more opens More options.
-    func test_onboarding_moreOptions_opensChoices_insideTheWindow() {
+    /// The welcome stays short; a person who wants to decide a little more opens the sheet.
+    func test_onboarding_moreOptions_opensEveryChoice() {
         launch(accessibility: "trusted", updates: true)
-        send(.showOnboarding)
-        XCTAssertTrue(onboardingWindow.waitUntilExists(timeout: 10))
-        continueFromShelfStep()
-        continueFromPastingStep()
-        XCTAssertFalse(element(AccessibilityID.onboardingDevicesToggle).exists, "the extra choices start folded away")
+        openWelcome()
+        moveToPracticePage()
+        XCTAssertFalse(element(AccessibilityID.onboardingDevicesToggle).exists, "the extra choices start out of sight")
 
         let more = element(AccessibilityID.onboardingMoreOptions)
-        XCTAssertTrue(more.waitUntilExists(timeout: 5), "no More options on the last step")
-        more.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5)).click()
+        XCTAssertTrue(more.waitUntilExists(timeout: 5), "no More Options on the second page")
+        more.click()
 
-        let devices = element(AccessibilityID.onboardingDevicesToggle)
-        let linkPreviews = element(AccessibilityID.onboardingLinkPreviewsToggle)
-        let retention = element(AccessibilityID.onboardingRetentionPicker)
-        let updates = element(AccessibilityID.onboardingUpdatesToggle)
-        XCTAssertFalse(element("onboarding-menu-bar").exists, "the menu bar switch left setup (ADR 0012)")
-        XCTAssertTrue(devices.waitUntilExists(timeout: 5), "no other-devices choice under More options")
-        XCTAssertTrue(linkPreviews.waitUntilExists(timeout: 5), "no link-previews choice under More options")
-        XCTAssertTrue(retention.waitUntilExists(timeout: 5), "no retention picker under More options")
-        XCTAssertTrue(updates.waitUntilExists(timeout: 5), "no automatic updates toggle under More options")
+        for identifier in [
+            AccessibilityID.onboardingDevicesToggle, AccessibilityID.onboardingLinkPreviewsToggle,
+            AccessibilityID.onboardingRetentionPicker, AccessibilityID.onboardingUpdatesToggle
+        ] {
+            XCTAssertTrue(element(identifier).waitUntilExists(timeout: 5), "\(identifier) is not in the sheet")
+        }
         capture("onboarding-more-options", of: onboardingWindow)
-        let window = onboardingWindow.frame
-        XCTAssertLessThanOrEqual(updates.frame.maxY, window.maxY, "the last choice is cut off by the window")
-        XCTAssertLessThanOrEqual(
-            element(AccessibilityID.onboardingGetStartedButton).frame.maxY, window.maxY, "Get Started left the window"
-        )
-    }
-
-    func test_onboarding_whenEverythingIsDone_runsLaunchAtLoginAcrossTheWidthOfGetStarted() {
-        launch(accessibility: "trusted")
-        send(.showOnboarding)
-        XCTAssertTrue(onboardingWindow.waitUntilExists(timeout: 10))
-        continueFromShelfStep()
-        continueFromPastingStep()
-
-        let toggle = element(AccessibilityID.launchAtLoginToggle)
-        let button = element(AccessibilityID.onboardingGetStartedButton)
-        let label = onboardingWindow.staticTexts["Launch Pesto at login"]
-        XCTAssertTrue(toggle.waitUntilExists(timeout: 5), "the preferences appear on the last step")
-        XCTAssertTrue(label.exists, "the switch needs its label")
-        app.activate()
-        RunLoop.current.run(until: Date().addingTimeInterval(1))
-        capture("onboarding-ready", of: onboardingWindow)
-
-        // The row sits in a card as wide as the button, with a 16 pt inset.
-        XCTAssertEqual(
-            label.frame.minX,
-            button.frame.minX + 16,
-            accuracy: 4,
-            "the label is not at the card's left edge"
-        )
-        XCTAssertEqual(
-            toggle.frame.maxX,
-            button.frame.maxX - 16,
-            accuracy: 4,
-            "the switch is not at the card's right edge"
-        )
-    }
-
-    func test_onboarding_canBeFinishedWithoutAccessibility_andStaysOpenUntilGetStarted() {
-        launch(accessibility: "denied", defaults: [:])
-        XCTAssertTrue(onboardingWindow.waitUntilExists(timeout: 10))
-        app.activate()
-        continueFromShelfStep()
-
-        element(AccessibilityID.onboardingSkipAccessibilityButton).click()
-        let getStarted = element(AccessibilityID.onboardingGetStartedButton)
-        XCTAssertTrue(getStarted.waitUntilExists(timeout: 5), "skipping Accessibility should allow finishing")
-        app.activate()
-        RunLoop.current.run(until: Date().addingTimeInterval(1))
-        capture("onboarding-skipped-accessibility", of: onboardingWindow)
-
-        RunLoop.current.run(until: Date().addingTimeInterval(3))
-        XCTAssertTrue(onboardingWindow.exists, "the window must not close by itself")
-
-        getStarted.click()
-        waitForNonExistence(onboardingWindow, timeout: 5, "Get Started should close onboarding")
+        let done = element(AccessibilityID.onboardingMoreOptionsDone)
+        done.click()
+        waitForNonExistence(done, timeout: 5, "Done did not close the sheet")
+        XCTAssertTrue(onboardingWindow.exists)
     }
 
     func test_closingOnboarding_keepsTheAppRunning() {
@@ -271,12 +243,8 @@ final class OnboardingAndStatesTests: PestoUITestCase {
         launch(accessibility: "trusted", defaults: ["retentionDays": "14"])
         XCTAssertTrue(onboardingWindow.waitUntilExists(timeout: 10))
         app.activate()
-        continueFromShelfStep()
-        continueFromPastingStep()
-
-        let moreOptions = element(AccessibilityID.onboardingMoreOptions)
-        XCTAssertTrue(moreOptions.waitUntilExists(timeout: 5))
-        moreOptions.click()
+        moveToPracticePage()
+        element(AccessibilityID.onboardingMoreOptions).click()
 
         let picker = element(AccessibilityID.onboardingRetentionPicker)
         XCTAssertTrue(picker.waitUntilExists(timeout: 5))

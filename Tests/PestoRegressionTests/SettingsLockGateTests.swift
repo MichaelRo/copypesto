@@ -20,8 +20,9 @@ struct SettingsLockGateTests {
         #expect(try Self.source("SettingsPanes.swift").contains("HistoryLockGate { InsightsView() }"))
         let collections = try Self.source("CollectionsSettings.swift")
         #expect(collections.contains("HistoryLockGate {\n                    CollectionListView("))
-        #expect(collections.contains("HistoryLockGate { SnippetsView("))
-        #expect(try Self.source("ShortcutsSettings.swift").contains("HistoryLockGate { PinnedShortcutsSection() }"))
+        #expect(collections.contains("HistoryLockGate(showsClips: true) {\n                    SnippetsView("))
+        #expect(try Self.source("ShortcutsSettings.swift")
+            .contains("HistoryLockGate(showsClips: true) { PinnedShortcutsSection() }"))
     }
 
     @Test("every Settings view that prints clip text is one of the gated ones")

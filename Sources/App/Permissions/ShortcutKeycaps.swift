@@ -4,6 +4,8 @@ import SwiftUI
 /// A shortcut such as "⇧⌘V" drawn as one small key per symbol.
 struct ShortcutKeycaps: View {
     let label: String
+    /// The keys in words. VoiceOver reads the symbols by their drawing names.
+    let spoken: String
 
     var body: some View {
         HStack(spacing: 4) {
@@ -12,7 +14,7 @@ struct ShortcutKeycaps: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(label)
+        .accessibilityLabel(spoken)
         .accessibilityAddTraits(.isStaticText)
     }
 }

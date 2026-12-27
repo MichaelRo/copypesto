@@ -112,6 +112,7 @@ extension AppState {
         if closesTextEditor { closeTextEditor?() }
         if closesNewClip { closeNewClip?() }
         clipboardBeforeLastItemWrite = ""
+        welcomePractice.startOver()
         aiResult = nil
         aiIsLoading = false
         aiRun = nil

@@ -109,6 +109,7 @@ struct KeyboardRenderingTests {
     /// the Globe key as placeholders, because they are UIKit underneath.
     func render(
         _ menu: KeyboardMenu, width: CGFloat, regular: Bool, dark: Bool, search: String? = nil,
+        textSize: UIContentSizeCategory = .large,
         configure: (KeyboardModel) -> Void = { _ in }, inspect: (UIView) -> Void = { _ in }
     ) async throws
         -> UIImage
@@ -140,6 +141,7 @@ struct KeyboardRenderingTests {
         host.traitOverrides.horizontalSizeClass = regular ? .regular : .compact
         // An upright keyboard is wider than tall, which would otherwise read as sideways.
         host.traitOverrides.verticalSizeClass = .regular
+        host.traitOverrides.preferredContentSizeCategory = textSize
         host.overrideUserInterfaceStyle = dark ? .dark : .light
         let window = UIWindow(windowScene: scene)
         window.frame = CGRect(origin: .zero, size: size)
@@ -166,7 +168,6 @@ struct KeyboardRenderingTests {
                 for dark in [false, true] {
                     let image = try await render(menu, width: width, regular: regular, dark: dark)
                     #expect(image.size == CGSize(width: width, height: regular ? 300 : 280), "\(name) \(device)")
-                    let data = try RenderedImage.pixels(image)
                     let file = "\(name)-\(device)-\(dark ? "dark" : "light").png"
                     RenderedImage.saveForReview(image, to: Self.output.appendingPathComponent(file))
                 }

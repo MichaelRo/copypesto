@@ -2,6 +2,7 @@
 import CryptoKit
 import Foundation
 import SwiftData
+import Synchronization
 import Testing
 @testable import PestoCore
 
@@ -76,5 +77,24 @@ struct ContentHashMigrationTests {
 
         try await service.ingest(capture(text))
         #expect(try items().count == 1, "a copy after the migration must still find the migrated item")
+    }
+
+    @Test("with nothing to upgrade the key is not asked for, so a new install makes it when the person says so")
+    func whenThereIsNothingToUpgrade_thenTheKeyIsLeftAlone() async throws {
+        let asked = Mutex(0)
+        let key = try BlobEncryption().loadOrCreateKey()
+        let load: @Sendable () throws -> SymmetricKey = {
+            asked.withLock { $0 += 1 }
+            return key
+        }
+
+        #expect(try await service.migrateContentHashes(loadKey: load) == 0)
+        try await service.ingest(capture("already keyed"))
+        #expect(try await service.migrateContentHashes(loadKey: load) == 0)
+        #expect(asked.withLock { $0 } == 0)
+
+        try makeLegacy("already keyed")
+        #expect(try await service.migrateContentHashes(loadKey: load) == 1)
+        #expect(asked.withLock { $0 } == 1)
     }
 }

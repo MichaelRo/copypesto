@@ -28,6 +28,22 @@ extension HostedGlobals {
             #expect(!menu.items.contains { $0.title == limitedTitle })
         }
 
+        @Test("a backup that waits for its key says so in the menu, and nothing else does")
+        func whenTheBackupKeyIsClosed_thenTheMenuSaysSo() {
+            let backup = AutoBackupSettings()
+            defer { backup.turnOff() }
+            let delegate = AppDelegate()
+            #expect(delegate.pausedFeaturesTitle == nil)
+
+            backup.problem = .keyClosed
+            #expect(delegate.pausedFeaturesTitle == nil)
+            backup.isEnabled = true
+            #expect(delegate.pausedFeaturesTitle == "Backup Paused \u{2014} Open Settings\u{2026}")
+
+            backup.problem = .failed
+            #expect(delegate.pausedFeaturesTitle == nil)
+        }
+
         @Test("PESTO_UITEST_PASTEBOARD_ACCESS parses all four access states in UI-test mode")
         func whenUITestEnvSet_thenRuntimeConfigurationParsesPasteboardAccess() {
             let cases: [(String, PasteboardCaptureAccess)] = [

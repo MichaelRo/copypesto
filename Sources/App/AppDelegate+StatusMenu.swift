@@ -250,6 +250,10 @@ extension AppDelegate: NSMenuDelegate {
     }
 
     func applicationShouldHandleReopen(_: NSApplication, hasVisibleWindows _: Bool) -> Bool {
+        if let page = keychainPage?.window {
+            bringToFront(page)
+            return false
+        }
         if let onboardingWindow, onboardingWindow.isVisible {
             bringToFront(onboardingWindow)
             return false
@@ -344,6 +348,11 @@ extension AppDelegate: NSMenuDelegate {
             menu.addItem(.separator())
         }
 
+        if let paused = pausedFeaturesTitle {
+            menu.addItem(makeItem(paused, action: #selector(statusOpenDataSettings)))
+            menu.addItem(.separator())
+        }
+
         menu.addItem(makeItem("Open Shelf", action: #selector(statusShowOverlay), shortcut: .openShelf))
         menu.addItem(makeItem(
             appState.isPinnedWindowVisible ? "Hide Floating Window" : "Show Floating Window",
@@ -423,6 +432,23 @@ extension AppDelegate: NSMenuDelegate {
     @objc
     func statusOpenPasteboardSettings() {
         PasteboardAccessSettings.open()
+    }
+
+    /// Only their buttons in Settings let macOS ask for the keys, so the menu says that they wait.
+    var pausedFeaturesTitle: String.LocalizationValue? {
+        let backup = AutoBackupSettings().isEnabled && AutoBackupSettings().problem == .keyClosed
+        let sync = appState.syncController?.status == .keyClosed
+        return switch (backup, sync) {
+        case (true, true): "Backup and Sync Paused \u{2014} Open Settings\u{2026}"
+        case (true, false): "Backup Paused \u{2014} Open Settings\u{2026}"
+        case (false, true): "Sync Paused \u{2014} Open Settings\u{2026}"
+        case (false, false): nil
+        }
+    }
+
+    @objc
+    func statusOpenDataSettings() {
+        appState.openDataSettings()
     }
 
     @objc

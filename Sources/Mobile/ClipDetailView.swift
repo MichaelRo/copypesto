@@ -229,7 +229,7 @@ struct ClipDetailView: View {
             HStack(alignment: .center, spacing: 8) {
                 Text("Text in the picture")
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(.secondary)
+                    .pestoQuiet()
                 Spacer(minLength: 0)
                 Button(
                     copiedRecognizedText ? "Copied" : "Copy Text",
@@ -287,7 +287,7 @@ struct ClipDetailView: View {
             } else {
                 Text("Set a passcode on this device to show hidden clips. Copy still works.")
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .pestoQuiet()
             }
         } else if item.isCoveredByContentFilter(in: NSFWMode.current()) {
             if !concealment.isNSFWBlurred, appState.secretReveal.isNSFWShown(item.id) {

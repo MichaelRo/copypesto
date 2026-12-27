@@ -52,23 +52,21 @@ struct CoveredCardFace: View {
 
     private var secretBody: some View {
         HStack(alignment: .top, spacing: 6) {
-            Image(systemName: "lock.fill").font(.caption).foregroundStyle(.secondary)
+            Image(systemName: "lock.fill").font(.caption).pestoQuiet()
             VStack(alignment: .leading, spacing: 2) {
                 if item.type == .image {
                     Label("Picture", systemImage: "photo")
                         .font(.caption2.weight(.medium))
-                        .foregroundStyle(.secondary)
+                        .pestoQuiet()
                 }
-                Text(item.gridPreview)
-                    .font(.callout.monospaced())
-                    .lineLimit(3)
+                SecretMaskText(mask: item.gridPreview, isCardNumber: item.sensitivity == .creditCard)
             }
             Spacer(minLength: 4)
             if appState.secretReveal.canAuthenticate {
                 Button("Show", systemImage: "eye") { show() }
                     .labelStyle(.iconOnly)
                     .font(.body)
-                    .foregroundStyle(.secondary)
+                    .pestoQuiet()
                     .frame(minWidth: 44, minHeight: 44, alignment: .topTrailing)
                     .contentShape(.rect)
                     .padding(.top, -2)
@@ -90,7 +88,7 @@ struct CoveredCardFace: View {
                         .buttonStyle(CoverShowStyle())
                         .accessibilityIdentifier(MobileAccessibilityID.showUnderCoverButton)
                 }
-                .foregroundStyle(.secondary)
+                .pestoQuiet()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if item.isNSFW {
                 VStack(spacing: 6) {
@@ -102,7 +100,7 @@ struct CoveredCardFace: View {
                         .buttonStyle(CoverShowStyle())
                         .accessibilityIdentifier(MobileAccessibilityID.showSensitiveButton)
                 }
-                .foregroundStyle(.secondary)
+                .pestoQuiet()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if item.analysisPending {
                 PendingTextBody()
@@ -121,7 +119,7 @@ private struct PendingTextBody: View {
     var body: some View {
         VStack(spacing: 6) {
             ProgressView().controlSize(.small)
-            Text("Checking").font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
+            Text("Checking").font(.caption2.weight(.semibold)).pestoQuiet()
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .accessibilityHidden(true)
@@ -157,7 +155,7 @@ struct SecretShownBody: View {
             Spacer(minLength: 4)
             Button("Hide", systemImage: "eye.slash") { appState.secretReveal.hide(item.id) }
                 .labelStyle(.iconOnly)
-                .foregroundStyle(.secondary)
+                .pestoQuiet()
                 .frame(minWidth: 44, minHeight: 44, alignment: .topTrailing)
                 .contentShape(.rect)
                 .padding(.top, -12)

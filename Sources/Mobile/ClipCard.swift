@@ -56,7 +56,7 @@ struct ClipCard: View {
         let pictureSignals = item.metadata.pictureSignals
         return CardFace.decide(.init(
             type: item.type,
-            text: item.type == .text || item.type == .url || item.type == .color ? item.gridPreview : "",
+            text: item.type == .text || item.type == .url || item.type == .color ? item.cardText : "",
             isConcealed: concealment.isConcealed,
             isSecret: item.sensitivityRaw != nil && !isCoveredForPrivacy,
             pictureAspect: pictureAspect,

@@ -180,12 +180,19 @@ if [[ -n "$store_db" ]]; then
   store_rows="$(sqlite3 "$store_db" "SELECT count(*) FROM ZCLIPBOARDITEM;" 2>/dev/null || echo "0")"
 fi
 
+keychain_page="$(osascript -e 'tell application "System Events" to tell process "Pesto" to return exists window "Pesto and your Keychain"' 2>/dev/null || echo "unknown")"
 ax_ok="$(osascript -l JavaScript -e 'ObjC.import("ApplicationServices"); $.AXIsProcessTrusted()' 2>/dev/null || echo "false")"
-printf '%s|%s|%s\n' "$has_key" "$store_rows" "$ax_ok"
+printf '%s|%s|%s|%s\n' "$has_key" "$store_rows" "$ax_ok" "$keychain_page"
 REMOTE
 )"
 
-IFS='|' read -r HAS_KEY STORE_ROWS AX_OK <<<"$POST_CHECKS"
+IFS='|' read -r HAS_KEY STORE_ROWS AX_OK KEYCHAIN_PAGE <<<"$POST_CHECKS"
+
+if [[ "$KEYCHAIN_PAGE" == "false" ]]; then
+  vm_pass "Pesto opened without its Keychain page"
+else
+  vm_fail "Expected no Keychain page after the update, got '${KEYCHAIN_PAGE}'"
+fi
 
 if [[ "$HAS_KEY" == "1" && "${STORE_ROWS:-0}" -ge 1 ]]; then
   vm_pass "Clipboard history preserved across update (rows=${STORE_ROWS}, blobKey present)"

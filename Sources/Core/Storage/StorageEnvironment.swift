@@ -118,11 +118,7 @@ public struct StorageEnvironment: Sendable {
             clock: { .now },
             rules: rules,
             sequenceCounter: SequenceCounter(defaults: AppDefaults.store),
-            deviceID: {
-                let configuration = RuntimeConfiguration.current
-                guard configuration.mode.usesSystemIntegrations else { return "uitest-device-\(configuration.session)" }
-                return try DeviceIdentity().loadOrCreate()
-            },
+            deviceID: { DeviceIdentity.current() },
             wipeSuggestionLedger: wipeLedger,
             skipSensitiveMedia: strictContentEnabled,
             skipExplicitLinks: strictContentEnabled

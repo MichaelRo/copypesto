@@ -44,7 +44,7 @@ and setup-review experience across Mac and iOS that helps users discover useful 
 - The **Mac welcome** is **two pages** (`OnboardingProgress`; amended 2026-12-26, it was three). Page 1 says what Pesto
   does, with a demo that plays once and is then the person's to try (the shelf's own cards and
   gestures, `DemoShelf`), and asks for Accessibility; every way off it creates the encryption key, and a failure
-  keeps the person there with *Try Again*. Page 2 is practice: a sample is copied, picked in the real shelf and pasted into
+  keeps the person there with *Try Again*; a locked keychain is explained on the page's own card (ADR 0002). Page 2 is practice: a sample is copied, picked in the real shelf and pasted into
   a field of the welcome itself (`WelcomePractice`; Pesto is in front, so there is no other app to paste into), with the
   lock, launch at login and *More Options…* below. The field shows no protected clip and is emptied when the page closes,
   the history locks or contents are covered. Closing page 2 any way counts as *Done*. The shelf shows no Accessibility bar while the welcome is open.
@@ -60,7 +60,9 @@ and setup-review experience across Mac and iOS that helps users discover useful 
   no restart is offered (tried in macOS 15.7 and 26.6 virtual machines): everything that needs the permission starts on the grant. The welcome then comes forward by
   itself, except with VoiceOver or Switch Control. A permission that was on before is said to be on already, and
   `Setting.hadAccessibility` remembers it: a Mac that allowed Pesto once gets the advice for a stale row (take it out
-  with **−**, add it again) at once. With no room beside System Settings the panel covers its sidebar, never the switches.
+  with **−**, add it again) at once. The list itself is closed to Pesto, so the panel claims only what it can
+  observe: whether the permission is on, was on before, or was just taken back, and that something in the list changed
+  (`PermissionCompanion.Stage`; `PermissionCompanionTests` walks every order of events). With no room beside System Settings the panel covers its sidebar, never the switches.
 - No other permission prompt or network request fires while either welcome is open.
 - **New-install defaults applied once (`OnboardingDefaults.applyOnce`, `LoginItemSetupDefault.applyOnce`):**
   - On leaving the Mac welcome's first page, *Launch Pesto at login* turns on once (real state shown, opt-out; skipped in tests;

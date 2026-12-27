@@ -17,6 +17,9 @@ plain clips and snippets without Save/Cancel friction or lost edits.
 - **Prompt panel (Mac):** borderless `.nonactivatingPanel` hosting `SafeHostingView` that becomes key for typing without
   activating Pesto; Return pastes (⌘Return in multiline), Esc cancels. Owned by `runPasteTask` (canceled on sleep,
   lock or newer paste; works from `⌃1`–`⌃9` hotkeys too). Stacks prompt for all snippet fields up front.
+- **A card shows names, not tokens (`SnippetCardText`):** a question by its label, a choice by its options ("Friday or
+  Saturday"), a fill by a plain word, on every card, keyboard key and widget tile and in what VoiceOver reads. Display
+  only: the editor, search and the paste keep the tokens, and an unknown token is shown as typed because it pastes so.
 - **Remembered values:** last-typed non-sensitive values save inside the snippet's sealed `ItemMetadata` (ADR 0002),
   wiped with history/clear/delete and toggleable in Settings → Snippets. Anything `SensitiveContentDetector` flags is
   never remembered.

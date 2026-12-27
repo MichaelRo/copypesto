@@ -25,7 +25,7 @@ struct AddCopiesTipBanner: View {
                     .accessibilitySortPriority(3)
                 Button("Not Now", systemImage: "xmark") { appState.dismissAddCopiesTip() }
                     .labelStyle(.iconOnly)
-                    .foregroundStyle(.secondary)
+                    .pestoQuiet()
                     .frame(minWidth: TouchTarget.minimum, minHeight: TouchTarget.minimum)
                     .contentShape(.rect)
                     .padding(.top, -10)

@@ -12,7 +12,7 @@ final class SearchHistoryCommand: NSScriptCommand {
         guard let query = rawQuery as? String, !query.isEmpty else { return [String]() }
         let result: [String] = MainActor.assumeIsolated {
             guard let container = ScriptingContext.modelContainer,
-                  ScriptingContext.appState?.isHistoryLockedNow() == false else { return [] }
+                  ScriptingContext.historyIsAccessible else { return [] }
             let context = ModelContext(container)
             var descriptor = FetchDescriptor<ClipboardItem>(
                 sortBy: [SortDescriptor(\.timestamp, order: .reverse)]

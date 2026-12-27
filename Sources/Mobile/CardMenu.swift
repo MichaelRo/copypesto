@@ -27,6 +27,7 @@ struct CardMenu: View {
         )
         facts.reveal = reveal
         if !(offer.offersSaveToPhotos) { facts.unavailable.insert(.saveToPhotos) }
+        if item.type == .file { facts.unavailable.insert(.share) }
         if !offer.offersDecodeJWT { facts.unavailable.insert(.decodeJWT) }
         if !card.appState.canSetTimedExpiry(of: item) { facts.unavailable.insert(.setExpiry) }
         if offer.structured.isEmpty, offer.transforms.isEmpty, offer.colorFormats.isEmpty,
@@ -151,7 +152,7 @@ struct CardMenu: View {
         case .mark:
             MarkMenu(item: item)
         case .showDetails:
-            Button("Edit", systemImage: "pencil") { card.library.open(item.id) }
+            Button("Details", systemImage: "info.circle") { card.library.open(item.id) }
         case .editText:
             Button("Edit Text\u{2026}", systemImage: "pencil") { beginTextEdit() }
         case .setExpiry:

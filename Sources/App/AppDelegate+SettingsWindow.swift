@@ -11,6 +11,7 @@ import SwiftUI
 extension AppDelegate {
     /// `shelfFrame` is where the shelf was when Settings was asked for from it; the shelf closes first.
     func openSettingsWindow(shelfFrame: CGRect? = nil) {
+        if keychainPageComesFirst() { return }
         Self.logger.notice("[settings] open requested")
 
         let overlayRef = overlayWindowController?.overlayWindow

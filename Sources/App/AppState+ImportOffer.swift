@@ -22,6 +22,11 @@ extension AppState {
         )
     }
 
+    func openDataSettings() {
+        pendingSettingsSection = SettingsSection.data.rawValue
+        openSettingsFromOverlay?()
+    }
+
     /// Either answer ends the offer for good. Accepting opens Settings, Data: with one app the import starts there with
     /// its sheet, with several the Found on this Mac card is shown and each import is started from its own row, so each
     /// keeps its own consent (ADR 0011).
@@ -35,7 +40,6 @@ extension AppState {
         } else {
             pendingSettingsRow = SettingsIndex.foundOnThisMacTitle
         }
-        pendingSettingsSection = SettingsSection.data.rawValue
-        openSettingsFromOverlay?()
+        openDataSettings()
     }
 }

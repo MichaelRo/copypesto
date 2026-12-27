@@ -27,6 +27,24 @@ extension MobilePasteboardGlobals {
             #expect(library.state.undoOffer == nil)
         }
 
+        @Test("a file clip holds only the file's place on another device: a tap copies nothing and says so")
+        func whenAFileClipIsCopied_thenNothingIsWrittenAndTheReasonIsTold() async throws {
+            let library = try await MobileTestLibrary()
+            let service = try #require(library.state.storageService)
+            let capture = try #require(ClipCapture.fileReference(URL(fileURLWithPath: "/Users/basil/recipe.pdf")))
+            try await service.ingest(capture)
+            try await library.refreshed()
+            let item = try #require(library.store.items.first { $0.type == .file })
+            AppPasteboard.general.string = "before"
+
+            #expect(!library.state.copy(item))
+            #expect(AppPasteboard.general.string == "before")
+            #expect(library.state.notice?.isProblem == true)
+            #expect(library.state.notice?.text == MobileAppState.noContentNotice(for: item))
+            #expect(await !library.state.copyAsync(item))
+            #expect(ClipContent.of(item) == nil)
+        }
+
         @Test("the Undo offer stays 8 seconds, and long enough in a UI-test launch for a slow simulator to reach it")
         func undoOfferDuration_isLongerOnlyInAUITestLaunch() {
             #expect(MobileAppState.undoOfferDuration(for: .normal) == .seconds(8))

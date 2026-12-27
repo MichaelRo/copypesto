@@ -54,7 +54,7 @@ extension ClipDetailView {
             VStack(alignment: .leading, spacing: 8) {
                 Text("When you copy")
                     .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.secondary)
+                    .pestoQuiet()
                 MobileSnippetQuestionList(
                     text: Binding(
                         get: { shownText(of: item, stored: stored) },

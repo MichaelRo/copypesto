@@ -65,10 +65,15 @@ struct WidgetSnapshotSelectionTests {
             return item
         }
 
-        func snapshot(fullText: @escaping (ClipboardItem) -> String? = { _ in nil }) throws -> WidgetSnapshot {
+        func snapshot(
+            locked: Set<UUID> = [],
+            fullText: @escaping (ClipboardItem) -> String? = { _ in nil }
+        ) throws
+            -> WidgetSnapshot
+        {
             try WidgetSnapshotSelection.snapshot(
                 in: context, now: .now, theme: .brand, reader: .init(source: { _ in nil }, fullText: fullText),
-                lockedCollections: []
+                lockedCollections: locked
             )
         }
     }
@@ -445,8 +450,8 @@ struct WidgetSnapshotSelectionTests {
         #expect(snapshot.clips.map(\.text) == ["safe note"])
     }
 
-    @Test("a pinned clip belonging to a collection stays out of the standalone Pinned widget list")
-    func whenPinnedInCollection_thenNotInPinnedWidgetList() throws {
+    @Test("a pinned clip in a collection is in the Pinned list too, unless the collection is locked")
+    func whenPinnedInCollection_thenInThePinnedList() throws {
         let clips = try Clips()
         let board = try clips.collection("Work", order: 0)
         clips.add("standalone pin", pinned: true)
@@ -455,8 +460,9 @@ struct WidgetSnapshotSelectionTests {
 
         let snapshot = try clips.snapshot()
 
-        #expect(snapshot.pinned.map(\.text) == ["standalone pin"])
+        #expect(snapshot.pinned.map(\.text) == ["collection pin", "standalone pin"])
         #expect(snapshot.clips(inCollection: board.id).map(\.text) == ["collection pin"])
+        #expect(try clips.snapshot(locked: [board.id]).pinned.map(\.text) == ["standalone pin"])
     }
 }
 
@@ -564,5 +570,17 @@ extension WidgetSnapshotSelectionTests {
         let decodedLegacy = try JSONDecoder().decode(WidgetSnapshot.self, from: JSONEncoder().encode(legacy))
         #expect(decodedLegacy.thumbnail(for: decodedLegacy.clips[0]) == thumb)
         #expect(decodedLegacy.allThumbnails[item.id] == thumb)
+    }
+
+    @Test("many pins in a locked collection leave the widget's Pinned list to the others")
+    func whenALockedCollectionHoldsManyPins_thenOlderPinsStillShow() throws {
+        let clips = try Clips()
+        clips.add("open pin", pinned: true)
+        let board = UUID()
+        for number in 0..<(WidgetSnapshotPolicy.scanLimit + 5) {
+            clips.add("locked \(number)", pinned: true).collectionID = board
+        }
+
+        #expect(try clips.snapshot(locked: [board]).pinned.map(\.text) == ["open pin"])
     }
 }

@@ -238,7 +238,7 @@ extension AppState {
         switch syncController.status {
         case .upToDate, .receiving, .nothingNew:
             break
-        case .off, .paused, .waitingForFolder, .folderMissing, .needsKey, .storageFull, .refused:
+        case .off, .paused, .waitingForFolder, .folderMissing, .needsKey, .keyClosed, .storageFull, .refused:
             return nil
         }
         guard case let .readyToRotate(epoch) = syncController.postQuantumReadiness else { return nil }

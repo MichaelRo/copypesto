@@ -55,7 +55,7 @@ extension ClipboardCard {
 
     var treatment: CardTreatment {
         let text = switch item.type {
-        case .text, .url: item.gridPreview
+        case .text, .url: item.cardText
         default: ""
         }
         var picture: CardTreatmentInput.Picture?
@@ -290,7 +290,8 @@ extension ClipboardCard {
             heightBudget: Double(CardLayout.textHeightBudget(for: cardDimensions, hasTitle: hasTitle) - extra),
             maxLines: CardTreatment.maxLines(forPoints: points)
         )
-        return Text(CardPreviewText.display(item.gridPreview))
+        let text = CardPreviewText.display(item.gridPreview)
+        return Text(item.isTemplate ? SnippetCardText.tinted(text, accent) : AttributedString(text))
             .scaledFont(size: shown, weight: .semibold, maxScale: Self.largeTextHeadroom)
             .foregroundStyle(.primary.opacity(0.92))
             .lineLimit(lines)

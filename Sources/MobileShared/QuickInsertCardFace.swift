@@ -23,6 +23,7 @@ struct QuickInsertCardFace: View {
     @Environment(\.layoutDirection) private var environmentDirection
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.pestoSurface) private var surface
+    @Environment(\.pestoAccent) private var accent
     @Environment(\.pestoCardFill) private var themeCardFill
 
     static let shape = RoundedRectangle(cornerRadius: CardGridLayout.cornerRadius, style: .continuous)
@@ -77,9 +78,19 @@ struct QuickInsertCardFace: View {
         }
     }
 
-    /// A snippet that needs nothing from the person shows what it will insert; one that asks shows its template.
+    /// A snippet that needs nothing from the person shows what it will insert; one that asks shows the names of what it
+    /// asks.
     static func displayBody(of entry: QuickInsertEntry) -> String {
-        entry.expandsOnInsert && TemplateExpander.fillsWithoutAsking(entry.text) ? entry.insertionText() : entry.text
+        guard entry.expandsOnInsert else { return entry.text }
+        return TemplateExpander.fillsWithoutAsking(entry.text)
+            ? entry.insertionText() : SnippetCardText.plain(entry.text)
+    }
+
+    private var bodyText: AttributedString {
+        let asks = entry.expandsOnInsert && !TemplateExpander.fillsWithoutAsking(entry.text)
+        return CardBodyText.make(
+            asks ? entry.text : Self.displayBody(of: entry), isSnippet: asks, accent: accent
+        )
     }
 
     /// The glow's stops are set for a card of the app's shape; on the keyboard's short card 40 percent of the height
@@ -111,9 +122,13 @@ struct QuickInsertCardFace: View {
             ColorCardFace(text: displayBody, fill: fill, ink: ink, metrics: metrics, title: title) {
                 footLine(ink: ink == .white ? .white : .black, showsTitleOnFace: showsTitleOnFace)
             }
+        case .glyph:
+            framed(title: title, showsTitleOnFace: showsTitleOnFace, metrics: metrics) {
+                GlyphBody(text: CardPreviewText.display(displayBody), metrics: metrics)
+            }
         case let .largeText(points):
             framed(title: title, showsTitleOnFace: showsTitleOnFace, metrics: metrics) {
-                LargeTextBody(text: CardPreviewText.display(displayBody), points: points, metrics: metrics)
+                LargeTextBody(text: bodyText, points: points, metrics: metrics)
             }
         case let .link(link):
             framed(title: title, showsTitleOnFace: showsTitleOnFace, metrics: metrics) {
@@ -121,11 +136,11 @@ struct QuickInsertCardFace: View {
             }
         case .code:
             framed(title: title, showsTitleOnFace: showsTitleOnFace, metrics: metrics) {
-                PlainTextBody(text: displayBody, isCode: true, metrics: metrics, hasTitle: title != nil)
+                PlainTextBody(text: bodyText, isCode: true, metrics: metrics, hasTitle: title != nil)
             }
         case .text, .covered, .shownSecret, .shownSecretPicture, .linkPicture, .file:
             framed(title: title, showsTitleOnFace: showsTitleOnFace, metrics: metrics) {
-                PlainTextBody(text: displayBody, isCode: false, metrics: metrics, hasTitle: title != nil)
+                PlainTextBody(text: bodyText, isCode: false, metrics: metrics, hasTitle: title != nil)
             }
         }
     }

@@ -113,7 +113,7 @@ final class StoreScreenshotTests: XCTestCase {
     private func openDetail(of target: XCUIElement, in app: XCUIApplication) {
         XCTAssertTrue(target.waitForExistence(timeout: timeout))
         sleep(1)
-        let edit = app.buttons["Edit"]
+        let edit = app.buttons["Details"]
         target.press(forDuration: 1.0)
         if !edit.waitForExistence(timeout: 5) {
             target.press(forDuration: 1.0)

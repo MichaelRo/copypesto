@@ -34,60 +34,6 @@ struct DeviceIdentityTests {
         ] as CFDictionary, nil) == errSecSuccess
     }
 
-    @Test("a test's identity is removed from the Keychain when it is done")
-    func whenTheTestEnds_thenNothingIsLeftInTheKeychain() throws {
-        var used: DeviceIdentity?
-        try withIdentity { identity in
-            _ = try identity.loadOrCreate()
-            #expect(Self.exists(identity))
-            used = identity
-        }
-        #expect(try !Self.exists(#require(used)))
-    }
-
-    @Test("whenCalledTwice_thenReturnsSameID")
-    func whenCalledTwice_thenReturnsSameID() throws {
-        try withIdentity { identity in
-            let first = try identity.loadOrCreate()
-            let second = try identity.loadOrCreate()
-            #expect(first == second)
-        }
-    }
-
-    @Test("whenIDExists_thenReturnsValidUUID")
-    func whenIDExists_thenReturnsValidUUID() throws {
-        try withIdentity { identity in
-            let id = try identity.loadOrCreate()
-            #expect(UUID(uuidString: id) != nil)
-        }
-    }
-
-    @Test("whenIDExists_thenIsRFC4122Format")
-    func whenIDExists_thenIsRFC4122Format() throws {
-        try withIdentity { identity in
-            let id = try identity.loadOrCreate()
-            // UUID strings are 36 chars: 8-4-4-4-12 hex digits separated by hyphens,
-            // uppercased by UUID.uuidString.
-            let pattern = #"^[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}$"#
-            #expect(id.range(of: pattern, options: .regularExpression) != nil)
-        }
-    }
-
-    @Test("an unreadable item in the way is an error, not an identity that was never stored")
-    func whenAnUnreadableItemBlocksTheWrite_thenThrows() {
-        withIdentity { identity in
-            let blocker: [String: Any] = [
-                kSecClass as String: kSecClassGenericPassword,
-                kSecAttrService as String: identity.service,
-                kSecAttrAccount as String: identity.account,
-                kSecValueData as String: Data([0xFF, 0xFE, 0xFD])
-            ]
-            #expect(SecItemAdd(blocker as CFDictionary, nil) == errSecSuccess)
-
-            #expect(throws: BlobEncryption.Error.self) { try identity.loadOrCreate() }
-        }
-    }
-
     @Test("under a test launch the identity is the session's and the login Keychain is never read")
     func whenNotTheApp_thenTheSessionsIdentityAndNoKeychain() {
         let configuration = RuntimeConfiguration(mode: .uiTest, session: "abc", seed: .empty, accessibility: .trusted)
@@ -120,7 +66,8 @@ struct DeviceIdentityTests {
     func whenAnOlderInstallStarts_thenItsIdentityIsKeptAndTheKeychainIsReadOnce() throws {
         let defaults = ThrowawayDefaults.make()
         try withIdentity { identity in
-            let old = try identity.loadOrCreate()
+            let old = UUID().uuidString
+            try KeychainSecretStore().write(Data(old.utf8), service: identity.service, account: identity.account)
 
             #expect(DeviceIdentity
                 .current(configuration: Self.appLaunch, identity: identity, defaults: defaults) == old)
@@ -130,5 +77,44 @@ struct DeviceIdentityTests {
                 .current(configuration: Self.appLaunch, identity: identity, defaults: defaults) == old)
             #expect(!Self.exists(identity))
         }
+    }
+
+    private static let closed: Result<String?, any Error> =
+        .failure(BlobEncryption.Error.keychainAccessFailed(errSecInteractionNotAllowed))
+
+    @Test("an id that only a password would open is passed over")
+    func whenTheOldIDIsClosed_thenANewOneTakesItsPlace() {
+        #expect(DeviceIdentity.settled(Self.closed, isUnlocked: true) != nil)
+    }
+
+    @Test("a locked keychain or another error is not a reason to become a new device")
+    func whenTheKeychainIsLockedOrFails_thenNoNewID() {
+        let failed: Result<String?, any Error> = .failure(BlobEncryption.Error.keychainAccessFailed(errSecIO))
+        #expect(DeviceIdentity.settled(Self.closed, isUnlocked: false) == nil)
+        #expect(DeviceIdentity.settled(Self.closed, isUnlocked: nil) == nil)
+        #expect(DeviceIdentity.settled(failed, isUnlocked: true) == nil)
+        #expect(DeviceIdentity.settled(.success("old"), isUnlocked: true) == "old")
+    }
+
+    @Test("any way macOS says that it wants the person counts as closed", arguments: [
+        errSecAuthFailed, errSecInteractionNotAllowed, errSecInteractionRequired
+    ])
+    func whenTheOldIDWantsThePerson_thenItIsClosed(status: OSStatus) {
+        let closed: Result<String?, any Error> = .failure(BlobEncryption.Error.keychainAccessFailed(status))
+        #expect(DeviceIdentity.settled(closed, isUnlocked: true) != nil)
+    }
+
+    @Test("two parts of Pesto asking at once on a new install get the same id")
+    func whenAskedAtOnce_thenOneID() async {
+        nonisolated(unsafe) let defaults = ThrowawayDefaults.make()
+        let ids = await withTaskGroup(of: String.self) { group in
+            for _ in 0..<32 {
+                group.addTask {
+                    DeviceIdentity.current(configuration: Self.appLaunch, defaults: defaults, legacyLoader: { nil })
+                }
+            }
+            return await group.reduce(into: Set<String>()) { $0.insert($1) }
+        }
+        #expect(ids.count == 1)
     }
 }

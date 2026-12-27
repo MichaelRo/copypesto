@@ -28,7 +28,7 @@ struct GlyphSpecimenView: View {
                 .offset(y: count == 1 ? -3 : 0)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         case let .symbol(glyph, unicodeName):
-            VStack(spacing: 4) {
+            VStack(spacing: scaleWidth < 170 ? 2 : 4) {
                 ZStack {
                     VStack(spacing: 0) {
                         Rectangle()
@@ -39,7 +39,7 @@ struct GlyphSpecimenView: View {
                             .fill(Color.primary.opacity(contrast == .increased ? 0.22 : 0.08))
                             .frame(height: 0.5)
                     }
-                    .frame(width: 72, height: 42)
+                    .frame(width: scaled(72), height: scaled(42))
                     Text(glyph)
                         .scaledFont(size: scaled(48), weight: .light, design: .rounded, maxScale: 1.2)
                         .foregroundStyle(.primary.opacity(0.92))

@@ -18,27 +18,36 @@ struct TabularSpecimenView: View {
         let budget = CardLayout.textBlockHeight(for: cardDimensions, hasTitle: hasTitle)
         let rowFont = max(10, scaled(11.5))
         let headerFont = max(10, scaled(10.5))
+        let headerReserve: CGFloat = table.headers == nil ? 0 : 18
+        let maxRows = max(2, Int((budget - headerReserve - 14) / (rowFont * 1.48)))
+        let visibleRows = Array(table.rows.prefix(maxRows))
+        let compactColumns = cardDimensions.width < 155 && table.numericColumns.count >= 3
+        let shownColIndices = compactColumns
+            ? [0, table.numericColumns.lastIndex(of: true) ?? (table.numericColumns.count - 1)]
+            : Array(0..<table.numericColumns.count)
         let isTruncated = table.isTruncated
-            || table.totalRows > (table.rows.count + (table.headers == nil ? 0 : 1))
-            || table.totalColumns > table.numericColumns.count
+            || table.totalRows > (visibleRows.count + (table.headers == nil ? 0 : 1))
+            || table.totalColumns > shownColIndices.count
 
         VStack(alignment: .leading, spacing: 3) {
-            Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 3) {
+            Grid(alignment: .leading, horizontalSpacing: cardDimensions.width < 175 ? 5 : 8, verticalSpacing: 3) {
                 if let headers = table.headers {
-                    rowCells(headers, fontSize: headerFont, weight: .semibold, isHeader: true)
+                    rowCells(
+                        headers, colIndices: shownColIndices, fontSize: headerFont, weight: .semibold, isHeader: true
+                    )
                     Rectangle()
                         .fill(Color.primary.opacity(contrast == .increased ? 0.30 : 0.16))
                         .frame(height: 0.5)
                         .gridCellUnsizedAxes(.horizontal)
                 }
-                ForEach(Array(table.rows.prefix(4).enumerated()), id: \.offset) { idx, row in
+                ForEach(Array(visibleRows.enumerated()), id: \.offset) { idx, row in
                     if idx > 0 {
                         Rectangle()
                             .fill(Color.primary.opacity(contrast == .increased ? 0.18 : 0.07))
                             .frame(height: 0.5)
                             .gridCellUnsizedAxes(.horizontal)
                     }
-                    rowCells(row, fontSize: rowFont, weight: .regular, isHeader: false)
+                    rowCells(row, colIndices: shownColIndices, fontSize: rowFont, weight: .regular, isHeader: false)
                 }
             }
             if isTruncated {
@@ -51,12 +60,21 @@ struct TabularSpecimenView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: budget, alignment: .topLeading)
+        .clipped()
         .environment(\.layoutDirection, layoutDirection)
     }
 
-    private func rowCells(_ cells: [String], fontSize: CGFloat, weight: Font.Weight, isHeader: Bool) -> some View {
+    private func rowCells(
+        _ cells: [String],
+        colIndices: [Int],
+        fontSize: CGFloat,
+        weight: Font.Weight,
+        isHeader: Bool
+    )
+    -> some View {
         GridRow {
-            ForEach(Array(cells.enumerated()), id: \.offset) { col, cell in
+            ForEach(Array(colIndices.enumerated()), id: \.offset) { pos, col in
+                let cell = col < cells.count ? cells[col] : ""
                 let isNumeric = col < table.numericColumns.count && table.numericColumns[col]
                 Text(cell)
                     .scaledFont(size: fontSize, weight: weight, maxScale: 1.1)
@@ -67,8 +85,9 @@ struct TabularSpecimenView: View {
                             : AnyShapeStyle(Color.primary.opacity(0.90))
                     )
                     .lineLimit(1)
+                    .minimumScaleFactor(isNumeric ? 0.85 : 1.0)
                     .truncationMode(.tail)
-                    .frame(maxWidth: col == 0 ? .infinity : nil, alignment: isNumeric ? .trailing : .leading)
+                    .frame(maxWidth: pos == 0 ? .infinity : nil, alignment: isNumeric ? .trailing : .leading)
                     .gridColumnAlignment(isNumeric ? .trailing : .leading)
             }
         }

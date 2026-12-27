@@ -24,7 +24,8 @@ struct ColorSwatchBackdrop: View {
         ZStack(alignment: .topTrailing) {
             if fill.hasTranslucentAlpha {
                 GeometryReader { proxy in
-                    let topHeight = proxy.size.height * 0.44
+                    let topRatio: CGFloat = proxy.size.height < 155 ? 0.35 : 0.44
+                    let topHeight = proxy.size.height * topRatio
                     VStack(spacing: 0) {
                         ZStack {
                             MicroDotAlphaGrid()
@@ -115,6 +116,7 @@ struct SnippetSpecimenBody: View {
             .multilineTextAlignment(.leading)
             .truncationMode(.tail)
             .frame(maxWidth: .infinity, maxHeight: budget, alignment: .topLeading)
+            .clipped()
             .environment(\.layoutDirection, direction ?? layoutDirection)
     }
 
@@ -187,7 +189,8 @@ struct SecretMaskSpecimenBody: View {
                 }
             } else {
                 Text(attributed(lead: display.leadAccent, body: display.maskBody, tail: display.tailAccent))
-                    .lineLimit(2)
+                    .lineLimit(display.maskBody.contains("\n") ? 2 : 1)
+                    .minimumScaleFactor(0.82)
             }
             if let subline = display.subline {
                 Text(subline)

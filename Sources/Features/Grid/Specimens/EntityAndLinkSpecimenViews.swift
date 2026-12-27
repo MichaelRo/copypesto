@@ -68,7 +68,8 @@ struct EntitySpecimenView: View {
             eyebrow(symbol: "shippingbox", label: carrier)
             Text(trackingAttributed(grouped: grouped, lastFour: lastFour))
                 .monospacedDigit()
-                .lineLimit(2)
+                .lineLimit(cardDimensions.width < 175 ? 3 : 2)
+                .minimumScaleFactor(0.85)
                 .truncationMode(.head)
         }
         .environment(\.layoutDirection, .leftToRight)
@@ -94,13 +95,15 @@ struct EntitySpecimenView: View {
                         .scaledFont(size: scaled(14), weight: .medium, design: .monospaced, maxScale: 1.05)
                         .foregroundStyle(AdaptiveContrast.quiet(contrast))
                         .monospacedDigit()
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.68)
                 }
                 Text(body)
                     .scaledFont(size: scaled(17), weight: .semibold, design: .monospaced, maxScale: 1.05)
                     .foregroundStyle(.primary.opacity(0.94))
                     .monospacedDigit()
                     .lineLimit(1)
-                    .minimumScaleFactor(0.75)
+                    .minimumScaleFactor(0.68)
             }
         }
         .environment(\.layoutDirection, .leftToRight)
@@ -132,22 +135,22 @@ struct EntitySpecimenView: View {
     )
     -> some View {
         let subtitle = [weekdayShort, timeText].compactMap(\.self).joined(separator: " \u{00B7} ")
-        return HStack(alignment: .top, spacing: 9) {
+        return HStack(alignment: .top, spacing: cardDimensions.width < 175 ? 6 : 9) {
             VStack(spacing: 0) {
                 Text(monthShort)
-                    .scaledFont(size: 10, weight: .bold, maxScale: 1.05)
+                    .scaledFont(size: max(9, scaled(10)), weight: .bold, maxScale: 1.05)
                     .foregroundStyle(accentLabel)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 2)
                     .background(accent)
                 Text(dayNumber)
-                    .scaledFont(size: 18, weight: .bold, design: .rounded, maxScale: 1.05)
+                    .scaledFont(size: scaled(18), weight: .bold, design: .rounded, maxScale: 1.05)
                     .monospacedDigit()
                     .foregroundStyle(.primary.opacity(0.94))
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 3)
             }
-            .frame(width: 42)
+            .frame(width: scaled(42))
             .background(Color.primary.opacity(0.06))
             .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
             .overlay(
@@ -162,7 +165,7 @@ struct EntitySpecimenView: View {
                 Text(title)
                     .scaledFont(size: scaled(13), weight: .semibold, maxScale: 1.15)
                     .foregroundStyle(.primary.opacity(0.94))
-                    .lineLimit(2)
+                    .lineLimit(cardDimensions.width >= 230 ? 3 : 2)
                     .truncationMode(.tail)
                 if !subtitle.isEmpty {
                     Text(subtitle)
@@ -307,6 +310,7 @@ struct SmartLinkSpecimenView: View {
                     .scaledFont(size: scaled(15.5), weight: .semibold, design: .monospaced, maxScale: 1.05)
                     .foregroundStyle(.primary.opacity(0.94))
                     .lineLimit(1)
+                    .minimumScaleFactor(0.72)
                 if let port {
                     Text(":\(port)")
                         .scaledFont(size: scaled(13.5), weight: .semibold, design: .monospaced, maxScale: 1.05)
@@ -314,6 +318,7 @@ struct SmartLinkSpecimenView: View {
                         .padding(.horizontal, 5)
                         .padding(.vertical, 1)
                         .background(accent.opacity(0.12), in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+                        .fixedSize(horizontal: true, vertical: false)
                 }
             }
             if let path {
@@ -381,6 +386,8 @@ struct SmartLinkSpecimenView: View {
                     Text(detail)
                         .scaledFont(size: 10, weight: .semibold, maxScale: 1.1)
                         .foregroundStyle(accent)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
                         .padding(.horizontal, 5)
                         .padding(.vertical, 1)
                         .background(accent.opacity(0.12), in: Capsule())

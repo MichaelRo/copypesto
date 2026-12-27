@@ -88,7 +88,7 @@ struct ShortTextSpecimenView: View {
                         .monospacedDigit()
                         .foregroundStyle(.primary.opacity(0.94))
                         .lineLimit(1)
-                        .minimumScaleFactor(0.75)
+                        .minimumScaleFactor(0.68)
                     if let suffix {
                         Text(suffix)
                             .scaledFont(size: scaled(12.5), weight: .semibold, design: .monospaced, maxScale: 1.05)
@@ -178,14 +178,16 @@ struct StructuredTextSpecimenView: View {
         case .rightToLeft: .rightToLeft
         case nil: nil
         }
+        let maxBlocks = max(3, CardLayout.textLineLimit(for: cardDimensions, hasTitle: hasTitle) - 1)
         let stack = VStack(alignment: .leading, spacing: 3.5) {
-            ForEach(Array(preview.blocks.prefix(6).enumerated()), id: \.offset) { _, block in
+            ForEach(Array(preview.blocks.prefix(maxBlocks).enumerated()), id: \.offset) { _, block in
                 blockRow(block)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: budget, alignment: .topLeading)
+        .clipped()
         Group {
-            if preview.blocks.count >= 5 {
+            if preview.blocks.count > maxBlocks {
                 stack.mask {
                     VStack(spacing: 0) {
                         Color.black

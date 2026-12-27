@@ -18,32 +18,37 @@ struct CodeSpecimenView: View {
 
     var body: some View {
         let budget = CardLayout.textBlockHeight(for: cardDimensions, hasTitle: hasTitle)
+        let rowHeight = max(10, scaled(11.5)) * 1.42
+        let maxRows = max(2, Int(budget / rowHeight))
         Group {
             switch specimen {
             case let .jsonObject(pairs, totalKeys):
-                jsonObjectBody(pairs: pairs, totalKeys: totalKeys)
+                jsonObjectBody(pairs: pairs, totalKeys: totalKeys, maxRows: maxRows)
             case let .jsonArray(items, totalCount):
-                jsonArrayBody(items: items, totalCount: totalCount)
+                jsonArrayBody(items: items, totalCount: totalCount, maxRows: maxRows)
             case let .httpRequest(method, host, path, metaSummary):
                 httpRequestBody(method: method, host: host, path: path, metaSummary: metaSummary)
             case let .cli(commands):
-                cliBody(commands: commands)
+                cliBody(commands: commands, maxRows: maxRows)
             case let .diff(lines):
-                diffBody(lines: lines)
+                diffBody(lines: lines, maxRows: maxRows)
             case let .errorTrace(headline, frames):
-                errorTraceBody(headline: headline, frames: frames)
+                errorTraceBody(headline: headline, frames: frames, maxRows: maxRows)
             case let .highlighted(lines):
-                highlightedBody(lines: lines)
+                highlightedBody(lines: lines, maxRows: maxRows)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: budget, alignment: .topLeading)
+        .clipped()
         .environment(\.layoutDirection, .leftToRight)
     }
 
-    private func jsonObjectBody(pairs: [CodeCardSpecimen.JSONPair], totalKeys: Int) -> some View {
+    private func jsonObjectBody(pairs: [CodeCardSpecimen.JSONPair], totalKeys: Int, maxRows: Int) -> some View {
         let size = max(10, scaled(11.5))
+        let needsSummary = totalKeys > maxRows
+        let limit = needsSummary ? max(1, maxRows - 1) : maxRows
         return VStack(alignment: .leading, spacing: 3) {
-            ForEach(Array(pairs.prefix(5).enumerated()), id: \.offset) { _, pair in
+            ForEach(Array(pairs.prefix(limit).enumerated()), id: \.offset) { _, pair in
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text(pair.key)
                         .scaledFont(size: size, weight: .medium, design: .monospaced, maxScale: 1.15)
@@ -58,7 +63,7 @@ struct CodeSpecimenView: View {
                         .truncationMode(.tail)
                 }
             }
-            if totalKeys > 5 {
+            if totalKeys > limit {
                 Text("{ \(totalKeys) keys }")
                     .scaledFont(size: 10, weight: .medium, design: .monospaced, maxScale: 1.15)
                     .foregroundStyle(AdaptiveContrast.quiet(contrast))
@@ -66,10 +71,12 @@ struct CodeSpecimenView: View {
         }
     }
 
-    private func jsonArrayBody(items: [String], totalCount: Int) -> some View {
+    private func jsonArrayBody(items: [String], totalCount: Int, maxRows: Int) -> some View {
         let size = max(10, scaled(11.5))
+        let needsSummary = totalCount > maxRows
+        let limit = needsSummary ? max(1, maxRows - 1) : maxRows
         return VStack(alignment: .leading, spacing: 3) {
-            ForEach(Array(items.prefix(5).enumerated()), id: \.offset) { idx, item in
+            ForEach(Array(items.prefix(limit).enumerated()), id: \.offset) { idx, item in
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text("\(idx)")
                         .scaledFont(size: 10, weight: .medium, design: .monospaced, maxScale: 1.1)
@@ -82,7 +89,7 @@ struct CodeSpecimenView: View {
                         .truncationMode(.tail)
                 }
             }
-            if totalCount > 5 {
+            if totalCount > limit {
                 Text("[ \(totalCount) ]")
                     .scaledFont(size: 10, weight: .medium, design: .monospaced, maxScale: 1.15)
                     .foregroundStyle(AdaptiveContrast.quiet(contrast))
@@ -114,7 +121,7 @@ struct CodeSpecimenView: View {
                 .scaledFont(size: max(10, scaled(13.5)), weight: .semibold, design: .monospaced, maxScale: 1.1)
                 .foregroundStyle(.primary.opacity(0.94))
                 .lineLimit(1)
-                .minimumScaleFactor(0.82)
+                .minimumScaleFactor(0.72)
                 .truncationMode(.middle)
             if let path {
                 Text(path)
@@ -126,16 +133,17 @@ struct CodeSpecimenView: View {
         }
     }
 
-    private func cliBody(commands: [CodeCardSpecimen.CLICommand]) -> some View {
+    private func cliBody(commands: [CodeCardSpecimen.CLICommand], maxRows: Int) -> some View {
         let size = max(10, scaled(12))
+        let limit = max(2, min(maxRows, 6))
         return VStack(alignment: .leading, spacing: 4) {
-            ForEach(Array(commands.prefix(4).enumerated()), id: \.offset) { _, cmd in
+            ForEach(Array(commands.prefix(limit).enumerated()), id: \.offset) { _, cmd in
                 HStack(alignment: .firstTextBaseline, spacing: 5) {
                     Text("\u{276F}")
                         .scaledFont(size: size, weight: .semibold, design: .monospaced, maxScale: 1.15)
                         .foregroundStyle(accent)
                     Text(cliAttributed(cmd, size: size))
-                        .lineLimit(commands.count == 1 ? 4 : 2)
+                        .lineLimit(commands.count == 1 ? min(maxRows, 5) : 2)
                         .truncationMode(.tail)
                 }
             }
@@ -155,13 +163,13 @@ struct CodeSpecimenView: View {
         return out
     }
 
-    private func diffBody(lines: [CodeCardSpecimen.DiffLine]) -> some View {
+    private func diffBody(lines: [CodeCardSpecimen.DiffLine], maxRows: Int) -> some View {
         let size = max(10, scaled(11))
         let isDark = colorScheme == .dark
         let addedColor = CardSpecimenPalette.diffAdded(dark: isDark)
         let removedColor = CardSpecimenPalette.diffRemoved(dark: isDark)
         return VStack(alignment: .leading, spacing: 2) {
-            ForEach(Array(lines.prefix(6).enumerated()), id: \.offset) { _, line in
+            ForEach(Array(lines.prefix(maxRows).enumerated()), id: \.offset) { _, line in
                 HStack(spacing: 4) {
                     Capsule()
                         .fill(diffBarColor(line.kind, added: addedColor, removed: removedColor))
@@ -229,9 +237,10 @@ struct CodeSpecimenView: View {
         }
     }
 
-    private func errorTraceBody(headline: String, frames: [String]) -> some View {
+    private func errorTraceBody(headline: String, frames: [String], maxRows: Int) -> some View {
         let isDark = colorScheme == .dark
         let errorColor = CardSpecimenPalette.diffRemoved(dark: isDark)
+        let frameLimit = max(1, maxRows - 2)
         return VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .top, spacing: 6) {
                 Capsule()
@@ -244,7 +253,7 @@ struct CodeSpecimenView: View {
                     .truncationMode(.tail)
             }
             .fixedSize(horizontal: false, vertical: true)
-            ForEach(Array(frames.prefix(3).enumerated()), id: \.offset) { _, frame in
+            ForEach(Array(frames.prefix(frameLimit).enumerated()), id: \.offset) { _, frame in
                 Text(frame)
                     .scaledFont(size: max(10, scaled(10.5)), weight: .regular, design: .monospaced, maxScale: 1.15)
                     .foregroundStyle(AdaptiveContrast.quiet(contrast))
@@ -254,12 +263,12 @@ struct CodeSpecimenView: View {
         }
     }
 
-    private func highlightedBody(lines: [[CodeCardSpecimen.SyntaxSpan]]) -> some View {
+    private func highlightedBody(lines: [[CodeCardSpecimen.SyntaxSpan]], maxRows: Int) -> some View {
         let size = max(10, scaled(11.5))
         let isDark = colorScheme == .dark
         let increaseContrast = contrast == .increased
         return VStack(alignment: .leading, spacing: 2) {
-            ForEach(Array(lines.prefix(6).enumerated()), id: \.offset) { _, line in
+            ForEach(Array(lines.prefix(maxRows).enumerated()), id: \.offset) { _, line in
                 Text(attributedCodeLine(line, size: size, dark: isDark, increaseContrast: increaseContrast))
                     .lineLimit(1)
                     .truncationMode(.tail)

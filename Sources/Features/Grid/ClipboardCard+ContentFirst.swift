@@ -349,13 +349,14 @@ extension ClipboardCard {
         }
         Text(label)
             .scaledFont(
-                size: CardInk.labelPoints(forLength: label.count),
+                size: bodySize(CGFloat(CardInk.labelPoints(forLength: label.count))),
                 weight: .semibold,
                 design: .monospaced,
                 maxScale: 1.15
             )
             .foregroundStyle(over.ink)
             .lineLimit(2)
+            .minimumScaleFactor(0.75)
             .padding(.horizontal, 12)
             .padding(.bottom, 4)
     }

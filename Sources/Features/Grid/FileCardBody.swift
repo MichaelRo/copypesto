@@ -12,6 +12,7 @@ struct FileCardBody: View {
     let text: String
     /// Whether an animated picture plays (the card is in focus or under the pointer, or auto-play is allowed).
     var animates = false
+    var cardDimensions = CGSize(width: 200, height: 180)
     /// A GIF file is read at most this big from disk; its card preview is further bounded to `maxCardAnimatedBytes`.
     private nonisolated static let maxAnimatedBytes = 32 * 1024 * 1024
     private nonisolated static let maxCardAnimatedBytes = 12 * 1024 * 1024
@@ -57,27 +58,36 @@ struct FileCardBody: View {
     }
 
     private var plainBody: some View {
-        HStack(alignment: .center, spacing: 10) {
+        let isNarrow = cardDimensions.width < 175
+        let isLarge = cardDimensions.width >= 230
+        let iconWidth: CGFloat = isNarrow ? 36 : (isLarge ? 52 : 46)
+        let iconHeight: CGFloat = isNarrow ? 40 : (isLarge ? 56 : 50)
+        let maxListedFiles = isLarge ? 3 : 2
+        return HStack(alignment: .center, spacing: isNarrow ? 7 : (isLarge ? 12 : 10)) {
             iconSpecimen
-                .frame(width: 46, height: 50)
+                .frame(width: iconWidth, height: iconHeight)
                 .opacity(missing.isEmpty ? 1 : 0.4)
             VStack(alignment: .leading, spacing: 3) {
                 Text(stemPreservingTitle)
                     // Text size capped: fills a fixed-size card.
-                        .scaledFont(size: 12.5, weight: .semibold, maxScale: 1.25)
+                        .scaledFont(
+                            size: CardTextScale.size(12.5, cardWidth: cardDimensions.width),
+                            weight: .semibold,
+                            maxScale: 1.25
+                        )
                         .lineLimit(2)
                         .truncationMode(.middle)
                 if urls.count > 1 {
                     VStack(alignment: .leading, spacing: 1.5) {
-                        ForEach(Array(urls.prefix(2).enumerated()), id: \.offset) { _, url in
+                        ForEach(Array(urls.prefix(maxListedFiles).enumerated()), id: \.offset) { _, url in
                             Text(url.lastPathComponent)
                                 .font(.caption2)
                                 .pestoQuiet()
                                 .lineLimit(1)
                                 .truncationMode(.middle)
                         }
-                        if urls.count > 2 {
-                            Text("+\(urls.count - 2) more")
+                        if urls.count > maxListedFiles {
+                            Text("+\(urls.count - maxListedFiles) more")
                                 .font(.caption2.weight(.medium))
                                 .pestoQuiet()
                         }
@@ -128,6 +138,8 @@ struct FileCardBody: View {
                     )
                     .shadow(color: .black.opacity(0.12), radius: 2, y: 1)
             } else if urls.count > 1 {
+                let fanW: CGFloat = cardDimensions.width < 175 ? 26 : 32
+                let fanH: CGFloat = cardDimensions.width < 175 ? 32 : 38
                 ZStack {
                     RoundedRectangle(cornerRadius: 5, style: .continuous)
                         .fill(Color.primary.opacity(colorScheme == .dark ? 0.10 : 0.06))
@@ -135,7 +147,7 @@ struct FileCardBody: View {
                             RoundedRectangle(cornerRadius: 5, style: .continuous)
                                 .strokeBorder(Color.primary.opacity(0.14), lineWidth: 0.5)
                         )
-                        .frame(width: 32, height: 38)
+                        .frame(width: fanW, height: fanH)
                         .rotationEffect(.degrees(-7))
                         .offset(x: -4, y: 1)
                     RoundedRectangle(cornerRadius: 5, style: .continuous)
@@ -144,7 +156,7 @@ struct FileCardBody: View {
                             RoundedRectangle(cornerRadius: 5, style: .continuous)
                                 .strokeBorder(Color.primary.opacity(0.18), lineWidth: 0.5)
                         )
-                        .frame(width: 32, height: 38)
+                        .frame(width: fanW, height: fanH)
                         .rotationEffect(.degrees(5))
                         .offset(x: 4, y: -1)
                         .overlay {

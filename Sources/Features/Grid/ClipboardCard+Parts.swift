@@ -112,7 +112,7 @@ extension ClipboardCard {
         } else if usesRichURLBody {
             urlRichBody
         } else if item.type == .file {
-            FileCardBody(text: item.displayPreviewText, animates: playsAnimations)
+            FileCardBody(text: item.displayPreviewText, animates: playsAnimations, cardDimensions: cardDimensions)
         } else if !item.gridPreview.contains(where: { !$0.isWhitespace }) {
             emptyBodyPlaceholder
         } else if item.isTemplate {

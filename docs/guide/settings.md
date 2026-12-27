@@ -92,7 +92,8 @@ theme; when **Match App Icon** is on, the app icon follows the theme you picked 
 - **Screen sharing:** *hide contents during screen sharing* (it looks for a mirrored display, a known sharing or
   recording app being open, or the sharing bar of Chrome, Firefox, Edge, Brave or Arc; it cannot see a share of one tab or one
   from Safari; for those, choose *Hide Clip Contents* in
-  the menu bar, in Shortcuts or with the shortcut you record in Shortcuts).
+  the menu bar, in Shortcuts or with the shortcut you record in Shortcuts). After a browser share, clips stay covered until
+  the browser quits or you choose *Show Clip Contents* on the shelf or in the menu bar.
 - **Outside Pesto:** load link previews (on from setup on a new install; a preview asks the linked site for its title and picture).
 
 [See the Mac content filter with Strict selected.](../images/settings-strict-content.png)

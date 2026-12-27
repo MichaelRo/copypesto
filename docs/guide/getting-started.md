@@ -14,33 +14,47 @@ If you open Pesto straight from the disk image or the Downloads folder instead, 
 open the copy and eject the disk image. Launch Pesto at login, updates and the paste permission all need that one installed
 copy. Choose *Don't ask again* to keep it where it is.
 
-![Pesto's first-run setup window on its second step, Allow pasting, with a three-part progress bar.](../images/onboarding.png)
-
 ## Install on iPhone and iPad
 
 Install Pesto from the App Store. It requires iOS 18 or iPadOS 18 or later.
 
 ## First launch
-A short setup window appears with three steps. It takes about a minute:
+A welcome window opens with two pages. It takes about a minute.
 
-![Pesto's first setup step, Open the shelf from anywhere, showing the shortcut as keys and a Continue button.](../images/onboarding-welcome.png)
+![Pesto's welcome: a small demo of the shelf, one sentence on what Pesto does, and the choice to let it paste for you.](../images/onboarding-welcome.png)
 
-1. **Open the shelf.** The window shows your shortcut as keys (⇧⌘V unless you changed it) and invites you to press it
-   to see the shelf, which starts empty; *Change the Shortcut* opens Settings. Some apps use ⇧⌘V for "paste without
-   formatting", so change it there if that is you. *Continue* also creates the encryption key: a random key stored
-   in your login Keychain, with which everything you copy is encrypted before it is written to disk. macOS may ask
-   you to allow Keychain access: choose *Always Allow*, which lets Pesto itself, and only Pesto, read the key without asking each time.
-2. **Allow pasting.** Pesto asks for the Accessibility permission (if it is already on, the step says so and you continue). It is used to press ⌘V for you in the app you were
-   using, and to notice a double ⌘C for the optional append shortcut. Without it Pesto still keeps
-   your history, but pasting from the shelf copies the clip
-   and shows a small "Press ⌘V to paste" notice, and the double-⌘C setting stays off. Choose *Continue Without Auto-Paste* to skip it; you can grant it later
-   in *System Settings → Privacy & Security → Accessibility*.
-3. **Make it yours.** Both choices are optional: require Touch ID to view your history (it appears only on a Mac that can
-   ask), and *Launch Pesto at login*, which starts on when this Mac allows it. Pesto lives in the menu bar, so without it Pesto only remembers what you copy while it is running; switch it off if you would rather open Pesto yourself. *More options* adds copies from other devices, link previews, how long clips are kept (90 days to start) and automatic update checks; link previews and copies from other devices start on. *Settings → General → Review Your Setup* shows all of these again later. Then choose *Get Started*.
+1. **Let Pesto paste for you.** A short demo shows the shelf; double-click its clips to try it. Then Pesto asks for the
+   Accessibility permission. With it, the clip you pick lands where you were typing. Choose *Turn On in System
+   Settings…* and a small panel appears beside System Settings with the steps for your version of macOS. Before macOS
+   27.3 Pesto is already in the list, switched off, and you only turn on its switch; if it isn't there, drag Pesto's
+   icon in from the panel, or click **+** and choose Pesto in Applications. When the permission is on, the panel says so
+   and the welcome moves on. You don't have to restart Pesto. Pesto never clicks anything in System Settings. If you
+   allowed Pesto before, the page says *Auto-paste is already on*: choose *Continue*. If the switch looks on but Pesto
+   still can't paste, take Pesto out of the list with **−** and add it again.
 
-![Pesto's last setup step, showing the Touch ID and Launch Pesto at login choices and a Get Started button.](../images/onboarding-ready.png)
+   ![The panel beside System Settings, with the steps, Pesto's icon to drag and a line that says it is waiting for access.](../images/onboarding.png)
 
-The setup works from the keyboard alone: **Return** or **→** goes on where *Continue* is available, **←** (or *Back*) goes back a page, and **Esc** closes the window. The three dots at the top are buttons too: click one to go back to a step you have already been through. You cannot jump ahead, so the Keychain and Accessibility steps always come up. Closing it early is fine; the setup comes back at the next launch until you finish it.
+   Choose *Not Now* to go on without it. Pesto still keeps your history, and picking a clip copies it so you can press ⌘V
+   yourself. [What Accessibility is used for](privacy-and-security.md#what-accessibility-is-used-for) says exactly what Pesto does with it.
+
+   Leaving this page also creates the encryption key: a random key stored in your login Keychain, with which everything you
+   copy is encrypted before it is written to disk. macOS may ask you to allow Keychain access: choose *Always Allow*, which lets
+   Pesto itself, and only Pesto, read the key without asking each time.
+2. **Try it here.** Copy the sample line, press ⇧⌘V (or your own shortcut) and press Return: the clip lands in the field on
+   the page. Some apps use ⇧⌘V for "paste without formatting"; *Change Shortcut…* opens the setting. Without the permission
+   there is one more step, ⌘V, and *Turn On…* is still there. The field never shows a secret, and it is emptied when the
+   window closes.
+
+   Below it are two choices: lock your history with Touch ID (or your password), and *Launch Pesto at login*, which starts on when this Mac allows
+   it. Pesto only remembers what you copy while it is running. *More Options…* adds copies from other devices, link previews, how
+   long clips are kept (90 days to start) and automatic update checks. Link previews and copies from other devices start on.
+   *Settings → General → Review Your Setup* shows all of these again later. Choose *Done* when you are ready.
+
+![The welcome's second page: a copied line has landed in the practice field, above the lock and login choices.](../images/onboarding-ready.png)
+
+The welcome works from the keyboard alone. On the first page **Return** turns the permission on (or continues, if it is on) and
+**⌘]** goes on without it. On the second, **⌘[** goes back and **⌘Return** is *Done*. **Esc** closes the window. If you
+close it on the first page, the welcome comes back at the next launch.
 
 Sensitive pictures and links are blurred by default; you can hide or show them instead in *Settings → Privacy*.
 

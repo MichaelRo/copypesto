@@ -16,6 +16,7 @@ extension AppDelegate {
             guard let self else { return }
             aiResultController.showResult(
                 result,
+                isCovered: { [weak self] in self?.appState.isContentCovered(screenSharingPrivacy: $0) ?? false },
                 onClose: { [weak self] in
                     self?.appState.aiResult = nil
                     self?.aiResultController.hide()

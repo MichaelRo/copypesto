@@ -27,8 +27,6 @@ struct CaptureSettings: View {
     @AppStorage(Setting.skipSensitiveMedia) private var skipSensitiveMedia: Bool
     @AppStorage(Setting.nsfwMode) private var nsfwModeRaw: String
 
-    /// Refreshed each time the view appears so the badge reflects live state.
-    @State private var isAXTrusted = AccessibilityAccess.isTrusted
     @Environment(AppState.self) private var appState: AppState
     private let lockMethod = LockMethod.current()
     @State private var captureAccess = PasteboardCaptureAccess.current()
@@ -47,12 +45,12 @@ struct CaptureSettings: View {
             }
         }
         .onAppear {
-            isAXTrusted = AccessibilityAccess.isTrusted
+            appState.recheckAccessibility()
             captureAccess = PasteboardCaptureAccess.current()
         }
         // Granting a permission takes longer than any fixed wait: come back to Pesto and the row is current.
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            isAXTrusted = AccessibilityAccess.isTrusted
+            appState.recheckAccessibility()
             captureAccess = PasteboardCaptureAccess.current()
         }
     }
@@ -64,18 +62,13 @@ struct CaptureSettings: View {
             LabeledContent("Accessibility (auto-paste)") {
                 HStack(spacing: 8) {
                     Label(
-                        isAXTrusted ? "Granted" : "Not granted",
-                        systemImage: isAXTrusted ? "checkmark.circle.fill" : "xmark.circle.fill"
+                        appState.hasAccessibilityPermission ? "Granted" : "Not granted",
+                        systemImage: appState.hasAccessibilityPermission ? "checkmark.circle.fill" : "xmark.circle.fill"
                     )
-                    .foregroundStyle(isAXTrusted ? Color.statusGood : Color.statusBad)
-                    if !isAXTrusted {
+                    .foregroundStyle(appState.hasAccessibilityPermission ? Color.statusGood : Color.statusBad)
+                    if !appState.hasAccessibilityPermission {
                         Button("Open Settings\u{2026}") {
-                            AccessibilityPermission.openSystemSettings()
-                            // Re-check after a short delay in case the user grants it immediately.
-                            Task {
-                                try? await Task.sleep(for: .seconds(3))
-                                isAXTrusted = AccessibilityAccess.isTrusted
-                            }
+                            AccessibilityPermission.turnOn()
                         }
                         .controlSize(.small)
                     }
@@ -105,7 +98,7 @@ struct CaptureSettings: View {
         } header: {
             Text("Permissions")
         } footer: {
-            if !isAXTrusted {
+            if !appState.hasAccessibilityPermission {
                 Text(
                     """
                     Without Accessibility access, Pesto puts the clip on the clipboard and you press \u{2318}V to \
@@ -157,13 +150,13 @@ struct CaptureSettings: View {
             Toggle(lockMethod.settingsToggleTitle, isOn: HistoryLockSwitch.binding($biometricLockEnabled))
                 .disabled(appState.authenticationAvailability == .unavailable && !biometricLockEnabled)
                 .accessibilityIdentifier(AccessibilityID.settingsChoice("historyLock", "toggle"))
-                .settingsRow("History lock (Touch ID)")
+                .settingsRow("History lock")
             if let explanation = appState.authenticationAvailability.explanation {
                 Text(explanation).pestoCaption()
                     .accessibilityIdentifier(AccessibilityID.authenticationUnavailable)
             }
             AuthenticationGracePicker()
-                .settingsRow("Ask for Touch ID again after")
+                .settingsRow("Ask again after")
         } header: {
             Text("History lock")
         } footer: {

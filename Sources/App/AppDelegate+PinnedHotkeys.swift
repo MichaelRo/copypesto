@@ -12,7 +12,7 @@ extension AppDelegate {
             currentVersion: version
         ) else { return }
         store.set(version, forKey: AccessibilityPromptPolicy.defaultsKey)
-        showOnboarding()
+        showOnboarding(lostPermission: true)
     }
 
     func startPinnedHotkeyTracking() {

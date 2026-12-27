@@ -191,6 +191,12 @@ def wordmark_svg(color="#000000"):
     return (f'<svg viewBox="0 0 {width} {height}" width="{width}" height="{height}" xmlns="http://www.w3.org/2000/svg">'
             f'<path fill="{color}" d="{mark["path"]}"/></svg>')
 
+def jar_svg(color="#000000"):
+    """The icon's jar with the p cut out of it, one color, for a surface that takes the theme's accent (ADR 0020)."""
+    return (f'<svg viewBox="205 162 614 699" width="614" height="699" xmlns="http://www.w3.org/2000/svg">'
+            f'<path fill="{color}" d="{RRW(291, 162, 442, 113, 56.5)}"/>'
+            f'<path fill="{color}" fill-rule="evenodd" d="{JAR} {PATH_P}"/></svg>')
+
 
 MOBILE_ART = {
     "WelcomeShelf": SV(shelf),
@@ -208,6 +214,7 @@ MOBILE_ART = {
                     f'<rect x="254" y="100" width="32" height="5" rx="2.5" fill="{C["mortar"]}" opacity="0.16"/>' + slot(254, 118, 44, 56)),
     "SyncBasil": SV(basil_icon(140, 104, 80)),
     "PestoWordmark": wordmark_svg("#000000"),
+    "PestoJar": jar_svg("#000000"),
     "SyncCard": SV(cardshape(56, 118, 44, 56) + f'<rect x="64" y="127" width="18" height="5" rx="2.5" fill="{C["basil"]}" opacity="0.9"/>'
                    + f'<rect x="64" y="139" width="28" height="4" rx="2" fill="{C["mortar"]}" opacity="0.16"/>'
                    + f'<rect x="64" y="148" width="22" height="4" rx="2" fill="{C["mortar"]}" opacity="0.16"/>'),
@@ -235,7 +242,7 @@ def write(path, text):
         handle.write(text)
 
 
-MOBILE_TEMPLATE_ART = {"PestoWordmark"}
+MOBILE_TEMPLATE_ART = {"PestoWordmark", "PestoJar"}
 
 
 def imageset(root, name, filename, vector, template=False):

@@ -7,6 +7,18 @@ import Testing
 /// Quick Look left decrypted previews in $TMPDIR.
 @Suite("Quick Look cleanup")
 struct PrivacyCleanupTests {
+    @Test("a test launch leaves the shared temp folder alone: another run, or the installed Pesto, may be using it")
+    func whenNotALiveLaunch_thenTheSharedFolderIsLeftAlone() throws {
+        let inUse = FileManager.default.temporaryDirectory
+            .appendingPathComponent("pesto-ql-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: inUse, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: inUse) }
+
+        QuickLookPreviewController.sweepStaleTempFiles()
+
+        #expect(FileManager.default.fileExists(atPath: inUse.path))
+    }
+
     @Test("the sweep removes leftover Quick Look folders and nothing else")
     func sweep_removesOnlyPestoQuickLookFolders() throws {
         let root = FileManager.default.temporaryDirectory

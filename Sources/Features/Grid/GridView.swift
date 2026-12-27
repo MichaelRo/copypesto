@@ -348,6 +348,7 @@ struct GridView: View {
         .onChange(of: isPrivacyBlurred) { _, blurred in
             if blurred {
                 pendingDelete = nil
+                quickLookController.close()
                 appState.cancelHardSecretConfirmation(for: confirmationSurface)
             }
         }

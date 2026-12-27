@@ -71,7 +71,7 @@ extension MobileAppState {
     /// is told the task is done, since the app may not run again until the person opens it.
     func refreshQuickInsertAfterBackgroundSync(exchanged: Bool) async {
         guard exchanged, quickInsert?.isEnabled() == true else { return }
-        await writeQuickInsertAsync()
+        await startQuickInsertWrite(makesPictures: false)?.value
     }
 
     func writeQuickInsertAsync() async {
@@ -96,11 +96,12 @@ extension MobileAppState {
         let options: QuickInsertSelection.Options
         let origin: QuickInsertOrigin
         let textCache: QuickInsertSelection.CleanTextCache
+        let makesPictures: Bool
         let thumbSync: @Sendable (QuickInsertSet, ModelContainer, QuickInsertThumbStore, SymmetricKey) async -> Void
     }
 
     @discardableResult
-    func startQuickInsertWrite() -> Task<Void, Never>? {
+    func startQuickInsertWrite(makesPictures: Bool = true) -> Task<Void, Never>? {
         guard keyRecoveryState == nil else { return nil }
         quickInsertRewrite?.cancel()
         quickInsertRewrite = nil
@@ -117,6 +118,8 @@ extension MobileAppState {
             return nil
         }
         let previous = quickInsertWrites
+        previous?.cancel()
+        quickInsertPictures?.cancel()
         let now = clock()
         let writeContext = QuickInsertWriteContext(
             expectedGeneration: expectedGeneration,
@@ -130,6 +133,7 @@ extension MobileAppState {
                 catalogColors: sourceApps.colorsByBundleID
             ),
             textCache: quickInsertTextCache,
+            makesPictures: makesPictures,
             thumbSync: quickInsertThumbSync ?? Self.syncThumbnailsLoggingFailure
         )
         let next = Task { [weak self] in
@@ -158,19 +162,29 @@ extension MobileAppState {
                 cleanupSidecarsIfInactive(stillTarget)
                 return
             }
+            writeTarget.pictures.keepOnly(set)
             try writeTarget.file.write(set, with: key)
             lastQuickInsertSet = set
             let gifsStore = writeTarget.gifs
             do {
-                try await Self.syncAnimatedGIFs(for: set, in: context.container, store: gifsStore, key: key)
+                switch quickInsertPicturesUse(of: writeTarget) {
+                case .none: gifsStore.removeAll()
+                case .keyboard:
+                    try await Self.syncAnimatedGIFs(for: set, in: context.container, store: gifsStore, key: key)
+                }
             } catch {
                 Self.quickInsertLogger
                     .error("Quick-insert GIFs not synced: \(error.localizedDescription, privacy: .public)")
                 gifsStore.removeAll()
             }
-            if canCommitQuickInsert(expectedGeneration: context.expectedGeneration) == nil {
+            guard canCommitQuickInsert(expectedGeneration: context.expectedGeneration) != nil else {
                 cleanupSidecarsIfInactive(writeTarget)
+                return
             }
+            syncQuickInsertPictures(.init(
+                set: set, container: context.container, target: writeTarget, key: key,
+                makesNew: context.makesPictures, expectedGeneration: context.expectedGeneration
+            ))
         } catch {
             guard quickInsertGeneration == context.expectedGeneration else { return }
             Self.quickInsertLogger
@@ -178,12 +192,11 @@ extension MobileAppState {
             lastQuickInsertSet = nil
             quickInsertTextCache.removeAll()
             currentTarget.file.remove()
-            currentTarget.gifs.removeAll()
-            currentTarget.thumbs.removeAll()
+            currentTarget.removeSidecars()
         }
     }
 
-    private func canCommitQuickInsert(expectedGeneration: UInt64) -> QuickInsertTarget? {
+    func canCommitQuickInsert(expectedGeneration: UInt64) -> QuickInsertTarget? {
         guard quickInsertGeneration == expectedGeneration,
               keyRecoveryState == nil,
               let target = quickInsert,
@@ -192,10 +205,9 @@ extension MobileAppState {
         return target
     }
 
-    private func cleanupSidecarsIfInactive(_ target: QuickInsertTarget) {
+    func cleanupSidecarsIfInactive(_ target: QuickInsertTarget) {
         if historyLock.holdsOutsideSurfaces || quickInsert?.isEnabled() != true {
-            target.thumbs.removeAll()
-            target.gifs.removeAll()
+            target.removeSidecars()
         }
     }
 
@@ -317,6 +329,11 @@ extension MobileAppState {
         narrowQuickInsert { ($0.removing(entryIDs: ids), ids) }
     }
 
+    /// A clip the person just covered leaves at once, as a deleted one does.
+    func removeCoveredFromQuickInsert(_ items: [ClipboardItem]) {
+        removeClipsFromQuickInsert(ids: Set(items.filter(\.isAlwaysCovered).map(\.id)))
+    }
+
     /// Removes a newly locked collection and its carried clips from disk immediately, then schedules a full rebuild.
     func removeCollectionFromQuickInsert(collectionID: UUID) {
         narrowQuickInsert { set in
@@ -351,13 +368,14 @@ extension MobileAppState {
         removedIDs: Set<UUID>
     ) {
         quickInsertGeneration &+= 1
+        quickInsertWrites?.cancel()
+        quickInsertPictures?.cancel()
         do {
             let key = try target.keys.loadOrCreate()
             try target.file.write(filtered, with: key)
             lastQuickInsertSet = filtered
             for id in removedIDs {
-                target.thumbs.remove(id: id)
-                target.gifs.remove(id: id)
+                target.removeSidecars(id: id)
             }
         } catch {
             Self.quickInsertLogger
@@ -378,8 +396,7 @@ extension MobileAppState {
         guard let target = quickInsert, target.isEnabled() else { return }
         // What the keyboard saved and still shows is history too: cleared with it, and hidden under the lock.
         target.additions.remove()
-        target.gifs.removeAll()
-        target.thumbs.removeAll()
+        target.removeSidecars()
         do {
             let options = target.options()
             // Locked or emptied, the keyboard still saves copies as the person chose; it only shows none of them.
@@ -406,19 +423,22 @@ extension MobileAppState {
         guard let target = quickInsert else { return }
         target.file.remove()
         target.additions.remove()
-        target.gifs.removeAll()
-        target.thumbs.removeAll()
+        target.removeSidecars()
         target.keys.remove()
         scheduleSidecarCleanupAfterInFlight(target: target, expectedGeneration: expectedGeneration)
     }
 
     private func scheduleSidecarCleanupAfterInFlight(target: QuickInsertTarget, expectedGeneration: UInt64) {
-        guard let inFlight = quickInsertWrites else { return }
+        let inFlight = [quickInsertWrites, quickInsertPictures].compactMap(\.self)
+        guard !inFlight.isEmpty else { return }
+        inFlight.forEach { $0.cancel() }
+        quickInsertPicturesUse = nil
         Task { [weak self] in
-            await inFlight.value
+            for write in inFlight {
+                await write.value
+            }
             guard let self, self.quickInsertGeneration == expectedGeneration else { return }
-            target.thumbs.removeAll()
-            target.gifs.removeAll()
+            target.removeSidecars()
         }
     }
 }

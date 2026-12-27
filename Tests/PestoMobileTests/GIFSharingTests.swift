@@ -32,8 +32,8 @@ struct GIFSharingTests {
     }
 
     @Test("any other picture is shared as an image")
-    func whenAPNGIsShared_thenTheItemIsAnImage() throws {
-        let png = try #require(UIGraphicsImageRenderer(size: CGSize(width: 4, height: 4)).pngData { _ in })
+    func whenAPNGIsShared_thenTheItemIsAnImage() {
+        let png = UIGraphicsImageRenderer(size: CGSize(width: 4, height: 4)).pngData { _ in }
         let items = ClipShare.pictureItems(png, typeIdentifier: UTType.png.identifier)
         #expect(items.first is UIImage)
     }

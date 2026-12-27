@@ -29,25 +29,52 @@ struct KeyboardAppearanceStyleTests {
     @Test("a light host request during a transition never replaces the last known system appearance")
     func whenHostChangesWithIncompleteTraits_thenTheLastSystemAppearanceReturns() {
         var appearance = KeyboardAppearanceStyle()
-        #expect(appearance.resolve(requested: .default, screen: .dark, inherited: .unspecified) == true)
-        #expect(appearance.resolve(requested: .light, screen: nil, inherited: .unspecified) == false)
-        #expect(appearance.resolve(requested: .default, screen: .unspecified, inherited: .unspecified) == true)
-        #expect(appearance.resolve(requested: nil, screen: .unspecified, inherited: .light) == false)
+        #expect(appearance.resolve(requested: .default, screen: .dark, inherited: .unspecified, isShown: true) == true)
+        #expect(appearance.resolve(requested: .light, screen: nil, inherited: .unspecified, isShown: true) == false)
+        #expect(appearance
+            .resolve(requested: .default, screen: .unspecified, inherited: .unspecified, isShown: true) == true)
+        #expect(appearance.resolve(requested: nil, screen: .unspecified, inherited: .light, isShown: true) == false)
     }
 
     @Test("inherited host trait wins over stale screen trait when field asks for default")
     func whenInheritedIsDarkAndScreenIsLight_thenInheritedWins() {
         var appearance = KeyboardAppearanceStyle()
-        #expect(appearance.resolve(requested: .default, screen: .light, inherited: .dark) == true)
-        #expect(appearance.resolve(requested: .default, screen: nil, inherited: .unspecified) == true)
+        #expect(appearance.resolve(requested: .default, screen: .light, inherited: .dark, isShown: true) == true)
+        #expect(appearance.resolve(requested: .default, screen: nil, inherited: .unspecified, isShown: true) == true)
     }
 
     @Test("reset clears cached system style so a prior light session does not stick on resume")
     func whenResetAfterLightSession_thenStaleLightIsCleared() {
         var appearance = KeyboardAppearanceStyle()
-        #expect(appearance.resolve(requested: .default, screen: .light, inherited: .light) == false)
+        #expect(appearance.resolve(requested: .default, screen: .light, inherited: .light, isShown: true) == false)
         appearance.reset()
-        #expect(appearance.resolve(requested: .default, screen: .unspecified, inherited: .unspecified) == nil)
-        #expect(appearance.resolve(requested: .default, screen: .light, inherited: .dark) == true)
+        #expect(appearance
+            .resolve(requested: .default, screen: .unspecified, inherited: .unspecified, isShown: true) == nil)
+        #expect(appearance.resolve(requested: .default, screen: .light, inherited: .dark, isShown: true) == true)
+    }
+
+    @Test("the phone turns light and dark while the keyboard is open, and iOS goes on naming the style it opened in")
+    func whenThePhoneChanges_thenTheKeyboardFollows() {
+        var appearance = KeyboardAppearanceStyle()
+        #expect(appearance.resolve(requested: .dark, screen: .dark, inherited: .dark, isShown: false) == true)
+        #expect(appearance.resolve(requested: .dark, screen: .light, inherited: .dark, isShown: true) == true)
+        #expect(appearance.resolve(requested: .dark, screen: .light, inherited: .light, isShown: true) == false)
+        #expect(appearance.resolve(requested: .dark, screen: .light, inherited: .dark, isShown: true) == true)
+    }
+
+    @Test("a field that wants a dark keyboard on a light phone gets one from the first frame")
+    func whenTheFieldWantsDark_thenDarkBeforeAndAfterTheTraitArrives() {
+        var appearance = KeyboardAppearanceStyle()
+        #expect(appearance.resolve(requested: .dark, screen: .light, inherited: .light, isShown: false) == true)
+        #expect(appearance.resolve(requested: .dark, screen: .light, inherited: .dark, isShown: true) == true)
+    }
+
+    @Test("a request iOS did not draw the ground for is not followed: white text on light gray")
+    func whenTheGroundStaysLight_thenSoDoTheKeys() {
+        var appearance = KeyboardAppearanceStyle()
+        #expect(appearance.resolve(requested: .dark, screen: .light, inherited: .light, isShown: true) == false)
+        #expect(KeyboardAppearanceStyle.style(isDark: false) == .light)
+        #expect(KeyboardAppearanceStyle.style(isDark: true) == .dark)
+        #expect(KeyboardAppearanceStyle.style(isDark: nil) == .unspecified)
     }
 }

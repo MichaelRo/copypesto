@@ -68,6 +68,20 @@ sleep or wake.
 `Setting.screenSharingPrivacy` is on, off by default) checks every 3 s for mirrored displays, sharing/recording apps, or
 `BrowserShareSignature` via `CGWindowListCopyWindowInfo` (owner, layer, bounds; never titles). **Hide Clip Contents**
 covers manually (menu, Shortcuts, Focus filter, optional global shortcut; not persisted). `ContentCover` is the one rule.
+- A picture held at an angle is read level: `TextRowStraightener` turns the text rows by their median angle before they
+  are joined (2° to 45°), and the literal second pass reads the whole picture turned level. When only the rows as they
+  lie show a secret, that reading is kept.
+- `ShareCover` decides how long a sign of a share counts. A browser's bar can be hidden while the share goes on, so once
+  seen it counts until that browser process quits. A mirrored display or a sharing app counts while it is there. The
+  detector also looks at once when the shelf, the quick menu or the floating window opens.
+- The person can say the share ended: **Show Clip Contents** in the menu bar, on the covered shelf (the `shareCover`
+  capsule) and in Settings. A browser's bar ended that way covers again once it has gone away and come back. An open app
+  or a mirrored display looks the same before and during a share, so for those Show ends when the shelf closes and
+  after 5 minutes at the latest. Any other sign still covers. The global shortcut, the Shortcuts action and a Focus filter lift only a cover made by hand: pressed blind or
+  run by themselves, they could uncover the clips in the middle of a share.
+- A cover also closes Quick Look, and covers the AI answer panel, the recent searches and the clips in Settings (Snippets
+  and pinned clip shortcuts), puts away a learned rule's shown text, closes an open note and leaves remembered answers
+  out of a snippet's prompt. Collection names stay, as on the shelf.
 - `CoverFacts` (Core) is the sole input to `CoveredCardFace` and VoiceOver on covered cards: only the ⌘ number (1–9),
   kind as one plain word (`Text`, `Link`, `Image`, `File`, `Color`, `Code`; any secret reads `Text`), relative age, and
   optional user color mark (`mark: ClipMark?`).
@@ -122,8 +136,8 @@ on-device admission with hiding previously flagged clips (leaving existing histo
 - False positives occur; the cost is a masked card that still pastes cleanly and can be relaxed per exact text for
   heuristics.
 - Unattended unlocked devices can reveal secrets within the grace window; 1 minute is the shortest option.
-- Screen-share detection cannot see single Chrome tab shares, dismissed bars or Safari; Settings points to Hide Clip
-  Contents.
+- Screen-share detection cannot see single Chrome tab shares or Safari; Settings points to Hide Clip Contents. A browser
+  share that ended keeps the clips covered until the browser quits or the person chooses Show Clip Contents.
 - Tests: `SensitiveContentDetectorTests`, `CardConcealmentTests`, `HiddenClipRevealTests`, `AuthenticationGraceTests`,
   `AuthenticationAvailabilityTests`, `ContentCoverTests`, `CoverFactsTests`, `CoveredMenuWiringTests`,
   `JWTDecoderTests`, `CollectionLockIntegrationTests`, `LearnedRulePeekTests`, `LearnedRuleTeachersTests`,

@@ -183,4 +183,74 @@ struct OCRLineGroupingTests {
         #expect(joined == "4532 0151 1283 0366")
         #expect(SensitiveContentDetector.detectAnywhere(in: joined)?.category == .creditCard)
     }
+
+    @Test("a card photographed at an angle still reads as a card number", arguments: [-10.0, -7, 0, 7, 10])
+    func whenTheCardIsTilted_thenTheNumberStaysWhole(degrees: Double) {
+        let size = CGSize(width: 1600, height: 1000)
+        let row = 0.46
+        let pieces = [
+            TiltedText.piece("4532", x: 0.10, y: row, degrees: degrees, imageSize: size),
+            TiltedText.piece("0151", x: 0.30, y: row, degrees: degrees, imageSize: size),
+            TiltedText.piece("1283", x: 0.50, y: row, degrees: degrees, imageSize: size),
+            TiltedText.piece("0366", x: 0.70, y: row, degrees: degrees, imageSize: size),
+            TiltedText.piece("VALID THRU 09/29", x: 0.36, y: row - 0.09, degrees: degrees, imageSize: size),
+            TiltedText.piece("MAIN BANK", x: 0.10, y: row + 0.20, degrees: degrees, imageSize: size)
+        ]
+
+        let joined = OCRService.joinObservations(TextRowStraightener.boxes(for: pieces, imageSize: size))
+
+        #expect(joined == "MAIN BANK\n4532 0151 1283 0366\nVALID THRU 09/29")
+        #expect(SensitiveContentDetector.detectAnywhere(in: joined)?.category == .creditCard)
+    }
+
+    @Test("a level card beside a longer letter at an angle is still a card number", arguments: [-12.0, -8, 8, 12])
+    func whenOnlyTheLetterIsTilted_thenTheCardIsStillFound(degrees: Double) {
+        let size = CGSize(width: 1600, height: 1000)
+        let card = [("4532", 0.10), ("0151", 0.30), ("1283", 0.50), ("0366", 0.70)].map {
+            TiltedText.piece($0.0, x: $0.1, y: 0.46, degrees: 0, imageSize: size)
+        } + [TiltedText.piece("VALID THRU 09/29", x: 0.36, y: 0.37, degrees: 0, imageSize: size)]
+        let letter = (0..<4).map {
+            TiltedText.piece(
+                "Dear customer, your card is", x: 0.02, y: 0.75 + Double($0) * 0.07, degrees: degrees, imageSize: size
+            )
+        }
+
+        let joined = OCRService.joinedText(of: card + letter, imageSize: size)
+
+        #expect(SensitiveContentDetector.detectAnywhere(in: joined)?.category == .creditCard, "read: \(joined)")
+    }
+
+    @Test("one word at another angle does not tilt the page")
+    func whenOneStampIsAskew_thenTheRowsStayLevel() {
+        let size = CGSize(width: 1000, height: 1400)
+        let pieces = [
+            TiltedText.piece("TOTAL DUE TODAY", x: 0.08, y: 0.50, degrees: 0, imageSize: size),
+            TiltedText.piece("$100.00", x: 0.72, y: 0.50, degrees: 0, imageSize: size),
+            TiltedText.piece("PAID", x: 0.40, y: 0.80, degrees: 30, imageSize: size)
+        ]
+
+        let joined = OCRService.joinObservations(TextRowStraightener.boxes(for: pieces, imageSize: size))
+
+        #expect(joined == "PAID\nTOTAL DUE TODAY $100.00")
+    }
+}
+
+private enum TiltedText {
+    /// A line of text on a picture that was turned about its center, with its corners in the unit square.
+    static func piece(_ text: String, x: Double, y: Double, degrees: Double, imageSize: CGSize) -> RecognizedPiece {
+        let width = Double(text.count) * 0.035
+        let height = 0.06
+        let center = CGPoint(x: imageSize.width / 2, y: imageSize.height / 2)
+        let turn = CGAffineTransform(translationX: -center.x, y: -center.y)
+            .concatenating(CGAffineTransform(rotationAngle: degrees * .pi / 180))
+            .concatenating(CGAffineTransform(translationX: center.x, y: center.y))
+        func corner(_ cornerX: Double, _ cornerY: Double) -> CGPoint {
+            let pixel = CGPoint(x: cornerX * imageSize.width, y: cornerY * imageSize.height).applying(turn)
+            return CGPoint(x: pixel.x / imageSize.width, y: pixel.y / imageSize.height)
+        }
+        return RecognizedPiece(
+            text: text, topLeft: corner(x, y + height), topRight: corner(x + width, y + height),
+            bottomRight: corner(x + width, y), bottomLeft: corner(x, y)
+        )
+    }
 }

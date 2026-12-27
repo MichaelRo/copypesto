@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Standalone CGEvent + AXObserver harness for drag-and-drop, HoverCardCopyButton, OnboardingCardStrip trackpad
+// Standalone CGEvent + AXObserver harness for drag-and-drop, HoverCardCopyButton, trackpad
 // physics, and VoiceOver live announcement checks against a running Pesto (-UITestMode) process.
 //
 // Usage: DragAndHoverHarness <work-dir> <suite>

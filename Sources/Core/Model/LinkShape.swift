@@ -7,6 +7,8 @@ public enum LinkShape: Equatable, Sendable {
     case repository(host: String, owner: String, repo: String, detail: String?)
     case localhost(host: String, port: String?, path: String?)
     case mapPlace(provider: String, place: String)
+    case meeting(provider: String, host: String, roomCode: String)
+    case mediaLink(provider: String, host: String, detail: String?)
     case workspaceDoc(provider: String, title: String?, breadcrumb: String?)
     case breadcrumb(host: String, segments: [String])
 
@@ -16,6 +18,8 @@ public enum LinkShape: Equatable, Sendable {
         case .repository: "chevron.left.forwardslash.chevron.right"
         case .localhost: "terminal"
         case .mapPlace: "map"
+        case .meeting: "video"
+        case let .mediaLink(provider, _, _): provider == "Spotify" ? "music.note" : "play.rectangle"
         case .workspaceDoc: "doc.text"
         case .breadcrumb: "globe"
         }
@@ -58,12 +62,22 @@ public enum LinkShape: Equatable, Sendable {
             }
         }
 
-        // 4. Workspace docs (Figma, Linear, Notion, Google Docs/Sheets/Slides) — scrub opaque ID hashes.
+        // 4. Meeting links (Zoom, Google Meet, Microsoft Teams) — query strings (`?pwd=`) already stripped above.
+        if let meeting = parseMeeting(host: bareHost, segments: segments) {
+            return meeting
+        }
+
+        // 5. Workspace docs (Figma, Linear, Jira, Notion, Google Docs/Sheets/Slides) — scrub opaque ID hashes.
         if let doc = parseWorkspaceDoc(host: bareHost, segments: segments) {
             return doc
         }
 
-        // 5. Default clean breadcrumb (drop `www.` prefix, keep up to 3 readable segments).
+        // 6. Media links without OG image (YouTube, Spotify, Vimeo) — tracking params already stripped above.
+        if let media = parseMediaLink(host: bareHost, segments: segments) {
+            return media
+        }
+
+        // 7. Default clean breadcrumb (drop `www.` prefix, keep up to 3 readable segments).
         let displayHost = lowerHost.hasPrefix("www.") ? String(lowerHost.dropFirst(4)) : lowerHost
         return .breadcrumb(host: displayHost, segments: Array(segments.prefix(3)))
     }
@@ -115,7 +129,76 @@ public enum LinkShape: Equatable, Sendable {
         )
     }
 
+    private static func parseMeeting(host: String, segments: [String]) -> LinkShape? {
+        if host == "zoom.us" || host.hasSuffix(".zoom.us") {
+            if segments.count >= 2, segments[0] == "j" || segments[0] == "w" {
+                let digits = segments[1].filter(\.isNumber)
+                if (9...11).contains(digits.count) {
+                    return .meeting(provider: "Zoom", host: host, roomCode: formatZoomID(digits))
+                }
+            } else if segments.count >= 2, segments[0] == "my" {
+                return .meeting(provider: "Zoom", host: host, roomCode: segments[1])
+            }
+        }
+        if host == "meet.google.com", let code = segments.first, code.count >= 10, code.contains("-") {
+            return .meeting(provider: "Google Meet", host: host, roomCode: code)
+        }
+        if host == "teams.microsoft.com" || host == "teams.live.com" {
+            if segments.contains("meetup-join") || segments.first == "meet" {
+                return .meeting(provider: "Teams", host: host, roomCode: "Meeting")
+            }
+        }
+        return nil
+    }
+
+    private static func formatZoomID(_ digits: String) -> String {
+        let chars = Array(digits)
+        if chars.count == 11 {
+            return "\(String(chars[0..<3])) \(String(chars[3..<7])) \(String(chars[7..<11]))"
+        }
+        if chars.count == 10 {
+            return "\(String(chars[0..<3])) \(String(chars[3..<6])) \(String(chars[6..<10]))"
+        }
+        return "\(String(chars[0..<3])) \(String(chars[3..<6])) \(String(chars[6...]))"
+    }
+
+    private static let youtubeDetails: [String: String] = [
+        "shorts": "Short", "playlist": "Playlist", "live": "Live"
+    ]
+    private static let spotifyDetails: [String: String] = [
+        "track": "Track", "album": "Album", "playlist": "Playlist",
+        "episode": "Episode", "show": "Podcast", "artist": "Artist"
+    ]
+
+    private static func parseMediaLink(host: String, segments: [String]) -> LinkShape? {
+        let displayHost = host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
+        if displayHost == "youtube.com" || displayHost == "youtu.be" || displayHost == "m.youtube.com" {
+            return .mediaLink(
+                provider: "YouTube",
+                host: displayHost,
+                detail: segments.first.flatMap { youtubeDetails[$0] }
+            )
+        }
+        if displayHost == "open.spotify.com" {
+            return .mediaLink(
+                provider: "Spotify",
+                host: displayHost,
+                detail: segments.first.flatMap { spotifyDetails[$0] }
+            )
+        }
+        if displayHost == "vimeo.com" {
+            return .mediaLink(provider: "Vimeo", host: displayHost, detail: nil)
+        }
+        return nil
+    }
+
     private static func parseWorkspaceDoc(host: String, segments: [String]) -> LinkShape? {
+        if host.hasSuffix(".atlassian.net"), segments.count >= 2, segments[0] == "browse" {
+            let key = segments[1].uppercased()
+            if key.contains("-"), key.count <= 20 {
+                return .workspaceDoc(provider: "Jira", title: key, breadcrumb: host)
+            }
+        }
         if host == "figma.com" || host == "www.figma.com" {
             let title = segments.count >= 3 ? humanizeSlug(segments[2]) : nil
             let kind = segments.first.map(\.capitalized)

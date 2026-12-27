@@ -1,0 +1,203 @@
+// SPDX-License-Identifier: MIT
+import Foundation
+import Testing
+@testable import PestoCore
+
+@Suite(
+    "CardSpecimen Pass 2: IPv4/UUID/SHA, Swiss Vault secrets, tabular cells, meeting/Jira/media links, and curl lens"
+)
+struct CardSpecimenPass2Tests {
+    // MARK: - IPv4 vs Phone Regression & Technical Tokens
+
+    @Test("10-digit and 11-digit IPv4 addresses are never misclassified as phone numbers")
+    func whenIPv4HasTenOrElevenDigits_thenNotAPhone() {
+        let ipv4Samples = [
+            "192.168.1.100",
+            "192.168.10.25",
+            "172.16.254.10",
+            "192.168.100.10",
+            "10.0.0.1"
+        ]
+        for ip in ipv4Samples {
+            #expect(EntityCardSpecimen.parseInstant(ip) == nil, "\(ip) must not parse as an entity/phone")
+            #expect(
+                CardSpecimen.decide(CardSpecimenInput(type: .text, text: ip, isConcealed: false))
+                    == .shortText(.ipAddress(address: ip, suffix: nil)),
+                "\(ip) should render as an IPv4 token"
+            )
+        }
+        // Genuine dot-formatted US phone numbers still parse as phone entities.
+        #expect(EntityCardSpecimen.parseInstant("555.123.4567") == .phone(prefix: nil, body: "555.123.4567"))
+        #expect(EntityCardSpecimen.parseInstant("1.800.555.0199") == .phone(prefix: nil, body: "1.800.555.0199"))
+    }
+
+    @Test("IPv4 CIDR/port, 36-char UUIDs, and hex Git SHAs render as monospaced tokens while OTPs stay calm")
+    func whenNetworkUUIDOrSHA_thenShortTextMonospacedAndOTPsBlocked() {
+        #expect(
+            ShortTextSpecimen.parse("10.0.0.0/24") == .ipAddress(address: "10.0.0.0", suffix: "/24")
+        )
+        #expect(
+            ShortTextSpecimen.parse("192.168.1.1:8080") == .ipAddress(address: "192.168.1.1", suffix: ":8080")
+        )
+        #expect(ShortTextSpecimen.parse("999.168.1.1") != .ipAddress(address: "999.168.1.1", suffix: nil))
+
+        let uuid = "550e8400-e29b-41d4-a716-446655440000"
+        #expect(
+            ShortTextSpecimen.parse(uuid)
+                == .uuid(prefix: "550e8400", rest: "-e29b-41d4-a716-446655440000")
+        )
+
+        if case let .headline(text, _, _, mono) = ShortTextSpecimen.parse("a1b2c3d") {
+            #expect(text == "a1b2c3d" && mono)
+        } else {
+            Issue.record("Expected monospaced short Git SHA")
+        }
+
+        let fullSHA = "98a0c668f6bc4ad3edaddace0123456789abcdef"
+        if case let .headline(text, _, _, mono) = ShortTextSpecimen.parse(fullSHA) {
+            #expect(text == fullSHA && mono)
+        } else {
+            Issue.record("Expected monospaced full 40-char Git SHA")
+        }
+
+        // Pure numeric 6–8 digit codes must remain blocked by OTP guard.
+        #expect(ShortTextSpecimen.parse("482910") == nil)
+        #expect(ShortTextSpecimen.parse("12345678") == nil)
+    }
+
+    // MARK: - Swiss Vault Secret Mask Formatter
+
+    @Test("SecretMaskFormatter parses all 9 secret categories cleanly with zero password length disclosure")
+    func whenSecretsFormatted_thenSwissVaultMasksPreservePrivacyInvariants() {
+        let card = SecretMaskFormatter.parse(category: .creditCard, maskedPreview: "•••• •••• •••• 4242")
+        #expect(card.symbolName == "creditcard")
+        #expect(card.eyebrowLabel == "Card")
+        #expect(card.tailAccent == "4242")
+        #expect(card.compactMask == "•••• 4242")
+        #expect(card.subline == nil)
+
+        let gh = SecretMaskFormatter.parse(
+            category: .oauthToken,
+            maskedPreview: "ghp_•••• (GitHub PAT, 36 characters hidden)"
+        )
+        #expect(gh.eyebrowLabel == "GitHub PAT")
+        #expect(gh.leadAccent == "ghp_")
+        #expect(gh.maskBody == "••••••••••••")
+        #expect(gh.subline == "36 chars hidden")
+
+        let jwt = SecretMaskFormatter.parse(category: .jwt, maskedPreview: "•••• (248 characters hidden)")
+        #expect(jwt.eyebrowLabel == "JWT")
+        #expect(jwt.leadAccent == "eyJ")
+        #expect(jwt.subline == "248 chars hidden")
+
+        let pem = SecretMaskFormatter.parse(category: .privateKey, maskedPreview: "•••• (1675 characters hidden)")
+        #expect(pem.isPEMBlock)
+        #expect(pem.subline == "1,675 chars hidden")
+
+        let pw = SecretMaskFormatter.parse(category: .password, maskedPreview: "••••")
+        #expect(pw.leadAccent == nil && pw.tailAccent == nil && pw.subline == nil)
+        #expect(pw.maskBody == "••••••••••••")
+
+        let marked = SecretMaskFormatter.parse(category: .markedSecret, maskedPreview: "••••")
+        #expect(marked.leadAccent == nil && marked.tailAccent == nil && marked.subline == nil)
+
+        let ssn = SecretMaskFormatter.parse(category: .ssn, maskedPreview: "•••-••-••••")
+        #expect(ssn.maskBody == "••• – •• – ••••")
+        #expect(ssn.subline == nil)
+
+        let cred = SecretMaskFormatter.parse(category: .credential, maskedPreview: "Hidden credential")
+        #expect(cred.subline == "Temporary · auto-clears")
+    }
+
+    // MARK: - Spreadsheet / Tabular Cells
+
+    @Test("TSV, Markdown pipe tables, and clean CSV parse into tabular specimens while prose with commas does not")
+    func whenTabularText_thenParsesTableAndRejectsProse() {
+        let tsv = "Item\tQty\tPrice\nBasil\t2\t$4.50\nPine nuts\t1\t$12.00\nOlive oil\t1\t$18.50"
+        guard let table = TabularSpecimen.parse(tsv) else {
+            Issue.record("Expected TSV table")
+            return
+        }
+        #expect(table.headers == ["Item", "Qty", "Price"])
+        #expect(table.rows.count == 3)
+        #expect(table.numericColumns == [false, true, true])
+        #expect(table.totalRows == 4 && table.totalColumns == 3)
+
+        let mdPipe = "| Metric | Budget |\n| --- | --- |\n| Scroll | 60 fps |\n| Search | < 4 ms |"
+        guard let pipeTable = TabularSpecimen.parse(mdPipe) else {
+            Issue.record("Expected Markdown pipe table")
+            return
+        }
+        #expect(pipeTable.headers == ["Metric", "Budget"])
+        #expect(pipeTable.rows.count == 2)
+
+        let csv = "\"Pine nuts, raw\",2,$12.50\nBasil,4,$4.00\nParmesan,1,$9.50"
+        #expect(TabularSpecimen.parse(csv) != nil)
+
+        // Prose with commas must never trigger a table.
+        let prose = "First, pick up the basil from the market.\n"
+            + "Second, toast the pine nuts gently.\n"
+            + "Third, grate the cheese."
+        #expect(TabularSpecimen.parse(prose) == nil)
+
+        // Gate 0: concealed clips never parse as tables.
+        #expect(
+            CardSpecimen.decide(CardSpecimenInput(type: .text, text: tsv, isConcealed: true)) == .standard
+        )
+    }
+
+    // MARK: - Meeting, Jira, and Media Smart Links
+
+    @Test("Zoom, Meet, Teams, Jira, and YouTube/Spotify parse safely with zero passcodes or spoofing")
+    func whenMeetingJiraOrMediaLink_thenParsesSafely() {
+        let zoom = LinkShape.parse(host: "us02web.zoom.us", path: "/j/84219304412?pwd=TOPSECRET")
+        #expect(zoom == .meeting(provider: "Zoom", host: "us02web.zoom.us", roomCode: "842 1930 4412"))
+
+        let meet = LinkShape.parse(host: "meet.google.com", path: "/abc-defg-hij?authuser=1")
+        #expect(meet == .meeting(provider: "Google Meet", host: "meet.google.com", roomCode: "abc-defg-hij"))
+
+        let teams = LinkShape.parse(host: "teams.microsoft.com", path: "/l/meetup-join/19%3ameeting_OPAQUE_TOKEN/0")
+        #expect(teams == .meeting(provider: "Teams", host: "teams.microsoft.com", roomCode: "Meeting"))
+
+        let spoofed = LinkShape.parse(host: "zoom.us@evil.com", path: "/j/84219304412")
+        if case .meeting = spoofed {
+            Issue.record("Spoofed userinfo host must never match .meeting")
+        }
+
+        let jira = LinkShape.parse(host: "acme.atlassian.net", path: "/browse/PES-214")
+        #expect(jira == .workspaceDoc(provider: "Jira", title: "PES-214", breadcrumb: "acme.atlassian.net"))
+
+        let yt = LinkShape.parse(host: "www.youtube.com", path: "/watch?v=dQw4w9WgXcQ&si=TRACKING")
+        #expect(yt == .mediaLink(provider: "YouTube", host: "youtube.com", detail: nil))
+
+        let spotify = LinkShape.parse(host: "open.spotify.com", path: "/track/4cOdK2wGLETKBW3PvgPWqT?si=TRACKING")
+        #expect(spotify == .mediaLink(provider: "Spotify", host: "open.spotify.com", detail: "Track"))
+    }
+
+    // MARK: - HTTP / curl Request Lens
+
+    @Test("multi-line curl commands parse into safe HTTP request lenses without leaking headers, queries, or bodies")
+    func whenCurlCommand_thenSafeHTTPRequestLens() {
+        let curl = """
+        curl -X POST 'https://api.copypesto.net/v1/clips?token=SUPERSECRET' \\
+          -H "Content-Type: application/json" \\
+          -H "X-Custom: SECRET_HDR" \\
+          -u admin:PASS123 \\
+          -d '{"secret":"value"}'
+        """
+        let specimen = CodeCardSpecimen.parse(curl, language: "bash")
+        guard case let .httpRequest(method, host, path, summary) = specimen else {
+            Issue.record("Expected .httpRequest, got \(specimen)")
+            return
+        }
+        #expect(method == "POST")
+        #expect(host == "api.copypesto.net")
+        #expect(path == "/v1/clips")
+        #expect(summary == "JSON body · 2 headers")
+        let combined = "\(method) \(host) \(path ?? "") \(summary ?? "")"
+        #expect(!combined.contains("SUPERSECRET"))
+        #expect(!combined.contains("SECRET_HDR"))
+        #expect(!combined.contains("PASS123"))
+        #expect(!combined.contains("value"))
+    }
+}

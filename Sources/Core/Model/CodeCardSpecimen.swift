@@ -55,6 +55,7 @@ public enum CodeCardSpecimen: Equatable, Sendable {
 
     case jsonObject(pairs: [JSONPair], totalKeys: Int)
     case jsonArray(items: [String], totalCount: Int)
+    case httpRequest(method: String, host: String, path: String?, metaSummary: String?)
     case cli(commands: [CLICommand])
     case diff(lines: [DiffLine])
     case errorTrace(headline: String, frames: [String])
@@ -71,6 +72,7 @@ public enum CodeCardSpecimen: Equatable, Sendable {
         if let json = parseJSON(trimmed) { return json }
         if let diff = parseDiff(trimmed) { return diff }
         if let trace = parseErrorTrace(trimmed) { return trace }
+        if let http = parseHTTPRequest(trimmed) { return http }
         if let cli = parseCLI(trimmed, language: language) { return cli }
 
         let dedented = dedent(trimmed)
@@ -221,9 +223,7 @@ public enum CodeCardSpecimen: Equatable, Sendable {
     ]
 
     private static func parseCLI(_ trimmed: String, language: String?) -> CodeCardSpecimen? {
-        let rawLines = trimmed.components(separatedBy: "\n")
-            .map { $0.trimmingCharacters(in: .whitespaces) }
-            .filter { !$0.isEmpty && !$0.hasPrefix("#") }
+        let rawLines = joinContinuations(trimmed)
         guard !rawLines.isEmpty, rawLines.count <= 4 else { return nil }
 
         let isShellLang = language.map { ["bash", "sh", "zsh", "shell"].contains($0.lowercased()) } ?? false
@@ -337,5 +337,140 @@ public enum CodeCardSpecimen: Equatable, Sendable {
             end = line.index(after: end)
         }
         return end
+    }
+}
+
+private extension CodeCardSpecimen {
+    struct CurlScan {
+        var method: String?
+        var headerCount = 0
+        var hasBody = false
+        var isJSONBody = false
+        var rawURL: String?
+    }
+
+    static let curlValueSkipFlags: Set<String> = [
+        "-u", "--user", "-b", "--cookie", "-A", "--user-agent", "-e", "--referer", "-o", "--output"
+    ]
+    static let curlDataFlags: Set<String> = [
+        "-d", "--data", "--data-raw", "--data-binary", "--data-urlencode", "-F", "--form"
+    ]
+    static let validHTTPMethods: Set<String> = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"]
+
+    static func joinContinuations(_ trimmed: String) -> [String] {
+        var joined: [String] = []
+        var buffer = ""
+        for raw in trimmed.components(separatedBy: "\n") {
+            let line = raw.trimmingCharacters(in: .whitespaces)
+            guard !line.isEmpty, !line.hasPrefix("#") else { continue }
+            if line.hasSuffix("\\") {
+                buffer += String(line.dropLast()).trimmingCharacters(in: .whitespaces) + " "
+            } else {
+                joined.append((buffer + line).trimmingCharacters(in: .whitespaces))
+                buffer = ""
+            }
+        }
+        if !buffer.isEmpty { joined.append(buffer.trimmingCharacters(in: .whitespaces)) }
+        return joined
+    }
+
+    static func parseHTTPRequest(_ trimmed: String) -> CodeCardSpecimen? {
+        let logicalLines = joinContinuations(trimmed)
+        guard logicalLines.count == 1 else { return nil }
+        var body = logicalLines[0]
+        for prompt in ["$ ", "% ", "\u{276F} ", "> "] where body.hasPrefix(prompt) {
+            body = String(body.dropFirst(prompt.count)).trimmingCharacters(in: .whitespaces)
+            break
+        }
+        guard body.lowercased().hasPrefix("curl ") else { return nil }
+        let tokens = shellSplit(body)
+        guard tokens.count >= 2 else { return nil }
+
+        let scan = scanCurlTokens(tokens)
+        guard let rawURL = scan.rawURL, let parsed = parseSafeHTTPURL(rawURL) else { return nil }
+        let method = scan.method.flatMap { validHTTPMethods.contains($0) ? $0 : nil } ?? (scan.hasBody ? "POST" : "GET")
+        var parts: [String] = []
+        if scan.hasBody { parts.append(scan.isJSONBody ? "JSON body" : "Body") }
+        if scan.headerCount > 0 { parts.append("\(scan.headerCount) \(scan.headerCount == 1 ? "header" : "headers")") }
+        return .httpRequest(
+            method: method,
+            host: parsed.host,
+            path: parsed.path,
+            metaSummary: parts.isEmpty ? nil : parts.joined(separator: " \u{00B7} ")
+        )
+    }
+
+    static func parseSafeHTTPURL(_ raw: String) -> (host: String, path: String?)? {
+        guard let components = URLComponents(string: raw),
+              let scheme = components.scheme?.lowercased(),
+              scheme == "http" || scheme == "https",
+              let rawHost = components.host, !rawHost.isEmpty else { return nil }
+        let host = components.port.map { "\(rawHost.lowercased()):\($0)" } ?? rawHost.lowercased()
+        let path = components.path
+        return (host, path.isEmpty || path == "/" ? nil : path)
+    }
+
+    static func scanCurlTokens(_ tokens: [String]) -> CurlScan {
+        var scan = CurlScan()
+        var index = 1
+        while index < tokens.count {
+            let tok = tokens[index]
+            let next = index + 1 < tokens.count ? tokens[index + 1] : nil
+            if tok == "-X" || tok == "--request" {
+                scan.method = next?.uppercased()
+                index += 2
+            } else if tok == "-H" || tok == "--header" {
+                scan.headerCount += 1
+                if next?.lowercased().contains("application/json") == true { scan.isJSONBody = true }
+                index += 2
+            } else if tok == "--json" {
+                scan.hasBody = true
+                scan.isJSONBody = true
+                index += 2
+            } else if curlDataFlags.contains(tok) {
+                scan.hasBody = true
+                let val = next?.trimmingCharacters(in: .whitespaces) ?? ""
+                if val.hasPrefix("{") || val.hasPrefix("[") { scan.isJSONBody = true }
+                index += 2
+            } else if curlValueSkipFlags.contains(tok) {
+                // Strictly skip values so credentials, cookies, and auth never leak onto the card face.
+                index += 2
+            } else {
+                if !tok.hasPrefix("-"), scan.rawURL == nil,
+                   tok.lowercased().hasPrefix("http://") || tok.lowercased().hasPrefix("https://")
+                {
+                    scan.rawURL = tok
+                }
+                index += 1
+            }
+        }
+        return scan
+    }
+
+    static func shellSplit(_ command: String) -> [String] {
+        var tokens: [String] = []
+        var current = ""
+        var quote: Character?
+        var escaped = false
+        for ch in command {
+            if escaped {
+                current.append(ch)
+                escaped = false
+            } else if ch == "\\", quote != "'" {
+                escaped = true
+            } else if let q = quote {
+                if ch == q { quote = nil } else { current.append(ch) }
+            } else if ch == "\"" || ch == "'" {
+                quote = ch
+            } else if ch.isWhitespace {
+                if !current.isEmpty { tokens.append(current)
+                    current = ""
+                }
+            } else {
+                current.append(ch)
+            }
+        }
+        if !current.isEmpty { tokens.append(current) }
+        return tokens
     }
 }

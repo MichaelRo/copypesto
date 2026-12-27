@@ -144,6 +144,8 @@ public enum EntityCardSpecimen: Codable, Equatable, Sendable {
         guard text.allSatisfy({ $0.isNumber || "+()- .".contains($0) }) else { return nil }
         // Require at least one formatting hint (+, -, (, ), space, or dot) so bare 10-digit IDs don't morph.
         guard text.contains(where: { "+()- .".contains($0) }) else { return nil }
+        // Never misclassify 4-octet IPv4 addresses (e.g. `192.168.1.100`, `172.16.254.10`) as dot-formatted phones.
+        if looksLikeDotIPv4(text) { return nil }
         let digits = text.filter(\.isNumber)
         let hasPlus = text.hasPrefix("+")
         guard (7...15).contains(digits.count) else { return nil }
@@ -161,6 +163,17 @@ public enum EntityCardSpecimen: Codable, Equatable, Sendable {
             if !body.isEmpty { return .phone(prefix: prefix, body: body) }
         }
         return .phone(prefix: nil, body: text)
+    }
+
+    private static func looksLikeDotIPv4(_ text: String) -> Bool {
+        guard !text.hasPrefix("+"), text.allSatisfy({ $0.isASCII && ($0.isNumber || $0 == ".") }) else {
+            return false
+        }
+        let parts = text.split(separator: ".", omittingEmptySubsequences: false)
+        guard parts.count == 4 else { return false }
+        return parts.allSatisfy { part in
+            (1...3).contains(part.count) && Int(part).map { (0...255).contains($0) } == true
+        }
     }
 
     /// Bounds every string field in JSON-encoded bytes (not just grapheme count) so sealed app-group files cannot

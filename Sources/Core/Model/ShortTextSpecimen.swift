@@ -8,6 +8,8 @@ import Foundation
 public enum ShortTextSpecimen: Equatable, Sendable {
     case headline(text: String, points: Double, tracking: Double, isMonospaced: Bool)
     case twoLineNote(headline: String, subhead: String)
+    case ipAddress(address: String, suffix: String?)
+    case uuid(prefix: String, rest: String)
 
     public static let shortTextLimit = 48
     public static let headlineLimit = 24
@@ -23,6 +25,13 @@ public enum ShortTextSpecimen: Equatable, Sendable {
 
         if display.contains("\n") {
             return parseTwoLineNote(display)
+        }
+
+        if let ip = parseIPv4(display) { return ip }
+        if let uuid = parseUUID(display) { return uuid }
+
+        if isGitSHA(display) {
+            return .headline(text: display, points: display.count <= 12 ? 18 : 13.5, tracking: 0, isMonospaced: true)
         }
 
         if isTechnicalToken(display) {
@@ -93,6 +102,65 @@ public enum ShortTextSpecimen: Equatable, Sendable {
 
     private static func isDashScalar(_ scalar: Unicode.Scalar) -> Bool {
         scalar == "-" || (0x2010...0x2015).contains(scalar.value) || scalar.value == 0x2212
+    }
+
+    /// Single-token IPv4 address with optional `/0..32` CIDR prefix or `:port` suffix.
+    private static func parseIPv4(_ text: String) -> ShortTextSpecimen? {
+        guard !text.contains(where: \.isWhitespace) else { return nil }
+        var address = text
+        var suffix: String?
+        if let slash = text.firstIndex(of: "/") {
+            let prefixLen = String(text[text.index(after: slash)...])
+            guard (1...2).contains(prefixLen.count), let bits = Int(prefixLen), (0...32).contains(bits) else {
+                return nil
+            }
+            address = String(text[..<slash])
+            suffix = "/\(bits)"
+        } else if let colon = text.firstIndex(of: ":") {
+            let portStr = String(text[text.index(after: colon)...])
+            guard (1...5).contains(portStr.count), let port = Int(portStr), (1...65_535).contains(port) else {
+                return nil
+            }
+            address = String(text[..<colon])
+            suffix = ":\(port)"
+        }
+        let octets = address.split(separator: ".", omittingEmptySubsequences: false)
+        guard octets.count == 4,
+              octets.allSatisfy({ part in
+                  (1...3).contains(part.count)
+                      && part.allSatisfy { $0.isASCII && $0.isNumber }
+                      && Int(part).map { (0...255).contains($0) } == true
+              }) else { return nil }
+        return .ipAddress(address: address, suffix: suffix)
+    }
+
+    /// Standard 36-character `8-4-4-4-12` hex UUID.
+    private static func parseUUID(_ text: String) -> ShortTextSpecimen? {
+        guard text.count == 36 else { return nil }
+        let parts = text.split(separator: "-", omittingEmptySubsequences: false)
+        guard parts.count == 5,
+              parts[0].count == 8, parts[1].count == 4, parts[2].count == 4,
+              parts[3].count == 4, parts[4].count == 12,
+              parts.allSatisfy({ $0.allSatisfy(\.isHexDigit) }) else { return nil }
+        let prefix = String(parts[0])
+        return .uuid(prefix: prefix, rest: String(text.dropFirst(8)))
+    }
+
+    /// Lowercase hex Git commit SHA (7–12 short or 40 full chars) containing both letters `a–f` and digits `0–9`.
+    private static func isGitSHA(_ text: String) -> Bool {
+        guard (7...12).contains(text.count) || text.count == 40 else { return false }
+        var hasHexLetter = false
+        var hasDigit = false
+        for scalar in text.unicodeScalars {
+            if (0x30...0x39).contains(scalar.value) {
+                hasDigit = true
+            } else if (0x61...0x66).contains(scalar.value) {
+                hasHexLetter = true
+            } else {
+                return false
+            }
+        }
+        return hasHexLetter && hasDigit
     }
 
     /// Single-token technical identifiers like `v2.4.1`, `PR-1842`, `ERR_TIMED_OUT`, `0x4F2A`.

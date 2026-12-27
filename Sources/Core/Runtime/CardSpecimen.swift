@@ -54,6 +54,7 @@ public enum CardSpecimen: Equatable, Sendable {
     case glyph(GlyphSpecimen)
     case shortText(ShortTextSpecimen)
     case entity(EntityCardSpecimen)
+    case table(TabularSpecimen)
     case structuredText(StructuredTextPreview)
     case code(CodeCardSpecimen)
     case hostFirstLink(LinkDisplay, shape: LinkShape)
@@ -111,6 +112,7 @@ public enum CardSpecimen: Equatable, Sendable {
         let pure = textMemo.value(for: bounded) {
             if let glyph = GlyphSpecimen.parse(bounded) { return .glyph(glyph) }
             if let instantEntity = EntityCardSpecimen.parseInstant(bounded) { return .entity(instantEntity) }
+            if let table = TabularSpecimen.parse(bounded) { return .table(table) }
             if let structured = StructuredTextPreview.parse(bounded) { return .structuredText(structured) }
             if let short = ShortTextSpecimen.parse(bounded) { return .shortText(short) }
             return .standard

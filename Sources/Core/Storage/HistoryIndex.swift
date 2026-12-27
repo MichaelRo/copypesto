@@ -137,7 +137,7 @@ public struct HistoryRow: Sendable {
         if isTemplate {
             parts.append("snippets")
         }
-        if !isSecret, !isNSFW {
+        if !isSecret, !isNSFW, metadata.alwaysCovered != true {
             for label in Self.searchableCardLabels(typeRaw: typeRaw, text: item.cardText) {
                 parts.append(SearchMatching.fold(label))
             }

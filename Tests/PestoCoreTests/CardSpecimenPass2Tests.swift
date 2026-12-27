@@ -331,6 +331,9 @@ struct CardSpecimenPass2Tests {
             hint: "jane doe"
         ),
         .init(host: "t.me", path: "/copypesto/42", provider: "Telegram", detail: "Message", hint: "@copypesto"),
+        .init(host: "t.me", path: "/s/copypesto/42", provider: "Telegram", detail: "Message", hint: "@copypesto"),
+        .init(host: "t.me", path: "/c/1234567890/42", provider: "Telegram", detail: "Message", hint: nil),
+        .init(host: "t.me", path: "/addstickers/MyPack", provider: "Telegram", detail: nil, hint: nil),
         .init(
             host: "wa.me",
             path: "/15551234567?text=private%20draft",
@@ -396,6 +399,8 @@ struct CardSpecimenPass2Tests {
         let parsed = LinkDisplay.parse("https://user:pass@example.com/reset?token=supersecret#frag")
         #expect(parsed == LinkDisplay(host: "example.com", rest: "/reset"))
         #expect(LinkDisplay.parse("mailto:orders@copypesto.net") == nil)
+        #expect(LinkDisplay.parse("?token=supersecret") == nil)
+        #expect(LinkDisplay.parse("user:pass@example.com/reset?token=abc") == nil)
 
         let query = RuleBasedQueryInterpreter().interpret("passwords yesterday")
         #expect(query.sensitiveOnly)

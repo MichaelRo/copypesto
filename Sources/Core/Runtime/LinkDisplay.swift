@@ -60,7 +60,9 @@ public struct LinkDisplay: Equatable, Sendable {
     private static func scrubbedMemoKey(_ text: String) -> String {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, !trimmed.contains(where: \.isWhitespace) else { return "" }
-        let beforeQuery = trimmed.split(whereSeparator: { $0 == "?" || $0 == "#" }).first.map(String.init) ?? trimmed
+        let beforeQuery = trimmed.firstIndex(where: { $0 == "?" || $0 == "#" }).map { String(trimmed[..<$0]) }
+            ?? trimmed
+        guard !beforeQuery.isEmpty else { return "" }
         if let schemeEnd = beforeQuery.range(of: "://") {
             let scheme = beforeQuery[..<schemeEnd.upperBound]
             let remainder = String(beforeQuery[schemeEnd.upperBound...])
@@ -69,7 +71,9 @@ public struct LinkDisplay: Equatable, Sendable {
         if beforeQuery.hasPrefix("//") {
             return "//" + stripUserInfo(in: String(beforeQuery.dropFirst(2)))
         }
-        return beforeQuery
+        // Scheme-less strings containing `:` (e.g. `mailto:`, `file:`, `user:pass@host`) never parse as host-first
+        // links; return `""` so credentials never enter `LinkDisplay.memo`.
+        return beforeQuery.contains(":") ? "" : beforeQuery
     }
 
     private static func stripUserInfo(in authorityAndPath: String) -> String {

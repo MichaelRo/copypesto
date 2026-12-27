@@ -424,24 +424,30 @@ private extension LinkShape {
         }
     }
 
+    static let telegramReserved: Set<String> = [
+        "addstickers", "addtheme", "proxy", "socks", "iv", "share", "setlanguage", "boost"
+    ]
+
     static func parseTikTokLink(displayHost: String, segments: [String]) -> LinkShape {
         let handle = segments.first { $0.hasPrefix("@") && $0.count >= 2 }
-        let detail = segments.contains("video") ? "Video" : (handle != nil ? "Profile" : nil)
+        let isVideo = segments.contains { $0.lowercased() == "video" }
+        let detail = isVideo ? "Video" : (handle != nil ? "Profile" : nil)
         return .mediaLink(provider: "TikTok", host: displayHost, detail: detail, itemHint: handle)
     }
 
     static func parseLinkedInLink(displayHost: String, segments: [String]) -> LinkShape {
-        if segments.count >= 2, segments[0] == "in" {
+        let firstLower = segments.first?.lowercased()
+        if segments.count >= 2, firstLower == "in" {
             return .mediaLink(
                 provider: "LinkedIn", host: displayHost, detail: "Profile", itemHint: humanizeSlug(segments[1])
             )
         }
-        if segments.count >= 2, segments[0] == "company" {
+        if segments.count >= 2, firstLower == "company" {
             return .mediaLink(
                 provider: "LinkedIn", host: displayHost, detail: "Company", itemHint: humanizeSlug(segments[1])
             )
         }
-        let detail = (segments.first == "posts" || segments.first == "feed") ? "Post" : nil
+        let detail = (firstLower == "posts" || firstLower == "feed") ? "Post" : nil
         return .mediaLink(provider: "LinkedIn", host: displayHost, detail: detail, itemHint: nil)
     }
 
@@ -449,8 +455,18 @@ private extension LinkShape {
         guard let first = segments.first else {
             return .mediaLink(provider: "Telegram", host: displayHost, detail: nil, itemHint: nil)
         }
-        if first.hasPrefix("+") || first.lowercased() == "joinchat" {
+        let lower = first.lowercased()
+        if lower == "s", segments.count >= 2 {
+            return parseTelegramLink(displayHost: displayHost, segments: Array(segments.dropFirst()))
+        }
+        if lower == "c" {
+            return .mediaLink(provider: "Telegram", host: displayHost, detail: "Message", itemHint: nil)
+        }
+        if first.hasPrefix("+") || lower == "joinchat" {
             return .mediaLink(provider: "Telegram", host: displayHost, detail: "Invite", itemHint: nil)
+        }
+        if telegramReserved.contains(lower) {
+            return .mediaLink(provider: "Telegram", host: displayHost, detail: nil, itemHint: nil)
         }
         let detail = segments.count >= 2 && segments[1].allSatisfy(\.isNumber) ? "Message" : "Channel"
         return .mediaLink(provider: "Telegram", host: displayHost, detail: detail, itemHint: "@\(first)")
@@ -469,10 +485,11 @@ private extension LinkShape {
     }
 
     static func parseFacebookLink(displayHost: String, segments: [String]) -> LinkShape {
-        if segments.first == "reel" || segments.first == "watch" {
+        let firstLower = segments.first?.lowercased()
+        if firstLower == "reel" || firstLower == "watch" {
             return .mediaLink(provider: "Facebook", host: displayHost, detail: "Video", itemHint: nil)
         }
-        if segments.first == "groups", segments.count >= 2 {
+        if firstLower == "groups", segments.count >= 2 {
             return .mediaLink(
                 provider: "Facebook", host: displayHost, detail: "Group", itemHint: humanizeSlug(segments[1])
             )

@@ -86,6 +86,7 @@ struct ClipboardCard: View {
     @State var showTagPopover = false
     @State var tagText = ""
     @State var suppressNextSingleClick = false
+    @State var menuToken = UUID()
     @State var isNSFWRevealed = false
     @State var revealedSecret: HiddenClipReveal.RevealedClip?
     @State var decodedJWT: JWTDecodeResult?
@@ -129,7 +130,7 @@ struct ClipboardCard: View {
             if previewsAllowed {
                 registerMenuProvider()
             } else {
-                focusAnchor?.unregisterProvider(for: item.id)
+                focusAnchor?.unregisterProvider(for: item.id, token: menuToken)
             }
             return bodyContent
         }
@@ -208,7 +209,7 @@ struct ClipboardCard: View {
                 guard previewsAllowed, item.type == .file else { return }
                 missingFileCount = await FileClip.missing(inText: item.displayPreviewText).count
             }
-            .onDisappear { focusAnchor?.unregisterProvider(for: item.id) }
+            .onDisappear { focusAnchor?.unregisterProvider(for: item.id, token: menuToken) }
             .gatedDrag(allowed: concealment.allowsDrag) {
                 closeDetailForGood()
                 actions.dragStarted?(item)

@@ -344,6 +344,7 @@ struct GridView: View {
             }
         }
         .onChange(of: appState.isHistoryLocked) { _, locked in
+            if locked { focusAnchor.clearProviders() }
             handleHistoryLockChange(locked)
         }
         .onChange(of: isPrivacyBlurred) { _, blurred in

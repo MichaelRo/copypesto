@@ -14,6 +14,7 @@ extension ClipboardCard {
         focusAnchor?.registerProvider(
             for: item.id,
             provider: .init(
+                token: menuToken,
                 isEnabled: { !isRenamingTitle },
                 onWillOpen: closeDetailForGood,
                 buildMenu: { buildNativeContextMenu(anchorView: $0, useAccessibleColorSubmenu: $1 ? true : nil) }

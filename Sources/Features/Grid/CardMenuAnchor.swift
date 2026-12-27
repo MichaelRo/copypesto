@@ -16,6 +16,7 @@ final class CardMenuAnchor {
     nonisolated static let leadingMargin: CGFloat = 16
 
     struct Provider {
+        let token: UUID
         let isEnabled: @MainActor () -> Bool
         let onWillOpen: @MainActor () -> Void
         let buildMenu: @MainActor (NSView, Bool) -> NSMenu?
@@ -36,8 +37,14 @@ final class CardMenuAnchor {
         providers[id] = provider
     }
 
-    func unregisterProvider(for id: UUID) {
-        providers.removeValue(forKey: id)
+    func unregisterProvider(for id: UUID, token: UUID) {
+        if providers[id]?.token == token {
+            providers.removeValue(forKey: id)
+        }
+    }
+
+    func clearProviders() {
+        providers.removeAll()
     }
 
     func provider(for id: UUID) -> Provider? {
@@ -169,7 +176,6 @@ final class ShelfMenuHostView: NSView {
     }
 
     private func hitCardProvider(at localPoint: NSPoint) -> CardMenuAnchor.Provider? {
-        if window?.firstResponder is NSText { return nil }
         let count = itemCount?() ?? 0
         guard let index = CardMenuAnchor.cardIndex(at: localPoint, in: currentGeometry, itemCount: count),
               let id = itemIDAt?(index),

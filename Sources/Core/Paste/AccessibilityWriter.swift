@@ -43,15 +43,15 @@ public struct AccessibilityWriter: Sendable {
         }
         AccessibilityTimeout.apply(to: focusedElement)
 
-        // Check whether the element actually supports a settable value.
+        // Check whether the element actually supports setting selected text (the exact attribute we write).
         var settable: DarwinBoolean = false
         let settableStatus = AXUIElementIsAttributeSettable(
             focusedElement,
-            kAXValueAttribute as CFString,
+            kAXSelectedTextAttribute as CFString,
             &settable
         )
         guard settableStatus == .success, settable.boolValue else {
-            Self.logger.debug("AX direct write: value not settable on focused element")
+            Self.logger.debug("AX direct write: selected text not settable on focused element")
             return false
         }
 

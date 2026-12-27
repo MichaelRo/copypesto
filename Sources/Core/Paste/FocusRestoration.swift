@@ -128,28 +128,31 @@ public final class FocusRestoration {
         // Subscribe before activating: an activation that completes first would otherwise be missed.
         let confirmation = makeActivationConfirmation(pid: target.processIdentifier)
 
-        if #available(macOS 14, *) {
-            _ = target.activate()
-        } else {
-            target.activate(options: .activateIgnoringOtherApps)
-        }
         let pid = target.processIdentifier
-        let frontmostRequest = PerfSignposts.paste.begin("axSetFrontmost")
-        let axResult = await Task.detached(priority: .userInitiated) { Self.setFrontmost(pid) }.value
-        frontmostRequest.end()
-        Self.logger.info("FocusRestoration: AX kAXFrontmostAttribute set, result=\(axResult.rawValue)")
-
         if isTargetFrontmost {
             confirmation.cancel()
-            // Target is already frontmost (always true for .accessory apps). The overlay panel
-            // uses makeKeyAndOrderFront so it can become the key window when the search field is
-            // focused. After orderOut(nil), the window server completes the cross-process key-window
-            // handoff back to the target some time later; a CGEvent Cmd+V that arrives before it is
-            // silently dropped — the pasteboard has the content but the event goes nowhere. The system says
-            // when the target has the keyboard (`KeyboardFocusProbing`); 500 ms is only the ceiling, and what
-            // is waited out when the system will not say (no Accessibility permission).
+            // Fast path for `.accessory` shelf pastes: target is already frontmost, so avoid blocking on a serial
+            // cross-process AX `kAXFrontmostAttribute` IPC before probing whether the target already holds focus.
+            let probe = focusProbe
+            let alreadyFocused = await Task.detached(priority: .userInitiated) { probe.focusedProcess() == pid }.value
+            guard !Task.isCancelled else {
+                Self.logger.info("FocusRestoration: activate cancelled while checking keyboard focus")
+                return false
+            }
+            if alreadyFocused {
+                Self.logger.info("FocusRestoration: already-frontmost fast path, target already holds keyboard")
+                return true
+            }
+            if #available(macOS 14, *) {
+                _ = target.activate()
+            } else {
+                target.activate(options: .activateIgnoringOtherApps)
+            }
+            // Fire AX frontmost promotion without awaiting it so a slow cross-process IPC never stalls once focus lands
+            // or the paste task is cancelled.
+            Task.detached(priority: .userInitiated) { _ = Self.setFrontmost(pid) }
             let settle = PerfSignposts.paste.begin("settleAlreadyFrontmost")
-            await waitForKeyboardFocus(of: target.processIdentifier, ceiling: .milliseconds(500))
+            await waitForKeyboardFocus(of: pid, ceiling: .milliseconds(500))
             settle.end()
             guard !Task.isCancelled else {
                 Self.logger
@@ -160,9 +163,19 @@ public final class FocusRestoration {
             return true
         }
 
+        if #available(macOS 14, *) {
+            _ = target.activate()
+        } else {
+            target.activate(options: .activateIgnoringOtherApps)
+        }
+        let frontmostRequest = PerfSignposts.paste.begin("axSetFrontmost")
+        let axResult = await Task.detached(priority: .userInitiated) { Self.setFrontmost(pid) }.value
+        frontmostRequest.end()
+        Self.logger.info("FocusRestoration: AX kAXFrontmostAttribute set, result=\(axResult.rawValue)")
+
         let wait = PerfSignposts.paste.begin("awaitActivation")
         defer { wait.end() }
-        return await awaitActivation(confirmation: confirmation, pid: target.processIdentifier, timeout: timeout)
+        return await awaitActivation(confirmation: confirmation, pid: pid, timeout: timeout)
     }
 
     /// Runs off the main actor and with a short messaging timeout, so a hung app cannot freeze Pesto's own window.

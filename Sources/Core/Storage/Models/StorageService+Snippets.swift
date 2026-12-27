@@ -54,7 +54,7 @@ public extension StorageService {
         item.blob?.encryptedRichData = nil
         item.blob?.richNonceData = nil
         if let title, item.customTitle == nil { item.customTitle = title }
-        PreviewTextCache.shared.clear()
+        StorageCachePurge.clearPlaintextMemos()
         try ensureSnippetsCollection()
         try saveOrRollback()
         if let before, recordsEdit { recordEdits([(item, before)]) }
@@ -123,7 +123,7 @@ public extension StorageService {
             }
             item.stampEdit(editStamp)
         }
-        PreviewTextCache.shared.clear()
+        StorageCachePurge.clearPlaintextMemos()
         try ensureSnippetsCollection()
         try saveOrRollback()
         lastItemStore.clear(ifItemID: item.id)

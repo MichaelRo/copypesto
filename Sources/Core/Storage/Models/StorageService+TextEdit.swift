@@ -86,7 +86,7 @@ extension StorageService {
             item.contentHash = contentHash
             if wasLink { forgetLinkPreview(of: item) }
             try beforeSave(item)
-            PreviewTextCache.shared.clear()
+            StorageCachePurge.clearPlaintextMemos()
             try saveOrRollback()
         } catch {
             modelContext.rollback()
@@ -156,7 +156,10 @@ extension StorageService {
         item.byteSize = text.utf8.count
         item.textLength = classified.type == .text || classified.type == .code ? text.count : 0
         item.embeddingData = nil
-        item.updateMetadata { $0.signature = nil }
+        item.updateMetadata {
+            $0.signature = nil
+            $0.entityHint = nil
+        }
         item.isNSFW = item.isAlwaysCovered
             || (classified.type == .url && LearnedSensitivityJudge.isExplicitLink(text, rules: learned))
         if keepsHidden { return }
@@ -171,6 +174,11 @@ extension StorageService {
         item.previewCiphertext = sealed.envelope?.ciphertext
         item.previewNonce = sealed.envelope?.nonce
         item.previewAADBound = sealed.envelope != nil
+        if classified.type == .text, sensitivity == nil, !item.isAlwaysCovered,
+           let hint = CardEntityHintExtractor.extract(from: text)
+        {
+            item.updateMetadata { $0.entityHint = hint }
+        }
     }
 
     private func forgetLinkPreview(of item: ClipboardItem) {

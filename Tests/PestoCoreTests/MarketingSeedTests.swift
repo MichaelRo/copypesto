@@ -13,7 +13,7 @@ struct MarketingSeedTests {
         let opening = try #require(MarketingSeed.Opening(rawValue: "storePreview"))
         let entries = MarketingSeed.captures(opening: opening)
         let trip = entries.filter { $0.collectionID == MarketingSeed.collections.first?.id }
-        #expect(trip.count == 19)
+        #expect(trip.count == 22)
         #expect(!trip.contains { $0.capture.payloadString == "https://copypesto.net/docs/" })
         #expect(trip.count { $0.capture.payloadString?.contains("Gate") == true } == 4)
         #expect(Set(entries.map(\.id)).count == entries.count)
@@ -21,14 +21,14 @@ struct MarketingSeedTests {
         #expect(entries.last?.capture.payloadString == "Gate B7")
     }
 
-    @Test("both openings contain the same 28 distinct clips, with only the timestamps changed")
+    @Test("both openings contain the same 42 distinct clips, with only the timestamps changed")
     func whenOpeningChanges_thenOnlyOrderChanges() {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         let web = MarketingSeed.captures(opening: .web, now: now)
         let store = MarketingSeed.captures(opening: .appStore, now: now)
-        #expect(web.count == 28)
-        #expect(Set(web.map(\.id)).count == 28)
-        #expect(Set(web.map(\.capture.contentHash)).count == 28)
+        #expect(web.count == 42)
+        #expect(Set(web.map(\.id)).count == 42)
+        #expect(Set(web.map(\.capture.contentHash)).count == 42)
         #expect(web.map(\.id) != store.map(\.id))
         #expect(web.sorted { $0.id.uuidString < $1.id.uuidString }.map(\.capture.contentHash)
             == store.sorted { $0.id.uuidString < $1.id.uuidString }.map(\.capture.contentHash))
@@ -61,7 +61,7 @@ struct MarketingSeedTests {
         #expect(Set(collections.map(\.id)).count == 5)
         #expect(Set(collections.map(\.symbol)).count == 5)
         #expect(Set(collections.map(\.colorHex)).count == 5)
-        #expect(collections.map { collection in clips.count { $0.collectionID == collection.id } } == [5, 9, 4, 4, 6])
+        #expect(collections.map { collection in clips.count { $0.collectionID == collection.id } } == [8, 11, 7, 6, 10])
     }
 
     @Test("every marketing clip has a real source name and a color, with bounded icons where available")
@@ -81,7 +81,7 @@ struct MarketingSeedTests {
         }
     }
 
-    @Test("a repeated install keeps the five collections and twenty-eight encrypted clips with their source colors")
+    @Test("a repeated install keeps the five collections and forty-two encrypted clips with their source colors")
     @MainActor
     func whenInstalledTwice_thenExistingRowsAndSourceLookAreKept() async throws {
         let container = try ModelContainerSetup.makeInMemory()
@@ -98,8 +98,8 @@ struct MarketingSeedTests {
         let context = ModelContext(container)
         let items = try context.fetch(FetchDescriptor<ClipboardItem>())
         let boards = try context.fetch(FetchDescriptor<Pinboard>())
-        #expect(firstCount == 28 && secondCount == 28)
-        #expect(items.count == 28 && boards.count == 5)
+        #expect(firstCount == 42 && secondCount == 42)
+        #expect(items.count == 42 && boards.count == 5)
         #expect(Dictionary(uniqueKeysWithValues: items.map { ($0.id, $0.timestamp) }) == firstDates)
         let colors = Dictionary(uniqueKeysWithValues: MarketingSeed.sourceApps
             .map { ($0.bundleID, $0.dominantColorHex) })

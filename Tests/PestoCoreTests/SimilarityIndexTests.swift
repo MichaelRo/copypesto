@@ -69,4 +69,24 @@ struct SimilarityIndexTests {
         #expect(Set(after.map(\.id)) == Set(ids.dropFirst(2)))
         #expect(index.count == 5)
     }
+
+    @Test("deleting entries and triggering rehash compacts tombstones and never resurrects removed clips")
+    func whenDeletingAndRehashing_thenTombstonesCompactAndRemovedStayGone() {
+        var index = SimilarityIndex()
+        let sig = signature("Hi team, our weekly release checklist is ready for review before Friday afternoon")
+        let removedIDs = (0..<200).map { _ in UUID() }
+        for id in removedIDs {
+            index.insert(sig, for: id)
+        }
+        let bytesPeak = index.approximateBytes
+        for id in removedIDs {
+            index.remove(id)
+        }
+        let survivor = UUID()
+        index.insert(sig, for: survivor)
+        let matches = index.matches(for: sig)
+        #expect(matches.map(\.id) == [survivor])
+        #expect(index.count == 1)
+        #expect(index.approximateBytes < bytesPeak)
+    }
 }

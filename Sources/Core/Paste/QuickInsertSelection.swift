@@ -375,12 +375,13 @@ public enum QuickInsertSelection {
                     for: item, body: body, rememberFillIns: rememberFillIns, reader: reader, budget: &remaining
                 )
                 : nil
-            let made = QuickInsertSelection.makeTextEntry(
-                item,
-                draft: TextEntryDraft(body: body, section: targetSection, isSnippet: isSnippet, fieldMemory: memory),
-                reader: reader
-            )
-            guard extras.chargeMetadata(of: made) else { return nil }
+            let draft = TextEntryDraft(body: body, section: targetSection, isSnippet: isSnippet, fieldMemory: memory)
+            var made = QuickInsertSelection.makeTextEntry(item, draft: draft, reader: reader, includeEntityHint: true)
+            if !extras.chargeMetadata(of: made) {
+                guard made.entityHint != nil else { return nil }
+                made = QuickInsertSelection.makeTextEntry(item, draft: draft, reader: reader, includeEntityHint: false)
+                guard extras.chargeMetadata(of: made) else { return nil }
+            }
             budget = remaining
             return made
         }
@@ -508,8 +509,8 @@ private extension QuickInsertSelection {
         }
 
         mutating func chargeMetadata(of entry: QuickInsertEntry) -> Bool {
-            let cost = [entry.title, entry.customTitle, entry.ogTitle, entry.source]
-                .reduce(0) { $0 + EncodedText.bytes($1 ?? "") }
+            let cost = [entry.title, entry.customTitle, entry.ogTitle, entry.source, entry.detectedLanguage]
+                .reduce(entry.entityHint?.encodedMetadataBytes ?? 0) { $0 + EncodedText.bytes($1 ?? "") }
             guard metadata + cost <= QuickInsertPolicy.maxMetadataBytes else { return false }
             metadata += cost
             return true
@@ -552,19 +553,22 @@ private extension QuickInsertSelection {
     }
 
     static func makeTextEntry(
-        _ item: ClipboardItem, draft: TextEntryDraft, reader: Reader
+        _ item: ClipboardItem, draft: TextEntryDraft, reader: Reader, includeEntityHint: Bool
     )
     -> QuickInsertEntry {
         let src = trimmedSource(for: item, reader: reader)
         let look = reader.sourceApp(item)
+        let lang = item.type == .code ? item.detectedLanguage.map { EncodedText.prefix($0, maxCharacters: 24) } : nil
+        let hint = includeEntityHint && item.type == .text && item.sensitivityRaw == nil
+            ? item.metadata.entityHint?.boundedForExport() : nil
         return QuickInsertEntry(
             id: item.id, section: draft.section, kind: item.type,
-            title: title(of: item, text: draft.body), text: draft.body,
-            expandsOnInsert: draft.isSnippet,
+            title: title(of: item, text: draft.body), text: draft.body, expandsOnInsert: draft.isSnippet,
             fromAnotherDevice: item.syncOrigin != nil || item.isRemote,
             customTitle: boundedTitle(item.customTitle), ogTitle: boundedTitle(item.ogTitle),
             date: item.timestamp, source: src.name, sourceIsThisDevice: src.isThisDevice,
-            fieldMemory: draft.fieldMemory, sourceBundleID: look.bundleID, sourceColorHex: look.colorHex
+            fieldMemory: draft.fieldMemory, sourceBundleID: look.bundleID, sourceColorHex: look.colorHex,
+            detectedLanguage: lang?.isEmpty == true ? nil : lang, entityHint: hint
         )
     }
 
@@ -572,14 +576,12 @@ private extension QuickInsertSelection {
         let named = item.customTitle?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let line = text.split(whereSeparator: \.isNewline).lazy
             .map { $0.trimmingCharacters(in: .whitespaces) }.first { !$0.isEmpty } ?? ""
-        let chosen = named.isEmpty ? line : named
-        return boundedTitle(chosen) ?? item.type.presentation.label
+        return boundedTitle(named.isEmpty ? line : named) ?? item.type.presentation.label
     }
 
     static func boundedTitle(_ title: String?) -> String? {
-        guard let title else { return nil }
-        let cut = EncodedText.prefix(title, maxCharacters: QuickInsertPolicy.maxTitleCharacters)
-        return cut.isEmpty ? nil : cut
+        title.map { EncodedText.prefix($0, maxCharacters: QuickInsertPolicy.maxTitleCharacters) }
+            .flatMap { $0.isEmpty ? nil : $0 }
     }
 }
 

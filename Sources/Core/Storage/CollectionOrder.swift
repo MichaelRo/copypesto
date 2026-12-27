@@ -12,8 +12,29 @@ public enum CollectionOrder {
         let copiedAt: Date
     }
 
+    /// Lexicographical comparison identical to `a.uuidString < b.uuidString` without allocating two 36-byte Strings.
+    @inline(__always)
+    static func compareUUID(_ a: UUID, _ b: UUID) -> Bool {
+        withUnsafeBytes(of: a.uuid) { lhs in
+            withUnsafeBytes(of: b.uuid) { rhs in
+                memcmp(lhs.baseAddress, rhs.baseAddress, 16) < 0
+            }
+        }
+    }
+
     public static func sorted(_ items: [ClipboardItem]) -> [ClipboardItem] {
-        items
+        sorted(items, prewarmed: false)
+    }
+
+    static func top(_ limit: Int, of items: [ClipboardItem], prewarmed: Bool = false) -> [ClipboardItem] {
+        Array(sorted(items, prewarmed: prewarmed).prefix(limit))
+    }
+
+    private static func sorted(_ items: [ClipboardItem], prewarmed: Bool) -> [ClipboardItem] {
+        if !prewarmed, items.count >= 8 {
+            warmMetadata(for: items)
+        }
+        return items
             .map { item in
                 let metadata = item.metadata
                 return Keyed(
@@ -24,9 +45,20 @@ public enum CollectionOrder {
             .sorted { a, b in
                 if a.order != b.order { return a.order < b.order }
                 if a.copiedAt != b.copiedAt { return a.copiedAt > b.copiedAt }
-                return a.item.id.uuidString < b.item.id.uuidString
+                return compareUUID(a.item.id, b.item.id)
             }
             .map(\.item)
+    }
+
+    static func warmMetadata(for items: [ClipboardItem]) {
+        var envelopes: [PreviewTextCache.MetadataEnvelope] = []
+        envelopes.reserveCapacity(items.count)
+        for item in items {
+            if let ciphertext = item.metadataCiphertext, let nonce = item.metadataNonce {
+                envelopes.append(PreviewTextCache.MetadataEnvelope(id: item.id, nonce: nonce, ciphertext: ciphertext))
+            }
+        }
+        PreviewTextCache.shared.warmMetadata(envelopes)
     }
 
     public static func sortedRows(_ rows: [HistoryRow]) -> [HistoryRow] {
@@ -35,7 +67,7 @@ public enum CollectionOrder {
             let orderB = b.collectionOrder ?? Int.max
             if orderA != orderB { return orderA < orderB }
             if a.copiedAt != b.copiedAt { return a.copiedAt > b.copiedAt }
-            return a.id.uuidString < b.id.uuidString
+            return compareUUID(a.id, b.id)
         }
     }
 }

@@ -38,6 +38,10 @@ public struct QuickInsertEntry: Codable, Equatable, Identifiable, Sendable {
     public let sourceColorHex: String?
     /// A screen capture or a transparent picture is placed as in the library (ADR 0015).
     public let pictureSignals: PictureSignals?
+    /// Detected programming language for code clips (optional, backward-compatible).
+    public let detectedLanguage: String?
+    /// Ingest-cached non-secret date/address specimen (optional, backward-compatible).
+    public let entityHint: EntityCardSpecimen?
 
     public var hasRecognizedText: Bool {
         recognizedText?.isEmpty == false
@@ -53,7 +57,8 @@ public struct QuickInsertEntry: Codable, Equatable, Identifiable, Sendable {
         date: Date = Date(timeIntervalSince1970: 0), source: String? = nil, sourceIsThisDevice: Bool = false,
         thumbnail: Data? = nil, recognizedText: String? = nil, isAnimated: Bool = false,
         fieldMemory: [String: String]? = nil, sourceBundleID: String? = nil, sourceColorHex: String? = nil,
-        pictureSignals: PictureSignals? = nil, thumbnailRevision: String? = nil
+        pictureSignals: PictureSignals? = nil, thumbnailRevision: String? = nil,
+        detectedLanguage: String? = nil, entityHint: EntityCardSpecimen? = nil
     ) {
         self.id = id
         self.section = section
@@ -75,6 +80,8 @@ public struct QuickInsertEntry: Codable, Equatable, Identifiable, Sendable {
         self.sourceBundleID = sourceBundleID
         self.sourceColorHex = sourceColorHex
         self.pictureSignals = pictureSignals
+        self.detectedLanguage = detectedLanguage
+        self.entityHint = entityHint
     }
 
     public init(from decoder: any Decoder) throws {
@@ -99,5 +106,7 @@ public struct QuickInsertEntry: Codable, Equatable, Identifiable, Sendable {
         sourceBundleID = try container.decodeIfPresent(String.self, forKey: .sourceBundleID)
         sourceColorHex = try container.decodeIfPresent(String.self, forKey: .sourceColorHex)
         pictureSignals = try container.decodeIfPresent(PictureSignals.self, forKey: .pictureSignals)
+        detectedLanguage = try container.decodeIfPresent(String.self, forKey: .detectedLanguage)
+        entityHint = try container.decodeIfPresent(EntityCardSpecimen.self, forKey: .entityHint)
     }
 }

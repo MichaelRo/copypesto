@@ -110,4 +110,23 @@ struct AppDefaultsTests {
             .compactMap { ($0 as? URL)?.lastPathComponent }.filter { $0.hasSuffix(".plist") }
         #expect(found.count == 2, "\(found)")
     }
+
+    @Test("withIsolatedStore scopes defaults to its task without leaking to the shared store or sibling tasks")
+    func whenWithIsolatedStoreRuns_thenWritesStayScopedToTask() async {
+        let key = "pestoTaskLocalProbe-\(UUID().uuidString)"
+        async let taskA: String? = AppDefaults.withIsolatedStore {
+            AppDefaults.store.set("alpha", forKey: key)
+            try? await Task.sleep(for: .milliseconds(20))
+            return AppDefaults.store.string(forKey: key)
+        }
+        async let taskB: String? = AppDefaults.withIsolatedStore {
+            AppDefaults.store.set("beta", forKey: key)
+            try? await Task.sleep(for: .milliseconds(20))
+            return AppDefaults.store.string(forKey: key)
+        }
+        let (a, b) = await (taskA, taskB)
+        #expect(a == "alpha")
+        #expect(b == "beta")
+        #expect(AppDefaults.store.object(forKey: key) == nil)
+    }
 }

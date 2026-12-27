@@ -113,7 +113,7 @@ public extension StorageService {
             similarity.remove(item)
             BarcodeDetector.invalidate(id: item)
         }
-        PreviewTextCache.shared.clear()
+        StorageCachePurge.clearPlaintextMemos()
         ThumbnailService.clearAll(allowRetry: true)
         linkPreviews.delete(ids: ids)
         recognizedTexts.delete(ids: ids)

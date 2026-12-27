@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+import Foundation
 import PestoCore
 import Testing
 @testable import PestoMobile
@@ -78,6 +79,27 @@ struct SyncFlowTitleTests {
 
         #expect(title.question?.contains("Very Long MacBook Pro") == true)
         #expect(title.bar == "New Device")
+    }
+
+    @Test("a device that scanned this one's code is named in the page while its answer is awaited")
+    func whenADeviceScannedThisCode_thenItIsNamed() {
+        let request = SyncJoinRequest(
+            deviceID: "ipad", name: Self.longName, keys: SyncDeviceKeys.generate().publicKeys,
+            vaultID: Data(count: 16), approverKeyID: "", createdAt: .now
+        )
+        let showing = SyncFlow.showingCode(payload: "code", expiresAt: .now)
+
+        let scanned = SyncFlowTitle(
+            flow: showing, pending: SyncPendingJoin(request: request, words: [], byCode: true), device: .iPhone
+        )
+        #expect(scanned.question?.contains("Very Long MacBook Pro") == true)
+        #expect(scanned.bar == "New Device")
+
+        let byWords = SyncFlowTitle(
+            flow: showing, pending: SyncPendingJoin(request: request, words: [], byCode: false), device: .iPhone
+        )
+        #expect(byWords.question == nil, "a request answered by comparing words does not take over the code page")
+        #expect(byWords.bar == "Pairing Code")
     }
 
     @Test("no step has a bar title longer than the bar holds")

@@ -115,4 +115,55 @@ final class SettingsAndPrivacyFlowsUITests: MobileUITestCase {
         if toggleValue(widgets) == widgetsBefore { widgets.switches.firstMatch.tap() }
         XCTAssertNotEqual(toggleValue(widgets), widgetsBefore, "widgetsToggle should flip value")
     }
+
+    func test_whenAShorterHistoryIsChosen_thenDeleteDeletes() {
+        let app = launch(environment: ["PESTO_UITEST_OLD_CLIP": "1"])
+        XCTAssertTrue(card(containing: "from last week", in: app).waitForExistence(timeout: timeout))
+        openSettings("history", in: app)
+        let picker = element(MobileAccessibilityID.retentionAgePicker, in: app)
+        scrollTo(picker, in: app)
+        picker.tap()
+        let day = app.buttons["1 day"].firstMatch
+        XCTAssertTrue(day.waitForExistence(timeout: timeout))
+        day.tap()
+
+        let delete = app.buttons["Delete"].firstMatch
+        XCTAssertTrue(delete.waitForExistence(timeout: timeout), "the question names what goes")
+        capture("settings-retention-question")
+        delete.tap()
+
+        XCTAssertTrue(waitForCondition(timeout: timeout) {
+            picker.label.contains("1 day") || (picker.value as? String ?? "").contains("1 day")
+        }, "the new limit is kept")
+        tapDone(in: app)
+        XCTAssertTrue(card(containing: "from last week", in: app).waitForNonExistence(timeout: timeout))
+    }
+
+    func test_whenTheExportRowScrollsAway_thenTheFileIsStillShared() {
+        let app = launch()
+        openSettings(afterLaunch: "data", in: app)
+        let export = element(MobileAccessibilityID.exportHistoryButton, in: app)
+        scrollTo(export, in: app)
+        export.tap()
+
+        let share = element("ActivityListView", in: app)
+        XCTAssertTrue(share.waitForExistence(timeout: timeout))
+        capture("settings-export-share")
+    }
+
+    func test_whenAKeyboardLinkArrivesTwice_thenItsPageOpensBothTimes() throws {
+        let app = launch()
+        openSettings(afterLaunch: "data", in: app)
+        let link = try XCTUnwrap(URL(string: "pesto://settings/keyboard"))
+        let collections = element(MobileAccessibilityID.keyboardCollectionsButton, in: app)
+
+        app.open(link)
+        XCTAssertTrue(collections.waitForExistence(timeout: timeout))
+        scrollTo(collections, in: app)
+        collections.tap()
+        XCTAssertTrue(collections.waitForNonExistence(timeout: timeout), "a page opened on top")
+
+        app.open(link)
+        XCTAssertTrue(collections.waitForExistence(timeout: timeout), "the same link works again")
+    }
 }

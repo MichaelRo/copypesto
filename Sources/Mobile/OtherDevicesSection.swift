@@ -17,7 +17,7 @@ struct OtherDevicesSection: View {
             """)
             : String(localized: """
             What you copy on your other Apple devices appears here through Universal Clipboard. Off, Pesto keeps \
-            only what you copy on this one.
+            only what you copy on this device.
             """)
     }
 

@@ -22,21 +22,29 @@ struct SettingsSheet: View {
         }
         .presentationSizing(.page)
         .overlay(alignment: .bottom) { LibraryBanners(messagesOnly: true) }
-        .collectionImportConfirmation(active: canConfirmCollectionImport)
-        .sheet(item: $export.share, onDismiss: export.finish) { share in
-            ShareSheet(items: share.items, files: share.files).presentationDetents([.medium, .large])
-        }
-        .onDisappear(perform: export.cancel)
-        .environment(export)
-        .follows(appState.quickInsertStatus)
-        .modifier(MobileAccent())
-        .onAppear {
-            MobileAppState.migrateQuickInsertSettingsIfNeeded()
-            MobileAppState.migrateKeyboardSizeIfNeeded()
-        }
-        .onChange(of: library.settingsPlace, initial: true) { _, place in
-            if place != SettingsPlace() { collapsedColumn = .detail }
-        }
+        #if DEBUG
+            .overlay(alignment: .bottomLeading) {
+                UITestLayout.swapControl(
+                    library: library, actual: usesSidebar ? .regular : .compact,
+                    identifier: UITestLayout.settingsSwapIdentifier
+                )
+            }
+        #endif
+            .collectionImportConfirmation(active: canConfirmCollectionImport)
+                .sheet(item: $export.share, onDismiss: export.finish) { share in
+                    ShareSheet(items: share.items, files: share.files).presentationDetents([.medium, .large])
+                }
+                .onDisappear(perform: export.cancel)
+                .environment(export)
+                .follows(appState.quickInsertStatus)
+                .modifier(MobileAccent())
+                .onAppear {
+                    MobileAppState.migrateQuickInsertSettingsIfNeeded()
+                    MobileAppState.migrateKeyboardSizeIfNeeded()
+                }
+                .onChange(of: library.settingsPlace, initial: true) { _, place in
+                    if place != SettingsPlace() { collapsedColumn = .detail }
+                }
     }
 
     private var listLayout: some View {

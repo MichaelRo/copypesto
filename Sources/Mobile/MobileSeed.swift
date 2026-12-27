@@ -91,6 +91,11 @@ enum MobileSeed {
             guard let capture = ClipCapture.text(text, at: .now) else { continue }
             try? await service.ingest(capture, preferredItemID: fillerID(number))
         }
+        if ProcessInfo.processInfo.environment["PESTO_UITEST_OLD_CLIP"] == "1",
+           let capture = ClipCapture.text("A note from last week", at: .now.addingTimeInterval(-6 * 86_400))
+        {
+            try? await service.ingest(capture)
+        }
         if ProcessInfo.processInfo.environment["PESTO_UITEST_JWT"] == "1",
            let capture = ClipCapture.text(jwtText, at: .now)
         {
@@ -122,6 +127,7 @@ enum MobileSeed {
         await arrange(state)
     }
 
+    /// `PESTO_UITEST_OLD_CLIP=1` adds one note from six days ago, for a shorter history to take.
     /// `PESTO_UITEST_EXTRA_CLIPS=<n>` adds n plain notes, so a UI test can scroll the grid.
     private static var extraClipCount: Int {
         ProcessInfo.processInfo.environment["PESTO_UITEST_EXTRA_CLIPS"].flatMap(Int.init) ?? 0

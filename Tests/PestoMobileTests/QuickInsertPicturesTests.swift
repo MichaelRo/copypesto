@@ -9,6 +9,12 @@ import UniformTypeIdentifiers
 @Suite("The keyboard's full-size pictures follow the history")
 @MainActor
 struct QuickInsertPicturesTests {
+    /// Lets the target's closures ask the fixture that is still being made.
+    @MainActor
+    private final class Owner {
+        weak var fixture: Fixture?
+    }
+
     @MainActor
     private final class Fixture {
         let library: MobileTestLibrary
@@ -35,13 +41,13 @@ struct QuickInsertPicturesTests {
             }
             #expect(await library.state.add(ClipCapture.picture(png, typeIdentifier: UTType.png.identifier)))
             item = try await library.settle()
-            var fixture: () -> Fixture? = { nil }
+            let owner = Owner()
             target = QuickInsertTarget(
                 file: QuickInsertFile(root: root), keys: QuickInsertKeyStore(secrets: InMemorySecretStore()),
-                isEnabled: { fixture()?.isOn ?? true }, isKeyboardAdded: { fixture()?.isKeyboardAdded ?? true },
-                options: { fixture()?.options ?? .init() }
+                isEnabled: { owner.fixture?.isOn ?? true }, isKeyboardAdded: { owner.fixture?.isKeyboardAdded ?? true },
+                options: { owner.fixture?.options ?? .init() }
             )
-            fixture = { [weak self] in self }
+            owner.fixture = self
             library.state.quickInsert = target
             await library.state.writeQuickInsertAsync()
             await library.state.quickInsertPicturesSettled()

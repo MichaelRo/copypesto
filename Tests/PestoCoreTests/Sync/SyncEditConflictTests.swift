@@ -378,51 +378,51 @@ struct SyncEditConflictTests {
 
     @Test("a conflict copy never escapes a locked local collection even when the peer sent an unlocked collectionID")
     func whenLocalClipInLockedCollectionAndRemoteHasUnlockedCollection_thenConflictCopyStaysLocked() async throws {
-        let world = try SyncWorld(["mac-a", "mac-b"])
-        let (macA, macB) = (world.macs[0], world.macs[1])
-        let lockedID = UUID()
-        let unlockedID = UUID()
-        let priorLocked = AppDefaults.store.value(for: Setting.lockedCollections)
-        AppDefaults.store.set(LockedCollections.toggle(lockedID, in: ""), forKey: Setting.lockedCollections.name)
-        defer { AppDefaults.store.set(priorLocked, forKey: Setting.lockedCollections.name) }
+        try await AppDefaults.withIsolatedStore {
+            let world = try SyncWorld(["mac-a", "mac-b"])
+            let (macA, macB) = (world.macs[0], world.macs[1])
+            let lockedID = UUID()
+            let unlockedID = UUID()
+            AppDefaults.store.set(LockedCollections.toggle(lockedID, in: ""), forKey: Setting.lockedCollections.name)
 
-        try await world.copy("secret draft", on: macA)
-        let id = try #require(try world.clip("secret draft", on: macA)?.id)
-        try await world.apply(world.publish(from: macA), on: macB)
+            try await world.copy("secret draft", on: macA)
+            let id = try #require(try world.clip("secret draft", on: macA)?.id)
+            try await world.apply(world.publish(from: macA), on: macB)
 
-        // Mac A files in lockedID; Mac B files in unlockedID and edits earlier (so Mac A wins, B is remote loser).
-        do {
-            let ctx = ModelContext(macB.container)
-            let board = Pinboard(
-                id: unlockedID,
-                name: "Public",
-                symbolName: "folder",
-                colorHex: "#007AFF",
-                sortOrder: 0
-            )
-            ctx.insert(board)
-            let clip = try #require(try ctx.fetch(FetchDescriptor<ClipboardItem>()).first { $0.id == id })
-            clip.collectionID = unlockedID
-            try ctx.saveOrRollback()
+            // Mac A files in lockedID; Mac B files in unlockedID and edits earlier (so Mac A wins, B is remote loser).
+            do {
+                let ctx = ModelContext(macB.container)
+                let board = Pinboard(
+                    id: unlockedID,
+                    name: "Public",
+                    symbolName: "folder",
+                    colorHex: "#007AFF",
+                    sortOrder: 0
+                )
+                ctx.insert(board)
+                let clip = try #require(try ctx.fetch(FetchDescriptor<ClipboardItem>()).first { $0.id == id })
+                clip.collectionID = unlockedID
+                try ctx.saveOrRollback()
+            }
+            world.tick()
+            #expect(try await macB.service.updateText(id: id, text: "loser from B") == .saved)
+
+            do {
+                let ctx = ModelContext(macA.container)
+                let board = Pinboard(id: lockedID, name: "Vault", symbolName: "lock", colorHex: "#FF3B30", sortOrder: 0)
+                ctx.insert(board)
+                let clip = try #require(try ctx.fetch(FetchDescriptor<ClipboardItem>()).first { $0.id == id })
+                clip.collectionID = lockedID
+                try ctx.saveOrRollback()
+            }
+            world.tick()
+            #expect(try await macA.service.updateText(id: id, text: "winner from A") == .saved)
+
+            try await world.apply(world.publish(from: macB), on: macA)
+
+            let copy = try #require(try world.clips(on: macA).first { $0.id != id })
+            #expect(copy.collectionID == lockedID)
         }
-        world.tick()
-        #expect(try await macB.service.updateText(id: id, text: "loser from B") == .saved)
-
-        do {
-            let ctx = ModelContext(macA.container)
-            let board = Pinboard(id: lockedID, name: "Vault", symbolName: "lock", colorHex: "#FF3B30", sortOrder: 0)
-            ctx.insert(board)
-            let clip = try #require(try ctx.fetch(FetchDescriptor<ClipboardItem>()).first { $0.id == id })
-            clip.collectionID = lockedID
-            try ctx.saveOrRollback()
-        }
-        world.tick()
-        #expect(try await macA.service.updateText(id: id, text: "winner from A") == .saved)
-
-        try await world.apply(world.publish(from: macB), on: macA)
-
-        let copy = try #require(try world.clips(on: macA).first { $0.id != id })
-        #expect(copy.collectionID == lockedID)
     }
 
     @Test("undoing a text edit advances textVersions instead of rolling the causal vector backward")

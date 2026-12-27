@@ -299,7 +299,7 @@ public enum WidgetSnapshotSelection {
                 )
             } else {
                 let window = plainWindows[board.id] ?? []
-                items = Array(CollectionOrder.sorted(window).prefix(WidgetSnapshotPolicy.maxClips))
+                items = CollectionOrder.top(WidgetSnapshotPolicy.maxClips, of: window, prewarmed: true)
             }
             members.append(Members(collection: widgetCollection(board), items: items))
         }
@@ -313,22 +313,30 @@ public enum WidgetSnapshotSelection {
     ) throws
     -> [UUID: [ClipboardItem]] {
         guard !plainIDs.isEmpty else { return [:] }
+        let limit = WidgetSnapshotPolicy.collectionScanLimit
         var windows: [UUID: [ClipboardItem]] = [:]
         windows.reserveCapacity(plainIDs.count)
         var toWarm: [ClipboardItem] = []
-        toWarm.reserveCapacity(plainIDs.count * WidgetSnapshotPolicy.collectionScanLimit)
+        toWarm.reserveCapacity(plainIDs.count * limit)
         for boardID in plainIDs {
-            var newest = FetchDescriptor<ClipboardItem>(
-                predicate: #Predicate { $0.collectionID == boardID },
-                sortBy: [SortDescriptor(\.timestamp, order: .reverse)]
-            )
-            newest.fetchLimit = WidgetSnapshotPolicy.collectionScanLimit
-            let eligible = try context.fetch(newest).filter { isEligible($0, locked: locked) }
+            let eligible = try fetchSingleCollectionWindow(boardID: boardID, limit: limit, in: context, locked: locked)
             windows[boardID] = eligible
             toWarm.append(contentsOf: eligible)
         }
         CollectionOrder.warmMetadata(for: toWarm)
         return windows
+    }
+
+    private static func fetchSingleCollectionWindow(
+        boardID: UUID, limit: Int, in context: ModelContext, locked: Set<UUID>
+    ) throws
+    -> [ClipboardItem] {
+        var newest = FetchDescriptor<ClipboardItem>(
+            predicate: #Predicate { $0.collectionID == boardID },
+            sortBy: [SortDescriptor(\.timestamp, order: .reverse)]
+        )
+        newest.fetchLimit = limit
+        return try context.fetch(newest).filter { isEligible($0, locked: locked) }
     }
 
     /// The lists come newest first and each collection in its own order. The newest clips are chosen first, then the

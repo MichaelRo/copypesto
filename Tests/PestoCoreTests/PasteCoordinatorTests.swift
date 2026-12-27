@@ -159,4 +159,26 @@ struct PasteCoordinatorTests {
         #expect(!decide(frontmost: false))
         #expect(!decide(canPost: false))
     }
+
+    @Test("beforeKeystroke runs before the recorder receives a non-text paste")
+    @MainActor
+    func whenBeforeKeystrokeProvided_thenItRunsBeforePasteCompletes() async throws {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("paste-coordinator-test-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let recorder = PasteRecorder(directory: dir)
+        let coordinator = PasteCoordinator(recorder: recorder)
+        var prepared = false
+
+        let outcome = await coordinator.executePaste(payload: .nonText) {
+            #expect(recorder.entries().isEmpty)
+            prepared = true
+        }
+
+        #expect(outcome == .writtenViaAccessibility)
+        #expect(prepared)
+        #expect(recorder.entries() == [PasteRecorder.Entry(kind: "nonText", text: nil)])
+    }
 }

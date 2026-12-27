@@ -23,7 +23,15 @@ public enum CollectionOrder {
     }
 
     public static func sorted(_ items: [ClipboardItem]) -> [ClipboardItem] {
-        if items.count >= 8 {
+        sorted(items, prewarmed: false)
+    }
+
+    static func top(_ limit: Int, of items: [ClipboardItem], prewarmed: Bool = false) -> [ClipboardItem] {
+        Array(sorted(items, prewarmed: prewarmed).prefix(limit))
+    }
+
+    private static func sorted(_ items: [ClipboardItem], prewarmed: Bool) -> [ClipboardItem] {
+        if !prewarmed, items.count >= 8 {
             warmMetadata(for: items)
         }
         return items

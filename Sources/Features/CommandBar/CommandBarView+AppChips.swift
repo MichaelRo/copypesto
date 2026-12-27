@@ -57,7 +57,7 @@ extension CommandBarView {
         guard let store = appState.historyStore else { return false }
         _ = store.structuralRevision
         let hidesNSFW = skipSensitiveMedia || nsfwModeRaw == NSFWMode.hide.rawValue
-        return store.hasUncollectedPinned(hidesSensitive: hidesNSFW)
+        return store.hasPinned(hidesSensitive: hidesNSFW, collectionLock: appState.collectionLock)
     }
 
     var pinnedCollectionChip: some View {

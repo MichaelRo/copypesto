@@ -14,7 +14,8 @@ struct OnboardingView: View {
     @State var askedForAccess = false
     /// The permission was on when the welcome opened, so the page says there is nothing to do.
     @State private var wasAlreadyOn: Bool
-    @State private var keyReady = BlobEncryption.isKeyAvailable
+    @State private var keyReady: Bool
+    @State private var keychainStep: KeychainPageController?
     @State private var isCreatingKey = false
     @State private var keyError: String?
     @State private var retry: (() -> Void)?
@@ -30,6 +31,7 @@ struct OnboardingView: View {
         self.appState = appState
         self.size = size
         self.lostPermission = lostPermission
+        _keyReady = State(initialValue: appState.welcomeKeychain == nil && BlobEncryption.isKeyAvailable)
         _movedOn = State(initialValue: movedOn)
         _askedForAccess = State(initialValue: askedForAccess)
         _wasAlreadyOn = State(initialValue: appState.hasAccessibilityPermission)
@@ -59,7 +61,7 @@ struct OnboardingView: View {
                 case .welcome:
                     OnboardingWelcomePage(
                         access: access, isCompact: size.height < Self.windowSize.height,
-                        isBusy: isCreatingKey, failure: keyError.map { ($0, { retry?() }) },
+                        keychain: keychainStep, isBusy: isCreatingKey, failure: keyError.map { ($0, { retry?() }) },
                         turnOn: { createKey(then: askForAccess) },
                         goOn: { createKey(then: moveOn) }
                     )
@@ -92,6 +94,10 @@ struct OnboardingView: View {
             if askedForAccess, progress.screen == .welcome { moveOn() }
         }
         .task { await followPermission() }
+        .onDisappear {
+            keychainStep?.stop()
+            keychainStep = nil
+        }
     }
 
     // MARK: - Moving
@@ -145,18 +151,36 @@ struct OnboardingView: View {
         }
     }
 
+    /// Whether the key can be made now. If not, the page's card has the keychain unlocked first and goes on from there.
+    private func openKeychain(_ keychain: KeychainPageController.Asker, then next: @escaping () -> Void) -> Bool {
+        let access = keychain.access()
+        if access == .ready || access == .absent {
+            appState.settleWelcomeKeychain()
+            return true
+        }
+        guard keychainStep == nil else { return false }
+        let step = KeychainPageController(access: access, asker: keychain) {
+            keychainStep = nil
+            createKey(then: next)
+        }
+        step.watch()
+        keychainStep = step
+        return false
+    }
+
     /// Both ways off the first page create the key, so macOS's question about the Keychain, if it has one, follows a
     /// click.
     private func createKey(then next: @escaping () -> Void) {
         guard !isCreatingKey else { return }
         guard !keyReady else { return next() }
+        if let keychain = appState.welcomeKeychain, !openKeychain(keychain, then: next) { return }
         isCreatingKey = true
         keyError = nil
         retry = { createKey(then: next) }
         Task {
             defer { isCreatingKey = false }
             do {
-                _ = try BlobEncryption().loadOrCreateKey()
+                _ = try await Task.detached(priority: .userInitiated) { try BlobEncryption().loadOrCreateKey() }.value
                 keyReady = true
                 next()
             } catch {

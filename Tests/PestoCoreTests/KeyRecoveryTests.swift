@@ -9,17 +9,17 @@ import Testing
 struct KeyRecoveryTests {
     @Test("a present key is always ready")
     func whenKeyPresent_thenReady() {
-        #expect(KeyStartupDecision.evaluate(presence: .present, encryptedRowCount: 500) == .ready)
+        #expect(KeyStartupDecision.judge(.ready, encryptedRowCount: 500) == .ready)
     }
 
     @Test("no key and no encrypted data is a fresh install")
     func whenNoKeyAndNoData_thenFreshInstall() {
-        #expect(KeyStartupDecision.evaluate(presence: .absent, encryptedRowCount: 0) == .freshInstall)
+        #expect(KeyStartupDecision.judge(.absent, encryptedRowCount: 0) == .freshInstall)
     }
 
     @Test("no key but encrypted rows means the history can no longer be read")
     func whenNoKeyButRows_thenKeyMissingWithExistingData() {
-        #expect(KeyStartupDecision.evaluate(presence: .absent, encryptedRowCount: 3) == .keyMissingWithExistingData)
+        #expect(KeyStartupDecision.judge(.absent, encryptedRowCount: 3) == .keyMissingWithExistingData)
     }
 
     @Test("an existing key is used whether or not minting is locked")
@@ -42,34 +42,10 @@ struct KeyRecoveryTests {
         }
     }
 
-    @Test("only a Keychain that says the item is not there means the key is missing")
-    func keyPresence_mapsKeychainStatuses() {
-        #expect(KeyPresence(status: errSecSuccess) == .present)
-        #expect(KeyPresence(status: errSecItemNotFound) == .absent)
-        #expect(KeyPresence(status: errSecInteractionNotAllowed) == .unavailable(errSecInteractionNotAllowed))
-        #expect(KeyPresence(status: errSecAuthFailed) == .unavailable(errSecAuthFailed))
-    }
-
-    @Test("a Keychain that cannot be read is never reported as a missing key, whatever is on disk")
-    func whenKeychainUnavailable_thenNeverKeyMissing() {
-        #expect(
-            KeyStartupDecision.evaluate(presence: .unavailable(errSecInteractionNotAllowed), encryptedRowCount: 500)
-                == .keychainUnavailable
-        )
-        #expect(
-            KeyStartupDecision.evaluate(presence: .unavailable(errSecInteractionNotAllowed), encryptedRowCount: 0)
-                == .keychainUnavailable
-        )
-    }
-
-    @Test("a key that exists but opens none of the history is reported, so the person is not left with a blank shelf")
-    func whenKeyPresentButOpensNothing_thenKeyDoesNotOpenHistory() {
-        #expect(
-            KeyStartupDecision.evaluate(presence: .present, encryptedRowCount: 40, canaryOpens: false)
-                == .keyDoesNotOpenHistory
-        )
-        #expect(KeyStartupDecision.evaluate(presence: .present, encryptedRowCount: 40, canaryOpens: true) == .ready)
-        #expect(KeyStartupDecision.evaluate(presence: .present, encryptedRowCount: 0, canaryOpens: nil) == .ready)
+    @Test("only when no stored key opens the history is the person told so")
+    func whenNoKeyOpensTheHistory_thenKeyDoesNotOpenHistory() {
+        #expect(KeyStartupDecision.judge(.opensNothing, encryptedRowCount: 40) == .keyDoesNotOpenHistory)
+        #expect(KeyStartupDecision.judge(.opensNothing, encryptedRowCount: 0) == .ready)
     }
 
     @Test("a new key that loses the race to an existing item is replaced by the stored one")

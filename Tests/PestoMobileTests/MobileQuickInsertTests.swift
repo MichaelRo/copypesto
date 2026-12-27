@@ -455,8 +455,9 @@ struct MobileQuickInsertTests {
                 device: PestoMobile.CardFootLineView.device
             )
         }
-        let collectionEntry = try #require(set.entries.first { $0.section == .collection })
-        #expect(collectionEntry.expandsOnInsert)
-        #expect(collectionEntry.fieldMemory?["name"] == "Alex")
+        let entry = try #require(set.entries.first { $0.id == snippet.id })
+        #expect(set.collections.first?.entryIDs == [snippet.id])
+        #expect(entry.expandsOnInsert)
+        #expect(entry.fieldMemory?["name"] == "Alex")
     }
 }

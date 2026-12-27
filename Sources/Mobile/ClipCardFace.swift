@@ -14,6 +14,7 @@ struct ClipCardFace: View {
     var playsAnimation = false
     var inCollection = false
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.pestoAccent) private var accent
 
     /// False under the screen-share cover and Hide Clip Contents, which show no title of any kind (ADR 0015).
     var showsPersonTitle = true
@@ -21,6 +22,10 @@ struct ClipCardFace: View {
     private var isConcealed: Bool {
         if case .covered = face { return true }
         return false
+    }
+
+    private var bodyText: AttributedString {
+        CardBodyText.make(item.gridPreview, isSnippet: item.isTemplate, accent: accent)
     }
 
     private var titles: (kicker: String?, pageTitle: String?) {
@@ -78,7 +83,8 @@ struct ClipCardFace: View {
             }
         case .linkPicture:
             let linkText = CardPreviewText.display(item.gridPreview).trimmingCharacters(in: .whitespacesAndNewlines)
-            let linkSubtitle = LinkDisplay.parse(item.gridPreview)?.host ?? (linkText.isEmpty ? nil : linkText)
+            let linkSubtitle = LinkDisplay.siteName(CardTitles.clean(item.ogSiteName), of: item.gridPreview)
+                ?? (linkText.isEmpty ? nil : linkText)
             // The kicker leads and the page title is the caption under it; with no kicker the page title leads.
             PictureCardFace(
                 image: media.linkPicture,
@@ -103,9 +109,13 @@ struct ClipCardFace: View {
                     item: item, ink: ink == .white ? .white : .black, showsTitleOnFace: showsCustomTitleOnFace
                 )
             }
+        case .glyph:
+            framed(title: title) {
+                GlyphBody(text: CardPreviewText.display(item.cardText), metrics: metrics)
+            }
         case let .largeText(points):
             framed(title: title) {
-                LargeTextBody(text: CardPreviewText.display(item.gridPreview), points: points, metrics: metrics)
+                LargeTextBody(text: bodyText, points: points, metrics: metrics)
             }
         case let .link(link):
             framed(title: title) {
@@ -113,13 +123,13 @@ struct ClipCardFace: View {
             }
         case .code:
             framed(title: title) {
-                PlainTextBody(text: item.gridPreview, isCode: true, metrics: metrics, hasTitle: showsTitleInBody)
+                PlainTextBody(text: bodyText, isCode: true, metrics: metrics, hasTitle: showsTitleInBody)
             }
         case .file:
             framed(title: title) { FileBody(preview: item.gridPreview, hasTitle: showsTitleInBody) }
         case .text:
             framed(title: title) {
-                PlainTextBody(text: item.gridPreview, isCode: false, metrics: metrics, hasTitle: showsTitleInBody)
+                PlainTextBody(text: bodyText, isCode: false, metrics: metrics, hasTitle: showsTitleInBody)
             }
         }
     }

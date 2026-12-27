@@ -203,7 +203,8 @@ struct AutoBackupSheet: View {
     }
 
     private func turnOn() async {
-        guard let folder, await appState.unlockHistoryIfNeeded() else { return }
+        guard let folder, await appState.unlockHistoryIfNeeded(),
+              await appState.openKeys(.backup(), for: .backup) else { return }
         if protection == .recoveryKey, existingKeyExists || (try? BackupKeyStore().existingKey()) != nil {
             guard await HistoryLockPolicy.permitsSensitiveAction(
                 using: UserAuthenticator.current,

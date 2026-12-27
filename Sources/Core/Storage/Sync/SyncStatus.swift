@@ -14,6 +14,8 @@ public enum SyncStatus: Equatable, Sendable {
     case folderMissing
     case nothingNew(since: Date)
     case needsKey
+    /// The keys are on this device, and the system wants the person before it hands them over.
+    case keyClosed
     case storageFull(isICloud: Bool)
     case refused(String)
 }

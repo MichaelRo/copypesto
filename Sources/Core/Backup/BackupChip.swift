@@ -5,6 +5,8 @@ public enum BackupProblem: String, Equatable, Sendable {
     case folderMissing
     case failed
     case refused
+    /// macOS wants the person's yes before Pesto may use the backup's key.
+    case keyClosed
 }
 
 /// What Settings → Data says about the backup in one glance: the summary chip and the fourth stat tile. It is derived
@@ -60,6 +62,7 @@ public extension BackupProblem {
         case .folderMissing: "Folder Missing"
         case .failed: "Could Not Save"
         case .refused: "Needs You"
+        case .keyClosed: "Paused"
         }
     }
 }

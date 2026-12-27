@@ -268,6 +268,8 @@ public final class SyncFolderService {
             return nil
         } catch let error as SyncError {
             set(.refused(SyncCopy.refusal(error, device: deviceKind)))
+        } catch let failure as KeychainSecretStore.Failure where failure.needsPerson {
+            set(.keyClosed)
         } catch {
             if Self.isStorageFullError(error) {
                 set(.storageFull(isICloud: folderProbe.isICloud(layout.root)))

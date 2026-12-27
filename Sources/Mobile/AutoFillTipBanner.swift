@@ -17,7 +17,7 @@ struct AutoFillTipBanner: View {
                     .accessibilitySortPriority(4)
                 Button("Not Now", systemImage: "xmark") { appState.dismissAutoFillTip() }
                     .labelStyle(.iconOnly)
-                    .foregroundStyle(.secondary)
+                    .pestoQuiet()
                     .frame(minWidth: TouchTarget.minimum, minHeight: TouchTarget.minimum)
                     .contentShape(.rect)
                     .padding(.top, -10)

@@ -236,22 +236,20 @@ public final class HistoryStore {
         index?.hasSearchText ?? false
     }
 
-    /// Whether any uncollected, non-template pinned clip is visible, without forcing a synchronous index build.
-    public func hasUncollectedPinned(hidesSensitive: Bool) -> Bool {
+    /// Whether Pinned has anything to show, without forcing a synchronous index build.
+    public func hasPinned(hidesSensitive: Bool, collectionLock: CollectionLock) -> Bool {
         if let index {
-            return index.hasUncollectedPinned(hidesSensitive: hidesSensitive)
+            return index.hasPinned(hidesSensitive: hidesSensitive, collectionLock: collectionLock)
         }
         let descriptor = if hidesSensitive {
-            FetchDescriptor<ClipboardItem>(
-                predicate: #Predicate { $0.isPinned && $0.collectionID == nil && $0.isNSFW == false }
-            )
+            FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.isPinned && $0.isNSFW == false })
         } else {
-            FetchDescriptor<ClipboardItem>(
-                predicate: #Predicate { $0.isPinned && $0.collectionID == nil }
-            )
+            FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.isPinned })
         }
         guard let pinned = try? context.fetch(descriptor) else { return false }
-        return pinned.contains { !$0.isTemplate }
+        return pinned.contains { clip in
+            !clip.isTemplate && collectionLock.admits(collectionID: clip.collectionID, in: nil)
+        }
     }
 
     /// The history as rows, for filtering without touching a clip. Finishes a build still under way, and rebuilds the

@@ -195,18 +195,16 @@ public enum QuickInsertSelection {
     ) throws
         -> QuickInsertSet
     {
-        var pinned = FetchDescriptor<ClipboardItem>(
-            predicate: #Predicate { $0.isPinned && $0.collectionID == nil },
-            sortBy: [SortDescriptor(\.timestamp, order: .reverse)]
+        let pinned = try WidgetSnapshotSelection.newestPinned(
+            in: context, locked: options.lockedCollectionIDs, limit: QuickInsertPolicy.scanLimit
         )
-        pinned.fetchLimit = QuickInsertPolicy.scanLimit
         var recent = FetchDescriptor<ClipboardItem>(
             predicate: #Predicate { !$0.isPinned }, sortBy: [SortDescriptor(\.timestamp, order: .reverse)]
         )
         recent.fetchLimit = QuickInsertPolicy.scanLimit
         let chosen = try members(of: options, in: context)
         let lists = try lists(
-            pinned: context.fetch(pinned), recent: context.fetch(recent), collections: chosen, reader: reader,
+            pinned: pinned, recent: context.fetch(recent), collections: chosen, reader: reader,
             rememberFillIns: options.rememberFillIns, locked: options.lockedCollectionIDs,
             cleanTextCache: cleanTextCache
         )
@@ -301,19 +299,16 @@ public enum QuickInsertSelection {
             reader: reader,
             cleanTextCache: cleanTextCache
         )
-        for item in pinned where item.collectionID == nil {
-            if state.pins.count >= QuickInsertPolicy.maxPinned,
-               state.snippets.count >= QuickInsertPolicy.maxSnippets { break }
-            guard !state.chosen.contains(item.id), let made = state.makeEntry(item, section: .pinned) else { continue }
-            state.chosen.insert(item.id)
-            if made.section == .snippets { state.snippets.append(made) } else { state.pins.append(made) }
-        }
+        // Pins outside a collection, then recent clips, then pins a collection holds: those have a place of their own.
+        state.addPins(pinned.filter { $0.collectionID == nil })
         for item in recent {
             if state.latest.count >= QuickInsertPolicy.maxRecent { break }
             guard !state.chosen.contains(item.id), let made = state.makeEntry(item, section: .recent) else { continue }
             state.chosen.insert(item.id)
             state.latest.append(made)
         }
+        state.addPins(pinned.filter { $0.collectionID != nil })
+        state.sortPins(like: pinned)
         var chosen = state.chosen
         let (extra, carried) = collectCollections(
             collections, chosen: &chosen, makeEntry: { state.makeEntry($0, section: .collection) }
@@ -333,6 +328,21 @@ public enum QuickInsertSelection {
         var snippets: [QuickInsertEntry] = []
         var latest: [QuickInsertEntry] = []
         var chosen: Set<UUID> = []
+
+        mutating func addPins(_ items: [ClipboardItem]) {
+            for item in items {
+                if pins.count >= QuickInsertPolicy.maxPinned, snippets.count >= QuickInsertPolicy.maxSnippets { break }
+                guard !chosen.contains(item.id), let made = makeEntry(item, section: .pinned) else { continue }
+                chosen.insert(item.id)
+                if made.section == .snippets { snippets.append(made) } else { pins.append(made) }
+            }
+        }
+
+        mutating func sortPins(like items: [ClipboardItem]) {
+            let place = Dictionary(items.enumerated().map { ($1.id, $0) }, uniquingKeysWith: min)
+            pins.sort { place[$0.id, default: .max] < place[$1.id, default: .max] }
+            snippets.sort { place[$0.id, default: .max] < place[$1.id, default: .max] }
+        }
 
         mutating func makeEntry(_ item: ClipboardItem, section: QuickInsertEntry.Section) -> QuickInsertEntry? {
             guard QuickInsertSelection.isEligible(item, locked: locked) else { return nil }

@@ -167,6 +167,11 @@ public enum SyncCopy {
         "Pesto could not remove \(device.thisDevice)'s files from the folder, so sync is still on. "
     }
 
+    public static func keysNeededToLeave(_ device: SyncDeviceKind = .mac) -> String {
+        "Pesto needs \(device.thisDevice)'s sync keys to leave, and couldn't open them, so nothing was changed. "
+            + "Choose Leave Sync again and allow them."
+    }
+
     public static func keychainLocked(_ device: SyncDeviceKind = .mac) -> String {
         "The Keychain is locked. Unlock the \(device.name) and try again."
     }

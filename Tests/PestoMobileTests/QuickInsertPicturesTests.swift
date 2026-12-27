@@ -16,6 +16,11 @@ struct QuickInsertPicturesTests {
     }
 
     @MainActor
+    private final class Owner {
+        weak var fixture: Fixture?
+    }
+
+    @MainActor
     private final class Fixture {
         let library: MobileTestLibrary
         let target: QuickInsertTarget

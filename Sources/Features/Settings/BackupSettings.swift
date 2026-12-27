@@ -256,6 +256,10 @@ struct BackupSettings: View {
             if case .paused = chip {
                 Button("Resume Backup\u{2026}") { confirmsReplacement = true }
                     .accessibilityIdentifier(AccessibilityID.resumeBackupButton)
+            } else if chip == .needsYou(.keyClosed) {
+                Button("Resume Backup\u{2026}") { Task { await backUpNow() } }
+                    .disabled(working)
+                    .accessibilityIdentifier(AccessibilityID.resumeBackupButton)
             } else {
                 Button("Back Up Now") { Task { await backUpNow() } }
                     .disabled(working)
@@ -335,7 +339,8 @@ struct BackupSettings: View {
             using: UserAuthenticator.current, reason: "Show the recovery key for your Pesto backups",
             requireFresh: true
         ) else { return }
-        guard let key = try? BackupKeyStore().existingKey() else { return }
+        guard await appState.openKeys(.backup(), for: .backup),
+              let key = try? BackupKeyStore().existingKey() else { return }
         appState.noteFreshAuthentication()
         sheet = .recoveryKey(key.recoveryKey)
     }
@@ -349,7 +354,8 @@ struct BackupSettings: View {
     }
 
     private func backUpNow(allowShrink: Bool = false) async {
-        guard await ProtectedAction.permitted(reason: "Back up your clipboard history") else { return }
+        guard await ProtectedAction.permitted(reason: "Back up your clipboard history"),
+              await appState.openKeys(.backup(), for: .backup) else { return }
         working = true
         defer { working = false }
         let service = AutoBackupHolder.service ?? AutoBackupService(container: modelContext.container)
@@ -367,6 +373,7 @@ struct BackupSettings: View {
         case .folderUnavailable:
             status = "The folder is not available. Is the drive or iCloud Drive connected? You can choose another."
         case .failed: status = "The backup could not be written."
+        case .keyClosed: status = nil
         case let .refused(refusal):
             status = BackupMessages.text(for: refusal)
             if refusal.needsConfirmation { confirmsReplacement = true }
@@ -376,7 +383,8 @@ struct BackupSettings: View {
 
     private func changeFolder() {
         Task {
-            guard await ProtectedAction.permitted(reason: "Move your Pesto backup to another folder") else { return }
+            guard await ProtectedAction.permitted(reason: "Move your Pesto backup to another folder"),
+                  await appState.openKeys(.backup(), for: .backup) else { return }
             let panel = NSOpenPanel()
             panel.canChooseFiles = false
             panel.canChooseDirectories = true

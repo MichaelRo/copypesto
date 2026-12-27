@@ -22,7 +22,7 @@ struct WidgetMessage: View {
             if let detail {
                 Text(detail)
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.primary.opacity(0.7))
                     .multilineTextAlignment(compact ? .leading : .center)
             }
         }

@@ -11,7 +11,7 @@ struct FileBody: View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: FileClip.symbolName(forText: preview))
                 .font(.title)
-                .foregroundStyle(.secondary)
+                .pestoQuiet()
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(files.title)
@@ -20,7 +20,7 @@ struct FileBody: View {
                 if !files.subtitle.isEmpty {
                     Text(files.subtitle)
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .pestoQuiet()
                         .lineLimit(2)
                 }
             }

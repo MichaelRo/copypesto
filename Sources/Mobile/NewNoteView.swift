@@ -17,6 +17,7 @@ struct NewNoteView: View {
         NavigationStack {
             VStack(spacing: 0) {
                 TextEditor(text: $text)
+                    .accessibilityLabel("Note")
                     .focused($isEditing)
                     .padding(.horizontal, 12)
                 if MobileSnippetPlaceholders.suggestsSnippet(for: text) {

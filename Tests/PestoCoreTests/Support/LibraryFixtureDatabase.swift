@@ -40,5 +40,6 @@ func hex(_ text: String) -> String {
 }
 
 func hex(_ data: Data) -> String {
-    data.map { String(format: "%02x", $0) }.joined()
+    let digits = Array("0123456789abcdef".utf8)
+    return String(bytes: data.flatMap { [digits[Int($0 >> 4)], digits[Int($0 & 15)]] }, encoding: .utf8) ?? ""
 }

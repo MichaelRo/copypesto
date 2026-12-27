@@ -27,8 +27,11 @@ struct HostileImportLibraryTests {
     }
 
     private func pasteNow(_ entries: [[String: Any]]) throws -> LibraryFixtureDatabase {
-        let plist = try PropertyListSerialization.data(fromPropertyList: entries, format: .binary, options: 0)
-        return try LibraryFixtureDatabase("""
+        try pasteNow(plist: PropertyListSerialization.data(fromPropertyList: entries, format: .binary, options: 0))
+    }
+
+    private func pasteNow(plist: Data) throws -> LibraryFixtureDatabase {
+        try LibraryFixtureDatabase("""
         CREATE TABLE ZPASTEITEM (Z_PK INTEGER PRIMARY KEY, ZTEXT VARCHAR, ZTIMESTAMP TIMESTAMP);
         CREATE TABLE ZPASTEITEMDATA (Z_PK INTEGER PRIMARY KEY, ZCOMPRESSED INTEGER, ZPASTEITEM INTEGER, ZDATA BLOB);
         INSERT INTO ZPASTEITEM VALUES (1, 'hunter2', 10);
@@ -111,11 +114,50 @@ struct HostileImportLibraryTests {
             ($0, megabyte)
         })]
         #expect(try decoded([many], limit: 5_000_000)?.count == 5)
-        #expect(try decoded(Array(repeating: ["types": [String](), "dataByType": [:]], count: 1001)) == nil)
+        let small: [String: Any] = ["types": ["com.example"], "dataByType": ["com.example": Data([1])]]
+        #expect(try decoded(Array(repeating: small, count: 1000)) != nil)
+        #expect(try decoded(Array(repeating: small, count: 1001)) == nil)
 
-        let fixture = try pasteNow(types.map { ["type": $0, "data": megabyte] })
+        let fixture = try pasteNow(plist: binaryPlist(naming: megabyte, as: types))
         let record = try #require(PasteNowLibraryReader.read(databaseAt: fixture.url).records.first)
-        #expect(record.payloadBytes <= PasteLibraryReader.maxRecordBytes + 100)
+        #expect(record.representations.count { $0.uti.hasPrefix("com.example") } == 50)
+
+        let crowded = try pasteNow(plist: binaryPlist(naming: Data([1]), as: ["com.example"], times: 1001))
+        #expect(try PasteNowLibraryReader.read(databaseAt: crowded.url).records.first?.representations.map(\.uti)
+            == ["public.utf8-plain-text"])
+    }
+
+    /// `[["type": types[0], "data": bytes], …]`, the whole list `times` over, with every entry pointing at the same
+    /// bytes:
+    /// a file Foundation never writes.
+    private func binaryPlist(naming bytes: Data, as types: [String], times: Int = 1) -> Data {
+        var plist = Data("bplist00".utf8)
+        var offsets = Data()
+        func bigEndian(_ value: Int, bytes: Int) -> [UInt8] {
+            (0..<bytes).reversed().map { UInt8(truncatingIfNeeded: value >> ($0 * 8)) }
+        }
+        func add(_ marker: [UInt8], _ content: Data) {
+            offsets.append(contentsOf: bigEndian(plist.count, bytes: 4))
+            plist.append(contentsOf: marker)
+            plist.append(content)
+        }
+        let entries = (0..<types.count).map { UInt8(4 + 2 * $0) }
+        let list = Data(repeatElement(entries, count: times).joined())
+        add([0xAF, 0x12] + bigEndian(list.count, bytes: 4), list)
+        add([0x54], Data("type".utf8))
+        add([0x54], Data("data".utf8))
+        add([0x4F, 0x12] + bigEndian(bytes.count, bytes: 4), bytes)
+        for (entry, type) in zip(entries, types) {
+            add([0xD2], Data([1, 2, entry + 1, 3]))
+            add([0x5F, 0x10, UInt8(type.utf8.count)], Data(type.utf8))
+        }
+        let table = plist.count
+        plist.append(offsets)
+        plist.append(contentsOf: [0, 0, 0, 0, 0, 0, 4, 1])
+        for value in [4 + 2 * types.count, 0, table] {
+            plist.append(contentsOf: bigEndian(value, bytes: 8))
+        }
+        return plist
     }
 
     @Test("a name is cut to what a name may be, and loses characters that hide or turn text")

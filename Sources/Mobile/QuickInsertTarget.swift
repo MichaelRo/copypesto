@@ -10,6 +10,9 @@ struct QuickInsertTarget {
     let keys: QuickInsertKeyStore
     let isEnabled: @MainActor () -> Bool
 
+    /// Only the keyboard copies whole pictures, so without it in use there are none (ADR 0022).
+    var isKeyboardAdded: @MainActor () -> Bool = { PestoKeyboardPresence.isAdded }
+
     /// The keyboard's own clips beside the set (ADR 0022), which the app only ever removes.
     var additions: KeyboardAdditionsFile {
         KeyboardAdditionsFile(root: file.root)
@@ -21,6 +24,23 @@ struct QuickInsertTarget {
 
     var thumbs: QuickInsertThumbStore {
         QuickInsertThumbStore(root: file.root)
+    }
+
+    var pictures: QuickInsertPictureStore {
+        QuickInsertPictureStore(root: file.root)
+    }
+
+    /// Every picture beside the set, in whatever size: they leave together, wherever the set is emptied.
+    func removeSidecars() {
+        thumbs.removeAll()
+        gifs.removeAll()
+        pictures.removeAll()
+    }
+
+    func removeSidecars(id: UUID) {
+        thumbs.remove(id: id)
+        gifs.remove(id: id)
+        pictures.remove(id: id)
     }
 
     /// The collections and the after-insert choice the person made for the keyboard (ADR 0022).

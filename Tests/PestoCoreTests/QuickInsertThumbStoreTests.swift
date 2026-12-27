@@ -135,7 +135,7 @@ struct QuickInsertThumbStoreTests {
         let files = try FileManager.default.contentsOfDirectory(
             at: store.directory,
             includingPropertiesForKeys: [.fileSizeKey]
-        )
+        ).filter { $0.pathExtension == "pestothumb" }
         let total = try files.reduce(0) { try $0 + #require($1.resourceValues(forKeys: [.fileSizeKey]).fileSize) }
         #expect(total <= QuickInsertThumbStore.maxTotalBytes)
         #expect(files.count == QuickInsertThumbStore.maxTotalBytes / (QuickInsertPolicy.maxThumbnailBytes + 28))

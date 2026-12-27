@@ -9,6 +9,7 @@ struct KeyboardClipKey: View {
     enum Feedback: Equatable {
         case inserted
         case copiedImage
+        case copiedSmallImage
     }
 
     let entry: QuickInsertEntry
@@ -81,15 +82,17 @@ struct KeyboardClipKey: View {
         let text: LocalizedStringKey = switch feedback {
         case .inserted: "Inserted \u{2713}"
         case .copiedImage: "Copied, paste it"
+        case .copiedSmallImage: "Small copy. Open Pesto for the original."
         }
         return Text(text)
             .font(.caption.weight(.semibold))
             .foregroundStyle(accentLabel)
-            .lineLimit(2)
+            .lineLimit(3)
+            .minimumScaleFactor(0.8)
             .multilineTextAlignment(.center)
             .padding(.horizontal, 10)
             .padding(.vertical, 5)
-            .background(accent, in: Capsule())
+            .background(accent, in: .rect(cornerRadius: 14, style: .continuous))
             .padding(6)
     }
 

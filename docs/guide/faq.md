@@ -71,7 +71,7 @@ with no label, can look like ordinary text and may not be masked, so copy passwo
 
 ## How much space does it use?
 
-By default Pesto keeps one month of clips, up to 5,000 of them. Change this in
+By default Pesto keeps 90 days of clips on Mac (30 days on iPhone and iPad), up to 5,000 of them. Change this in
 *Settings → Data* (*Keep clips for* and *Keep at most*). Pinned clips are kept.
 
 ## What happens to a very large copy?

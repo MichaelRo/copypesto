@@ -17,8 +17,9 @@ keyboard shortcuts work as you expect.
   text inside pictures. Chips filter by kind, time, source app or *Other Devices*. **Ask** turns a sentence into
   filters, with Apple's on-device model where it is available and with built-in rules otherwise. See
   [Search](using-pesto.md#search) and [Ask Pesto](using-pesto.md#ask-pesto).
-- **A clip's menu.** Touch and hold a card for **Copy As**, **Details** (title, note, tags), **Edit Text…**,
-  **Color**, **Move to Collection** and the **Privacy** actions. **Delete** is last.
+- **A clip's menu.** Touch and hold a card for a top row of actions (**Copy**, **Share** or **Show**, **Pin**, and
+  **Delete**), followed by **Copy As**, **Details** (title, note, tags), **Edit Text…**, **Color**,
+  **Add to Collection**, and the **Privacy** actions.
 - **A clip's details.** Tap **Details** to open the clip: its title at the top, the clip as a card with where it
   came from, when and how long at its foot, then its collection, its tags and a note. Tap any of them and type. A text
   clip's card is its text: tap it to put the cursor there (**Edit Text…** in the menu does the same). There is no Save
@@ -96,6 +97,19 @@ Secrets and explicit clips never appear in a widget. *Clips in widgets* turns th
 Tap *Settings* in the library. On iPad the pages are listed in a sidebar beside the one you are reading: Appearance,
 History & Capture, Privacy, Sync & Devices, Keyboard & AutoFill, Snippets, Data and Support. On iPhone the same sections are one
 list.
+
+## iPad keyboard shortcuts
+
+With a hardware keyboard on iPad, hold **⌘** to see Pesto's shortcuts:
+
+| Shortcut | What it does |
+|---|---|
+| **⌘N** | Create a new note |
+| **⌘F** | Focus search |
+| **⌘I** | Show or hide clip details |
+| **⇧⌘C** | Copy the focused clip (or all selected clips) |
+| **⇧⌘P** | Pin or unpin the focused clip |
+| **⌘⌫** | Delete the focused clip |
 
 ## Sync and backup
 - **Sync.** Open *Sync* in Pesto's settings, turn it on and choose a folder, such as one in iCloud Drive. Each device

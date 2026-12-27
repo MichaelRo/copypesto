@@ -273,7 +273,7 @@ struct RestoreSheet: View {
 
     private func countsView(_ counts: BackupRestorePreview) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text("Up to \(added(counts)) would be added. \(CountText.alreadyHere(counts.alreadyHere))")
+            Text(verbatim: restoreCountsHeadline(counts))
             if counts.deletedHere > 0 {
                 Text("\(CountText.clips(counts.deletedHere)) you deleted stay deleted.").pestoCaption()
             }
@@ -283,6 +283,18 @@ struct RestoreSheet: View {
             }
         }
         .accessibilityIdentifier(AccessibilityID.restoreCounts)
+    }
+
+    private func restoreCountsHeadline(_ counts: BackupRestorePreview) -> String {
+        let already = counts.alreadyHere > 0 ? CountText.alreadyHere(counts.alreadyHere) : nil
+        let lead = if counts.wouldAdd == 0, counts.newCollections == 0 {
+            String(localized: "No new clips to add.")
+        } else if counts.wouldAdd == 0 {
+            String(localized: "\(CountText.collections(counts.newCollections)) would be added.")
+        } else {
+            String(localized: "Up to \(added(counts)) would be added.")
+        }
+        return [lead, already].compactMap(\.self).joined(separator: " ")
     }
 
     private func added(_ counts: BackupRestorePreview) -> String {

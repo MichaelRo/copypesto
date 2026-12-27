@@ -13,7 +13,7 @@ Bring your clipboard history, pinned clips or snippets into Pesto from other app
   regular-expression or fuzzy mode.
 - **Your old app's ignored-apps list does not come across.** Pesto has its own exclusions (*Settings → Privacy*), and
   password managers are skipped by default.
-- **Pesto keeps a month of clips by default** (*Settings → Data*). Imported history keeps its original dates, so clips older than
+- **Pesto keeps 90 days of clips by default on Mac (30 days on iPhone and iPad)** (*Settings → Data*). Imported history keeps its original dates, so clips older than
   *Keep clips for* are not imported: Pesto would remove them at the next cleanup. Raise that setting first to bring in more.
 
 ## How Pesto finds and imports your history
@@ -22,7 +22,7 @@ Bring your clipboard history, pinned clips or snippets into Pesto from other app
 If another supported clipboard manager is installed when you finish setup, the shelf shows a one-time line offering to bring its history
 over. With one app, *Import…* opens *Settings → Data* at that app's import. With several ("You have Paste and Maccy"), *Choose…* opens
 *Settings → Data* at **Found on this Mac**, a card with a row for each app and its own *Import…* button; you import them one at a
-time, and each asks for Touch ID and a file of its own, so nothing is merged blind. *Not Now* ends the offer for every app. Pesto
+time, and each asks for a file of its own (and Touch ID or your password when History Lock is on), so nothing is merged blind. *Not Now* ends the offer for every app. Pesto
 finds the apps by asking macOS where they are installed; it opens none of their data until you choose to import. The card stays in
 *Settings → Data* whenever one is installed, and a row says how many clips it brought in until you quit Pesto.
 
@@ -94,7 +94,7 @@ Reads Unclutter's clipboard folder (`history.plist` and `favorites.plist`). Brin
 
 ## Moving from an app that is not listed
 *Settings → Data → Another app's library → Import… → Other File…* reads a CSV, JSON or text file of clips, which most clipboard
-managers can export. Pesto asks for Touch ID, then for the file, then shows what it found: for a CSV or a JSON list, which
+managers can export. Pesto asks for the file (after Touch ID or your password when History Lock is on), then shows what it found: for a CSV or a JSON list, which
 column is the clip's text, when it was copied and whether it is pinned (it picks them by name when it can; a column you
 do not choose is never read); for a text file, whether one clip is a block between blank lines, a line, or a block between
 lines of dashes. *Continue* shows the usual import preview with its counts, and nothing comes in until you press *Import*.

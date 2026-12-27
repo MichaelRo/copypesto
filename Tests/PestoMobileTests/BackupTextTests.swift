@@ -80,4 +80,35 @@ struct BackupTextTests {
     func openFailure_corruptedIsNotABackup() {
         #expect(BackupText.openFailure(BackupError.corrupted) == BackupText.openFailure(BackupError.notABackup))
     }
+
+    @Test("previewLines avoids saying Up to 0 clips and handles alreadyHere and newCollections cleanly")
+    @MainActor
+    func previewLines_handlesZeroClipsAndCollections() async throws {
+        let library = try await MobileTestLibrary()
+        try await library.add("Basil leaf")
+        let passphrase = "basil garlic pine nuts parmesan"
+        let file = try #require(await library.state.backUp(
+            protection: .passphrase, passphrase: passphrase, includeHidden: false, iterations: 1000
+        ))
+        defer { library.state.backupNotSaved(file) }
+        let preview = try await library.state.openBackup(at: file.url, credential: .passphrase(passphrase))
+
+        let nothingNew = BackupText.previewLines(
+            preview,
+            counts: BackupRestorePreview(wouldAdd: 0, alreadyHere: 0, deletedHere: 0, newCollections: 0, wouldRemove: 0)
+        )
+        #expect(nothingNew[1] == "No new clips to add.")
+
+        let allAlready = BackupText.previewLines(
+            preview,
+            counts: BackupRestorePreview(wouldAdd: 0, alreadyHere: 3, deletedHere: 0, newCollections: 0, wouldRemove: 0)
+        )
+        #expect(allAlready[1] == "No new clips to add. 3 were already here.")
+
+        let onlyCollections = BackupText.previewLines(
+            preview,
+            counts: BackupRestorePreview(wouldAdd: 0, alreadyHere: 2, deletedHere: 0, newCollections: 2, wouldRemove: 0)
+        )
+        #expect(onlyCollections[1] == "2 collections would be added. 2 were already here.")
+    }
 }

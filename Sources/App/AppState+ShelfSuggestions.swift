@@ -261,7 +261,7 @@ extension AppState {
         case .snippet:
             "Suggestion. These clips look alike. Make one snippet with a fill-in for what changes?"
         case .syncPostQuantumUpgrade:
-            "Sync update. Sync now supports post-quantum encryption. Reset Sync in Settings to rotate your sync key."
+            "Sync update. Stronger sync encryption is ready. Reset Sync in Settings to rotate your sync key."
         case .keepRemoteCopies, .loadLinkPreviews, .shelfShortcut, .backUpPinned, .previousClipShortcut,
              .plainTextShortcut, .pasteOneByOne:
             "Suggestion. " + (ShelfSuggestionCopy.usageTitle(suggestion) ?? "")

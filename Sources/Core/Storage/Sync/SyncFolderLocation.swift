@@ -14,4 +14,28 @@ public enum SyncFolderLocation: Equatable, Sendable {
         guard let iCloudDrive else { return .notChosen }
         return .folder(iCloudDrive.appendingPathComponent(folderName, isDirectory: true))
     }
+
+    /// Formats a sync folder as "Parent › Folder", replacing internal system container names (such as
+    /// `"File Provider Storage"` or `"com~apple~CloudDocs"`) with plain user-facing labels.
+    public static func displayName(for url: URL, parentDisplayName: String? = nil) -> String {
+        let leaf = url.lastPathComponent
+        let parentURL = url.deletingLastPathComponent()
+        let rawParent = (parentDisplayName ?? parentURL.lastPathComponent)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let pathComponents = url.pathComponents
+        if rawParent == "com~apple~CloudDocs" {
+            return ["iCloud Drive", leaf].joined(separator: " \u{203A} ")
+        }
+        if rawParent.isEmpty
+            || rawParent == "/"
+            || rawParent == "File Provider Storage"
+            || UUID(uuidString: rawParent) != nil
+        {
+            if pathComponents.contains("com~apple~CloudDocs") {
+                return ["iCloud Drive", leaf].joined(separator: " \u{203A} ")
+            }
+            return leaf
+        }
+        return [rawParent, leaf].joined(separator: " \u{203A} ")
+    }
 }

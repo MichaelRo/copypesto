@@ -80,10 +80,22 @@ enum BackupText {
         let saved = preview.createdAt.formatted(date: .abbreviated, time: .shortened)
         var lines = [String(localized: "\(contents(of: preview)), saved \(saved).")]
         guard let counts else { return lines }
-        let added = CountText.clips(counts.wouldAdd)
-        let already = counts.alreadyHere > 0 ? CountText.alreadyHere(counts.alreadyHere) : ""
-        lines.append(String(localized: "Up to \(added) would be added. \(already)")
-            .trimmingCharacters(in: .whitespaces))
+        let already = counts.alreadyHere > 0 ? CountText.alreadyHere(counts.alreadyHere) : nil
+        let lead: String
+        if counts.wouldAdd == 0, counts.newCollections == 0 {
+            lead = String(localized: "No new clips to add.")
+        } else if counts.wouldAdd == 0 {
+            lead = String(localized: "\(CountText.collections(counts.newCollections)) would be added.")
+        } else if counts.newCollections > 0 {
+            let added = CountText.list([
+                CountText.clips(counts.wouldAdd), CountText.collections(counts.newCollections)
+            ])
+            lead = String(localized: "Up to \(added) would be added.")
+        } else {
+            let added = CountText.clips(counts.wouldAdd)
+            lead = String(localized: "Up to \(added) would be added.")
+        }
+        lines.append([lead, already].compactMap(\.self).joined(separator: " "))
         if counts.deletedHere > 0 {
             lines.append(String(localized: "\(CountText.clips(counts.deletedHere)) you deleted stay deleted."))
         }

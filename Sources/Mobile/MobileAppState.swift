@@ -22,6 +22,8 @@ final class MobileAppState: ClipboardShortcutHandling {
     private(set) var storageService: StorageService?
     /// False when the disk store would not open and the history lives in memory until the app quits.
     private(set) var storeIsOnDisk = false
+    /// True when the disk store could not open because device storage is full.
+    private(set) var storeFailedOutOfSpace = false
     private(set) var hasBooted = false
     /// Non-nil when the encryption key is missing, wrong, or unreachable while encrypted rows exist (ADR 0002).
     private(set) var keyRecoveryState: KeyStartupDecision?
@@ -238,6 +240,7 @@ final class MobileAppState: ClipboardShortcutHandling {
         let boot = StorageBoot.run(openers: openers)
         historyContainer = boot.container
         storeIsOnDisk = boot.isOnDisk
+        storeFailedOutOfSpace = boot.isOutOfSpace
         guard let container = boot.container else { return }
         let decision = evaluateKeyStartup(in: ModelContext(container), override: keyStartupCheck)
         if decision == .keychainUnavailable || decision == .keyMissingWithExistingData

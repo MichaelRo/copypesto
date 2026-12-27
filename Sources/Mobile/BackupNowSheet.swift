@@ -23,6 +23,7 @@ struct BackupNowSheet: View {
             Form {
                 if let file { ready(file) } else { protectionForm }
             }
+            .settingsGround()
             .navigationTitle("Back Up Now")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -62,9 +63,25 @@ struct BackupNowSheet: View {
             if protection == .passphrase {
                 SecureField("Passphrase", text: $passphrase)
                     .textContentType(.newPassword)
+                    .submitLabel(.next)
+                    .onSubmit {
+                        if !isWorking, BackupText.canBackUp(
+                            protection: protection, passphrase: passphrase, confirmation: confirmation
+                        ) {
+                            start()
+                        }
+                    }
                     .accessibilityIdentifier(MobileAccessibilityID.backupPassphraseField)
                 SecureField("Passphrase Again", text: $confirmation)
                     .textContentType(.newPassword)
+                    .submitLabel(.done)
+                    .onSubmit {
+                        if !isWorking, BackupText.canBackUp(
+                            protection: protection, passphrase: passphrase, confirmation: confirmation
+                        ) {
+                            start()
+                        }
+                    }
                     .accessibilityIdentifier(MobileAccessibilityID.backupConfirmField)
             }
         } footer: {

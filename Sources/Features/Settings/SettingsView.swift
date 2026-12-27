@@ -92,8 +92,6 @@ struct SettingsView: View {
                 )
             }
             .listStyle(.sidebar)
-            .scrollContentBackground(.hidden)
-            .background(Color(nsColor: .windowBackgroundColor))
             .onKeyPress(.upArrow) { moveSection(by: -1) }
             .onKeyPress(.downArrow) { moveSection(by: 1) }
             .accessibilityLabel("Settings sections")

@@ -113,7 +113,10 @@ struct SyncRows: View {
             HStack(spacing: 8) {
                 Text("Where your copies live")
                 Spacer(minLength: 12)
-                Text(controller.folderURL.lastPathComponent).pestoQuiet().lineLimit(1).truncationMode(.middle)
+                Text(SyncFolderLocation.displayName(for: controller.folderURL))
+                    .pestoQuiet()
+                    .lineLimit(1)
+                    .truncationMode(.middle)
                 Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([controller.folderURL]) }
                 Button("Change\u{2026}") { Task { await changeFolder() } }
                     .accessibilityIdentifier(AccessibilityID.syncChangeFolderButton)

@@ -20,6 +20,7 @@ struct WidgetCardTile: View {
 
     @Environment(\.widgetRenderingMode) private var renderingMode
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.layoutDirection) private var environmentDirection
 
     private static let corner: CGFloat = 12
     /// Under the foot line of a picture, so its white text reads on any picture.
@@ -33,11 +34,20 @@ struct WidgetCardTile: View {
             } else if clip.kind == .image {
                 Spacer(minLength: 0)
             } else {
+                let bodyDirection: LayoutDirection = switch TextDirection.forClip(
+                    type: clip.kind,
+                    text: clip.shownText
+                ) {
+                case .leftToRight: .leftToRight
+                case .rightToLeft: .rightToLeft
+                case nil: environmentDirection
+                }
                 WidgetCardBody(clip: clip, ink: ink, isRoomy: isRoomy || isWholeWidget)
                     .frame(
                         maxWidth: .infinity, maxHeight: .infinity,
                         alignment: clip.kind == .color ? .bottomLeading : .topLeading
                     )
+                    .environment(\.layoutDirection, bodyDirection)
                     .privacySensitive()
             }
             WidgetFootLine(
@@ -137,7 +147,7 @@ struct WidgetCardBody: View {
                 .minimumScaleFactor(0.6)
                 .foregroundStyle(ink ?? Color.primary)
         case .code:
-            Text(words).font(.caption2.monospaced()).lineLimit(8)
+            Text(CardPreviewText.withBreakOpportunities(words)).font(.caption2.monospaced()).lineLimit(8)
         case .file:
             VStack(alignment: .leading, spacing: 4) {
                 Image(systemName: "doc").font(.title3).foregroundStyle(Color.primary.opacity(0.7))
@@ -151,13 +161,14 @@ struct WidgetCardBody: View {
                 .minimumScaleFactor(0.3)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         default:
+            let shown = CardPreviewText.withBreakOpportunities(words)
             if isShort {
-                Text(words)
+                Text(shown)
                     .font((isRoomy ? Font.title3 : .headline).weight(.semibold))
                     .lineLimit(4)
                     .minimumScaleFactor(0.8)
             } else {
-                Text(words.trimmingCharacters(in: .whitespacesAndNewlines))
+                Text(shown.trimmingCharacters(in: .whitespacesAndNewlines))
                     .font(isRoomy ? .subheadline : .footnote)
                     .lineLimit(8)
             }

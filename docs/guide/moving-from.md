@@ -54,7 +54,7 @@ Pictures and files are included: Paste keeps the large ones in a hidden folder b
 *Settings → Data → Another app's library → Import…* has dedicated importers for Maccy and Alfred, and detects both automatically if installed.
 
 ### Maccy
-*Settings → Data → Another app's library → Import… → From Maccy…* opens Maccy's library file (`Storage.sqlite` in Maccy 2.x or `CoreData.sqlite` in Maccy 1.x, in `~/Library/Containers/org.p0deje.Maccy/Data/Library/Application Support/Maccy/` or `~/Library/Application Support/Maccy/`). The file chooser starts in Maccy's folder, and Maccy can stay running while you import.
+*Settings → Data → Another app's library → Import… → From Maccy…* opens Maccy's library file (`Storage.sqlite` in Maccy 1.x and 2.x, or `CoreData.sqlite` in older builds, in `~/Library/Containers/org.p0deje.Maccy/Data/Library/Application Support/Maccy/` or `~/Library/Application Support/Maccy/`). The file chooser starts in Maccy's folder, and Maccy can stay running while you import.
 - **What comes over:** All stored pasteboard types (plain text, rich text, HTML, links and pictures — including large pictures stored beside the database), source apps and original copy times.
 - **Pinned clips:** Pinned clips go to a collection called "Pinned in Maccy".
 - **What is skipped:** Clips you already have, copies marked concealed or transient, and clips with no readable content.

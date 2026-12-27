@@ -165,7 +165,14 @@ public final class WidgetSnapshotKeeper {
             let appeared = !isInstalled
             isInstalled = true
             let expected = Written(gate: inputs.gate(), theme: inputs.theme())
-            if appeared || !target.file.exists || lastWritten != expected { await write() }
+            let hasPendingRewrite = rewrite != nil
+            let expectedExpiry = inputs.expiresAt(inputs.now())
+            let expiryMoved = expectedExpiry != nil && lastSnapshot?.expiresAt != expectedExpiry
+            if appeared || !target.file.exists || lastWritten != expected || hasPendingRewrite || expiryMoved {
+                rewrite?.cancel()
+                rewrite = nil
+                await write()
+            }
             return
         }
         guard let installed = await target.isInstalled() else { return }
@@ -311,7 +318,10 @@ public final class WidgetSnapshotKeeper {
                 snapshot.withExpiresAt(expiresAt).attachingAppIcons(inputs.appIcon),
                 as: Written(gate: gate, theme: theme)
             )
+        } catch is CancellationError {
+            return
         } catch {
+            guard writeGeneration == generation else { return }
             Self.logger.error("The widget snapshot was not read: \(error.localizedDescription, privacy: .public)")
             dropFile()
         }

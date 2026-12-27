@@ -14,6 +14,8 @@ final class KeyboardModel {
     var isFillingSnippet = false
     var keyboardSize: KeyboardSize = .system
     var appearanceIsDark: Bool?
+    /// Bumped whenever the app notifies the keyboard that quick-insert media sidecars updated.
+    var mediaReloadRevision: UInt64 = 0
 
     var showsGlobeKey = true
     /// What became of the last save, shown in the chip row for a moment.

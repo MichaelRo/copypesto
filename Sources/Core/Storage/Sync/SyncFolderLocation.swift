@@ -18,11 +18,19 @@ public enum SyncFolderLocation: Equatable, Sendable {
     /// Formats a sync folder as "Parent › Folder", replacing internal system container names (such as
     /// `"File Provider Storage"` or `"com~apple~CloudDocs"`) with plain user-facing labels.
     public static func displayName(for url: URL, parentDisplayName: String? = nil) -> String {
-        let leaf = url.lastPathComponent
+        let rawLeaf = url.lastPathComponent.trimmingCharacters(in: .whitespacesAndNewlines)
+        let pathComponents = url.pathComponents
+        let inICloudDrive = pathComponents.contains("com~apple~CloudDocs")
+        if rawLeaf == "com~apple~CloudDocs" {
+            return "iCloud Drive"
+        }
+        if rawLeaf == "File Provider Storage" || UUID(uuidString: rawLeaf) != nil {
+            return inICloudDrive ? "iCloud Drive" : rawLeaf
+        }
+        let leaf = rawLeaf
         let parentURL = url.deletingLastPathComponent()
         let rawParent = (parentDisplayName ?? parentURL.lastPathComponent)
             .trimmingCharacters(in: .whitespacesAndNewlines)
-        let pathComponents = url.pathComponents
         if rawParent == "com~apple~CloudDocs" {
             return ["iCloud Drive", leaf].joined(separator: " \u{203A} ")
         }
@@ -31,7 +39,7 @@ public enum SyncFolderLocation: Equatable, Sendable {
             || rawParent == "File Provider Storage"
             || UUID(uuidString: rawParent) != nil
         {
-            if pathComponents.contains("com~apple~CloudDocs") {
+            if inICloudDrive {
                 return ["iCloud Drive", leaf].joined(separator: " \u{203A} ")
             }
             return leaf

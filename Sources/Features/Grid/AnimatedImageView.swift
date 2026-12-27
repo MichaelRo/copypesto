@@ -139,8 +139,15 @@ final class SynchronizedGIFImageView: NSImageView {
 private final class AnimatedGIFClock {
     static let shared = AnimatedGIFClock()
 
+    private final class DurationBox {
+        let durations: [TimeInterval]
+        init(_ durations: [TimeInterval]) {
+            self.durations = durations
+        }
+    }
+
     private let activeViews = NSHashTable<SynchronizedGIFImageView>.weakObjects()
-    private let durationsByRep = NSMapTable<NSBitmapImageRep, NSArray>.weakToStrongObjects()
+    private let durationsByRep = NSMapTable<NSBitmapImageRep, DurationBox>.weakToStrongObjects()
     private var timer: Timer?
 
     func updateMembership(for view: SynchronizedGIFImageView) {
@@ -225,7 +232,7 @@ private final class AnimatedGIFClock {
     }
 
     private func frameDurations(for rep: NSBitmapImageRep) -> [TimeInterval] {
-        if let cached = durationsByRep.object(forKey: rep) as? [TimeInterval] { return cached }
+        if let cached = durationsByRep.object(forKey: rep) { return cached.durations }
         let count = frameCount(of: rep)
         let saved = rep.value(forProperty: .currentFrame) as? Int ?? 0
         var durations: [TimeInterval] = []
@@ -236,7 +243,7 @@ private final class AnimatedGIFClock {
             durations.append(AnimatedImagePlayback.normalizedDuration(raw))
         }
         rep.setProperty(.currentFrame, withValue: saved)
-        durationsByRep.setObject(durations as NSArray, forKey: rep)
+        durationsByRep.setObject(DurationBox(durations), forKey: rep)
         return durations
     }
 }

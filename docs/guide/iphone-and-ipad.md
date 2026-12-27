@@ -104,6 +104,8 @@ With a hardware keyboard on iPad, hold **⌘** to see Pesto's shortcuts:
 
 | Shortcut | What it does |
 |---|---|
+| **Return** | Copy the focused clip (or toggle selection while selecting) |
+| **Space** | Open details for the focused clip |
 | **⌘N** | Create a new note |
 | **⌘F** | Focus search |
 | **⌘I** | Show or hide clip details |

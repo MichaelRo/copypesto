@@ -31,12 +31,15 @@ struct KeyboardSearchLayout: Equatable {
         return fieldHeight + tray + sectionGap + letterAreaHeight + rowGap + keyHeight
     }
 
-    static func fitting(size: KeyboardSize, isRegular: Bool, isLandscape: Bool) -> KeyboardSearchLayout {
+    static func fitting(
+        size: KeyboardSize, isRegular: Bool, isLandscape: Bool, extraTopHeight: CGFloat = 0
+    )
+    -> KeyboardSearchLayout {
         let height = KeyboardLayout.totalHeight(
             size: size, isRegular: isRegular, isLandscape: isLandscape, isFillingSnippet: false
         )
         return fitting(
-            content: height - 2 * KeyboardLayout.rootVerticalPadding,
+            content: max(0, height - 2 * KeyboardLayout.rootVerticalPadding - extraTopHeight),
             card: KeyboardSearchMetrics.resultCard(size: size, isRegular: isRegular),
             geometry: Geometry(isRegular: isRegular, isLandscape: isLandscape)
         )

@@ -81,22 +81,24 @@ public enum SyncVersionVector {
         ))
     }
 
+    /// Caps merged notes so repeated concurrent note edits from a peer can never grow metadata without bound.
+    public static let maxMergedNoteLength = 16_384
+
     /// Associative, commutative, idempotent in-place merge for concurrent `userNote` edits across any number of
     /// devices and arrival orders.
     public static func mergeNotes(winning: String?, losing: String?) -> String? {
         let separator = "\n\n---\n"
-        var unique: [String: String] = [:]
+        var unique = Set<String>()
         for candidate in [winning, losing].compactMap(\.self) {
             for rawPart in candidate.components(separatedBy: separator) {
                 let trimmed = rawPart.trimmingCharacters(in: .whitespacesAndNewlines)
                 guard !trimmed.isEmpty else { continue }
-                if unique[trimmed] == nil {
-                    unique[trimmed] = rawPart
-                }
+                unique.insert(trimmed)
             }
         }
         guard !unique.isEmpty else { return nil }
-        let ordered = unique.keys.sorted().compactMap { unique[$0] }
-        return ordered.joined(separator: separator)
+        let joined = unique.sorted().joined(separator: separator)
+        guard joined.count > maxMergedNoteLength else { return joined }
+        return String(joined.prefix(maxMergedNoteLength))
     }
 }

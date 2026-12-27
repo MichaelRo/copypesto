@@ -119,8 +119,9 @@ extension MobileAppState {
         }
         guard let container = historyContainer else { return nil }
         let previous = quickInsertWrites
+        let previousPictures = quickInsertPictures
         previous?.cancel()
-        quickInsertPictures?.cancel()
+        previousPictures?.cancel()
         let now = clock()
         let writeContext = QuickInsertWriteContext(
             expectedGeneration: expectedGeneration,
@@ -139,6 +140,7 @@ extension MobileAppState {
         )
         let next = Task { [weak self] in
             await previous?.value
+            await previousPictures?.value
             await self?.performQuickInsertWrite(writeContext)
         }
         quickInsertWrites = next
@@ -171,18 +173,7 @@ extension MobileAppState {
                 return
             }
             Self.postQuickInsertUpdatedNotification()
-            let gifsStore = writeTarget.gifs
-            do {
-                switch quickInsertPicturesUse(of: writeTarget) {
-                case .none: gifsStore.removeAll()
-                case .keyboard:
-                    try await Self.syncAnimatedGIFs(for: set, in: context.container, store: gifsStore, key: key)
-                }
-            } catch {
-                Self.quickInsertLogger
-                    .error("Quick-insert GIFs not synced: \(error.localizedDescription, privacy: .public)")
-                gifsStore.removeAll()
-            }
+            guard await syncQuickInsertGIFs(for: set, context: context, target: writeTarget, key: key) else { return }
             guard canCommitQuickInsert(expectedGeneration: context.expectedGeneration) != nil else {
                 cleanupSidecarsIfInactive(writeTarget)
                 return
@@ -195,18 +186,51 @@ extension MobileAppState {
             // Cancelled by a newer write or app suspension: keep the previously written valid file intact.
             return
         } catch {
-            guard quickInsertGeneration == context.expectedGeneration else { return }
-            Self.quickInsertLogger
-                .error("The AutoFill set was not written: \(error.localizedDescription, privacy: .public)")
-            lastQuickInsertSet = nil
-            quickInsertTextCache.removeAll()
-            // Never leave an older sealed set behind on a real write/Keychain failure: it may hold clips deleted or
-            // marked secret since the previous write.
-            if let currentTarget = quickInsert {
-                currentTarget.file.remove()
-                currentTarget.removeSidecars()
-                Self.postQuickInsertUpdatedNotification()
+            handleQuickInsertWriteFailure(error, expectedGeneration: context.expectedGeneration)
+        }
+    }
+
+    private func syncQuickInsertGIFs(
+        for set: QuickInsertSet,
+        context: QuickInsertWriteContext,
+        target: QuickInsertTarget,
+        key: SymmetricKey
+    ) async
+    -> Bool {
+        let gifsStore = target.gifs
+        do {
+            switch quickInsertPicturesUse(of: target) {
+            case .none: gifsStore.removeAll()
+            case .keyboard:
+                try await Self.syncAnimatedGIFs(for: set, in: context.container, store: gifsStore, key: key)
+                if canCommitQuickInsert(expectedGeneration: context.expectedGeneration) != nil {
+                    Self.postQuickInsertUpdatedNotification()
+                }
             }
+            return true
+        } catch is CancellationError {
+            return false
+        } catch {
+            guard quickInsertGeneration == context.expectedGeneration else { return false }
+            Self.quickInsertLogger
+                .error("Quick-insert GIFs not synced: \(error.localizedDescription, privacy: .public)")
+            gifsStore.removeAll()
+            return true
+        }
+    }
+
+    private func handleQuickInsertWriteFailure(_ error: any Error, expectedGeneration: UInt64) {
+        guard quickInsertGeneration == expectedGeneration else { return }
+        Self.quickInsertLogger
+            .error("The AutoFill set was not written: \(error.localizedDescription, privacy: .public)")
+        lastQuickInsertSet = nil
+        quickInsertTextCache.removeAll()
+        // Never leave an older sealed set behind on a real write/Keychain failure: it may hold clips deleted or
+        // marked secret since the previous write.
+        if let currentTarget = quickInsert {
+            currentTarget.file.remove()
+            currentTarget.removeSidecars()
+            Self.postQuickInsertUpdatedNotification()
         }
     }
 

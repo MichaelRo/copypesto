@@ -14,7 +14,6 @@ extension DataSettings {
                 return flash(.importPaste, "Not imported.")
             }
             guard appState.libraryImport.epoch == epoch else { return }
-            appState.noteFreshAuthentication()
             if let preview = ImportFixture.preview(forApp: "Paste", in: ImportFixture.requested) {
                 return importPreview = preview
             }
@@ -70,7 +69,6 @@ extension DataSettings {
                 return flash(.importPaste, "Not imported.")
             }
             guard appState.libraryImport.epoch == epoch else { return }
-            appState.noteFreshAuthentication()
             if let preview = ImportFixture.preview(forApp: app.name, in: ImportFixture.requested) {
                 return importPreview = preview
             }
@@ -172,7 +170,6 @@ extension DataSettings {
                 await preview.source.discard()
                 return
             }
-            appState.noteFreshAuthentication()
             guard !appState.isHistoryLockedNow(), appState.libraryImport.epoch == epoch else {
                 await preview.source.discard()
                 return

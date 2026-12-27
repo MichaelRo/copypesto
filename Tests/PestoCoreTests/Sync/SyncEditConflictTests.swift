@@ -472,3 +472,117 @@ struct SyncEditConflictTests {
         #expect(finalMeta.curation.noteVersions == ["mac-a": 1])
     }
 }
+
+extension SyncEditConflictTests {
+    @Test("first text edit concurrent with a curation-only edit on a peer is applied without being dropped")
+    func whenFirstTextEditConcurrentWithCurationOnlyEdit_thenTextEditApplies() async throws {
+        let world = try SyncWorld(["mac-a", "mac-b"])
+        let (macA, macB) = (world.macs[0], world.macs[1])
+        try await world.copy("draft", on: macA)
+        try await world.apply(world.publish(from: macA), on: macB)
+        let id = try #require(try world.clip("draft", on: macA)?.id)
+
+        // Mac A makes the first text edit (textVersions = {mac-a: 1}).
+        world.tick()
+        #expect(try await macA.service.updateText(id: id, text: "edited on A") == .saved)
+
+        // Mac B only pins the clip (newer changeClock, empty textVersions = {}).
+        world.tick()
+        do {
+            let ctx = ModelContext(macB.container)
+            let clip = try #require(try ctx.fetch(FetchDescriptor<ClipboardItem>()).first { $0.id == id })
+            clip.isPinned = true
+            try ctx.saveOrRollback()
+        }
+
+        let recordsA = try await world.publish(from: macA)
+        let recordsB = try await world.publish(from: macB)
+
+        try await world.apply(recordsA, on: macB)
+        try await world.apply(recordsB, on: macA)
+
+        // Both devices must converge to the edited text AND pinned state, with no spurious conflict copy.
+        #expect(try world.clips(on: macA).count == 1)
+        #expect(try world.clips(on: macB).count == 1)
+        #expect(try world.clips(on: macA).first?.blob?.decryptedText() == "edited on A")
+        #expect(try world.clips(on: macB).first?.blob?.decryptedText() == "edited on A")
+        #expect(try world.clips(on: macA).first?.isPinned == true)
+        #expect(try world.clips(on: macB).first?.isPinned == true)
+    }
+
+    @Test("first note edit concurrent with a curation-only edit on a peer is applied cleanly")
+    func whenFirstNoteEditConcurrentWithPinEdit_thenNoteEditApplies() async throws {
+        let world = try SyncWorld(["mac-a", "mac-b"])
+        let (macA, macB) = (world.macs[0], world.macs[1])
+        try await world.copy("invoice", on: macA)
+        try await world.apply(world.publish(from: macA), on: macB)
+        let id = try #require(try world.clip("invoice", on: macA)?.id)
+
+        world.tick()
+        do {
+            let ctx = ModelContext(macA.container)
+            let clip = try #require(try ctx.fetch(FetchDescriptor<ClipboardItem>()).first { $0.id == id })
+            clip.userNote = "paid in full"
+            try ctx.saveOrRollback()
+        }
+        world.tick()
+        do {
+            let ctx = ModelContext(macB.container)
+            let clip = try #require(try ctx.fetch(FetchDescriptor<ClipboardItem>()).first { $0.id == id })
+            clip.isPinned = true
+            try ctx.saveOrRollback()
+        }
+
+        let recordsA = try await world.publish(from: macA)
+        let recordsB = try await world.publish(from: macB)
+        try await world.apply(recordsA, on: macB)
+        try await world.apply(recordsB, on: macA)
+
+        #expect(try world.clips(on: macA).first?.userNote == "paid in full")
+        #expect(try world.clips(on: macB).first?.userNote == "paid in full")
+        #expect(try world.clips(on: macA).first?.isPinned == true)
+        #expect(try world.clips(on: macB).first?.isPinned == true)
+    }
+
+    @Test("undoing a text edit preserves a userNote that synced after the edit")
+    func whenTextEditIsUndoneAfterSyncedNote_thenNoteIsPreserved() async throws {
+        let world = try SyncWorld(["mac-a", "mac-b"])
+        let (macA, macB) = (world.macs[0], world.macs[1])
+        try await world.copy("original", on: macA)
+        try await world.apply(world.publish(from: macA), on: macB)
+        let id = try #require(try world.clip("original", on: macA)?.id)
+
+        world.tick()
+        #expect(try await macA.service.updateText(id: id, text: "edited") == .saved)
+        world.tick()
+        do {
+            let ctx = ModelContext(macB.container)
+            let clip = try #require(try ctx.fetch(FetchDescriptor<ClipboardItem>()).first { $0.id == id })
+            clip.userNote = "synced note from B"
+            try ctx.saveOrRollback()
+        }
+        try await world.apply(world.publish(from: macB), on: macA)
+
+        world.tick()
+        #expect(try await macA.service.undo() != nil)
+        let clip = try #require(try world.clips(on: macA).first)
+        #expect(clip.blob?.decryptedText() == "original")
+        #expect(clip.userNote == "synced note from B")
+    }
+
+    @Test("mergeNotes is commutative regardless of surrounding whitespace and caps length")
+    func whenMergeNotesGivenWhitespaceVariantsAndLongNotes_thenCommutativeAndBounded() throws {
+        let a = "  alpha note  "
+        let b = "beta note\n"
+        #expect(
+            SyncVersionVector.mergeNotes(winning: a, losing: b)
+                == SyncVersionVector.mergeNotes(winning: b, losing: a)
+        )
+        #expect(SyncVersionVector.mergeNotes(winning: "same", losing: "  same  ") == "same")
+
+        let longA = String(repeating: "a", count: 12_000)
+        let longB = String(repeating: "b", count: 12_000)
+        let merged = try #require(SyncVersionVector.mergeNotes(winning: longA, losing: longB))
+        #expect(merged.count <= 16_384)
+    }
+}

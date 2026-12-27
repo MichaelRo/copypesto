@@ -38,6 +38,10 @@ struct AppAnnouncementTests {
         #expect(AnnouncementPolicy.activeAnnouncement(
             dismissedRaw: "ios-launch", installDate: .distantPast, clipCount: 300, platform: .macOS, isLocked: false
         ) == nil, "once per person: a dismissal or the App Store ends it")
+        #expect(AnnouncementPolicy.activeAnnouncement(
+            dismissedRaw: "", installDate: .distantPast, clipCount: 300, platform: .macOS, isLocked: false,
+            hasSyncedCompanion: true
+        ) == nil, "a Mac already syncing with an iPhone or iPad needs no iPhone launch banner")
     }
 
     @Test("the iPhone app announces nothing about itself")

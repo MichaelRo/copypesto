@@ -5,7 +5,24 @@ import Foundation
 /// letters are not Latin (Hebrew, Russian, Greek, Arabic) prints none of the shortcut's letters, so there the letter
 /// macOS gives with ⌘ held answers, and then the key's position on a US keyboard. A Latin letter that is no command
 /// ("ü", or "q" where a US keyboard has A) is never matched by position.
-enum ShortcutKeyMatch {
+public enum ShortcutKeyMatch {
+    public static func matches(
+        _ expected: String,
+        keyCode: UInt16,
+        characters: String?,
+        typedCharacters: String? = nil,
+        eventKeyCode: UInt16
+    )
+    -> Bool {
+        command(
+            characters: characters,
+            typedCharacters: typedCharacters,
+            keyCode: eventKeyCode,
+            byCharacter: [expected.lowercased(): true],
+            byUSKeyCode: [keyCode: true]
+        ) == true
+    }
+
     static func command<Command>(
         characters: String?, typedCharacters: String?, keyCode: UInt16,
         byCharacter: [String: Command], byUSKeyCode: [UInt16: Command]

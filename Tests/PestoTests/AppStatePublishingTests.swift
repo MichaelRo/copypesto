@@ -100,7 +100,7 @@ extension HostedGlobals {
             let button = ButtonState(true)
             var polls = 0
             var restored = 0
-            state.onRestoreKeyFocus = { restored += 1 }
+            state.onDragEnded = { restored += 1 }
 
             state.beginPinboardDrag(
                 chipID,
@@ -126,7 +126,7 @@ extension HostedGlobals {
             let state = AppState()
             let button = ButtonState(true)
             var restored = 0
-            state.onRestoreKeyFocus = { restored += 1 }
+            state.onDragEnded = { restored += 1 }
             state.beginPinboardDrag(
                 UUID(), isButtonDown: { button.isDown }, pollInterval: .milliseconds(5), settleDelay: .milliseconds(10)
             )

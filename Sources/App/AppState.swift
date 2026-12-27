@@ -195,6 +195,7 @@ final class AppState {
 
     /// Set by the shelf's window controller: a clip drag began, so the shelf gets out of its way.
     @ObservationIgnored var onClipDragStarted: (() -> Void)?
+    @ObservationIgnored var onDragEnded: (() -> Void)?
     /// UUID of the pinboard collection chip currently being dragged horizontally to reorder.
     var draggingPinboardID: UUID? {
         didSet { if oldValue != nil, draggingPinboardID == nil { pinboardDragEnded() } }

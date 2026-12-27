@@ -19,6 +19,7 @@ final class OverlayWindowController {
     private var appActivateObserver: (any NSObjectProtocol)?
     private var isHiding = false
     private var dragClearanceTimer: Timer?
+    private var isRetakingKeyFocus = false
     private var dragClearancePhase = ShelfDragClearance.Phase.insidePanel
     /// Bumped by every show() so a hide animation that finishes after a re-show cannot order the panel out.
     private var showGeneration = 0
@@ -57,6 +58,23 @@ final class OverlayWindowController {
             Task { @MainActor in appState?.close() }
         }
         appState.onClipDragStarted = { [weak self] in self?.beginDragClearance() }
+        appState.onDragEnded = { [weak self] in self?.retakeKeyFocus() }
+    }
+
+    /// After a drag out of a non-activating panel macOS hands the keyboard to the active app, and AppKit does not
+    /// notice: it still counts the panel as key, so making it key does nothing. Pesto gives the keyboard up first. The
+    /// pause is for macOS 15, where asking for it back at once is lost.
+    private func retakeKeyFocus() {
+        guard appState.isOverlayVisible, !isHiding, !isRetakingKeyFocus else { return }
+        guard NSWorkspace.shared.frontmostApplication != .current else { return panel.makeKeyAndOrderFront(nil) }
+        isRetakingKeyFocus = true
+        NSApp.deactivate()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
+            guard let self else { return }
+            isRetakingKeyFocus = false
+            guard appState.isOverlayVisible, !isHiding else { return }
+            panel.makeKeyAndOrderFront(nil)
+        }
     }
 
     /// The shelf stays live while the dragged clip is inside it, then becomes invisible and click-through so the app
@@ -109,7 +127,7 @@ final class OverlayWindowController {
             guard dragClearanceTimer == nil, !isHiding, appState.isOverlayVisible else { return }
             panel.alphaValue = 1
             panel.ignoresMouseEvents = false
-            appState.onRestoreKeyFocus?()
+            appState.onDragEnded?()
         }
     }
 
@@ -328,7 +346,7 @@ final class OverlayWindowController {
     }
 
     func shouldDismissOnResignKey(keyWindow: NSWindow? = NSApp.keyWindow) -> Bool {
-        guard appState.isOverlayVisible, !isHiding, !appState.isDragging else { return false }
+        guard appState.isOverlayVisible, !isHiding, !appState.isDragging, !isRetakingKeyFocus else { return false }
         if appState.keepsShelfOpenForModal { return false }
         if let key = keyWindow {
             if panel.childWindows?.contains(key) == true
@@ -350,7 +368,7 @@ final class OverlayWindowController {
     }
 
     func shouldDismissOnExternalAppActivation(bundleID: String?) -> Bool {
-        guard appState.isOverlayVisible, !isHiding, !appState.isDragging else { return false }
+        guard appState.isOverlayVisible, !isHiding, !appState.isDragging, !isRetakingKeyFocus else { return false }
         if appState.keepsShelfOpenForModal { return false }
         guard let bundleID, bundleID != Bundle.main.bundleIdentifier else { return false }
         return true

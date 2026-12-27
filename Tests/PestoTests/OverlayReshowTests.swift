@@ -31,7 +31,7 @@ struct OverlayReshowTests {
         let state = AppState()
         let controller = OverlayWindowController(appState: state)
         var restored = 0
-        state.onRestoreKeyFocus = { restored += 1 }
+        state.onDragEnded = { restored += 1 }
 
         state.onClipDragStarted?()
         await settle(0.4)

@@ -300,7 +300,7 @@ extension AppState {
     /// now, finish first.
     func pinboardDragEnded() {
         cancelPinboardDragWatchdog()
-        Task { @MainActor [weak self] in self?.onRestoreKeyFocus?() }
+        Task { @MainActor [weak self] in self?.onDragEnded?() }
     }
 
     func clearDragState() {

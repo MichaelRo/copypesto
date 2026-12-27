@@ -45,6 +45,8 @@ final class QuickLookPreviewController: NSObject, QLPreviewPanelDataSource, QLPr
         let host = NSApp.keyWindow.flatMap { $0 is QLPreviewPanel ? nil : $0 }
         panel?.orderFrontRegardless()
         host?.makeKey()
+        // Left to itself the panel raises some kinds and not others: a GIF's preview opened behind the app in front.
+        if let panel, let host { panel.level = NSWindow.Level(rawValue: host.level.rawValue + 1) }
         fitToDisplay(panel)
     }
 

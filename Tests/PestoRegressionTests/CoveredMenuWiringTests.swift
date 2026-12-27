@@ -12,7 +12,8 @@ struct CoveredMenuWiringTests {
             encoding: .utf8
         )
         #expect(source.contains("CardMenuModel.layout(for: facts)"), "the menu is not drawn from the model")
-        let allowed: Set<CardMenuEntry> = [.paste, .pastePlain, .copy, .show, .privacy, .delete]
+        #expect(source.contains("allowsContextMenuPlugIns = false"), "context menu plug-ins must be disabled")
+        let allowed: Set<CardMenuEntry> = [.paste, .pastePlain, .copy, .show, .hideAgain, .privacy, .delete]
         for type in ClipboardType.allCases {
             var facts = CardMenuFacts(platform: .mac, type: type)
             facts.isCovered = true
@@ -20,6 +21,28 @@ struct CoveredMenuWiringTests {
             facts.reveal = .canShow
             let drawn = Set(CardMenuModel.layout(for: facts).groups.joined())
             #expect(drawn.isSubset(of: allowed), "a covered \(type) card offers \(drawn.subtracting(allowed))")
+            for entry in CardMenuEntry.allCases {
+                #expect(CardMenuModel.alternate(of: entry, in: facts) == nil, "covered \(type) must have no alternates")
+            }
+
+            var multi = CardMenuFacts(platform: .mac, type: type)
+            multi.selectionCount = 2
+            multi.canEditText = true
+            for entry in CardMenuEntry.allCases {
+                #expect(CardMenuModel.alternate(of: entry, in: multi) == nil, "multi-select must have no alternates")
+            }
+
+            var revealedSecret = CardMenuFacts(platform: .mac, type: type)
+            revealedSecret.isHiddenSecret = true
+            revealedSecret.isConcealed = false
+            revealedSecret.reveal = .canHide
+            #expect(!CardMenuModel.layout(for: revealedSecret).all.contains(.share))
+            #expect(CardMenuModel.alternate(of: .saveImage, in: revealedSecret) == nil)
+
+            var pending = CardMenuFacts(platform: .mac, type: type)
+            pending.isPending = true
+            #expect(!CardMenuModel.layout(for: pending).all.contains(.share))
+            #expect(CardMenuModel.alternate(of: .saveImage, in: pending) == nil)
         }
         for item in [CardMenuItem.paste, .pastePlain, .copy, .delete] {
             #expect(CardMenuItem.coveredAllowed.contains(item))

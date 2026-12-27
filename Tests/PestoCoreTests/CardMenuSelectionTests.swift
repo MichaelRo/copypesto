@@ -23,9 +23,16 @@ struct CardMenuSelectionTests {
         texts.reveal = .canHide
 
         #expect(CardMenuModel.layout(for: texts).groups == [
-            [.pasteAll, .pasteOneByOne, .copy], [.pin, .moveToCollection, .mark, .setExpiry], [.privacy], [.delete]
+            [.pasteAll, .pasteOneByOne, .copy],
+            [.hideAgain],
+            [.pin, .moveToCollection, .mark, .setExpiry],
+            [.privacy],
+            [.delete]
         ])
-        #expect(CardMenuModel.privacyEntries(texts) == [.markSensitive, .secretChoice, .hideAgain])
+        #expect(CardMenuModel.privacyEntries(texts) == [.markSensitive, .secretChoice])
+        #expect(CardMenuModel.shortcut(of: .pasteAll, in: texts) == .commandP)
+        #expect(CardMenuModel.shortcut(of: .pasteOneByOne, in: texts) == .shiftCommandP)
+        #expect(CardMenuModel.shortcut(of: .hideAgain, in: texts) == .commandE)
     }
 
     @Test("a selection that holds a picture cannot be joined, whichever card was clicked", arguments: [

@@ -243,12 +243,16 @@ extension GridView {
             copyImageData: { copyImageData($1, from: $0) },
             copyImage: { copyImage($1, from: $0) },
             saveImage: { saveImage($0) },
+            saveImageAs: { saveImageAs($0) },
+            share: { shareItem($0, from: $1) },
             barcodesAllowed: { item in
-                !appState.isHistoryLockedNow() && item.sensitivity == nil && !item.isNSFW && !item.analysisPending
+                !appState.isHistoryLockedNow() && !appState.isWithheldByCollectionLock(item)
+                    && item.sensitivityRaw == nil && !item.isNSFW && !item.analysisPending
             },
             imageBytesForBarcodes: { item in
                 guard !appState.isHistoryLockedNow(),
-                      item.sensitivity == nil,
+                      !appState.isWithheldByCollectionLock(item),
+                      item.sensitivityRaw == nil,
                       !item.isNSFW,
                       !item.analysisPending else { return nil }
                 return item.blob?.decryptedData()

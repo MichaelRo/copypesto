@@ -541,7 +541,7 @@ extension GridView {
         Announcer.announce("Copied image")
     }
 
-    private func flashSaved(_ id: UUID) {
+    func flashSaved(_ id: UUID) {
         flashedID = id
         Task {
             try? await Task.sleep(for: .milliseconds(450))

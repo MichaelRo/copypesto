@@ -5,161 +5,315 @@ import SwiftData
 import SwiftUI
 import UniformTypeIdentifiers
 
-// MARK: - Context menu
+// MARK: - Native AppKit Context Menu
 
 extension ClipboardCard {
+    @MainActor
+    struct MenuBuildContext {
+        let facts: CardMenuFacts
+        let actions: CardActions
+        let menu: NSMenu
+        let anchorView: NSView
+        let accessibleColor: Bool
+        let session: CardMenuSession
+    }
+
     /// A card covered for a screen share offers only `CardMenuItem.coveredAllowed` (ADR 0003).
     func offers(_ menuItem: CardMenuItem) -> Bool {
         menuItem.isOffered(covered: isCoveredForPrivacy)
     }
 
-    /// The menu's order is `CardMenuModel`'s, the same on the Mac and in the iOS menu: use, open, organize, privacy,
-    /// delete, with a divider between groups. This view only draws each row.
-    @ViewBuilder
-    var cardContextMenu: some View {
-        let facts = menuFacts
+    /// Builds the card's native `NSMenu` synchronously on demand from `CardMenuModel` (use, open, organize, privacy,
+    /// delete), with zero work performed during SwiftUI `body` evaluation.
+    func buildNativeContextMenu(
+        anchorView: NSView,
+        actions menuActions: CardActions? = nil,
+        useAccessibleColorSubmenu: Bool? = nil
+    )
+    -> NSMenu {
+        let resolvedActions = menuActions ?? actions
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        menu.allowsContextMenuPlugIns = false
+        let session = CardMenuSession()
+        session.attach(to: menu)
+
+        let facts = menuFacts(using: resolvedActions)
         let layout = CardMenuModel.layout(for: facts)
-        if facts.selectionCount > 1 { Text(CountText.clips(facts.selectionCount)) }
-        ForEach(Array(layout.groups.enumerated()), id: \.offset) { index, group in
-            if index > 0 { Divider() }
-            ForEach(group, id: \.self) { entry in
-                menuRow(entry, facts: facts)
+        let ctx = MenuBuildContext(
+            facts: facts,
+            actions: resolvedActions,
+            menu: menu,
+            anchorView: anchorView,
+            accessibleColor: useAccessibleColorSubmenu ?? prefersAccessibleColorSubmenu,
+            session: session
+        )
+
+        if facts.selectionCount > 1 {
+            menu.addItem(NSMenuItem.sectionHeader(title: CountText.clips(facts.selectionCount)))
+        }
+
+        var hasEmittedGroup = false
+        for group in layout.groups {
+            let groupItems = group.flatMap { buildMenuItems(for: $0, ctx: ctx) }
+            guard !groupItems.isEmpty else { continue }
+            if hasEmittedGroup {
+                menu.addItem(.separator())
             }
+            for item in groupItems {
+                menu.addItem(item)
+            }
+            hasEmittedGroup = true
         }
+        return menu
     }
 
-    private func key(_ entry: CardMenuEntry, _ facts: CardMenuFacts) -> KeyboardShortcut? {
-        CardMenuModel.shortcut(of: entry, in: facts).map(Self.keyboardShortcut)
+    private var prefersAccessibleColorSubmenu: Bool {
+        NSWorkspace.shared.isVoiceOverEnabled
+            || (differentiateWithoutColorOverride ?? systemDifferentiateWithoutColor)
     }
 
-    static func keyboardShortcut(_ shortcut: CardMenuShortcut) -> KeyboardShortcut {
+    static func appKitShortcut(_ shortcut: CardMenuShortcut) -> (key: String, modifiers: NSEvent.ModifierFlags) {
         switch shortcut {
-        case .shiftReturn: KeyboardShortcut(.return, modifiers: .shift)
-        case .commandC: KeyboardShortcut("c", modifiers: .command)
-        case .commandE: KeyboardShortcut("e", modifiers: .command)
-        case .commandY: KeyboardShortcut("y", modifiers: .command)
-        case .commandS: KeyboardShortcut("s", modifiers: .command)
-        case .commandDelete: KeyboardShortcut(.delete, modifiers: .command)
+        case .shiftReturn: ("\r", [.shift])
+        case .commandC: ("c", [.command])
+        case .commandE: ("e", [.command])
+        case .commandY: ("y", [.command])
+        case .commandS: ("s", [.command])
+        case .commandI: ("i", [.command])
+        case .commandP: ("p", [.command])
+        case .shiftCommandP: ("p", [.command, .shift])
+        case .commandDelete: ("\u{08}", [.command])
         }
     }
 
-    @ViewBuilder
-    private func menuRow(_ entry: CardMenuEntry, facts: CardMenuFacts) -> some View {
+    private func makeItem(
+        _ entry: CardMenuEntry,
+        title: String,
+        symbol: String,
+        ctx: MenuBuildContext,
+        action: @escaping () -> Void
+    )
+    -> NSMenuItem {
+        let shortcut = CardMenuModel.shortcut(of: entry, in: ctx.facts).map(Self.appKitShortcut)
+        return ctx.session.item(
+            title: title,
+            symbol: symbol,
+            keyEquivalent: shortcut?.key ?? "",
+            modifiers: shortcut?.modifiers ?? [],
+            action: action
+        )
+    }
+
+    private func buildMenuItems(for entry: CardMenuEntry, ctx: MenuBuildContext) -> [NSMenuItem] {
         switch entry {
         case .paste, .pastePlain, .copy, .pasteAs, .copyAs, .pasteAll, .pasteOneByOne:
-            useRow(entry, facts: facts)
-        case .show, .quickLook, .openLink, .showInFinder, .openWith, .saveImage, .decodeJWT, .barcode, .aiActions:
-            openRow(entry, facts: facts)
+            buildUseItems(entry, ctx: ctx)
+        case .show, .hideAgain, .quickLook, .openLink, .showInFinder, .openWith, .saveImage, .decodeJWT, .barcode,
+             .aiActions, .share:
+            buildOpenItems(entry, ctx: ctx)
         case .privacy:
-            privacyMenu(facts)
+            buildPrivacyItem(ctx.facts, actions: ctx.actions, session: ctx.session).map { [$0] } ?? []
         case .delete:
-            Button(role: .destructive) { actions.delete?(item) } label: { Label("Delete", systemImage: "trash") }
-                .keyboardShortcut(key(entry, facts))
+            [makeItem(entry, title: String(localized: "Delete"), symbol: CardMenuSymbols.delete, ctx: ctx) {
+                ctx.actions.delete?(item)
+            }]
         default:
-            organizeRow(entry)
+            buildOrganizeItems(entry, ctx: ctx)
         }
     }
 
-    @ViewBuilder
-    private func useRow(_ entry: CardMenuEntry, facts: CardMenuFacts) -> some View {
+    private func buildUseItems(_ entry: CardMenuEntry, ctx: MenuBuildContext) -> [NSMenuItem] {
         switch entry {
         case .paste:
-            Button { actions.paste?(item) } label: { Label("Paste", systemImage: "doc.on.clipboard") }
-                .keyboardShortcut(key(entry, facts))
+            buildPastePair(ctx: ctx)
         case .pastePlain:
-            Button { actions.pasteAs?(item, .stripFormatting) } label: {
-                Label("Paste as Plain Text", systemImage: TextTransform.stripFormatting.symbolName)
-            }
-            .keyboardShortcut(key(entry, facts))
+            [makeItem(
+                entry,
+                title: String(localized: "Paste as Plain Text"),
+                symbol: TextTransform.stripFormatting.symbolName,
+                ctx: ctx
+            ) { ctx.actions.pasteAs?(item, .stripFormatting) }]
         case .copy:
-            Button { actions.copy?(item) } label: { Label("Copy", systemImage: "doc.on.doc") }
-                .keyboardShortcut(key(entry, facts))
+            buildCopyPair(ctx: ctx)
         case .pasteAll:
-            Button { actions.pasteAll?() } label: { Label("Paste All", systemImage: "text.append") }
+            [makeItem(entry, title: String(localized: "Paste All"), symbol: CardMenuSymbols.pasteAll, ctx: ctx) {
+                ctx.actions.pasteAll?()
+            }]
         case .pasteOneByOne:
-            Button { actions.pasteOneByOne?() } label: {
-                Label("Paste One by One", systemImage: "square.stack.3d.up")
-            }
-        case .pasteAs: pasteAsMenu
-        default: copyAsMenu
+            [makeItem(
+                entry,
+                title: String(localized: "Paste One by One"),
+                symbol: CardMenuSymbols.pasteOneByOne,
+                ctx: ctx
+            ) { ctx.actions.pasteOneByOne?() }]
+        case .pasteAs:
+            buildPasteAsItem(actions: ctx.actions, session: ctx.session).map { [$0] } ?? []
+        case .copyAs:
+            buildCopyAsItem(actions: ctx.actions, session: ctx.session).map { [$0] } ?? []
+        default:
+            []
         }
     }
 
-    @ViewBuilder
-    private func openRow(_ entry: CardMenuEntry, facts: CardMenuFacts) -> some View {
+    private func buildPastePair(ctx: MenuBuildContext) -> [NSMenuItem] {
+        var items = [makeItem(.paste, title: String(localized: "Paste"), symbol: CardMenuSymbols.paste, ctx: ctx) {
+            ctx.actions.paste?(item)
+        }]
+        if CardMenuModel.alternate(of: .paste, in: ctx.facts) == .pasteAsFile,
+           let pasteAsFile = ctx.actions.pasteAsFile
+        {
+            items.append(ctx.session.item(
+                title: String(localized: "Paste as File"),
+                symbol: CardMenuSymbols.asFile,
+                keyEquivalent: "",
+                modifiers: [.option],
+                isAlternate: true
+            ) { pasteAsFile(item) })
+        }
+        return items
+    }
+
+    private func buildCopyPair(ctx: MenuBuildContext) -> [NSMenuItem] {
+        var items = [makeItem(.copy, title: String(localized: "Copy"), symbol: CardMenuSymbols.copy, ctx: ctx) {
+            ctx.actions.copy?(item)
+        }]
+        if CardMenuModel.alternate(of: .copy, in: ctx.facts) == .copyPlain,
+           let copyTransformed = ctx.actions.copyTransformed
+        {
+            items.append(ctx.session.item(
+                title: String(localized: "Copy as Plain Text"),
+                symbol: TextTransform.stripFormatting.symbolName,
+                keyEquivalent: "c",
+                modifiers: [.command, .option],
+                isAlternate: true
+            ) { copyTransformed(item, .stripFormatting) })
+        }
+        return items
+    }
+
+    private func buildOpenItems(_ entry: CardMenuEntry, ctx: MenuBuildContext) -> [NSMenuItem] {
         switch entry {
         case .show:
-            Button { performShow() } label: { Label("Show", systemImage: "eye") }
-                .keyboardShortcut(key(entry, facts))
+            [makeItem(entry, title: String(localized: "Show"), symbol: CardMenuSymbols.show, ctx: ctx) { performShow()
+            }]
+        case .hideAgain:
+            [makeItem(entry, title: String(localized: "Hide Again"), symbol: CardMenuSymbols.hideAgain, ctx: ctx) {
+                performHide()
+            }]
         case .quickLook:
-            Button { actions.quickLook?(item) } label: { Label("Quick Look", systemImage: "eye") }
-                .keyboardShortcut(key(entry, facts))
-        case .openLink: openLinkRow
-        case .showInFinder: showInFinderRow
+            [makeItem(entry, title: String(localized: "Quick Look"), symbol: CardMenuSymbols.quickLook, ctx: ctx) {
+                ctx.actions.quickLook?(item)
+            }]
+        case .openLink:
+            buildOpenLinkItem(session: ctx.session).map { [$0] } ?? []
+        case .showInFinder:
+            buildShowInFinderItem(session: ctx.session).map { [$0] } ?? []
         case .openWith:
-            if let onEntityAction = actions.entityAction {
-                EntityMenuSection(text: item.gridPreview, onAction: onEntityAction)
-            }
-        case .saveImage:
-            Button { actions.saveImage?(item) } label: { Label("Save Image", systemImage: "square.and.arrow.down") }
-                .keyboardShortcut(key(entry, facts))
-        case .decodeJWT:
-            if item.sensitivity == .jwt, concealment.allowsDecode {
-                Button { decodeJWT() } label: { Label("Decode JWT", systemImage: "curlybraces") }
-            }
-        case .barcode: barcodeRow
+            buildEntityItems(actions: ctx.actions, session: ctx.session)
         default:
-            if let onAIAction = actions.aiAction {
-                AIActionsMenuSection(actions: AIAction.actions(for: item.type), onAction: { onAIAction(item, $0) })
-            }
+            buildOpenSpecialItems(entry, ctx: ctx)
         }
     }
 
-    @ViewBuilder
-    private func organizeRow(_ entry: CardMenuEntry) -> some View {
+    private func buildOpenSpecialItems(_ entry: CardMenuEntry, ctx: MenuBuildContext) -> [NSMenuItem] {
         switch entry {
-        case .pin: pinRow
-        case .moveToCollection: moveMenu
-        case .mark:
-            if let setMark = actions.setMark { markMenu(setMark) }
-        case .rename:
-            Button(action: beginRenamingTitle) {
-                Label(item.customTitle == nil ? "Add Title\u{2026}" : "Rename\u{2026}", systemImage: "pencil")
-            }
-        case .editText:
-            if let editText = actions.editText {
-                Button { editText(item) } label: { Label("Edit Text\u{2026}", systemImage: "character.cursor.ibeam") }
-            }
-        case .showDetails:
-            if let showDetails = actions.showDetails {
-                Button { showDetails(item) } label: { Label("Show Details\u{2026}", systemImage: "info.circle") }
-            }
-        case .pasteShortcut: pasteShortcutMenu
-        case .setExpiry: expiryMenu
-        default: EmptyView()
+        case .saveImage:
+            return buildSaveImagePair(ctx: ctx)
+        case .decodeJWT:
+            guard item.sensitivity == .jwt, concealment.allowsDecode else { return [] }
+            return [ctx.session.item(title: String(localized: "Decode JWT"), symbol: CardMenuSymbols.decodeJWT) {
+                decodeJWT()
+            }]
+        case .barcode:
+            return buildBarcodeItems(actions: ctx.actions, in: ctx.menu, session: ctx.session)
+        case .aiActions:
+            return buildAIActionItems(actions: ctx.actions, session: ctx.session)
+        case .share:
+            guard !ctx.facts.isCovered, !ctx.facts.isConcealed, !ctx.facts.isHiddenSecret, !ctx.facts.isPending,
+                  let share = ctx.actions.share else { return [] }
+            return [ctx.session.item(title: String(localized: "Share\u{2026}"), symbol: CardMenuSymbols.share) {
+                share(item, ctx.anchorView)
+            }]
+        default:
+            return []
         }
     }
 
-    /// Treat as Secret on an unmasked text, Not a Secret on one the scan's heuristics or the person hid (ADR 0003).
-    @ViewBuilder
-    func secretChoiceButton(_ choice: SecretChoice) -> some View {
-        switch choice {
-        case .treatAsSecret:
-            if let treatAsSecret = actions.treatAsSecret {
-                Button {
-                    treatAsSecret(item)
-                } label: {
-                    Label("Treat as Secret", systemImage: "lock")
-                }
-            }
-        case .notASecret:
-            if let notASecret = actions.notASecret {
-                Button {
-                    notASecret(item)
-                } label: {
-                    Label("Not a Secret", systemImage: "lock.open")
-                }
-            }
+    private func buildSaveImagePair(ctx: MenuBuildContext) -> [NSMenuItem] {
+        var items = [makeItem(
+            .saveImage,
+            title: String(localized: "Save Image"),
+            symbol: CardMenuSymbols.saveImage,
+            ctx: ctx
+        ) { ctx.actions.saveImage?(item) }]
+        if CardMenuModel.alternate(of: .saveImage, in: ctx.facts) == .saveImageAs,
+           let saveImageAs = ctx.actions.saveImageAs
+        {
+            items.append(ctx.session.item(
+                title: String(localized: "Save Image As\u{2026}"),
+                symbol: CardMenuSymbols.saveImage,
+                keyEquivalent: "s",
+                modifiers: [.command, .option],
+                isAlternate: true
+            ) { saveImageAs(item) })
         }
+        return items
+    }
+
+    private func buildOrganizeItems(_ entry: CardMenuEntry, ctx: MenuBuildContext) -> [NSMenuItem] {
+        switch entry {
+        case .pin:
+            let pins = ctx.actions.willPin?(item) ?? !item.isPinned
+            return [ctx.session.item(
+                title: pins ? String(localized: "Pin") : String(localized: "Unpin"),
+                symbol: pins ? CardMenuSymbols.pin : CardMenuSymbols.unpin
+            ) { ctx.actions.togglePin?(item) }]
+        case .moveToCollection:
+            return [buildMoveToCollectionItem(actions: ctx.actions, session: ctx.session)]
+        case .mark:
+            guard let setMark = ctx.actions.setMark else { return [] }
+            return [buildMarkItem(
+                setMark,
+                actions: ctx.actions,
+                accessibleSubmenu: ctx.accessibleColor,
+                session: ctx.session
+            )]
+        case .rename:
+            return [ctx.session.item(
+                title: item.customTitle == nil ? String(localized: "Add Title") : String(localized: "Rename"),
+                symbol: CardMenuSymbols.rename
+            ) { beginRenamingTitle() }]
+        case .showDetails:
+            return buildShowDetailsPair(ctx: ctx)
+        case .pasteShortcut:
+            return [buildPasteShortcutItem(actions: ctx.actions, session: ctx.session)]
+        case .setExpiry:
+            return [buildExpiryItem(actions: ctx.actions, session: ctx.session)]
+        default:
+            return []
+        }
+    }
+
+    private func buildShowDetailsPair(ctx: MenuBuildContext) -> [NSMenuItem] {
+        guard let showDetails = ctx.actions.showDetails else { return [] }
+        var items = [makeItem(
+            .showDetails,
+            title: String(localized: "Show Details"),
+            symbol: CardMenuSymbols.showDetails,
+            ctx: ctx
+        ) { showDetails(item) }]
+        if CardMenuModel.alternate(of: .showDetails, in: ctx.facts) == .editText,
+           let editText = ctx.actions.editText
+        {
+            items.append(ctx.session.item(
+                title: String(localized: "Edit Text"),
+                symbol: CardMenuSymbols.editText,
+                keyEquivalent: "i",
+                modifiers: [.command, .option],
+                isAlternate: true
+            ) { editText(item) })
+        }
+        return items
     }
 }

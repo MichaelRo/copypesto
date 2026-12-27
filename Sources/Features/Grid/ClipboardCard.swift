@@ -16,7 +16,7 @@ struct ClipboardCard: View {
     @Environment(\.cardActions) var actions
     let item: ClipboardItem
     var isFocused: Bool = false
-    var focusAnchor: FocusedCardAnchor?
+    var focusAnchor: CardMenuAnchor?
     var shortcutNumber: Int?
     var revealsDetail: Bool = false
     var detailSuppressed: Bool = false
@@ -86,6 +86,7 @@ struct ClipboardCard: View {
     @State var showTagPopover = false
     @State var tagText = ""
     @State var suppressNextSingleClick = false
+    @State var selfMenuAnchor = CardMenuAnchor()
     @State var isNSFWRevealed = false
     @State var revealedSecret: HiddenClipReveal.RevealedClip?
     @State var decodedJWT: JWTDecodeResult?
@@ -201,13 +202,14 @@ struct ClipboardCard: View {
                 guard previewsAllowed, item.type == .file else { return }
                 missingFileCount = await FileClip.missing(inText: item.displayPreviewText).count
             }
-            .background { if isFocused, let focusAnchor { FocusedCardAnchorView(anchor: focusAnchor) } }
-            .contextMenu {
-                DeferredCardContextMenu(
-                    card: self, isRevealed: revealedSecret != nil, isCovered: isCoveredForPrivacy,
-                    isPinned: item.isPinned,
-                    hasLinkTitle: item.ogTitle?.isEmpty == false,
-                    hasLinkImage: urlOGImage != nil || (item.ogImageThumbnail?.isEmpty == false)
+            .overlay {
+                CardMenuOverlayView(
+                    isFocused: isFocused,
+                    isEnabled: !isRenamingTitle,
+                    selfAnchor: selfMenuAnchor,
+                    focusAnchor: focusAnchor,
+                    onWillOpen: closeDetailForGood,
+                    buildMenu: { buildNativeContextMenu(anchorView: $0, useAccessibleColorSubmenu: $1 ? true : nil) }
                 )
             }
             .gatedDrag(allowed: concealment.allowsDrag) {
@@ -233,6 +235,7 @@ struct ClipboardCard: View {
             // default activation (Return in the rotor, double-tap) without this.
             // Pastes, hidden or not (ADR 0003); Show is its own action.
             .accessibilityAction { actions.click?(item, .activate) }
+            .accessibilityAction(.showMenu) { selfMenuAnchor.showActions(context: "voiceOver") }
             .accessibilityAction(named: "Show") {
                 if canRevealHidden { toggleShown() }
             }

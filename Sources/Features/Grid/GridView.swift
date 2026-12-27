@@ -39,7 +39,7 @@ struct GridView: View {
     @Environment(\.pestoAccent) var accent
     @State var cardInsertionBar: CollectionReorder.InsertionBar?
     @State var focusedIndex = 0
-    @State var focusAnchor = FocusedCardAnchor()
+    @State var focusAnchor = CardMenuAnchor()
     @State var focusedID: UUID?
     @State var firstIDAtClose: UUID?
     @State var keyboardRevealedID: UUID?

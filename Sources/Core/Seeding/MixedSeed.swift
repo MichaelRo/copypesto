@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #if os(macOS)
+#if DEBUG || PESTO_TEST_HOOKS
 import AppKit
 import CoreGraphics
 
@@ -110,4 +111,5 @@ enum MixedSeed {
         }
     }
 }
+#endif
 #endif

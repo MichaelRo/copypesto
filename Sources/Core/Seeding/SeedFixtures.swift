@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #if os(macOS)
+#if DEBUG || PESTO_TEST_HOOKS
 import AppKit
 import CoreGraphics
 import CryptoKit
@@ -412,4 +413,5 @@ public enum SeedFixtures {
         return NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) ?? Data()
     }
 }
+#endif
 #endif

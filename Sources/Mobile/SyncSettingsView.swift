@@ -71,6 +71,7 @@ private struct SyncSettingsForm: View {
             }
             if sync.isEnabled { enabledSections } else { offSections }
         }
+        .presentsInSettings(picksFolder || confirmsReset || confirmsLeave || scans)
         .sheet(isPresented: $picksFolder) {
             SyncFolderPicker(
                 initialDirectory: BookmarkedSyncFolder.suggestedPickerDirectory(),

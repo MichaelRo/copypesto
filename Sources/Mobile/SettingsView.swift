@@ -38,6 +38,7 @@ struct SettingsPageView: View {
         case .snippets: SnippetsSettingsView()
         default:
             Form { sections }
+                .id(page)
                 .environment(\.settingsPage, page)
                 .tint(accent)
                 .navigationTitle(page.title)

@@ -4,20 +4,65 @@ import Testing
 @testable import PestoMobile
 
 @MainActor
-@Suite("Where a link into Settings lands on iPad")
+@Suite("Where Settings is, on iPhone and iPad")
 struct SettingsPlacesTests {
-    @Test("a page with its own row opens there, and a deeper page opens on top of the row it belongs to")
-    func whenALinkIsFollowed_thenItsRowIsChosen() {
-        for destination in LibraryModel.SettingsDestination.allCases {
-            let place = SettingsPage.place(of: destination)
-            switch destination {
-            case .keyboard, .snippets: #expect(place.path.isEmpty)
-            case .sync, .insights, .backup, .learnedRules, .setupReview: #expect(place.path == [destination])
-            }
+    private typealias Destination = LibraryModel.SettingsDestination
+
+    @Test("a link opens its own row on iPad, or its page on top of the row it belongs to", arguments: [
+        (LibraryModel.SettingsDestination.keyboard, SettingsPage.keyboard, false), (.snippets, .snippets, false),
+        (.keyboardCollections, .keyboard, true), (.sync, .devices, true), (.insights, .data, true),
+        (.backup, .data, true), (.learnedRules, .privacy, true), (.setupReview, .support, true)
+    ])
+    func whenALinkIsFollowed_thenItsRowIsChosen(
+        destination: LibraryModel.SettingsDestination, page: SettingsPage, isDeeper: Bool
+    ) {
+        let place = SettingsPlace(destination)
+
+        #expect(place.page == page)
+        #expect(place.path == (isDeeper ? [destination] : []))
+        #expect(place.listPath.last == destination)
+    }
+
+    @Test("every page reads the same after a change to the iPhone's layout and back")
+    func whenTheLayoutChanges_thenThePageStays() {
+        for destination in Destination.allCases {
+            let place = SettingsPlace(destination)
+            var other = SettingsPlace()
+            other.listPath = place.listPath
+            #expect(other == place, "\(destination)")
         }
-        #expect(SettingsPage.place(of: .backup).page == .data)
-        #expect(SettingsPage.place(of: .sync).page == .devices)
-        #expect(SettingsPage.place(of: .learnedRules).page == .privacy)
+    }
+
+    @Test("going back to the iPhone's list leaves no page to open on iPad")
+    func whenTheListIsShown_thenNoPageStays() {
+        var place = SettingsPlace(.keyboardCollections)
+        #expect(place.listPath == [.keyboard, .keyboardCollections])
+
+        place.listPath.removeLast()
+        #expect(place == SettingsPlace(.keyboard))
+
+        place.listPath = []
+        #expect(place == SettingsPlace())
+    }
+
+    @Test("choosing a row starts at its first page")
+    func whenARowIsChosen_thenItsPathIsEmpty() {
+        var place = SettingsPlace(.backup)
+        place.choose(.data)
+        #expect(place.page == .data && place.path.isEmpty)
+    }
+
+    @Test("the same link followed twice opens its page twice, and opening Settings plainly starts at the top")
+    func whenALinkRepeats_thenItWorksAgain() {
+        let library = LibraryModel()
+        library.openSettings(at: .keyboard)
+        library.settingsPlace.choose(.data)
+
+        library.openSettings(at: .keyboard)
+        #expect(library.settingsPlace == SettingsPlace(.keyboard))
+
+        library.openSettings()
+        #expect(library.settingsPlace == SettingsPlace())
     }
 }
 

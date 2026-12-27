@@ -79,4 +79,46 @@ struct QuickInsertStatusTests {
         #expect(!status.isAutoFillOn)
         #expect(status.isKeyboardAdded)
     }
+
+    @Test("a no from iOS right after the person's yes does not flicker on a screen that reads meanwhile")
+    func whenAnotherScreenReadsDuringTheGrant_thenItStaysOn() async {
+        let answers = Answers(autoFill: [false], keyboard: [false])
+        let status = QuickInsertStatus(
+            reader: .init(isAutoFillOn: { answers.next(\.autoFill) }, isKeyboardAdded: { false }),
+            pauses: [.milliseconds(200)]
+        )
+        let grant = Task { await status.turnedOnAutoFill() }
+        while !status.isAutoFillOn {
+            await Task.yield()
+        }
+
+        await status.refresh()
+        #expect(status.isAutoFillOn)
+
+        answers.autoFill = [true]
+        await grant.value
+        #expect(status.isAutoFillOn)
+    }
+
+    @Test("a change made beside Pesto in Split View is seen while the screen stays open")
+    func whenItChangesLater_thenTheWatchSeesIt() async {
+        let answers = Answers(autoFill: [false], keyboard: [false])
+        let status = QuickInsertStatus(
+            reader: .init(
+                isAutoFillOn: { answers.next(\.autoFill) }, isKeyboardAdded: { answers.next(\.keyboard) }
+            ),
+            pauses: [], watchPause: .milliseconds(10)
+        )
+        let watch = Task { await status.watch() }
+        defer { watch.cancel() }
+        try? await Task.sleep(for: .milliseconds(30))
+        #expect(!status.isKeyboardAdded)
+
+        answers.keyboard = [true]
+        let deadline = ContinuousClock.now + .seconds(5)
+        while !status.isKeyboardAdded, ContinuousClock.now < deadline {
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(status.isKeyboardAdded)
+    }
 }

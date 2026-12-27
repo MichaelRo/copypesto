@@ -23,14 +23,18 @@ final class QuickInsertStatus {
     @ObservationIgnored private let reader: Reader
     @ObservationIgnored private let pauses: [Duration]
     @ObservationIgnored private let patience: Duration
+    @ObservationIgnored private let watchPause: Duration
+    /// The person just said yes to iOS's own question, and iOS may still answer no for a moment.
+    @ObservationIgnored private var trustsGrant = false
 
     init(
         reader: Reader = .live, pauses: [Duration] = [.milliseconds(300), .milliseconds(700), .seconds(2)],
-        patience: Duration = .seconds(1)
+        patience: Duration = .seconds(1), watchPause: Duration = .seconds(5)
     ) {
         self.reader = reader
         self.pauses = pauses
         self.patience = patience
+        self.watchPause = watchPause
     }
 
     var isAnyOn: Bool {
@@ -39,7 +43,7 @@ final class QuickInsertStatus {
 
     func refresh() async {
         let autoFill = await answeredInTime()
-        set(autoFill: autoFill ?? isAutoFillOn, keyboard: reader.isKeyboardAdded())
+        set(autoFill: trustsGrant || (autoFill ?? isAutoFillOn), keyboard: reader.isKeyboardAdded())
     }
 
     /// iOS never answers when its AutoFill helper fails, and that wait cannot be cancelled, so it is left behind.
@@ -68,12 +72,24 @@ final class QuickInsertStatus {
         }
     }
 
+    /// Reads until iOS has settled, then now and then: beside iOS Settings in Split View nothing says it changed.
+    func watch() async {
+        await follow()
+        while !Task.isCancelled {
+            try? await Task.sleep(for: watchPause)
+            guard !Task.isCancelled else { return }
+            await refresh()
+        }
+    }
+
     /// The person just said yes to iOS's own question: that is true at once, and only the last reading may differ.
     func turnedOnAutoFill() async {
+        trustsGrant = true
         set(autoFill: true, keyboard: reader.isKeyboardAdded())
         for pause in pauses {
             try? await Task.sleep(for: pause)
         }
+        trustsGrant = false
         await refresh()
     }
 
@@ -96,7 +112,7 @@ private struct FollowsQuickInsertStatus: ViewModifier {
 
     func body(content: Content) -> some View {
         content.task(id: scenePhase == .active) {
-            if scenePhase == .active { await status.follow() }
+            if scenePhase == .active { await status.watch() }
         }
     }
 }

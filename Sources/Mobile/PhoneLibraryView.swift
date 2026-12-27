@@ -57,10 +57,7 @@ struct PhoneLibraryView: View {
         }
         .libraryPresentations(presentsSettingsSheet: false)
         .onChange(of: library.showsSettings) { _, shown in
-            if !shown {
-                library.settingsDestination = nil
-                if appState.takeWelcomeAgainRequest() { appState.showWelcomeAgain() }
-            }
+            if !shown, appState.takeWelcomeAgainRequest() { appState.showWelcomeAgain() }
         }
     }
 
@@ -97,6 +94,7 @@ struct PhoneLibraryView: View {
                     isRTL: layoutDirection == .rightToLeft,
                     alreadyEngaged: settingsDragOffset != nil
                 ) {
+                    if settingsDragOffset == nil { library.settingsPlace = SettingsPlace() }
                     settingsDragOffset = activeOffset
                 }
             }
@@ -135,7 +133,7 @@ struct PhoneLibraryView: View {
                 ) {
                     withAnimation(Motion.animation(.pestoQuick)) {
                         settingsDragOffset = nil
-                        library.showsSettings = true
+                        library.openSettings()
                     }
                 }
             }

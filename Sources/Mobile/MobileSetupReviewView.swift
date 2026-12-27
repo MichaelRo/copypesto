@@ -53,6 +53,7 @@ struct MobileSetupReviewView: View {
             }
         }
         .navigationTitle("Review Your Setup")
+        .presentsInSettings(showsQuickInsertSetup)
         .tint(accent)
         .task { await load() }
         .follows(appState.quickInsertStatus)

@@ -108,6 +108,7 @@ struct SnippetsSettingsView: View {
         }
         .tint(accent)
         .navigationTitle("Snippets")
+        .presentsInSettings(isCreatingSnippet)
         .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $isCreatingSnippet) {
             MobileSnippetEditorView(target: LibraryModel.SnippetEditorTarget(initialText: ""))

@@ -40,17 +40,12 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         }
     }
 
-    /// Where a link into Settings lands: its row, and the page on top of it when the row's own page is not meant.
-    static func place(of destination: LibraryModel.SettingsDestination)
-        -> (page: SettingsPage, path: [LibraryModel.SettingsDestination])
-    {
-        switch destination {
-        case .keyboard: (.keyboard, [])
-        case .snippets: (.snippets, [])
-        case .sync: (.devices, [.sync])
-        case .insights, .backup: (.data, [destination])
-        case .learnedRules: (.privacy, [.learnedRules])
-        case .setupReview: (.support, [.setupReview])
+    /// The iPhone's page for this row, when the row is a page there too.
+    var destination: LibraryModel.SettingsDestination? {
+        switch self {
+        case .keyboard: .keyboard
+        case .snippets: .snippets
+        case .appearance, .history, .privacy, .devices, .data, .support: nil
         }
     }
 }

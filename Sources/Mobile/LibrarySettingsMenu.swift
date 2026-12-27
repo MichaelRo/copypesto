@@ -7,20 +7,18 @@ struct LibrarySettingsMenu: View {
     var body: some View {
         Menu {
             Button("Keyboard & AutoFill", systemImage: "keyboard") {
-                library.settingsDestination = .keyboard
-                library.showsSettings = true
+                library.openSettings(at: .keyboard)
             }
             Button("Set Up Keyboard & AutoFill\u{2026}", systemImage: "text.badge.checkmark") {
                 library.showsQuickInsertSetup = true
             }
             Button("Sync", systemImage: "arrow.triangle.2.circlepath") {
-                library.settingsDestination = .sync
-                library.showsSettings = true
+                library.openSettings(at: .sync)
             }
         } label: {
             Label("Settings", systemImage: "gearshape")
         } primaryAction: {
-            library.showsSettings = true
+            library.openSettings()
         }
         .accessibilityIdentifier(MobileAccessibilityID.settingsButton)
     }

@@ -14,18 +14,6 @@ struct SettingsHistorySection: View {
     @AppStorage(Setting.retentionMaxItems) private var retentionMaxItems: Int
     @State private var pendingRetention: PendingRetention?
 
-    private enum Limit {
-        case age, count
-    }
-
-    private struct PendingRetention: Identifiable {
-        let id = UUID()
-        let limit: Limit
-        let days: Int
-        let maxItems: Int
-        let count: Int
-    }
-
     var body: some View {
         Section {
             Toggle("Add copies when Pesto opens", isOn: $addsCopiesOnOpen)
@@ -111,7 +99,7 @@ struct SettingsHistorySection: View {
         Binding(get: { retentionMaxItems }, set: { ask(.count, days: retentionDays, maxItems: $0) })
     }
 
-    private func ask(_ limit: Limit, days: Int, maxItems: Int) {
+    private func ask(_ limit: PendingRetention.Limit, days: Int, maxItems: Int) {
         Task {
             let count = await appState.clipsLeaving(days: days, maxItems: maxItems)
             let change = PendingRetention(limit: limit, days: days, maxItems: maxItems, count: count)
@@ -122,34 +110,45 @@ struct SettingsHistorySection: View {
     private func apply(_ change: PendingRetention) {
         retentionDays = change.days
         retentionMaxItems = change.maxItems
-        pendingRetention = nil
         Task { await appState.pruneHistory() }
     }
 
     /// The question belongs to the picker that raised it, so on an iPad its bubble points there.
-    private func confirmation(_ limit: Limit) -> some ViewModifier {
+    private func confirmation(_ limit: PendingRetention.Limit) -> some ViewModifier {
         RetentionConfirmation(
-            count: pendingRetention?.limit == limit ? pendingRetention?.count : nil,
-            keepsCollections: !manualCollections.isEmpty,
-            delete: { if let pendingRetention { apply(pendingRetention) } },
-            cancel: { pendingRetention = nil }
+            change: pendingRetention.flatMap { $0.limit == limit ? $0 : nil },
+            keepsCollections: !manualCollections.isEmpty, delete: apply, cancel: { pendingRetention = nil }
         )
     }
 }
 
+private struct PendingRetention {
+    enum Limit {
+        case age, count
+    }
+
+    let limit: Limit
+    let days: Int
+    let maxItems: Int
+    let count: Int
+}
+
+/// iOS may put the question away, and with it `change`, before it runs the button, so the button is given the change it
+/// was drawn for.
 private struct RetentionConfirmation: ViewModifier {
-    let count: Int?
+    let change: PendingRetention?
     let keepsCollections: Bool
-    let delete: () -> Void
+    let delete: (PendingRetention) -> Void
     let cancel: () -> Void
 
     func body(content: Content) -> some View {
-        content.confirmationDialog(
-            String(localized: "Delete \(count ?? 0) clips?"),
-            isPresented: Binding(get: { count != nil }, set: { if !$0 { cancel() } }), titleVisibility: .visible
-        ) {
-            Button("Delete", role: .destructive, action: delete)
-        } message: {
+        content.presentsInSettings(change != nil).confirmationDialog(
+            String(localized: "Delete \(change?.count ?? 0) clips?"),
+            isPresented: Binding(get: { change != nil }, set: { if !$0 { cancel() } }), titleVisibility: .visible,
+            presenting: change
+        ) { change in
+            Button("Delete", role: .destructive) { delete(change) }
+        } message: { _ in
             Text(
                 keepsCollections
                     ? "Clips past the new limit are deleted now. Pinned clips and clips in collections stay. " +

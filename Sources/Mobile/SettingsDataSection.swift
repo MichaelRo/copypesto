@@ -6,8 +6,7 @@ import UniformTypeIdentifiers
 
 struct SettingsDataSection: View {
     @Environment(MobileAppState.self) private var appState
-    @State private var exportedShare: ClipShare?
-    @State private var exportTask: Task<Void, Never>?
+    @Environment(HistoryExport.self) private var export
 
     var body: some View {
         Section {
@@ -23,16 +22,9 @@ struct SettingsDataSection: View {
                 _ = appState.openCollectionFile($0)
             }
             .accessibilityIdentifier(MobileAccessibilityID.importCollectionButton)
-            Button("Export History (JSON)\u{2026}", action: export)
-                .disabled(exportTask != nil)
+            Button("Export History (JSON)\u{2026}") { export.start { await appState.exportHistoryJSON() } }
+                .disabled(export.isRunning)
                 .accessibilityIdentifier(MobileAccessibilityID.exportHistoryButton)
-                .sheet(item: $exportedShare) { share in
-                    ShareSheet(items: share.items, files: share.files).presentationDetents([.medium, .large])
-                }
-                .onDisappear {
-                    exportTask?.cancel()
-                    exportedShare?.files.forEach(ShareFile.remove)
-                }
             FileImportButton(title: "Import History (JSON)\u{2026}", types: [.json]) { url in
                 Task { await appState.importHistoryJSON(from: url) }
             }
@@ -46,16 +38,6 @@ struct SettingsDataSection: View {
             )
         }
     }
-
-    private func export() {
-        guard exportTask == nil else { return }
-        exportTask = Task {
-            defer { exportTask = nil }
-            guard let url = await appState.exportHistoryJSON() else { return }
-            guard !Task.isCancelled else { return ShareFile.remove(url) }
-            exportedShare = ClipShare(file: url, title: "pesto-history.json")
-        }
-    }
 }
 
 struct SettingsClearSection: View {
@@ -67,6 +49,7 @@ struct SettingsClearSection: View {
     var body: some View {
         Section {
             Button("Clear History", role: .destructive) { Task { await ask() } }
+                .presentsInSettings(isConfirming)
                 .confirmationDialog(
                     String(localized: "Clear \(clearCount) clips?"), isPresented: $isConfirming,
                     titleVisibility: .visible

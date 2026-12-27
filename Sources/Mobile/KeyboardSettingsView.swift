@@ -80,11 +80,10 @@ struct KeyboardSettingsView: View {
             }
 
             Section {
-                NavigationLink {
-                    KeyboardCollectionsView()
-                } label: {
+                NavigationLink(value: LibraryModel.SettingsDestination.keyboardCollections) {
                     LabeledContent("Collections", value: collectionsSummary)
                 }
+                .accessibilityIdentifier(MobileAccessibilityID.keyboardCollectionsButton)
             } header: {
                 Text("Shown in Keyboard & AutoFill")
             } footer: {
@@ -128,6 +127,7 @@ struct KeyboardSettingsView: View {
         .sheet(isPresented: $showsSetupGuide) {
             QuickInsertSetupSheet()
         }
+        .presentsInSettings(showsSetupGuide)
         .navigationTitle("Keyboard & AutoFill")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {

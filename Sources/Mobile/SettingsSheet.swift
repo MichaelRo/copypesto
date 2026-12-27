@@ -10,9 +10,11 @@ struct SettingsSheet: View {
     @Environment(MobileAppState.self) private var appState
     @Environment(LibraryModel.self) private var library
     @Environment(\.dismiss) private var dismiss
-    @State private var path: [LibraryModel.SettingsDestination] = []
-    @State private var page: SettingsPage? = .appearance
+    @Environment(\.horizontalSizeClass) private var sheetSizeClass
+    @ScaledMetric private var sidebarWidth: CGFloat = 260
     @State private var isRootVisible = true
+    @State private var export = HistoryExport()
+    @State private var collapsedColumn = NavigationSplitViewColumn.sidebar
 
     var body: some View {
         Group {
@@ -21,26 +23,32 @@ struct SettingsSheet: View {
         .presentationSizing(.page)
         .overlay(alignment: .bottom) { LibraryBanners(messagesOnly: true) }
         .collectionImportConfirmation(active: canConfirmCollectionImport)
+        .sheet(item: $export.share, onDismiss: export.finish) { share in
+            ShareSheet(items: share.items, files: share.files).presentationDetents([.medium, .large])
+        }
+        .onDisappear(perform: export.cancel)
+        .environment(export)
         .follows(appState.quickInsertStatus)
         .modifier(MobileAccent())
         .onAppear {
             MobileAppState.migrateQuickInsertSettingsIfNeeded()
             MobileAppState.migrateKeyboardSizeIfNeeded()
-            if let destination = library.settingsDestination { open(destination) }
         }
-        .onChange(of: library.settingsDestination) { _, destination in
-            if let destination { open(destination) } else { path = [] }
+        .onChange(of: library.settingsPlace, initial: true) { _, place in
+            if place != SettingsPlace() { collapsedColumn = .detail }
         }
     }
 
     private var listLayout: some View {
-        NavigationStack(path: $path) {
+        @Bindable var library = library
+        return NavigationStack(path: $library.settingsPlace.listPath) {
             SettingsView(close: close)
                 .settingsGround()
                 .onAppear { isRootVisible = true }
                 .onDisappear { isRootVisible = false }
                 .modifier(SettingsRootSwipeCloseModifier(
-                    enabled: allowsSwipeClose, isAtRoot: isRootVisible && path.isEmpty, onClose: onClose
+                    enabled: allowsSwipeClose, isAtRoot: isRootVisible && library.settingsPlace.listPath.isEmpty,
+                    onClose: onClose
                 ))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar { doneButton }
@@ -49,7 +57,8 @@ struct SettingsSheet: View {
     }
 
     private var sidebarLayout: some View {
-        NavigationSplitView(columnVisibility: .constant(.all)) {
+        @Bindable var library = library
+        return NavigationSplitView(columnVisibility: .constant(.all), preferredCompactColumn: $collapsedColumn) {
             List(SettingsPage.allCases, selection: pageSelection) { page in
                 Label(page.title, systemImage: page.symbol)
                     .accessibilityIdentifier(MobileAccessibilityID.settingsPage(page.rawValue))
@@ -57,11 +66,15 @@ struct SettingsSheet: View {
             .settingsGround()
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
-            .navigationSplitViewColumnWidth(260)
+            .navigationSplitViewColumnWidth(min: 240, ideal: sidebarWidth, max: 420)
             .toolbar(removing: .sidebarToggle)
+            .toolbar {
+                // A sheet too narrow for two columns shows this list alone.
+                if sheetSizeClass == .compact { doneButton }
+            }
         } detail: {
-            NavigationStack(path: $path) {
-                SettingsPageView(page: page ?? .appearance, close: close)
+            NavigationStack(path: $library.settingsPlace.path) {
+                SettingsPageView(page: library.settingsPlace.page, close: close)
                     .settingsGround()
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar { doneButton }
@@ -71,11 +84,10 @@ struct SettingsSheet: View {
         .navigationSplitViewStyle(.balanced)
     }
 
-    /// A row of the sidebar starts at its own first page, not where the last one was left.
     private var pageSelection: Binding<SettingsPage?> {
-        Binding(get: { page }, set: { chosen in
-            path = []
-            page = chosen
+        Binding(get: { library.settingsPlace.page }, set: { chosen in
+            if let chosen { library.settingsPlace.choose(chosen) }
+            collapsedColumn = .detail
         })
     }
 
@@ -87,21 +99,16 @@ struct SettingsSheet: View {
         onClose?() ?? dismiss()
     }
 
-    private func open(_ destination: LibraryModel.SettingsDestination) {
-        guard usesSidebar else { return path = [destination] }
-        let place = SettingsPage.place(of: destination)
-        page = place.page
-        path = place.path
-    }
-
     private var canConfirmCollectionImport: Bool {
-        (appState.sync?.flow ?? .idle) == .idle && appState.sync?.pendingJoin == nil
+        export.share == nil && library.settingsPresentations
+            .isEmpty && (appState.sync?.flow ?? .idle) == .idle && appState.sync?.pendingJoin == nil
     }
 
     private func destinationView(_ destination: LibraryModel.SettingsDestination) -> some View {
         Group {
             switch destination {
             case .keyboard: KeyboardSettingsView()
+            case .keyboardCollections: KeyboardCollectionsView()
             case .sync: SyncSettingsView()
             case .snippets: SnippetsSettingsView()
             case .insights: MobileInsightsView()

@@ -12,6 +12,7 @@ struct FileImportButton: View {
 
     var body: some View {
         Button(title) { isPicking = true }
+            .presentsInSettings(isPicking)
             .fileImporter(isPresented: $isPicking, allowedContentTypes: types) { result in
                 if case let .success(url) = result { open(url) }
             }

@@ -65,6 +65,7 @@ struct LearnedRulesSettingsView: View {
             }
         }
         .navigationTitle("Learned from Your Choices")
+        .presentsInSettings(confirmsForgettingAll || addsRule)
         .navigationBarTitleDisplayMode(.inline)
         .confirmationDialog(
             "Forget everything Pesto learned?", isPresented: $confirmsForgettingAll, titleVisibility: .visible
@@ -139,7 +140,6 @@ struct LearnedRulesSettingsView: View {
                     .accessibilityIdentifier(MobileAccessibilityID.learnedRuleText(row.id))
                 Button("Show in History") {
                     peeked.hideAll()
-                    library.settingsDestination = nil
                     library.showsSettings = false
                     library.open(clipID)
                 }

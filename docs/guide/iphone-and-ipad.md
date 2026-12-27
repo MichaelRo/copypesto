@@ -89,7 +89,7 @@ built-in rules answer. It makes no network requests.
 Add the **Recent Clips** widget to your Home Screen or Lock Screen. Edit it to show recent clips, pinned clips or one
 collection. The Lock Screen widget follows iOS privacy settings and shows a placeholder when iOS hides its contents.
 Secrets and explicit clips never appear in a widget. *Clips in widgets* turns them off: under
-*Extensions* in Pesto's settings on iPhone, on the *Keyboard & AutoFill* page on iPad.
+*Extensions* in Pesto's settings on iPhone, on the *Privacy* page on iPad.
 
 ## Pesto's settings
 Tap *Settings* in the library. On iPad the pages are listed in a sidebar beside the one you are reading: Appearance,

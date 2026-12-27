@@ -138,6 +138,7 @@ enum MobileAccessibilityID {
     static let autoFillTipSetUp = "autofill-tip-set-up"
     static let importCollectionButton = "import-collection"
     static let exportHistoryButton = "export-history-json"
+    static let keyboardCollectionsButton = "keyboard-collections"
     static let importHistoryButton = "import-history-json"
     static func settingsPage(_ name: String) -> String {
         "settings-page-\(name)"

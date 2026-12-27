@@ -85,7 +85,7 @@ struct ImportPreviewSheet: View {
         case let .firstPinboards(count): String(localized: "the first \(count.formatted()) from your collections")
         }
         guard !lead.isEmpty else {
-            return String(localized: "None of \(library) fit Keep clips for and Keep at most.")
+            return String(localized: "There is nothing new to import.")
         }
         return String(localized: "\(importCount.formatted()) of \(library) will be imported: \(lead).")
     }
@@ -108,7 +108,8 @@ struct ImportPreviewNotes: View {
             }
             leftOut
             if lockedClips > 0 {
-                Text("\(lockedClips) clips come from a collection locked in Paste. It is locked in Pesto too.")
+                Text("\(lockedClips) clips are locked in Paste. New ones go into a locked collection.")
+                Text("Clips Pesto already has stay where they are.")
             }
             if !preview.isUndoable(includingHistory: importsHistory) {
                 Text("Undo cannot take back more than \(UndoPolicy.maxClipsPerEntry) clips at once.")
@@ -154,6 +155,9 @@ struct ImportPreviewNotes: View {
         }
         if plan.leftOut[.overBudget] > 0 {
             Text("\(plan.leftOut[.overBudget]) clips are past what one import can hold and are left out.")
+        }
+        if plan.leftOut[.concealed] > 0 {
+            Text("\(plan.leftOut[.concealed]) clips were marked private, as passwords are, and are left out.")
         }
         if plan.leftOut[.sample] > 0 {
             Text("\(plan.leftOut[.sample]) sample clips that came with the app are left out.")

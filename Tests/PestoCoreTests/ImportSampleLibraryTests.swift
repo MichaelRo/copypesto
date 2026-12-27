@@ -60,7 +60,8 @@ struct ImportSampleLibraryTests {
         try FileManager.default.copyItem(at: Self.samples.appendingPathComponent("paste-7.2.1/db.sqlite"), to: copy)
         var db: OpaquePointer?
         #expect(sqlite3_open(copy.path, &db) == SQLITE_OK)
-        #expect(sqlite3_exec(db, "UPDATE ZLISTENTITY SET ZRAWISLOCKED = 1", nil, nil, nil) == SQLITE_OK)
+        #expect(sqlite3_exec(db, "UPDATE ZLISTENTITY SET ZRAWISLOCKED = 1 WHERE ZRAWTYPE = 2", nil, nil, nil) ==
+            SQLITE_OK)
         sqlite3_close(db)
 
         let read = try await readEverything(copy)

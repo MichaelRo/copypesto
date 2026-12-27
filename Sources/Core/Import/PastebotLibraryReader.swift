@@ -37,11 +37,18 @@ public enum PastebotLibraryReader {
             guard bytes <= Reader.maxDatabaseBytes else { throw Reader.ReadError.tooLarge }
         }
         var found = ClipboardAppRecords()
+        var failures: [any Error] = []
         for folder in folders {
-            try Reader.withCopy(of: folder.appendingPathComponent("sql"), named: "pastebot.sqlite") { db in
-                try read(db, isHistory: folder.lastPathComponent == historyFolder, into: &found)
+            do {
+                try Reader.withCopy(of: folder.appendingPathComponent("sql"), named: "pastebot.sqlite") { db in
+                    try read(db, isHistory: folder.lastPathComponent == historyFolder, into: &found)
+                }
+            } catch {
+                failures.append(error)
+                found.leaveOut(.unreadable)
             }
         }
+        if failures.count == folders.count, let first = failures.first { throw first }
         return found.library
     }
 
@@ -69,11 +76,13 @@ public enum PastebotLibraryReader {
             throw Reader.ReadError.notRecognized
         }
         let isStarter = isHistory ? false : try isStarterPasteboard(db)
+        let copied = Reader.columnNames(of: "entries", in: db).contains("created_at")
+            ? "COALESCE(e.copied_at, e.created_at)" : "e.copied_at"
         let order = isHistory
-            ? "e.copied_at DESC"
+            ? "\(copied) DESC"
             : "COALESCE(NULLIF(instr((SELECT entry_uuids FROM pasteboard LIMIT 1), e.uuid), 0), 1 << 40)"
         let rows = try Reader.prepare(db, """
-        SELECT e.uuid, e.title, e.copied_at, e.source_bundle_identifier, t.type, t.data,
+        SELECT e.uuid, e.title, \(copied), e.source_bundle_identifier, t.type, t.data,
             (SELECT name FROM pasteboard LIMIT 1)
         FROM entries e LEFT JOIN types_data t
             ON t.entry_uuid = e.uuid AND (t.item_index = 0 OR t.type = 'public.file-url')
@@ -81,10 +90,10 @@ public enum PastebotLibraryReader {
         """)
         defer { sqlite3_finalize(rows) }
         try Reader.collectPieces(from: rows, into: &found) { rows in
-            let name = Reader.text(rows, 6).flatMap { $0.isEmpty ? nil : $0 }
+            let name = Reader.name(rows, 6)
             return ClipboardAppItem(
                 pinboard: isHistory ? nil : name ?? "Pasteboard in Pastebot",
-                title: Reader.text(rows, 1).flatMap { $0.isEmpty ? nil : $0 },
+                title: Reader.title(rows, 1),
                 timestamp: Reader.date(from: sqlite3_column_double(rows, 2)),
                 sourceBundleID: Reader.text(rows, 3).flatMap { $0.isEmpty ? nil : $0 }
             )
@@ -100,11 +109,12 @@ public enum PastebotLibraryReader {
     /// each one's clips within a few thousandths of a second, which nobody copies.
     private static func isStarterPasteboard(_ db: OpaquePointer) throws -> Bool {
         let rows = try ClipboardAppLibraryReader.prepare(
-            db, "SELECT COUNT(*), MAX(copied_at) - MIN(copied_at) FROM entries"
+            db, "SELECT COUNT(*), MAX(copied_at) - MIN(copied_at), COUNT(copied_at) FROM entries"
         )
         defer { sqlite3_finalize(rows) }
         guard sqlite3_step(rows) == SQLITE_ROW else { throw ClipboardAppLibraryReader.ReadError.unreadable }
-        return sqlite3_column_int(rows, 0) > 1 && sqlite3_column_double(rows, 1) < 0.1
+        let count = sqlite3_column_int(rows, 0)
+        return count > 1 && sqlite3_column_int(rows, 2) == count && sqlite3_column_double(rows, 1) < 0.1
     }
 
     private static func isInsidePastebot(type: String, _ payload: ClipboardAppPayload) -> Bool {

@@ -6,23 +6,6 @@ import SwiftData
 import Testing
 @testable import PestoCore
 
-/// The locks of a device that is not this one, so a test never writes the shared setting.
-private final class FakeLocks: Sendable {
-    private let ids: OSAllocatedUnfairLock<Set<UUID>>
-
-    init(_ ids: Set<UUID> = []) {
-        self.ids = OSAllocatedUnfairLock(initialState: ids)
-    }
-
-    var locked: Set<UUID> {
-        ids.withLock { $0 }
-    }
-
-    var locks: CollectionLocks {
-        CollectionLocks(current: { self.locked }, lock: { id in self.ids.withLock { _ = $0.insert(id) } })
-    }
-}
-
 /// Says each clip unpacked to far more than the plan knew, as a compressed library can.
 private struct SwellingSource: ImportRecordSource {
     let list: ImportRecordList
@@ -72,6 +55,77 @@ struct ImportBoundsTests {
         #expect(boards.count == 2 && locked.name == "Work" && fake.locked == [locked.id])
         let clips = try ModelContext(container).fetch(FetchDescriptor<ClipboardItem>())
         #expect(clips.count == 2 && clips.allSatisfy { $0.collectionID == locked.id })
+    }
+
+    @Test("an open pinboard never goes into the locked collection this import made for one of the same name")
+    func whenAnOpenAndALockedPinboardShareAName_thenTheyStayApart() async throws {
+        let container = try ModelContainerSetup.makeInMemory()
+        let fake = FakeLocks()
+        let list = ImportRecordList(records: [
+            record("private", board: "Work", isLocked: true), record("open", board: "Work")
+        ])
+
+        _ = try await PasteMigrator(modelContainer: container).migrate(
+            plan: plan(list), from: list, includingHistory: true, locks: fake.locks
+        )
+
+        let clips = try ModelContext(container).fetch(FetchDescriptor<ClipboardItem>())
+        #expect(clips.count == 2 && fake.locked.count == 1)
+        #expect(clips.count { $0.collectionID.map(fake.locked.contains) ?? false } == 1)
+        #expect(clips.allSatisfy { $0.collectionID != nil })
+    }
+
+    @Test("every clip a library was said to bring is accounted for once it is imported")
+    func whenImported_thenTheCountsAddUp() async throws {
+        let container = try ModelContainerSetup.makeInMemory()
+        let marked = PasteImportRecord(
+            pinboard: nil, title: nil, timestamp: .now, sourceBundleID: nil,
+            representations: [
+                .init(uti: "public.utf8-plain-text", dataBase64: "eA=="),
+                .init(uti: "org.nspasteboard.ConcealedType", dataBase64: "eA==")
+            ]
+        )
+        let list = ImportRecordList(records: [
+            record("a"), record("a"), record("b"), marked, record("c", board: "Work"),
+            PasteImportRecord(
+                pinboard: nil, title: nil, timestamp: .now, sourceBundleID: "com.1password.1password",
+                representations: record("d").representations
+            )
+        ])
+        let plan = plan(list)
+
+        let summary = try await PasteMigrator(modelContainer: container).migrate(
+            plan: plan, from: list, includingHistory: true, locks: FakeLocks().locks
+        )
+        let report = ImportReport(summary: summary, plan: plan, includingHistory: true)
+
+        #expect(summary.imported == 3 && report.alreadyHere == 1 && report.leftOut == 2 && report.stayed == 0)
+        #expect(report.imported + report.alreadyHere + report.leftOut == plan.libraryClips)
+    }
+
+    @Test("Stop before the first clip brings nothing in, and during a run ends it after the clip in hand")
+    func whenStopped_thenEndsBetweenClips() async throws {
+        let list = ImportRecordList(records: ["one", "two", "three"].map { record($0) })
+        let empty = try ModelContainerSetup.makeInMemory()
+        await #expect(throws: CancellationError.self) {
+            try await PasteMigrator(modelContainer: empty).migrate(
+                plan: plan(list), from: list, includingHistory: true, isStopRequested: { true }
+            )
+        }
+        #expect(try ModelContext(empty).fetchCount(FetchDescriptor<ClipboardItem>()) == 0)
+
+        let container = try ModelContainerSetup.makeInMemory()
+        let asked = OSAllocatedUnfairLock(initialState: 0)
+        let interrupted = await #expect(throws: PasteMigrator.Interrupted.self) {
+            try await PasteMigrator(modelContainer: container).migrate(
+                plan: plan(list), from: list, includingHistory: true,
+                isStopRequested: { asked.withLock { $0 += 1
+                    return $0 > 2
+                } }
+            )
+        }
+        #expect(interrupted?.summary.imported == 2 && interrupted?.cause is CancellationError)
+        #expect(try ModelContext(container).fetchCount(FetchDescriptor<ClipboardItem>()) == 2)
     }
 
     @Test("an import stops once what it unpacked passes its budget, and counts the clips it did not reach")

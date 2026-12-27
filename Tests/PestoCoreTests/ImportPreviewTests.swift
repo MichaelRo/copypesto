@@ -5,7 +5,7 @@ import Testing
 
 @Suite("What an import offers before it starts")
 struct ImportPreviewTests {
-    private let now = Date(timeIntervalSince1970: 100 * 86_400)
+    private let now = Date(timeIntervalSince1970: 100 * 86_400 + 7)
 
     private func record(daysAgo: Double, pinboard: String? = nil, text: String = "clip") -> PasteImportRecord {
         PasteImportRecord(
@@ -113,6 +113,31 @@ struct ImportPreviewTests {
 
         #expect(preview(records, existing: [held(2), held(3)]).plan.alreadyInPesto == 1)
         #expect(preview(records, existing: [held(2), held(3), held(3)]).plan.alreadyInPesto == 3)
+    }
+
+    @Test("a table that gives only the day proves nothing by its time, so its clips are all looked at")
+    func whenDatesAreWholeMinutes_thenNoneIsTakenAsPresent() {
+        let day = Date(timeIntervalSince1970: 90 * 86_400)
+        let record = PasteImportRecord(
+            pinboard: nil, title: nil, timestamp: day, sourceBundleID: nil,
+            representations: [.init(uti: "public.utf8-plain-text", dataBase64: "bmV3")]
+        )
+
+        let plan = preview([record], existing: [(UUID(), day, 10)]).plan
+
+        #expect(plan.history.count == 1 && plan.alreadyInPesto == 0)
+    }
+
+    @Test("a picture kept in two formats is not too large because the two together are")
+    func whenTwoRepresentations_thenTheirSumIsNotAClipsLimit() {
+        let half = PasteLibraryReader.maxRecordBytes / 4 * 3
+        let bytes = String(repeating: "A", count: half / 3 * 4)
+        let record = PasteImportRecord(
+            pinboard: nil, title: nil, timestamp: now, sourceBundleID: nil,
+            representations: [.init(uti: "public.png", dataBase64: bytes), .init(uti: "public.tiff", dataBase64: bytes)]
+        )
+
+        #expect(preview([record]).plan.leftOut.total == 0)
     }
 
     @Test("Undo is promised only for as many clips as one Undo holds")

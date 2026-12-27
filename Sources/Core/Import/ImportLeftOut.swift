@@ -12,6 +12,8 @@ public enum ImportLeftOutReason: CaseIterable, Sendable {
     case overBudget
     /// A sample the other app put there itself.
     case sample
+    /// The app that made it marked the copy as private, as password managers do.
+    case concealed
 }
 
 /// How many entries of a library stay out, by reason.

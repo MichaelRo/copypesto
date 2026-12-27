@@ -104,13 +104,11 @@ public enum UnclutterLibraryReader {
         if kind == Kind.link {
             return .text(content)
         }
-        guard let fileURL = confinedURL(contentPath: content, baseDir: baseDir) else { return .leftOut(.missingFile) }
-        switch BoundedRegularFile.read(at: fileURL, maxBytes: Reader.maxValueBytes) {
-        case .unavailable: return .leftOut(.missingFile)
-        case .tooLarge: return .leftOut(.tooLarge)
+        guard let path = confinedPath(content, in: baseDir) else { return .leftOut(.missingFile) }
+        switch Reader.containedFile(path, inside: baseDir) {
+        case let .leftOut(reason): return .leftOut(reason)
         case let .data(data):
-            if kind == Kind.picture || fileURL.pathExtension.lowercased() == "png" {
-                guard !data.isEmpty else { return .leftOut(.unreadable) }
+            if kind == Kind.picture || path.last?.lowercased().hasSuffix(".png") == true {
                 return ClipboardAppContent(uti: Reader.imageUTI(forBytes: data) ?? "public.png", .data(data))
             }
             let text = await extractText(from: data) ?? ""
@@ -124,30 +122,19 @@ public enum UnclutterLibraryReader {
         "To unfavorite a clip, click on its big star."
     ]
 
-    private static func confinedURL(contentPath: String, baseDir: URL) -> URL? {
-        guard !contentPath.isEmpty else { return nil }
-        let resolvedBase = baseDir.resolvingSymlinksInPath().standardizedFileURL
-        if contentPath.hasPrefix("/") {
-            let direct = URL(fileURLWithPath: contentPath).standardizedFileURL
-            if direct.path.hasPrefix(resolvedBase.path + "/") {
-                return direct
-            }
-            // Staged Unclutter backups keep the original container path; only allow the leaf filename inside `baseDir`.
-            if contentPath.contains("/Unclutter/Clipboard/")
-                || contentPath.contains("/Unclutter/Clipboard Favorites/")
-            {
-                let leaf = direct.lastPathComponent
-                guard !leaf.isEmpty, leaf != ".", leaf != ".." else { return nil }
-                let staged = resolvedBase.appendingPathComponent(leaf).standardizedFileURL
-                return staged.path.hasPrefix(resolvedBase.path + "/") ? staged : nil
-            }
-            return nil
+    /// Where in the chosen folder a clip's file is. A folder restored from a backup still names the old one's place, so
+    /// there only the file's name counts.
+    private static func confinedPath(_ content: String, in baseDir: URL) -> [String]? {
+        guard content.hasPrefix("/") else { return content.split(separator: "/").map(String.init) }
+        let path = URL(fileURLWithPath: content).standardizedFileURL.path
+        for base in [baseDir.standardizedFileURL.path, baseDir.resolvingSymlinksInPath().path]
+            where path.hasPrefix(base + "/")
+        {
+            return path.dropFirst(base.count + 1).split(separator: "/").map(String.init)
         }
-        let components = contentPath.split(separator: "/", omittingEmptySubsequences: false)
-        guard !components.contains(".."), !components.contains(".") else { return nil }
-        let candidate = resolvedBase.appendingPathComponent(contentPath).standardizedFileURL
-        guard candidate.path.hasPrefix(resolvedBase.path + "/") else { return nil }
-        return candidate
+        let isUnclutters = ["/Unclutter/Clipboard/", "/Unclutter/Clipboard Favorites/"]
+            .contains(where: content.contains)
+        return isUnclutters ? [URL(fileURLWithPath: path).lastPathComponent] : nil
     }
 
     private static func extractText(from data: Data) async -> String? {

@@ -41,8 +41,6 @@ public enum PasteNowLibraryReader {
         let rtfExpr = itemCols.contains("ZRTFDATA") ? "i.ZRTFDATA" : "NULL"
         let urlExpr = itemCols.contains("ZURLDATA") ? "i.ZURLDATA" : "NULL"
         let baseUTIExpr = itemCols.contains("ZBASEUNIFORMTYPE") ? "i.ZBASEUNIFORMTYPE" : "NULL"
-        let secondaryUTIExpr = itemCols.contains("ZSECONDARYUNIFORMTYPE") ? "i.ZSECONDARYUNIFORMTYPE" : "NULL"
-        let thumbExpr = itemCols.contains("ZTHUMBNAILIMAGE") ? "i.ZTHUMBNAILIMAGE" : "NULL"
 
         let appJoin = makeAppJoin(tables: tables, itemCols: itemCols, db: db)
         let listJoin = makeListJoin(tables: tables, itemCols: itemCols, db: db)
@@ -50,8 +48,8 @@ public enum PasteNowLibraryReader {
 
         return """
         SELECT i.Z_PK, \(titleExpr), \(textExpr), \(timeExpr), \(appJoin.expr),
-               \(rtfExpr), \(urlExpr), \(listJoin.expr), \(baseUTIExpr), \(secondaryUTIExpr),
-               \(thumbExpr), \(dataJoin.compressedExpr), \(dataJoin.dataExpr)
+               \(rtfExpr), \(urlExpr), \(listJoin.expr), \(baseUTIExpr),
+               \(dataJoin.compressedExpr), \(dataJoin.dataExpr)
         FROM ZPASTEITEM i
         \(appJoin.clause)
         \(listJoin.clause)
@@ -111,7 +109,11 @@ public enum PasteNowLibraryReader {
         }
         let compressed = dataCols.contains("ZCOMPRESSED") ? "COALESCE(d.ZCOMPRESSED, 0)" : "0"
         let clause = if itemCols.contains("ZITEMDATA"), dataCols.contains("ZPASTEITEM") {
-            "LEFT JOIN ZPASTEITEMDATA d ON d.Z_PK = i.ZITEMDATA OR (i.ZITEMDATA IS NULL AND d.ZPASTEITEM = i.Z_PK)"
+            """
+            LEFT JOIN ZPASTEITEMDATA d ON d.Z_PK = COALESCE(
+                i.ZITEMDATA, (SELECT o.Z_PK FROM ZPASTEITEMDATA o WHERE o.ZPASTEITEM = i.Z_PK LIMIT 1)
+            )
+            """
         } else if itemCols.contains("ZITEMDATA") {
             "LEFT JOIN ZPASTEITEMDATA d ON d.Z_PK = i.ZITEMDATA"
         } else if dataCols.contains("ZPASTEITEM") {
@@ -131,10 +133,10 @@ public enum PasteNowLibraryReader {
         typealias Reader = ClipboardAppLibraryReader
         var found = ClipboardAppRecords()
         try Reader.collect(from: rows, into: &found) { rows in
-            let list = Reader.text(rows, 7) ?? ""
+            let list = Reader.name(rows, 7) ?? ""
             return ClipboardAppItem(
                 pinboard: ["", "All"].contains(list) ? nil : list,
-                title: Reader.text(rows, 1).flatMap { $0.isEmpty ? nil : $0 },
+                title: Reader.title(rows, 1),
                 timestamp: Reader.date(from: sqlite3_column_double(rows, 3)),
                 sourceBundleID: Reader.text(rows, 4).flatMap { $0.isEmpty ? nil : $0 }
             )
@@ -142,19 +144,14 @@ public enum PasteNowLibraryReader {
         return found.libraryOldestFirst
     }
 
-    /// The small preview stands in only for a clip that has no content of its own, never for one whose file is gone.
+    /// The small preview in the database never stands in for the clip.
     private static func contents(from rows: OpaquePointer, externalFolder: URL) -> [ClipboardAppContent] {
-        typealias Reader = ClipboardAppLibraryReader
         let itemData = representationsFromItemData(rows: rows, externalFolder: externalFolder)
+        let isConcealed = itemData.contains { if case .leftOut(.concealed) = $0 { true } else { false } }
+        guard !isConcealed else { return [.leftOut(.concealed)] }
         var reps = itemData.compactMap(\.representation)
         appendColumnRepresentations(rows: rows, externalFolder: externalFolder, into: &reps)
-        guard reps.isEmpty else { return reps.map { .representation($0) } }
-        let isEmpty = itemData.allSatisfy { if case .leftOut(.unreadable) = $0 { true } else { false } }
-        guard isEmpty, case let .data(thumb) = Reader.payload(rows, 10, externalFolder: externalFolder) else {
-            return itemData
-        }
-        let uti = Reader.imageUTI(forBytes: thumb) ?? validImageUTI(Reader.text(rows, 9)) ?? "public.png"
-        return [ClipboardAppContent(uti: uti, .data(thumb))]
+        return reps.isEmpty ? itemData : reps.map { .representation($0) }
     }
 
     private static func representationsFromItemData(
@@ -163,29 +160,37 @@ public enum PasteNowLibraryReader {
     )
     -> [ClipboardAppContent] {
         typealias Reader = ClipboardAppLibraryReader
-        guard case let .data(rawPayload) = Reader.payload(rows, 12, externalFolder: externalFolder) else {
-            return [ClipboardAppContent(uti: "", Reader.payload(rows, 12, externalFolder: externalFolder))]
+        guard case let .data(rawPayload) = Reader.payload(rows, 10, externalFolder: externalFolder) else {
+            return [ClipboardAppContent(uti: "", Reader.payload(rows, 10, externalFolder: externalFolder))]
         }
-        let isCompressed = sqlite3_column_int(rows, 11) == 1
+        let isCompressed = sqlite3_column_int(rows, 9) == 1
         let plistData: Data
         if isCompressed {
-            guard let decompressed = BoundedDecompression.decode(rawPayload, .lzfse, limit: Reader.maxValueBytes) else {
+            do {
+                plistData = try BoundedDecompression.decode(rawPayload, .lzfse, limit: Reader.maxValueBytes)
+            } catch BoundedDecompression.Failure.tooLarge {
+                return [.leftOut(.tooLarge)]
+            } catch {
                 return [.leftOut(.unreadable)]
             }
-            plistData = decompressed
         } else {
             plistData = rawPayload
         }
         guard let items = (try? PropertyListSerialization.propertyList(
             from: plistData, options: [], format: nil
-        )) as? [[String: Any]] else { return [] }
+        )) as? NSArray else { return [] }
+        guard items.count <= PasteItemsDecoder.maxItems else { return [.leftOut(.tooLarge)] }
+        // A small file can name the same bytes many times over.
+        var bytesLeft = Reader.maxValueBytes
         return items.compactMap { entry in
-            guard let uti = entry["type"] as? String, !uti.isEmpty,
-                  let data = entry["data"] as? Data, !data.isEmpty, data.count <= Reader.maxValueBytes else
-            {
+            guard let entry = entry as? NSDictionary, let uti = entry["type"] as? String, !uti.isEmpty else {
                 return nil
             }
-            return ClipboardAppContent(uti: uti, .data(data))
+            let data = entry["data"] as? Data ?? Data()
+            bytesLeft -= data.count
+            return ClipboardAppContent(
+                uti: uti, bytesLeft < 0 ? .leftOut(.tooLarge) : data.isEmpty ? .leftOut(.unreadable) : .data(data)
+            )
         }
     }
 
@@ -197,7 +202,7 @@ public enum PasteNowLibraryReader {
         typealias Reader = ClipboardAppLibraryReader
         let existing = Set(reps.map(\.uti))
         let baseType = Reader.text(rows, 8)
-        if let text = Reader.text(rows, 2), !text.isEmpty {
+        if let text = Reader.text(rows, 2, limit: Reader.maxValueBytes), !text.isEmpty {
             if baseType == "public.file-url", text.hasPrefix("/") || text.hasPrefix("file://") {
                 let urlString = text.hasPrefix("file://") ? text : URL(fileURLWithPath: text).absoluteString
                 let rep = PasteImportRecord.Representation(
@@ -224,14 +229,6 @@ public enum PasteNowLibraryReader {
         {
             reps.append(.init(uti: "public.url", dataBase64: urlData.base64EncodedString()))
         }
-    }
-
-    private static func validImageUTI(_ candidate: String?) -> String? {
-        guard let candidate else { return nil }
-        let known: Set = [
-            "public.png", "public.jpeg", "public.tiff", "public.heic", "com.compuserve.gif", "public.gif", "public.webp"
-        ]
-        return known.contains(candidate) ? candidate : nil
     }
 }
 #endif

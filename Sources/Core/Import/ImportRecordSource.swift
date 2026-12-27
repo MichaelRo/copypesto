@@ -48,7 +48,8 @@ struct ImportRecordList: ImportRecordSource {
         now: Date = .now
     )
     -> PasteImportPlan {
-        var planner = PasteImportPlanner(cap: cap)
+        // The reader has held each piece to its limit already, and a clip kept in two picture formats is not too large.
+        var planner = PasteImportPlanner(cap: cap, maxRecordBytes: .max)
         for (index, record) in records.enumerated() where record.pinboard != nil {
             planner.addPinboard(Self.row(index, record))
         }

@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: MIT
 #if os(macOS)
-import AppKit
 import Foundation
 import SQLite3
 
-/// Clipy stores history and snippets in an SQLite database (`sqlite.db`). Versions before 1.4 kept them in a Realm file
-/// (`default.realm`), which the newer Clipy moves over when it first opens.
+/// Clipy stores history and snippets in an SQLite database (`sqlite.db`). Clipy 1.2.1 and earlier kept them in a Realm
+/// file (`default.realm`), which the newer Clipy moves over when it first opens.
 public enum ClipyLibraryReader {
     private static let bundleID = "com.clipy-app.Clipy"
 
@@ -35,9 +34,7 @@ public enum ClipyLibraryReader {
                 try readSnippets(in: db, into: &snippets)
             }
             var history = snippets.withRoomLeft()
-            try readHistory(
-                in: db, hasThumbnails: tables.contains("pasteboardHistoryThumbnailAssets"), into: &history
-            )
+            try readHistory(in: db, into: &history)
             let (first, second) = (history.libraryOldestFirst, snippets.library)
             var leftOut = first.leftOut
             leftOut.add(second.leftOut)
@@ -45,51 +42,26 @@ public enum ClipyLibraryReader {
         }
     }
 
-    private static func readHistory(
-        in db: OpaquePointer,
-        hasThumbnails: Bool,
-        into found: inout ClipboardAppRecords
-    ) throws {
+    private static func readHistory(in db: OpaquePointer, into found: inout ClipboardAppRecords) throws {
         typealias Reader = ClipboardAppLibraryReader
         let assetCols = Reader.columnNames(of: "pasteboardHistoryAssets", in: db)
         let rows = try Reader.prepare(db, """
-        SELECT h.id, h.title, h.updateAt, a.pasteboardType, a.data
+        SELECT h.id, h.updateAt, a.pasteboardType, a.data
         FROM pasteboardHistories h LEFT JOIN pasteboardHistoryAssets a ON a.pasteboardHistoryID = h.id
         ORDER BY h.updateAt DESC, h.id\(assetCols.contains("index") ? ", a.\"index\"" : "")
         """)
         defer { sqlite3_finalize(rows) }
-        var title: String?
         try Reader.collectPieces(from: rows, into: &found) { rows in
-            title = Reader.text(rows, 1)
-            return ClipboardAppItem(
-                timestamp: Reader.date(from: Double(sqlite3_column_int64(rows, 2))), sourceBundleID: bundleID
+            ClipboardAppItem(
+                timestamp: Reader.date(from: Double(sqlite3_column_int64(rows, 1))), sourceBundleID: bundleID
             )
         } piece: { rows in
-            guard let type = Reader.text(rows, 3) else { return .leftOut(.unreadable) }
-            return ClipboardAppContent(uti: type, Reader.payload(rows, 4, unwrapsInlineMarker: false))
-        } completing: { id, pieces in
-            var pieces = pieces
-            let hasImage = pieces.compactMap(\.representation).contains {
-                PasteboardTypeDetector.clipboardType(for: NSPasteboard.PasteboardType($0.uti)) == .image
-            }
-            if hasThumbnails, !hasImage, let thumbnail = thumbnail(ofHistory: id, in: db) {
-                pieces.append(ClipboardAppContent(uti: "public.tiff", .data(thumbnail)))
-            }
+            guard let type = Reader.text(rows, 2) else { return .leftOut(.unreadable) }
+            return ClipboardAppContent(uti: type, Reader.payload(rows, 3, unwrapsInlineMarker: false))
+        } completing: { _, pieces in
+            // The title is the start of the text, and the thumbnail a small copy of the picture: neither is the clip.
             let isEmpty = pieces.allSatisfy { if case .leftOut(.unreadable) = $0 { true } else { false } }
-            return isEmpty ? [.text(title ?? "")] : pieces
-        }
-    }
-
-    private static func thumbnail(ofHistory id: String, in db: OpaquePointer) -> Data? {
-        typealias Reader = ClipboardAppLibraryReader
-        guard let rows = try? Reader.prepare(db, """
-        SELECT data FROM pasteboardHistoryThumbnailAssets WHERE pasteboardHistoryID = ?1 AND kind = 'image' LIMIT 1
-        """) else { return nil }
-        defer { sqlite3_finalize(rows) }
-        return id.withCString { id in
-            sqlite3_bind_text(rows, 1, id, -1, nil)
-            guard sqlite3_step(rows) == SQLITE_ROW else { return nil }
-            return Reader.blob(rows, 0, unwrapsInlineMarker: false)
+            return isEmpty ? [.leftOut(.missingFile)] : pieces
         }
     }
 
@@ -115,8 +87,8 @@ public enum ClipyLibraryReader {
 
         try Reader.collect(from: rows, into: &found) { rows in
             ClipboardAppItem(
-                pinboard: Reader.text(rows, 2).flatMap { $0.isEmpty ? nil : $0 } ?? "Snippets in Clipy",
-                title: Reader.text(rows, 0).flatMap { $0.isEmpty ? nil : $0 },
+                pinboard: Reader.name(rows, 2) ?? "Snippets in Clipy",
+                title: Reader.title(rows, 0),
                 timestamp: .now, sourceBundleID: bundleID
             )
         } contents: { rows in

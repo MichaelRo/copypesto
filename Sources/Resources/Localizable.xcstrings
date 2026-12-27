@@ -418,6 +418,28 @@
         }
       }
     },
+    "%lld clips are locked in Paste. New ones go into a locked collection." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld clip is locked in Paste. A new one goes into a locked collection."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld clips are locked in Paste. New ones go into a locked collection."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld clips are over 50 MB and are left out." : {
       "localizations" : {
         "en" : {
@@ -433,6 +455,50 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%lld clips are over 50 MB and are left out."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld clips came in and stay in Pesto." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld clip came in and stays in Pesto."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld clips came in and stay in Pesto."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld clips came in, and Undo takes them back." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld clip came in, and Undo takes it back."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld clips came in, and Undo takes them back."
                 }
               }
             }
@@ -675,6 +741,28 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%lld clips stay on this Mac"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld clips were marked private, as passwords are, and are left out." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld clip was marked private, as passwords are, and is left out."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld clips were marked private, as passwords are, and are left out."
                 }
               }
             }
@@ -8464,28 +8552,6 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%lld could not come in."
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "%lld clips come from a collection locked in Paste. It is locked in Pesto too." : {
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld clip comes from a collection locked in Paste. It is locked in Pesto too."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld clips come from a collection locked in Paste. It is locked in Pesto too."
                 }
               }
             }

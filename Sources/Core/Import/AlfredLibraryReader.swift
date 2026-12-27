@@ -32,14 +32,13 @@ public enum AlfredLibraryReader {
             try Reader.collect(from: rows, into: &found) { rows in
                 ClipboardAppItem(
                     timestamp: date(from: sqlite3_column_double(rows, 1)),
-                    sourceBundleID: Reader.text(rows, 2).flatMap {
-                        Bundle(url: URL(fileURLWithPath: $0))?.bundleIdentifier
-                    }
+                    sourceBundleID: Reader.text(rows, 2).flatMap(SourceAppAtPath.bundleID)
                 )
             } contents: { rows in
-                [content(
-                    dataType: sqlite3_column_int(rows, 3), item: Reader.text(rows, 0),
-                    dataHash: Reader.text(rows, 4), dataFolder: dataFolder
+                let dataType = sqlite3_column_int(rows, 3)
+                return [dataType == 0 ? Reader.content(rows, 0) : content(
+                    dataType: dataType, item: Reader.text(rows, 0), dataHash: Reader.text(rows, 4),
+                    dataFolder: dataFolder
                 )]
             }
             return found.libraryOldestFirst
@@ -61,8 +60,6 @@ public enum AlfredLibraryReader {
     -> ClipboardAppContent {
         typealias Reader = ClipboardAppLibraryReader
         switch dataType {
-        case 0:
-            return .text(item ?? "")
         case 1:
             guard let dataHash else { return .leftOut(.missingFile) }
             let file = Reader.containedFile([dataHash], inside: dataFolder)

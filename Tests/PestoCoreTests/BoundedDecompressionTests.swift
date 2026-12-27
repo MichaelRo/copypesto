@@ -16,27 +16,36 @@ struct BoundedDecompressionTests {
         let lzfse = try packed(text, .lzfse)
         let deflate = try packed(text, .zlib)
 
-        #expect(BoundedDecompression.decode(lzfse, .lzfse, limit: text.count) == text)
-        #expect(BoundedDecompression.decode(deflate, .deflate, limit: text.count) == text)
+        #expect(try BoundedDecompression.decode(lzfse, .lzfse, limit: text.count) == text)
+        #expect(try BoundedDecompression.decode(deflate, .deflate, limit: text.count) == text)
     }
 
-    @Test("one byte over the limit gives nothing, however small the packed form is")
-    func whenOverTheLimit_thenNothingIsReturned() throws {
+    @Test("one byte over the limit is too large, however small the packed form is")
+    func whenOverTheLimit_thenTooLarge() throws {
         let bomb = try packed(Data(count: 60_000_000), .lzfse)
 
         #expect(bomb.count < 200_000)
-        #expect(BoundedDecompression.decode(bomb, .lzfse, limit: 50_000_000) == nil)
-        #expect(try BoundedDecompression.decode(packed(text, .zlib), .deflate, limit: text.count - 1) == nil)
+        #expect(throws: BoundedDecompression.Failure.tooLarge) {
+            try BoundedDecompression.decode(bomb, .lzfse, limit: 50_000_000)
+        }
+        #expect(throws: BoundedDecompression.Failure.tooLarge) {
+            try BoundedDecompression.decode(packed(text, .zlib), .deflate, limit: text.count - 1)
+        }
     }
 
-    @Test("a cut or damaged stream gives nothing and ends")
-    func whenCutOrDamaged_thenNothingIsReturned() throws {
+    @Test("a cut or damaged stream is damaged, and unpacking ends")
+    func whenCutOrDamaged_thenDamaged() throws {
         let lzfse = try packed(text, .lzfse)
         let deflate = try packed(text, .zlib)
 
-        #expect(BoundedDecompression.decode(Data(), .deflate, limit: 100) == nil)
-        #expect(BoundedDecompression.decode(lzfse.prefix(lzfse.count / 2), .lzfse, limit: text.count) == nil)
-        #expect(BoundedDecompression.decode(deflate.prefix(deflate.count / 2), .deflate, limit: text.count) == nil)
-        #expect(BoundedDecompression.decode(Data("not packed".utf8), .lzfse, limit: 100) == nil)
+        let broken: [(Data, BoundedDecompression.Format)] = [
+            (Data(), .deflate), (lzfse.prefix(lzfse.count / 2), .lzfse),
+            (deflate.prefix(deflate.count / 2), .deflate), (Data("not packed".utf8), .lzfse)
+        ]
+        for (data, format) in broken {
+            #expect(throws: BoundedDecompression.Failure.damaged) {
+                try BoundedDecompression.decode(data, format, limit: text.count)
+            }
+        }
     }
 }

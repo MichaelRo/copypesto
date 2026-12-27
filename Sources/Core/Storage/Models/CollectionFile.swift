@@ -45,12 +45,12 @@ public enum CollectionFilePolicy {
 
     // MARK: A collection's own fields, from a file
 
-    /// A name from a file: no control or format (bidi) characters, trimmed, at most `maxNameLength` characters.
-    public static func sanitizedName(_ name: String) -> String {
+    /// A name from a file: no control or format (bidi) characters, trimmed, at most `maxLength` characters.
+    public static func sanitizedName(_ name: String, maxLength: Int = maxNameLength) -> String {
         let kept = String(String.UnicodeScalarView(name.unicodeScalars.filter {
             $0.properties.generalCategory != .control && $0.properties.generalCategory != .format
         }))
-        let trimmed = String(kept.trimmingCharacters(in: .whitespacesAndNewlines).prefix(maxNameLength))
+        let trimmed = String(kept.trimmingCharacters(in: .whitespacesAndNewlines).prefix(maxLength))
         return trimmed.trimmingCharacters(in: .whitespaces)
     }
 

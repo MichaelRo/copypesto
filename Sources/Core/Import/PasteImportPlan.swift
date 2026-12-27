@@ -54,7 +54,8 @@ public struct PasteImportPlan: Sendable, Equatable {
     /// History clips with the same copy time as a clip Pesto already holds: the same clip, imported before. They are
     /// not imported again and do not count against retention. Found by time alone, so a clip Pesto has moved to the
     /// front since is not recognised here and is skipped by `ingest` instead. Some apps note only whole seconds, so
-    /// when more clips share a time than Pesto holds with it, all of them go on and `ingest` tells them apart.
+    /// when more clips share a time than Pesto holds with it, all of them go on and `ingest` tells them apart. A
+    /// table that gives only days or minutes puts every clip on a whole minute, and then no time proves anything.
     public var alreadyInPesto = 0
 
     public var unusable: Int {
@@ -232,9 +233,14 @@ public struct PasteImportPlanner: Sendable {
     }
 
     private func notYetInPesto(_ existing: [ExistingClip]) -> [PasteImportPlan.Entry] {
+        guard !history.allSatisfy({ Self.isWholeMinute($0.timestamp) }) else { return history }
         let stored = Dictionary(existing.map { ($0.1, 1) }, uniquingKeysWith: +)
         let inLibrary = Dictionary(history.map { ($0.timestamp, 1) }, uniquingKeysWith: +)
         return history.filter { inLibrary[$0.timestamp, default: 0] > stored[$0.timestamp, default: 0] }
+    }
+
+    private static func isWholeMinute(_ date: Date) -> Bool {
+        date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 60) == 0
     }
 
     private mutating func usable(_ row: Row, pinboard: String?) -> PasteImportPlan.Entry? {

@@ -69,15 +69,7 @@ public enum PasteLibraryReader {
     /// is found by what its two columns end in. The first model named it after the history alone
     /// (`Z_4PASTEBOARDHISTORIES`).
     static func joinTable(in db: OpaquePointer) -> JoinTable? {
-        var statement: OpaquePointer?
-        let tables = "SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'Z\\_%' ESCAPE '\\'"
-        guard sqlite3_prepare_v2(db, tables, -1, &statement, nil) == SQLITE_OK, let rows = statement else { return nil }
-        var names: [String] = []
-        while sqlite3_step(rows) == SQLITE_ROW {
-            names.append(text(rows, 0) ?? "")
-        }
-        sqlite3_finalize(rows)
-        for name in names.sorted() where isValidJoinTableName(name) {
+        for name in ClipboardAppLibraryReader.tableNames(in: db).sorted() where isValidJoinTableName(name) {
             let columns = columnNames(of: name, in: db)
             let snippets = columns.first { $0.range(of: #"^Z_\d+SNIPPETS$"#, options: .regularExpression) != nil }
             let lists = columns.first(where: isValidJoinTableName)
@@ -113,7 +105,8 @@ public enum PasteLibraryReader {
 
     static func blob(_ statement: OpaquePointer, _ column: Int32) -> Data? {
         guard let bytes = sqlite3_column_blob(statement, column) else { return nil }
-        return Data(bytes: bytes, count: Int(sqlite3_column_bytes(statement, column)))
+        let count = Int(sqlite3_column_bytes(statement, column))
+        return count <= maxRecordBytes ? Data(bytes: bytes, count: count) : nil
     }
 }
 
@@ -152,7 +145,7 @@ enum PasteExternalPayload {
               !name.contains("/"), !name.contains("\\"), !name.contains("\0") else { return nil }
         let dirFD = Darwin.open(folder.path, O_RDONLY | O_NOFOLLOW | O_DIRECTORY)
         guard dirFD >= 0 else { return nil }
-        let descriptor = Darwin.openat(dirFD, name, O_RDONLY | O_NOFOLLOW)
+        let descriptor = Darwin.openat(dirFD, name, O_RDONLY | O_NOFOLLOW | O_NONBLOCK)
         close(dirFD)
         guard descriptor >= 0 else { return nil }
         var info = stat()

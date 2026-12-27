@@ -18,17 +18,24 @@ through `StorageService.ingest`, and every external read surface must have an ex
 - **SQLite isolation & bounds:** readers copy the database and `-wal`/`-shm` into a `0700` temp directory, open with
   `SQLITE_OPEN_READONLY`, and delete the copy when done. A database must be a regular file; other files are read through
   `BoundedRegularFile` (no symlink, no pipe). Caps: 1 GB file, 50 MB/value, and `ClipboardAppRecords` (20,000 records,
-  500 MB of payload) for a reader that holds a library in memory. Excluded apps and concealed markers are skipped and
-  counted (ADR 0004). Oversized items are skipped rather than aborting an import.
+  500 MB of payload) for a reader that holds a library in memory. A database gets a fixed budget of SQLite instructions
+  (`BoundedSQLite`), so a crafted join ends as unreadable instead of running on. Names are cleaned and cut like those in
+  a collection file. Excluded apps and concealed markers are skipped and counted (ADR 0004): a marker counts by being
+  there, with an empty value or none, and an app that is gone is matched to the exclusion list by its name. Oversized
+  items are skipped rather than aborting an import.
 - **One rule for every app (`PasteImportPlanner`, `ImportCap.perImport`):** pinboards first (in order), then the newest
   history up to 20,000 clips and 1 GB of *imported* payload (not file size), filtered through
   `RetentionPruner.computeEvictions` so nothing is imported that the next cleanup removes. The sheet accounts for every
   clip before starting (`ImportLeftOut` names each reason), history is selected by default, and `LibraryImport` shows
-  progress and Stop. What came in before a stop or a failure stays, as one Undo when small enough.
+  progress and Stop. What came in before a stop or a failure stays, as one Undo when small enough. A wipe of the history
+  (Clear History, Clear Everything) stops a running import and waits for it, so nothing is written after the wipe. Clips
+  already in Pesto are found by their time, except in a table whose times are all whole minutes, which prove nothing.
 - **Never a stand-in:** a clip whose full content is gone is left out as `.missingFile`, and is never replaced by the
-  preview the app kept. Clips the other app put there itself (tutorials, starter pasteboards) are left out as `.sample`.
+  preview the app kept. The one exception is the text of an older CleanClip library, which does not say whether it is
+  whole. Clips the other app put there itself (tutorials, starter pasteboards) are left out as `.sample`.
 - **Locks carry over:** a pinboard locked in Paste goes into a collection locked on this device (ADR 0003), never into
-  an open one of the same name. The lock is set before the collection is saved.
+  an open one of the same name. The lock is set before the collection is saved, and a clip is in its collection from its
+  first save on, so none is ever stored in the open.
 - **Paste (`PasteLibrarySnapshot`, `PasteLibraryLayout`):** the layout is found by the tables in the file: Paste 7
   (`db.sqlite`, contents as a property list, LZFSE or DEFLATE) and the six layouts of Paste 4 and older (`Paste.db`,
   keyed archives). Paste 5 and 6 are unverified. Unpacking is bounded per clip (`BoundedDecompression`, 50 MB) and per

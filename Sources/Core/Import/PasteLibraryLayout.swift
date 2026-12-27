@@ -53,9 +53,14 @@ struct PasteLibraryLayout {
         let hasIdentifier = Reader.columnNames(of: "ZITEMENTITY", in: db).contains("ZIDENTIFIER")
         let hasOrder = Reader.columnNames(of: "ZLISTMETADATAENTITY", in: db).isSuperset(of: ["ZLIST", "ZINDEX"])
         let time = "COALESCE(s.ZCREATEDAT, s.ZTIMESTAMP)"
+        let isLocked = listColumns.contains("ZRAWISLOCKED") ? "COALESCE(l.ZRAWISLOCKED, 0)" : "0"
+        // Whatever kind of list it is, what is locked in Paste never goes into the open history.
+        let isPinboard = "(COALESCE(l.ZRAWTYPE, 0) = \(pinboardType) OR \(isLocked) != 0)"
         let columns = """
-        SELECT s.Z_PK, d.Z_PK, length(d.ZRAWPASTEBOARDITEMS), \(time), l.ZNAME, \(reference("d.ZRAWPASTEBOARDITEMS")),
-            \(listColumns.contains("ZRAWISLOCKED") ? "COALESCE(l.ZRAWISLOCKED, 0)" : "0"),
+        SELECT s.Z_PK, d.Z_PK, \(byteCount(
+            "d.ZRAWPASTEBOARDITEMS"
+        )), \(time), l.ZNAME, \(reference("d.ZRAWPASTEBOARDITEMS")),
+            \(isLocked),
             \(hasIdentifier ? "COALESCE(s.ZIDENTIFIER LIKE 'onboarding-%', 0)" : "0")
         FROM ZITEMENTITY s
         LEFT JOIN ZLISTENTITY l ON l.Z_PK = s.ZLIST
@@ -65,12 +70,12 @@ struct PasteLibraryLayout {
         return PasteLibraryLayout(
             pinboards: """
             \(columns)
-            WHERE l.ZRAWTYPE = \(pinboardType)
+            WHERE \(isPinboard)
             ORDER BY \(order)l.Z_PK, s.ZDISPLAYORDERINPINBOARD, s.Z_PK
             """,
             history: """
             \(columns)
-            WHERE COALESCE(l.ZRAWTYPE, 0) != \(pinboardType)
+            WHERE NOT \(isPinboard)
             ORDER BY \(time) DESC, s.Z_PK DESC
             """,
             clip: """
@@ -102,7 +107,9 @@ struct PasteLibraryLayout {
             ? "FROM ZSNIPPETLIST l JOIN ZSNIPPET s ON s.ZPINBOARD = l.Z_PK"
             : joined
         let columns = """
-        SELECT s.Z_PK, d.Z_PK, length(d.ZPASTEBOARDITEMS), \(time), l.ZNAME, \(reference("d.ZPASTEBOARDITEMS")), 0, 0
+        SELECT s.Z_PK, d.Z_PK, \(byteCount(
+            "d.ZPASTEBOARDITEMS"
+        )), \(time), l.ZNAME, \(reference("d.ZPASTEBOARDITEMS")), 0, 0
         """
         let data = "LEFT JOIN ZSNIPPETDATA d ON d.ZSNIPPET = s.Z_PK"
         return PasteLibraryLayout(
@@ -125,6 +132,11 @@ struct PasteLibraryLayout {
             """,
             content: .archive
         )
+    }
+
+    /// `length()` of text stops at its first zero byte, and only a blob's is known without reading the value.
+    private static func byteCount(_ column: String) -> String {
+        "CASE typeof(\(column)) WHEN 'text' THEN length(CAST(\(column) AS BLOB)) ELSE length(\(column)) END"
     }
 
     private static func reference(_ column: String) -> String {

@@ -12,7 +12,7 @@ struct PlatformFenceTests {
     /// grow: new code that both platforms can run is written unfenced, with only its platform calls inside `#if`.
     /// `Import` alone may: it reads the libraries of other Mac apps, which no iPhone has.
     private static let macOnlyFileCeilings: [String: Int] = [
-        "Import": 31, "Paste": 28, "Pasteboard": 10, "Runtime": 8, "Seeding": 8, "Storage": 2
+        "Import": 33, "Paste": 28, "Pasteboard": 10, "Runtime": 8, "Seeding": 8, "Storage": 2
     ]
 
     private struct Reading {

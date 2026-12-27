@@ -44,9 +44,9 @@ public enum PastePalLibraryReader {
         try Reader.collect(from: rows, into: &found) { rows in
             let isPinned = sqlite3_column_int(rows, 3) != 0
             return ClipboardAppItem(
-                pinboard: Reader.text(rows, 12).flatMap { $0.isEmpty ? nil : $0 }
+                pinboard: Reader.name(rows, 12)
                     ?? (isPinned ? "Pinned in PastePal" : nil),
-                title: Reader.text(rows, 4).flatMap { $0.isEmpty ? nil : $0 },
+                title: Reader.title(rows, 4),
                 timestamp: Reader.date(from: sqlite3_column_double(rows, 1)),
                 sourceBundleID: Reader.text(rows, 2).flatMap { $0.isEmpty ? nil : $0 }
             )
@@ -97,7 +97,8 @@ public enum PastePalLibraryReader {
         let blobCols = ClipboardAppLibraryReader.columnNames(of: "ZCDBLOB", in: db)
         guard blobCols.contains("ZDATA") else { return ("NULL", "") }
         if cols.contains("ZBLOB"), blobCols.contains("ZITEM") {
-            return ("b.ZDATA", "LEFT JOIN ZCDBLOB b ON b.Z_PK = i.ZBLOB OR (i.ZBLOB IS NULL AND b.ZITEM = i.Z_PK)")
+            let ownKey = "COALESCE(i.ZBLOB, (SELECT o.Z_PK FROM ZCDBLOB o WHERE o.ZITEM = i.Z_PK LIMIT 1))"
+            return ("b.ZDATA", "LEFT JOIN ZCDBLOB b ON b.Z_PK = \(ownKey)")
         }
         if cols.contains("ZBLOB") {
             return ("b.ZDATA", "LEFT JOIN ZCDBLOB b ON b.Z_PK = i.ZBLOB")
@@ -136,15 +137,11 @@ public enum PastePalLibraryReader {
         if let fileRaw = Reader.text(rows, 7), let fileURL = normalizedFileURL(fileRaw) {
             found.append(.text(fileURL, uti: "public.file-url"))
         }
-        if let linkRaw = Reader.text(rows, 9) {
-            found.append(.text(linkRaw, uti: "public.url"))
-        }
+        found.append(Reader.content(rows, 9, uti: "public.url"))
         found.append(ClipboardAppContent(
             uti: "public.rtf", Reader.payload(rows, 10, externalFolder: externalFolder)
         ))
-        if let text = Reader.text(rows, 0) {
-            found.append(.text(text))
-        }
+        found.append(Reader.content(rows, 0))
         return found
     }
 
@@ -213,7 +210,7 @@ public enum PastePalLibraryReader {
                 timestamp: Reader.date(from: sqlite3_column_double(rows, 2)), sourceBundleID: Reader.text(rows, 3)
             )
         } contents: { rows in
-            [.text(Reader.text(rows, 1) ?? "")]
+            [Reader.content(rows, 1)]
         }
         return found.libraryOldestFirst
     }

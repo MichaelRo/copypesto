@@ -114,7 +114,10 @@ extension DataSettings {
                     retention: RetentionPolicy.fromDefaults(AppDefaults.store), existing: existingClips()
                 )
             } catch {
-                dataSettingsLogger.error("Import plan failed: \(error.localizedDescription, privacy: .public)")
+                let cause = error as NSError
+                dataSettingsLogger.error(
+                    "Import plan failed: \(cause.domain, privacy: .public) \(cause.code, privacy: .public)"
+                )
                 flash(.importPaste, "Couldn\u{2019}t read your history. Try again.", seconds: 5)
             }
         }

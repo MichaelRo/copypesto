@@ -40,12 +40,12 @@ public enum CopyClipLibraryReader {
             try Reader.collect(from: rows, into: &found) { rows in
                 ClipboardAppItem(
                     pinboard: sqlite3_column_int(rows, 4) != 0 ? "Pinned in CopyClip" : nil,
-                    title: Reader.text(rows, 3).flatMap { $0.isEmpty ? nil : $0 },
+                    title: Reader.title(rows, 3),
                     timestamp: Reader.date(from: sqlite3_column_double(rows, 1)),
                     sourceBundleID: Reader.text(rows, 2).flatMap { $0.isEmpty ? nil : $0 }
                 )
             } contents: { rows in
-                [.text(Reader.text(rows, 0) ?? "")]
+                [Reader.content(rows, 0)]
             }
             return found.libraryOldestFirst
         }

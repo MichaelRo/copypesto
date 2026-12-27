@@ -38,6 +38,8 @@ public enum ClipboardAppLibraryReader {
     /// What the clips of one library may add up to. They are all in memory until they are imported.
     public static let maxPayloadBytes = 500_000_000
     static let inlineMarker: UInt8 = 0x01
+    static let maxShortTextBytes = 16_000
+    private static let maxTitleLength = 1000
 
     static func withCopy<Result>(
         of url: URL, named name: String, fileManager: FileManager = .default,
@@ -67,7 +69,8 @@ public enum ClipboardAppLibraryReader {
         try fileManager.createDirectory(
             at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700]
         )
-        defer { try? fileManager.removeItem(at: folder) }
+        PestoTempFolders.hold(folder)
+        defer { PestoTempFolders.remove(folder) }
         let copy = folder.appendingPathComponent(name)
         do {
             try fileManager.copyItem(at: url, to: copy)
@@ -78,13 +81,13 @@ public enum ClipboardAppLibraryReader {
         } catch {
             throw ReadError.unreadable
         }
-        var handle: OpaquePointer?
-        guard sqlite3_open_v2(copy.path, &handle, SQLITE_OPEN_READONLY, nil) == SQLITE_OK, let db = handle else {
-            sqlite3_close(handle)
+        do {
+            return try BoundedSQLite.withDatabase(at: copy) { db in
+                try body(db, PasteExternalPayload.folder(besideDatabaseAt: url))
+            }
+        } catch BoundedSQLite.Failure.cannotOpen {
             throw ReadError.unreadable
         }
-        defer { sqlite3_close(db) }
-        return try body(db, PasteExternalPayload.folder(besideDatabaseAt: url))
     }
 
     /// The size of a database with the files SQLite keeps beside it.
@@ -101,8 +104,9 @@ public enum ClipboardAppLibraryReader {
 
     static func tableNames(in db: OpaquePointer) -> Set<String> {
         var statement: OpaquePointer?
-        guard sqlite3_prepare_v2(db, "SELECT name FROM sqlite_master WHERE type = 'table'", -1, &statement, nil)
-            == SQLITE_OK, let rows = statement else { return [] }
+        // A virtual table says "table" too, and reading one runs code of its own.
+        let tables = "SELECT name FROM sqlite_master WHERE type = 'table' AND sql LIKE 'CREATE TABLE%'"
+        guard sqlite3_prepare_v2(db, tables, -1, &statement, nil) == SQLITE_OK, let rows = statement else { return [] }
         defer { sqlite3_finalize(rows) }
         var found = Set<String>()
         while sqlite3_step(rows) == SQLITE_ROW {
@@ -183,15 +187,16 @@ public enum ClipboardAppLibraryReader {
 
     /// Adds a clip made of what could be read of it, or counts it under the first thing that kept its content out.
     static func add(_ item: ClipboardAppItem, _ contents: [ClipboardAppContent], to found: inout ClipboardAppRecords) {
+        let reasons = contents.compactMap { content in
+            if case let .leftOut(reason) = content { reason } else { nil }
+        }
+        guard !reasons.contains(.concealed) else { return found.leaveOut(.concealed) }
         let representations = onePerType(contents.compactMap(\.representation))
         guard representations.isEmpty else {
             return found.add(PasteImportRecord(
                 pinboard: item.pinboard, title: item.title, timestamp: item.timestamp,
                 sourceBundleID: item.sourceBundleID, representations: representations
             ))
-        }
-        let reasons = contents.compactMap { content in
-            if case let .leftOut(reason) = content { reason } else { nil }
         }
         found.leaveOut(reasons.first { $0 != .unreadable } ?? .unreadable)
     }
@@ -224,8 +229,37 @@ public enum ClipboardAppLibraryReader {
         guard status == SQLITE_DONE else { throw ReadError.unreadable }
     }
 
-    static func text(_ statement: OpaquePointer, _ column: Int32) -> String? {
-        sqlite3_column_text(statement, column).map { String(cString: $0) }
+    /// A short value: a key, a type, an address. One that is longer than any of those is no value.
+    static func text(_ statement: OpaquePointer, _ column: Int32, limit: Int = maxShortTextBytes) -> String? {
+        guard let bytes = sqlite3_column_text(statement, column),
+              Int(sqlite3_column_bytes(statement, column)) <= limit else { return nil }
+        return String(cString: bytes)
+    }
+
+    /// The name of a list or a clip, cleaned and cut as one from a file is. Nil when nothing is left of it.
+    static func name(_ statement: OpaquePointer, _ column: Int32, maxLength: Int = CollectionFilePolicy.maxNameLength)
+        -> String?
+    {
+        guard let bytes = sqlite3_column_text(statement, column) else { return nil }
+        let count = min(Int(sqlite3_column_bytes(statement, column)), maxShortTextBytes)
+        let value = UnsafeBufferPointer(start: bytes, count: count)
+        // The cut can fall inside a character, which is at most four bytes long.
+        let start = (0..<4).lazy.compactMap { String(bytes: value.dropLast($0), encoding: .utf8) }.first ?? ""
+        let cleaned = CollectionFilePolicy.sanitizedName(start, maxLength: maxLength)
+        return cleaned.isEmpty ? nil : cleaned
+    }
+
+    static func title(_ statement: OpaquePointer, _ column: Int32) -> String? {
+        name(statement, column, maxLength: maxTitleLength)
+    }
+
+    /// A column that holds a clip's own text.
+    static func content(
+        _ statement: OpaquePointer, _ column: Int32, uti: String = "public.utf8-plain-text"
+    )
+    -> ClipboardAppContent {
+        guard Int(sqlite3_column_bytes(statement, column)) <= maxValueBytes else { return .leftOut(.tooLarge) }
+        return .text(text(statement, column, limit: maxValueBytes) ?? "", uti: uti)
     }
 
     static func blob(

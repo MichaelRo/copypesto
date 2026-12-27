@@ -28,7 +28,7 @@ public actor PasteLibrarySnapshot: ImportRecordSource {
     }
 
     deinit {
-        try? FileManager.default.removeItem(at: folder)
+        PestoTempFolders.remove(folder)
     }
 
     public static func open(
@@ -40,7 +40,10 @@ public actor PasteLibrarySnapshot: ImportRecordSource {
         let url = url.resolvingSymlinksInPath()
         guard fileManager.fileExists(atPath: url.path) else { throw PasteLibraryReader.ReadError.notFound }
         let suffixes = ["-wal", "-shm"].filter { fileManager.fileExists(atPath: url.path + $0) }
-        guard let size = (try? fileManager.attributesOfItem(atPath: url.path))?[.size] as? Int else {
+        let copied = ([""] + suffixes).map { try? fileManager.attributesOfItem(atPath: url.path + $0) }
+        guard copied.allSatisfy({ $0?[.type] as? FileAttributeType == .typeRegular }),
+              let size = copied.first??[.size] as? Int else
+        {
             throw PasteLibraryReader.ReadError.unreadable
         }
         removeStaleFolders(in: temporaryDirectory, fileManager: fileManager)
@@ -53,6 +56,7 @@ public actor PasteLibrarySnapshot: ImportRecordSource {
         try fileManager.createDirectory(
             at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700]
         )
+        PestoTempFolders.hold(folder)
         let copy = folder.appendingPathComponent("Paste.db")
         do {
             try fileManager.copyItem(at: url, to: copy)
@@ -62,40 +66,35 @@ public actor PasteLibrarySnapshot: ImportRecordSource {
                 )
             }
         } catch {
-            try? fileManager.removeItem(at: folder)
+            PestoTempFolders.remove(folder)
             throw PasteLibraryReader.ReadError.unreadable
         }
-        var handle: OpaquePointer?
-        guard sqlite3_open_v2(copy.path, &handle, SQLITE_OPEN_READONLY, nil) == SQLITE_OK, let db = handle else {
-            sqlite3_close(handle)
-            try? fileManager.removeItem(at: folder)
-            throw PasteLibraryReader.ReadError.unreadable
+        do {
+            guard let layout = try BoundedSQLite.withDatabase(at: copy, PasteLibraryLayout.find) else {
+                throw PasteLibraryReader.ReadError.notAPasteLibrary
+            }
+            return PasteLibrarySnapshot(
+                folder: folder, layout: layout, externalFolder: PasteExternalPayload.folder(besideDatabaseAt: url)
+            )
+        } catch {
+            PestoTempFolders.remove(folder)
+            throw error as? PasteLibraryReader.ReadError ?? .unreadable
         }
-        defer { sqlite3_close(db) }
-        guard let layout = PasteLibraryLayout.find(in: db) else {
-            try? fileManager.removeItem(at: folder)
-            throw PasteLibraryReader.ReadError.notAPasteLibrary
-        }
-        return PasteLibrarySnapshot(
-            folder: folder, layout: layout, externalFolder: PasteExternalPayload.folder(besideDatabaseAt: url)
-        )
     }
 
     public func discard() {
         isDiscarded = true
-        try? FileManager.default.removeItem(at: folder)
+        PestoTempFolders.remove(folder)
     }
 
     /// The copy is opened for each call and closed after it, so the actor holds no database handle between calls.
-    private func connect() throws -> OpaquePointer {
-        var handle: OpaquePointer?
-        guard !isDiscarded, sqlite3_open_v2(
-            folder.appendingPathComponent("Paste.db").path, &handle, SQLITE_OPEN_READONLY, nil
-        ) == SQLITE_OK, let db = handle else {
-            sqlite3_close(handle)
+    private func withDatabase<Result>(_ body: (OpaquePointer) throws -> Result) throws -> Result {
+        guard !isDiscarded else { throw PasteLibraryReader.ReadError.unreadable }
+        do {
+            return try BoundedSQLite.withDatabase(at: folder.appendingPathComponent("Paste.db"), body)
+        } catch BoundedSQLite.Failure.cannotOpen {
             throw PasteLibraryReader.ReadError.unreadable
         }
-        return db
     }
 
     /// Reads each clip's size and date, pinboards first and then history newest first, and returns the clips the cap
@@ -107,20 +106,22 @@ public actor PasteLibrarySnapshot: ImportRecordSource {
         now: Date = .now
     ) throws
     -> PasteImportPlan {
-        let db = try connect()
-        defer { sqlite3_close(db) }
         var planner = PasteImportPlanner(cap: cap)
         let external = externalFolder
-        try Self.rows(in: db, sql: layout.pinboards, externalFolder: external) { planner.addPinboard($0) }
-        try Self.rows(in: db, sql: layout.history, externalFolder: external) { planner.addHistory($0) }
+        try withDatabase { db in
+            try Self.rows(in: db, sql: layout.pinboards, externalFolder: external) { planner.addPinboard($0) }
+            try Self.rows(in: db, sql: layout.history, externalFolder: external) { planner.addHistory($0) }
+        }
         return planner.plan(retention: retention, existing: existing, now: now)
     }
 
     /// The clips of `entries`, in order. A clip whose payload cannot be read is counted, not returned. A compressed
     /// clip can be far larger than the plan knows, so it stops once what it decoded passes a group's bytes.
     public func batch(for entries: ArraySlice<PasteImportPlan.Entry>) throws -> ImportBatch {
-        let db = try connect()
-        defer { sqlite3_close(db) }
+        try withDatabase { try batch(for: entries, in: $0) }
+    }
+
+    private func batch(for entries: ArraySlice<PasteImportPlan.Entry>, in db: OpaquePointer) throws -> ImportBatch {
         var statement: OpaquePointer?
         guard sqlite3_prepare_v2(db, layout.clip, -1, &statement, nil) == SQLITE_OK, let rows = statement else {
             throw PasteLibraryReader.ReadError.notAPasteLibrary
@@ -145,8 +146,7 @@ public actor PasteLibrarySnapshot: ImportRecordSource {
             // inside one task never drains the task's own: a pool per clip keeps the peak to one group.
             let external = externalFolder
             let decoded = autoreleasepool { () -> [PasteImportRecord.Representation]? in
-                guard let blob = PasteLibraryReader.blob(rows, 2),
-                      blob.count <= PasteLibraryReader.maxRecordBytes else { return nil }
+                guard let blob = PasteLibraryReader.blob(rows, 2) else { return nil }
                 guard blob.first == PasteExternalPayload.externalMarker else {
                     return blob.count > 1 ? layout.representations(in: Data(blob.dropFirst())) : nil
                 }
@@ -161,9 +161,9 @@ public actor PasteLibrarySnapshot: ImportRecordSource {
             }
             var record = PasteImportRecord(
                 pinboard: entry.pinboard,
-                title: PasteLibraryReader.text(rows, 0).flatMap { $0.isEmpty ? nil : $0 },
+                title: ClipboardAppLibraryReader.title(rows, 0),
                 timestamp: entry.timestamp,
-                sourceBundleID: PasteLibraryReader.text(rows, 1),
+                sourceBundleID: ClipboardAppLibraryReader.text(rows, 1),
                 representations: representations
             )
             record.isPinboardLocked = entry.pinboardIsLocked
@@ -198,7 +198,7 @@ public actor PasteLibrarySnapshot: ImportRecordSource {
                 dataKey: hasData ? sqlite3_column_int64(rows, 1) : nil,
                 bytes: bytes,
                 timestamp: Date(timeIntervalSinceReferenceDate: sqlite3_column_double(rows, 3)),
-                pinboard: PasteLibraryReader.text(rows, 4) ?? "Imported from Paste",
+                pinboard: ClipboardAppLibraryReader.name(rows, 4) ?? "Imported from Paste",
                 externalFileIsUnusable: externalFileIsUnusable,
                 pinboardIsLocked: sqlite3_column_int(rows, 6) != 0
             )
@@ -228,7 +228,7 @@ public actor PasteLibrarySnapshot: ImportRecordSource {
         for name in names where name.hasPrefix(folderPrefix) {
             let url = directory.appendingPathComponent(name)
             let modified = (try? fileManager.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date
-            if let modified, now.timeIntervalSince(modified) > staleAfter { try? fileManager.removeItem(at: url) }
+            if let modified, now.timeIntervalSince(modified) > staleAfter { PestoTempFolders.remove(url) }
         }
     }
 }

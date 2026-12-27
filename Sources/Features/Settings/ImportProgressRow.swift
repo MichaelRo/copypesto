@@ -2,7 +2,7 @@
 import PestoCore
 import SwiftUI
 
-/// How far a running import is, with Cancel, in place of the Import menu.
+/// How far a running import is, with Stop, in place of the Import menu.
 struct ImportProgressRow: View {
     @Environment(AppState.self) private var appState: AppState
 
@@ -16,10 +16,10 @@ struct ImportProgressRow: View {
                     .pestoCaption()
                     .monospacedDigit()
                     .accessibilityIdentifier(AccessibilityID.importProgress)
-                Button("Cancel") { appState.libraryImport.stop() }
+                Button("Stop") { appState.libraryImport.stop() }
                     .controlSize(.small)
                     .disabled(appState.libraryImport.isStopping)
-                    .accessibilityLabel("Cancel Import")
+                    .accessibilityLabel("Stop Import")
                     .accessibilityIdentifier(AccessibilityID.importProgressCancel)
             }
         }

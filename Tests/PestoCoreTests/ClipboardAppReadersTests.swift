@@ -1,59 +1,7 @@
 // SPDX-License-Identifier: MIT
 import Foundation
-import SQLite3
 import Testing
 @testable import PestoCore
-
-private final class FixtureDatabase {
-    let directory: URL?
-    let url: URL
-    private var db: OpaquePointer?
-
-    init(_ statements: String, named name: String? = nil) throws {
-        if let name {
-            let dir = FileManager.default.temporaryDirectory
-                .appendingPathComponent("reader-fixture-\(UUID().uuidString)", isDirectory: true)
-            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-            directory = dir
-            url = dir.appendingPathComponent(name)
-        } else {
-            directory = nil
-            url = FileManager.default.temporaryDirectory.appendingPathComponent("lib-\(UUID().uuidString).sqlite")
-        }
-        guard sqlite3_open(url.path, &db) == SQLITE_OK else { throw ClipboardAppLibraryReader.ReadError.unreadable }
-        guard sqlite3_exec(db, statements, nil, nil, nil) == SQLITE_OK else {
-            sqlite3_close(db)
-            throw ClipboardAppLibraryReader.ReadError.unreadable
-        }
-        sqlite3_close(db)
-    }
-
-    func createExternalFile(subpath: String, data: Data) throws -> URL {
-        let base = url.deletingLastPathComponent()
-        let target = base.appendingPathComponent(subpath)
-        try FileManager.default.createDirectory(
-            at: target.deletingLastPathComponent(), withIntermediateDirectories: true
-        )
-        try data.write(to: target)
-        return target
-    }
-
-    deinit {
-        if let directory {
-            try? FileManager.default.removeItem(at: directory)
-        } else {
-            try? FileManager.default.removeItem(at: url)
-        }
-    }
-}
-
-private func hex(_ text: String) -> String {
-    Data(text.utf8).map { String(format: "%02x", $0) }.joined()
-}
-
-private func hex(_ data: Data) -> String {
-    data.map { String(format: "%02x", $0) }.joined()
-}
 
 @Suite("Shared external blob resolution")
 struct ClipboardAppExternalBlobTests {
@@ -61,7 +9,7 @@ struct ClipboardAppExternalBlobTests {
     func whenInlineMarkerPresent_thenStripsPrefix() throws {
         let png = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
         let inlineBlob = Data([0x01]) + png
-        let fixture = try FixtureDatabase("""
+        let fixture = try LibraryFixtureDatabase("""
         CREATE TABLE ZHISTORYITEM (Z_PK INTEGER PRIMARY KEY, ZAPPLICATION VARCHAR, ZFIRSTCOPIEDAT TIMESTAMP,
             ZLASTCOPIEDAT TIMESTAMP, ZPIN VARCHAR, ZTITLE VARCHAR);
         CREATE TABLE ZHISTORYITEMCONTENT (Z_PK INTEGER PRIMARY KEY, ZITEM INTEGER, ZTYPE VARCHAR, ZVALUE BLOB);
@@ -81,14 +29,14 @@ struct ClipboardAppExternalBlobTests {
         let uuid = "5A438128-3203-4167-B824-9AE50648B842"
         let png = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
         let reference = "02" + hex(uuid) + "00"
-        let fixture = try FixtureDatabase("""
+        let fixture = try LibraryFixtureDatabase("""
         CREATE TABLE ZHISTORYITEM (Z_PK INTEGER PRIMARY KEY, ZAPPLICATION VARCHAR, ZFIRSTCOPIEDAT TIMESTAMP,
             ZLASTCOPIEDAT TIMESTAMP, ZPIN VARCHAR, ZTITLE VARCHAR);
         CREATE TABLE ZHISTORYITEMCONTENT (Z_PK INTEGER PRIMARY KEY, ZITEM INTEGER, ZTYPE VARCHAR, ZVALUE BLOB);
         INSERT INTO ZHISTORYITEM VALUES (1, NULL, 1, 2, NULL, 'img');
         INSERT INTO ZHISTORYITEMCONTENT VALUES (1, 1, 'public.png', x'\(reference)');
         """, named: "Storage.sqlite")
-        _ = try fixture.createExternalFile(subpath: ".Storage_SUPPORT/_EXTERNAL_DATA/\(uuid)", data: png)
+        try fixture.createExternalFile(subpath: ".Storage_SUPPORT/_EXTERNAL_DATA/\(uuid)", data: png)
 
         let library = try MaccyLibraryReader.read(databaseAt: fixture.url)
 
@@ -101,7 +49,7 @@ struct ClipboardAppExternalBlobTests {
     func whenExternalFileIsSymlink_thenRejectsPayload() throws {
         let uuid = "5A438128-3203-4167-B824-9AE50648B842"
         let reference = "02" + hex(uuid) + "00"
-        let fixture = try FixtureDatabase("""
+        let fixture = try LibraryFixtureDatabase("""
         CREATE TABLE ZHISTORYITEM (Z_PK INTEGER PRIMARY KEY, ZAPPLICATION VARCHAR, ZFIRSTCOPIEDAT TIMESTAMP,
             ZLASTCOPIEDAT TIMESTAMP, ZPIN VARCHAR, ZTITLE VARCHAR);
         CREATE TABLE ZHISTORYITEMCONTENT (Z_PK INTEGER PRIMARY KEY, ZITEM INTEGER, ZTYPE VARCHAR, ZVALUE BLOB);
@@ -125,14 +73,14 @@ struct ClipboardAppExternalBlobTests {
     @Test("when Core Data 0x02 reference contains path traversal, then payload is rejected")
     func whenExternalReferenceHasTraversal_thenRejectsPayload() throws {
         let traversal = "02" + hex("../../secret.png") + "00"
-        let fixture = try FixtureDatabase("""
+        let fixture = try LibraryFixtureDatabase("""
         CREATE TABLE ZHISTORYITEM (Z_PK INTEGER PRIMARY KEY, ZAPPLICATION VARCHAR, ZFIRSTCOPIEDAT TIMESTAMP,
             ZLASTCOPIEDAT TIMESTAMP, ZPIN VARCHAR, ZTITLE VARCHAR);
         CREATE TABLE ZHISTORYITEMCONTENT (Z_PK INTEGER PRIMARY KEY, ZITEM INTEGER, ZTYPE VARCHAR, ZVALUE BLOB);
         INSERT INTO ZHISTORYITEM VALUES (1, NULL, 1, 2, NULL, 'img');
         INSERT INTO ZHISTORYITEMCONTENT VALUES (1, 1, 'public.png', x'\(traversal)');
         """, named: "Storage.sqlite")
-        _ = try fixture.createExternalFile(subpath: "secret.png", data: Data([0x89, 0x50, 0x4E, 0x47]))
+        try fixture.createExternalFile(subpath: "secret.png", data: Data([0x89, 0x50, 0x4E, 0x47]))
 
         let library = try MaccyLibraryReader.read(databaseAt: fixture.url)
 
@@ -156,13 +104,13 @@ struct ClipboardAppExternalBlobTests {
 
 @Suite("Maccy library reader")
 struct MaccyLibraryReaderTests {
-    private func maccy(_ rows: String, named name: String? = nil) throws -> FixtureDatabase {
-        try FixtureDatabase("""
+    private func maccy(_ rows: String, named name: String? = nil) throws -> LibraryFixtureDatabase {
+        try LibraryFixtureDatabase("""
         CREATE TABLE ZHISTORYITEM (Z_PK INTEGER PRIMARY KEY, ZAPPLICATION VARCHAR, ZFIRSTCOPIEDAT TIMESTAMP,
             ZLASTCOPIEDAT TIMESTAMP, ZNUMBEROFCOPIES INTEGER, ZPIN VARCHAR, ZTITLE VARCHAR);
         CREATE TABLE ZHISTORYITEMCONTENT (Z_PK INTEGER PRIMARY KEY, ZITEM INTEGER, ZTYPE VARCHAR, ZVALUE BLOB);
         \(rows)
-        """, named: name)
+        """, named: name ?? "Library.sqlite")
     }
 
     @Test("a text item becomes a record with its app and time, in its own representations")
@@ -235,7 +183,7 @@ struct MaccyLibraryReaderTests {
         INSERT INTO ZHISTORYITEM VALUES (1, 'com.apple.Preview', 10, 20, 1, NULL, 'img');
         INSERT INTO ZHISTORYITEMCONTENT VALUES (1, 1, 'public.png', x'\(reference)');
         """, named: "CoreData.sqlite")
-        _ = try fixture.createExternalFile(subpath: ".CoreData_SUPPORT/_EXTERNAL_DATA/\(uuid)", data: png)
+        try fixture.createExternalFile(subpath: ".CoreData_SUPPORT/_EXTERNAL_DATA/\(uuid)", data: png)
 
         let library = try MaccyLibraryReader.read(databaseAt: fixture.url)
 
@@ -246,7 +194,7 @@ struct MaccyLibraryReaderTests {
 
     @Test("when older Maccy schema lacks ZTITLE and ZFIRSTCOPIEDAT, then reads cleanly")
     func whenOlderMaccySchema_thenReadsCleanly() throws {
-        let fixture = try FixtureDatabase("""
+        let fixture = try LibraryFixtureDatabase("""
         CREATE TABLE ZHISTORYITEM (Z_PK INTEGER PRIMARY KEY, ZAPPLICATION VARCHAR, ZLASTCOPIEDAT TIMESTAMP);
         CREATE TABLE ZHISTORYITEMCONTENT (Z_PK INTEGER PRIMARY KEY, ZITEM INTEGER, ZTYPE VARCHAR, ZVALUE BLOB);
         INSERT INTO ZHISTORYITEM VALUES (1, 'com.apple.TextEdit', 700000000);
@@ -282,7 +230,7 @@ struct MaccyLibraryReaderTests {
 
     @Test("a database that is not Maccy's, and a missing file, are told apart")
     func rejectsOtherFiles() throws {
-        let other = try FixtureDatabase("CREATE TABLE something (x INTEGER);")
+        let other = try LibraryFixtureDatabase("CREATE TABLE something (x INTEGER);")
 
         #expect(throws: ClipboardAppLibraryReader.ReadError.notRecognized) {
             try MaccyLibraryReader.read(databaseAt: other.url)
@@ -295,11 +243,11 @@ struct MaccyLibraryReaderTests {
 
 @Suite("Alfred library reader")
 struct AlfredLibraryReaderTests {
-    private func alfred(_ rows: String, named name: String? = nil) throws -> FixtureDatabase {
-        try FixtureDatabase("""
+    private func alfred(_ rows: String, named name: String? = nil) throws -> LibraryFixtureDatabase {
+        try LibraryFixtureDatabase("""
         CREATE TABLE clipboard (item TEXT, ts DECIMAL(10,2), app TEXT, apppath TEXT, dataType INTEGER, dataHash TEXT);
         \(rows)
-        """, named: name)
+        """, named: name ?? "Library.sqlite")
     }
 
     @Test("a text clip becomes a record, with its app's name as the source and a Unix time")
@@ -351,7 +299,7 @@ struct AlfredLibraryReaderTests {
         let fixture = try alfred(inserts, named: "clipboard.alfdb")
         for index in cases.indices {
             let ext = cases[index].ext
-            _ = try fixture.createExternalFile(
+            try fixture.createExternalFile(
                 subpath: "clipboard.alfdb.data/h\(index).\(ext)", data: Data("img\(index)".utf8)
             )
         }
@@ -395,7 +343,7 @@ struct AlfredLibraryReaderTests {
         let plistData = try PropertyListSerialization.data(
             fromPropertyList: ["/Users/test/a.pdf", "/Users/test/b.png"], format: .binary, options: 0
         )
-        _ = try fixture.createExternalFile(subpath: "clipboard.alfdb.data/files.plist", data: plistData)
+        try fixture.createExternalFile(subpath: "clipboard.alfdb.data/files.plist", data: plistData)
 
         let library = try AlfredLibraryReader.read(databaseAt: fixture.url)
 
@@ -409,7 +357,7 @@ struct AlfredLibraryReaderTests {
 
     @Test("when older Alfred schema lacks dataHash column, then reads text cleanly")
     func whenOlderAlfredSchemaLacksDataHash_thenReadsText() throws {
-        let fixture = try FixtureDatabase("""
+        let fixture = try LibraryFixtureDatabase("""
         CREATE TABLE clipboard (item TEXT, ts DECIMAL(10,2), app TEXT, apppath TEXT, dataType INTEGER);
         INSERT INTO clipboard VALUES ('old alfred', 1760000000, 'Notes', NULL, 0);
         """)
@@ -435,7 +383,7 @@ struct AlfredLibraryReaderTests {
 
     @Test("a database that is not Alfred's is not recognised")
     func rejectsOtherFiles() throws {
-        let other = try FixtureDatabase("CREATE TABLE something (x INTEGER);")
+        let other = try LibraryFixtureDatabase("CREATE TABLE something (x INTEGER);")
 
         #expect(throws: ClipboardAppLibraryReader.ReadError.notRecognized) {
             try AlfredLibraryReader.read(databaseAt: other.url)
@@ -447,7 +395,7 @@ struct AlfredLibraryReaderTests {
 struct CopyClipLibraryReaderTests {
     @Test("modern ZCLIPPING table is read into plain text records")
     func readsModernTable() throws {
-        let fixture = try FixtureDatabase("""
+        let fixture = try LibraryFixtureDatabase("""
         CREATE TABLE ZCLIPPING (Z_PK INTEGER PRIMARY KEY, ZCONTENTS VARCHAR, ZDATERECORDED TIMESTAMP);
         INSERT INTO ZCLIPPING VALUES (1, 'copyclip clip', 700000000);
         """)
@@ -460,7 +408,7 @@ struct CopyClipLibraryReaderTests {
 
     @Test("legacy ZCLIPITEM table is also supported")
     func readsLegacyTable() throws {
-        let fixture = try FixtureDatabase("""
+        let fixture = try LibraryFixtureDatabase("""
         CREATE TABLE ZCLIPITEM (Z_PK INTEGER PRIMARY KEY, ZCONTENT VARCHAR, ZDATE TIMESTAMP);
         INSERT INTO ZCLIPITEM VALUES (1, 'legacy clip', 700000000);
         """)
@@ -473,7 +421,7 @@ struct CopyClipLibraryReaderTests {
 
     @Test("unrecognized database is rejected")
     func rejectsUnrecognized() throws {
-        let other = try FixtureDatabase("CREATE TABLE unknown (id INTEGER);")
+        let other = try LibraryFixtureDatabase("CREATE TABLE unknown (id INTEGER);")
         #expect(throws: ClipboardAppLibraryReader.ReadError.notRecognized) {
             try CopyClipLibraryReader.read(databaseAt: other.url)
         }

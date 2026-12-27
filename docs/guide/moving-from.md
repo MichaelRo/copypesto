@@ -28,11 +28,11 @@ finds the apps by asking macOS where they are installed; it opens none of their 
 
 Every import copies the database to a temporary folder that Pesto removes afterwards, opens the copy read-only and leaves the original app untouched. Clips you already have are skipped, Pesto's exclusion and secret-masking rules apply as on a live copy, and every imported clip is encrypted on disk under your Mac's key.
 
-Before anything is saved, a sheet shows how many clips will come in and how many stay behind, with the reason for each: older than *Keep clips for*, past *Keep at most*, too large, empty, sample clips that came with the app, or clips whose picture, file or full text the app no longer has. Pesto leaves such a clip out and does not import a small preview in its place.
+Before anything is saved, a sheet shows how many clips will come in and how many stay behind, with the reason for each: older than *Keep clips for*, past *Keep at most*, too large, empty, sample clips that came with the app, copies marked private (as password managers mark theirs) or made in an excluded app, or clips whose picture, file or full text the app no longer has. Pesto leaves such a clip out and does not import a small preview in its place.
 
 Pesto imports at most 20,000 clips at a time, up to 1 GB of them from Paste and 500 MB from any other app. A bigger library is not refused: your collections come first, then the newest history, and the sheet says how many of the clips will come in ("4,200 of 30,000 clips will be imported: your collections and the newest 3,200").
 
-While an import runs, *Settings → Data* shows how far it is, with a *Stop* button. What came in before you stop stays in Pesto. An import of up to 200 clips is one **⌘Z**.
+While an import runs, *Settings → Data* shows how far it is, with a *Stop* button. What came in before you stop stays in Pesto. Clearing the history stops a running import first. An import of up to 200 clips is one **⌘Z**.
 
 ## Moving from Paste
 *Settings → Data → Another app's library → Import… → From Paste…* reads a copy of your Paste library and leaves Paste unchanged. It is tested with
@@ -72,7 +72,7 @@ Pictures and files are included: Paste keeps the large ones in a hidden folder b
 Reads CleanClip's database (`Storage.sqlite` in `~/Library/Application Support/CleanClip/`). Brings in text, links, files and pictures in full, custom aliases, collections, source apps and copy times. Pinned clips without a list go to "Pinned in CleanClip". The clips of CleanClip's own tutorial stay out.
 
 ### PasteNow
-Reads PasteNow's database (`PasteNow.sqlite`). Brings in plain text, rich text, links, files, pictures (from `ZPASTEITEMDATA` or thumbnail fallbacks), titles, source apps and copy times. Each list becomes its own collection.
+Reads PasteNow's database (`PasteNow.sqlite`). Brings in plain text, rich text, links, files, pictures, titles, source apps and copy times. Each list becomes its own collection.
 
 ### CopyClip
 Reads the database of CopyClip or CopyClip 2 (`copyclip.sqlite`). Brings in the text of each clip with its copy time and, from CopyClip 2, its source app. Pinned clips go to "Pinned in CopyClip".
@@ -84,7 +84,7 @@ Reads PastePal's database (`PastePal2.sqlite`). Brings in text, rich text, links
 Reads Pastebot 3: choose the `Documents` folder the file chooser opens. Brings in the clipboard history and your pasteboards, each as a collection, with text, rich text, pictures, files, custom titles, source apps and copy times. The pasteboards a new Pastebot starts with ("Terminal", "Creative Quotes" and "GIFs") stay out, and so do its filters.
 
 ### Clipy
-Reads Clipy's database (`sqlite.db` in `~/Library/Application Support/com.clipy-app.Clipy/`). Brings in text, links, pictures, enabled snippets organized by folder, and copy times. Clipy 1.2 and earlier kept a different file (`default.realm`), which Pesto cannot read: update Clipy, open it once, then import.
+Reads Clipy's database (`sqlite.db` in `~/Library/Application Support/com.clipy-app.Clipy/`). Brings in text, links, pictures, enabled snippets organized by folder, and copy times. Clipy 1.2.1 and earlier kept a different file (`default.realm`), which Pesto cannot read: update Clipy, open it once, then import.
 
 ### Flycut
 Reads Flycut's preferences store (`com.generalarcade.flycut.plist`). Brings in plain-text clips, source apps and copy times. Favorites go to a collection called "Favorites in Flycut".

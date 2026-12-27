@@ -68,8 +68,13 @@ enum ClipboardAppContent {
     case representation(PasteImportRecord.Representation)
     case leftOut(ImportLeftOutReason)
 
-    init(uti: String, _ payload: ClipboardAppPayload) {
-        switch payload {
+    /// A marker says "private" by being there, whatever it holds, so it counts before its value is looked at.
+    init(uti: String, _ payload: @autoclosure () -> ClipboardAppPayload) {
+        guard !ExclusionRules.concealedTypeMarkers.contains(uti) else {
+            self = .leftOut(.concealed)
+            return
+        }
+        switch payload() {
         case let .data(data): self = .representation(.init(uti: uti, dataBase64: data.base64EncodedString()))
         case let .leftOut(reason): self = .leftOut(reason)
         }

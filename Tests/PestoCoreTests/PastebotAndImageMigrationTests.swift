@@ -8,44 +8,6 @@ import Testing
 import UniformTypeIdentifiers
 @testable import PestoCore
 
-private final class LibraryFixtureDatabase {
-    let directory: URL
-    let url: URL
-    private var db: OpaquePointer?
-
-    init(_ statements: String, named name: String = "Library.sqlite") throws {
-        directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("library-fixture-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        url = directory.appendingPathComponent(name)
-        guard sqlite3_open(url.path, &db) == SQLITE_OK else { throw ClipboardAppLibraryReader.ReadError.unreadable }
-        guard sqlite3_exec(db, statements, nil, nil, nil) == SQLITE_OK else {
-            sqlite3_close(db)
-            throw ClipboardAppLibraryReader.ReadError.unreadable
-        }
-        sqlite3_close(db)
-    }
-
-    func createExternalFile(subpath: String, data: Data) throws -> URL {
-        let target = directory.appendingPathComponent(subpath)
-        try FileManager.default.createDirectory(
-            at: target.deletingLastPathComponent(), withIntermediateDirectories: true
-        )
-        try data.write(to: target)
-        return target
-    }
-
-    deinit { try? FileManager.default.removeItem(at: directory) }
-}
-
-private func hex(_ text: String) -> String {
-    Data(text.utf8).map { String(format: "%02x", $0) }.joined()
-}
-
-private func hex(_ data: Data) -> String {
-    data.map { String(format: "%02x", $0) }.joined()
-}
-
 /// Pastebot 3's `Documents` folder: a `.pastebot` folder for each pasteboard, each with a database called `sql`.
 private final class PastebotDocuments {
     let folder: URL
@@ -187,6 +149,32 @@ struct PastebotLibraryReaderTests {
         #expect(texts(library) == ["file:///Users/a/One.pdf\nfile:///Users/a/Two.pdf"])
     }
 
+    @Test("one damaged pasteboard is counted and the others come in; dates may be missing")
+    func whenOnePasteboardIsDamaged_thenTheRestIsRead() throws {
+        let documents = try PastebotDocuments()
+        let board = try documents.add(
+            "general",
+            name: "Clipboard",
+            [.init("a", "one", time: 10), .init("b", "two", time: 10)]
+        )
+        let bad = documents.folder.appendingPathComponent("broken.pastebot", isDirectory: true)
+        try FileManager.default.createDirectory(at: bad, withIntermediateDirectories: true)
+        try Data("not a database, but long enough to be opened as one".utf8)
+            .write(to: bad.appendingPathComponent("sql"))
+        var db: OpaquePointer?
+        #expect(sqlite3_open(board.appendingPathComponent("sql").path, &db) == SQLITE_OK)
+        #expect(sqlite3_exec(db, """
+        ALTER TABLE entries ADD COLUMN created_at REAL; UPDATE entries SET created_at = 700000000;
+        UPDATE entries SET copied_at = NULL;
+        """, nil, nil, nil) == SQLITE_OK)
+        sqlite3_close(db)
+
+        let library = try PastebotLibraryReader.read(databaseAt: documents.folder)
+
+        #expect(Set(texts(library)) == ["one", "two"] && library.leftOut == ImportLeftOut(.unreadable, 1))
+        #expect(library.records.allSatisfy { $0.timestamp == Date(timeIntervalSinceReferenceDate: 700_000_000) })
+    }
+
     @Test("a folder without pasteboards, another database, a linked database or a missing folder is refused")
     func whenNotPastebot_thenRefused() throws {
         typealias ReadError = ClipboardAppLibraryReader.ReadError
@@ -254,7 +242,7 @@ struct ClipboardAppImageMigrationTests {
         CREATE TABLE ZHISTORYITEMCONTENT (Z_PK INTEGER PRIMARY KEY, ZITEM INTEGER, ZPERSISTENTID VARCHAR,
             ZTYPE VARCHAR, ZMETADATA VARCHAR, ZPREVIEWDATA BLOB, ZVALUE BLOB);
         INSERT INTO ZHISTORYITEM VALUES (1, NULL, 1, 2, 'Design Mock', NULL, '\u{FFFC}');
-        INSERT INTO ZHISTORYITEMCONTENT VALUES (1, 1, NULL, 'public.png', NULL, x'\(hex(jpeg))', NULL);
+        INSERT INTO ZHISTORYITEMCONTENT VALUES (1, 1, NULL, 'public.jpeg', NULL, NULL, x'\(hex(jpeg))');
         """)
 
         let records = try MaccyLibraryReader.read(databaseAt: maccy.url).records
@@ -304,10 +292,8 @@ struct ClipboardAppImageMigrationTests {
             pasteboardTypes TEXT, deviceID TEXT, updateAt INTEGER);
         CREATE TABLE pasteboardHistoryAssets (id TEXT PRIMARY KEY NOT NULL, pasteboardHistoryID TEXT NOT NULL,
             "index" INTEGER, pasteboardType TEXT, data BLOB);
-        CREATE TABLE pasteboardHistoryThumbnailAssets (pasteboardHistoryID TEXT PRIMARY KEY NOT NULL,
-            kind TEXT NOT NULL, data BLOB NOT NULL);
         INSERT INTO pasteboardHistories VALUES ('h1', '', '["public.tiff"]', NULL, 40);
-        INSERT INTO pasteboardHistoryThumbnailAssets VALUES ('h1', 'image', x'\(hex(tiffClipy))');
+        INSERT INTO pasteboardHistoryAssets VALUES ('a1', 'h1', 0, 'public.tiff', x'\(hex(tiffClipy))');
         """)
         let records = try PasteNowLibraryReader.read(databaseAt: pastenow.url).records
             + PastePalLibraryReader.read(databaseAt: pastepal.url).records

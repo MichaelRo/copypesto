@@ -29,7 +29,7 @@ extension StoreSetCase {
         board.alerts.buttons["Remove from Home Screen"].firstMatch.tap()
         XCTAssertTrue(runner.waitForNonExistence(timeout: 5), board.debugDescription)
         board.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72)).press(forDuration: 1.8)
-        board.buttons["Details"].firstMatch.tap()
+        board.buttons["Edit"].firstMatch.tap()
         board.buttons["Add Widget"].firstMatch.tap()
         let field = board.searchFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: timeout), board.debugDescription)

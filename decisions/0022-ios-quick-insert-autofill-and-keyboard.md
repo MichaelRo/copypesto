@@ -25,7 +25,8 @@ private key or make network requests (ADRs 0002, 0005, 0011, 0021).
   (ADR 0003). Emptied on Clear History and History Lock (unless `Setting.showsClipsOutsideWhileLocked` is on, ADR 0020);
   rewritten ~1 s after store saves, on leaving foreground and after background sync exchanges.
 - **Bounds (`QuickInsertPolicy`):** text-first — up to **500 recent**, **100 pinned** (also one in a
-  collection), **100 snippets** (including
+  collection, even one hidden on this device: hiding takes away its chip, and only a lock keeps its clips in),
+  **100 snippets** (including
   fill-in snippets with bounded `safeFieldMemory` and interactive `KeyboardSnippetFillPage`, excluding only `clipboard`,
   `app` and `selection` system-context tokens via `TemplateExpander.fillsWithoutSystemContext`), and **12 collections ×
   60 clips** (plain/smart collection scans keep a 300-clip window), ≤ 32 KB/clip, **1 MB** text budget, **512 KB**

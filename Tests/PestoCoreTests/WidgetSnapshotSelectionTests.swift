@@ -571,4 +571,16 @@ extension WidgetSnapshotSelectionTests {
         #expect(decodedLegacy.thumbnail(for: decodedLegacy.clips[0]) == thumb)
         #expect(decodedLegacy.allThumbnails[item.id] == thumb)
     }
+
+    @Test("many pins in a locked collection leave the widget's Pinned list to the others")
+    func whenALockedCollectionHoldsManyPins_thenOlderPinsStillShow() throws {
+        let clips = try Clips()
+        clips.add("open pin", pinned: true)
+        let board = UUID()
+        for number in 0..<(WidgetSnapshotPolicy.scanLimit + 5) {
+            clips.add("locked \(number)", pinned: true).collectionID = board
+        }
+
+        #expect(try clips.snapshot(locked: [board]).pinned.map(\.text) == ["open pin"])
+    }
 }

@@ -58,4 +58,21 @@ struct SnippetCardTextTests {
         item.isPinned = true
         #expect(item.cardText == "Hi Guest")
     }
+
+    @Test("a cut token is dropped from the whole preview, however short its last paragraph")
+    func whenALongPreviewEndsInACutToken_thenItsLastParagraphShowsNone() {
+        let preview = String(repeating: "word ", count: 60) + "\nDear {{input:Gue"
+        #expect(SnippetCardText.withoutCutToken(preview).hasSuffix("\nDear "))
+    }
+
+    @Test(
+        "a widget speaks and draws a pinned snippet by its names, and any other clip as it is",
+        arguments: [true, false]
+    )
+    func whenAWidgetShowsASnippet_thenItUsesTheNames(isPinned: Bool) {
+        let clip = WidgetClip(
+            id: UUID(), kind: .text, text: "Hi {{input:Guest}}", source: nil, date: .now, isPinned: isPinned
+        )
+        #expect(clip.shownText == (isPinned ? "Hi Guest" : "Hi {{input:Guest}}"))
+    }
 }

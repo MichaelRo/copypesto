@@ -45,7 +45,7 @@ struct WidgetPageControl: View {
         )) {
             Image(systemName: symbol)
                 .font(.caption.weight(.semibold))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.primary.opacity(0.7))
                 .frame(width: 28, height: 28)
                 .contentShape(.rect)
         }

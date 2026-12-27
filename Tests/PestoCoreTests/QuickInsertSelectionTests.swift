@@ -166,6 +166,22 @@ struct QuickInsertSelectionTests {
         #expect(try pinned(locked: [board]) == ["standalone pin"])
     }
 
+    @Test("a hundred newer pins in a collection do not push out an older pin that is in none")
+    func whenACollectionHoldsManyPins_thenAStandalonePinStays() throws {
+        let clips = try Clips()
+        _ = clips.add("standalone pin", pinned: true)
+        let board = UUID()
+        for number in 0..<QuickInsertPolicy.maxPinned {
+            clips.add("filed \(number)", pinned: true).collectionID = board
+        }
+
+        let pinned = clips.entries().filter { $0.section == .pinned }.map(\.text)
+
+        #expect(pinned.count == QuickInsertPolicy.maxPinned)
+        #expect(pinned.first == "filed \(QuickInsertPolicy.maxPinned - 1)")
+        #expect(pinned.last == "standalone pin")
+    }
+
     @Test("a clip matched by two collections is carried only once in QuickInsertSet.entries")
     func whenClipInMultipleCollections_thenNoDuplicateEntryInSet() {
         let boardA = Pinboard(name: "A", symbolName: "folder", colorHex: "#3F7D4E", sortOrder: 0)

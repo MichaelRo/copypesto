@@ -30,7 +30,8 @@ public enum SnippetCardText {
         return result + AttributedString(ns.substring(from: cursor))
     }
 
-    private static func withoutCutToken(_ text: String) -> String {
+    /// A preview split into paragraphs is trimmed first: its last paragraph alone is too short to look cut.
+    public static func withoutCutToken(_ text: String) -> String {
         guard text.count >= shortestCutPreview,
               let open = text.range(of: "{{", options: .backwards),
               !text[open.upperBound...].contains("}}"),
@@ -61,6 +62,13 @@ public enum SnippetCardText {
         case "uuid": String(localized: "new ID")
         default: String(localized: "date")
         }
+    }
+}
+
+public extension WidgetClip {
+    /// The clip's words as a tile draws them and VoiceOver reads them: a pinned clip with tokens is a snippet.
+    var shownText: String {
+        isPinned && TemplateExpander.containsPlaceholders(text) ? SnippetCardText.plain(text) : text
     }
 }
 

@@ -22,6 +22,7 @@ struct SecretMaskText: View {
             }
         }
         .font(.callout.monospaced())
+        .environment(\.layoutDirection, .leftToRight)
     }
 
     static func short(_ mask: String) -> String {

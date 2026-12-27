@@ -112,7 +112,8 @@ extension ClipboardCard {
     var paragraphBody: some View {
         CardParagraphText(
             paragraphs: item.isTemplate
-                ? CardPreviewText.paragraphs(item.gridPreview).map { SnippetCardText.tinted($0, accent) }
+                ? CardPreviewText.paragraphs(SnippetCardText.withoutCutToken(item.gridPreview))
+                .map { SnippetCardText.tinted($0, accent) }
                 : CardPreviewText.paragraphs(item.gridPreview).map { AttributedString($0) },
             fontSize: bodySize(item.type == .code ? 12 : 13),
             design: item.type == .code ? .monospaced : .default,
@@ -238,7 +239,7 @@ extension ClipboardCard {
                         .font(.system(size: 11))
                         .foregroundStyle(Color.blue.opacity(0.8))
                 }
-                Text(item.ogSiteName ?? URL(string: item.displayPreviewText)?.host ?? "")
+                Text(LinkDisplay.siteName(item.ogSiteName, of: item.displayPreviewText) ?? "")
                     .scaledFont(size: 10, weight: .medium, maxScale: 1.3)
                     .pestoQuiet()
                     .lineLimit(1)

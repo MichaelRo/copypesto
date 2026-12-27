@@ -177,7 +177,7 @@ struct LockScreenClipsView: View {
             clip.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                 ? String(localized: "File") : clip.text
         case .text, .code:
-            clip.text
+            clip.shownText
         }
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard singleLine else { return trimmed }

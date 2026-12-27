@@ -107,7 +107,7 @@ extension ClipboardCard {
                             .font(.system(size: 10))
                             .foregroundStyle(over.ink.opacity(over.ageOpacity))
                     }
-                    Text(item.ogSiteName ?? URL(string: item.displayPreviewText)?.host ?? item.displayPreviewText)
+                    Text(LinkDisplay.siteName(item.ogSiteName, of: item.displayPreviewText) ?? item.displayPreviewText)
                         .font(.caption2.weight(.medium))
                         .foregroundStyle(over.ink.opacity(over.ageOpacity))
                         .lineLimit(1)

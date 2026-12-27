@@ -83,7 +83,7 @@ struct ClipCardFace: View {
             }
         case .linkPicture:
             let linkText = CardPreviewText.display(item.gridPreview).trimmingCharacters(in: .whitespacesAndNewlines)
-            let linkSubtitle = CardTitles.clean(item.ogSiteName) ?? LinkDisplay.parse(item.gridPreview)?.host
+            let linkSubtitle = LinkDisplay.siteName(CardTitles.clean(item.ogSiteName), of: item.gridPreview)
                 ?? (linkText.isEmpty ? nil : linkText)
             // The kicker leads and the page title is the caption under it; with no kicker the page title leads.
             PictureCardFace(
@@ -111,7 +111,7 @@ struct ClipCardFace: View {
             }
         case .glyph:
             framed(title: title) {
-                GlyphBody(text: CardPreviewText.display(item.gridPreview), metrics: metrics)
+                GlyphBody(text: CardPreviewText.display(item.cardText), metrics: metrics)
             }
         case let .largeText(points):
             framed(title: title) {

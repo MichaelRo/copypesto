@@ -54,7 +54,9 @@ struct ClipSummary: Equatable {
             let address = preview.trimmingCharacters(in: .whitespacesAndNewlines)
             let alongside = custom != nil ? CardTitles.clean(item.ogTitle) : nil
             let detail = alongside
-                ?? (item.ogTitle != nil || custom != nil ? item.ogSiteName ?? host ?? address : address)
+                ??
+                (item.ogTitle != nil || custom != nil ? LinkDisplay
+                    .siteName(item.ogSiteName, of: preview) ?? address : address)
             return ClipSummary(
                 title: title, detail: detail == title ? nil : detail, source: source,
                 visual: .symbol(type.presentation.symbolName), isPinned: item.isPinned, isCovered: false

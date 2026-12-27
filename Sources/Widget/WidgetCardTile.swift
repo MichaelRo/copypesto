@@ -149,10 +149,8 @@ struct WidgetCardBody: View {
         }
     }
 
-    /// A pinned clip with tokens is a snippet and shows their names (ADR 0016).
     private var words: String {
-        clip.isPinned && TemplateExpander.containsPlaceholders(clip.text)
-            ? SnippetCardText.plain(clip.text) : clip.text
+        clip.shownText
     }
 
     private var isShort: Bool {

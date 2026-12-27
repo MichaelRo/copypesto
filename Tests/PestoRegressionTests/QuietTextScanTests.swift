@@ -46,12 +46,13 @@ struct QuietTextScanTests {
 
     @Test("an iPhone or iPad card, its details and the banners over it draw no text in the system's faint colors")
     func noFaintSystemColourOnMobileCards() throws {
-        let pattern = try NSRegularExpression(pattern: #"foregroundStyle\(\.(secondary|tertiary)\)"#)
+        let pattern =
+            try NSRegularExpression(pattern: #"(foregroundStyle|AnyShapeStyle)\((Color)?\.(secondary|tertiary)\)"#)
         let cards = ["Clip", "Card", "CoveredCard", "FileBody", "Library", "ItemFoot", "AutoFillTip", "AddCopiesTip"]
         var offenders: [String] = []
         for file in try SourceTree.everySwiftFile() {
             let path = SourceTree.relativePath(file)
-            let isCard = path.hasPrefix("Sources/MobileShared/")
+            let isCard = path.hasPrefix("Sources/MobileShared/") || path.hasPrefix("Sources/Widget/")
                 || cards.contains { path.hasPrefix("Sources/Mobile/\($0)") }
             // The picture symbol that holds a missing thumbnail's place is not text.
             guard isCard, !path.hasSuffix("/ClipThumbnail.swift") else { continue }

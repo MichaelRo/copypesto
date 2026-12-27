@@ -88,7 +88,7 @@ struct WidgetPicture: View {
         } else {
             Image(systemName: "photo")
                 .font(.title2)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.primary.opacity(0.7))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
@@ -126,7 +126,7 @@ enum WidgetClipSpeech {
         let shown: String = switch clip.kind {
         case .url: clip.linkHost ?? clip.text
         case .color: clip.colorHex.map { "#\($0)" } ?? clip.text
-        default: clip.text
+        default: clip.shownText
         }
         let age = CardAge.spoken(interval: now.timeIntervalSince(clip.date))
         let pinned = clip.isPinned ? String(localized: "Pinned") : nil

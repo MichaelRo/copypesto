@@ -23,6 +23,23 @@ public struct LinkDisplay: Equatable, Sendable {
         memo.value(for: text) { read(text) }
     }
 
+    /// The name a page gives itself, when its address bears it out: `GitHub` at github.com, `BBC News` at bbc.co.uk.
+    /// Any other name would let a page pass for a site it is not, so the host stands in its place.
+    public static func siteName(_ claimed: String?, of address: String) -> String? {
+        guard let host = parse(address)?.host else { return nil }
+        guard let claimed, let label = registeredLabel(of: host) else { return host }
+        let words = claimed.lowercased().components(separatedBy: CharacterSet.alphanumerics.inverted)
+        return words.contains(label) || words.joined() == label ? claimed : host
+    }
+
+    /// `github` of www.github.com and `bbc` of www.bbc.co.uk: a short second level (`co`, `com`) belongs to the ending.
+    private static func registeredLabel(of host: String) -> String? {
+        let labels = host.lowercased().split(separator: ".")
+        guard labels.count > 1 else { return nil }
+        let isSharedEnding = labels.count > 2 && labels[labels.count - 2].count <= 3
+        return labels[labels.count - (isSharedEnding ? 3 : 2)].replacingOccurrences(of: "-", with: "")
+    }
+
     public static let restLimit = 80
     private static let memo = StringMemo<LinkDisplay?>()
 

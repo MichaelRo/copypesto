@@ -9,12 +9,6 @@ import UniformTypeIdentifiers
 @Suite("The keyboard's full-size pictures follow the history")
 @MainActor
 struct QuickInsertPicturesTests {
-    /// Lets the target's closures ask the fixture that is still being made.
-    @MainActor
-    private final class Owner {
-        weak var fixture: Fixture?
-    }
-
     @MainActor
     private final class Owner {
         weak var fixture: Fixture?

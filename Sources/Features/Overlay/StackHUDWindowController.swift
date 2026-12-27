@@ -105,7 +105,7 @@ struct StackHUDView: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
-        .frame(width: 340, alignment: .leading)
+        .frame(minWidth: 340, maxWidth: 340, minHeight: 54, alignment: .leading)
         .background {
             shape.fill(Color.opaqueSurface.opacity(0.92)).adaptiveMaterialBackground(in: shape)
         }
@@ -202,6 +202,15 @@ final class StackHUDWindowController {
     func update(stack: PasteStack) {
         viewModel.update(stack: stack)
         announce(stack)
+        if let panel {
+            let size = measuredPanelSize()
+            if panel.frame.size != size {
+                panel.setContentSize(size)
+                panel.contentView?.frame = NSRect(origin: .zero, size: size)
+                positionPanel(panel)
+            }
+            panel.invalidateShadow()
+        }
 
         if stack.isComplete {
             // Brief "Done" display before auto-dismiss.

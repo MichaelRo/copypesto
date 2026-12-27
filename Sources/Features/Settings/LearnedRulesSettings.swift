@@ -89,9 +89,12 @@ struct LearnedRulesSettings: View {
                 reload()
                 guard let site = addedSite, let service = appState.unlockedStorage else { return }
                 Task {
-                    let count = await (try? service.coverExistingClips(matchingSite: site)) ?? 0
-                    if count > 0 {
-                        siteCoverNotice = String(localized: "Covered \(count) existing clips from \(site).")
+                    let coveredIDs = await (try? service.coverExistingClips(matchingSite: site)) ?? []
+                    for id in coveredIDs {
+                        appState.revealedCoverIDs.remove(id)
+                    }
+                    if !coveredIDs.isEmpty {
+                        siteCoverNotice = String(localized: "Covered \(coveredIDs.count) existing clips from \(site).")
                     } else {
                         siteCoverNotice = String(localized: "Added \(site). No existing clips matched.")
                     }

@@ -432,8 +432,7 @@ On a signed device build, with a pinned clip, a snippet with a date placeholder 
   Access; no clip shows. Its keys type into the field.
 - **Full Access on** (Keyboards → Pesto → Allow Full Access; read iOS's alert): with Keyboard & AutoFill set up in
   Pesto, the clips appear in Pinned, Snippets and Recent (the snippet
-  shown with today's date), and a tap inserts the clip (the snippet expanded) and moves to your own keyboard. A long
-  press inserts and stays, with a checkmark. Note which keyboard the tap lands on with three or more keyboards. A clip
+  shown with today's date), and a tap inserts the clip (the snippet expanded) and moves to your own keyboard. Note which keyboard the tap lands on with three or more keyboards. A clip
   with a secret never appears.
 - **Fresh set**: pin another clip in Pesto, switch back to the keyboard: it shows without restarting anything.
 - **Chips and collections** (ADR 0022): in Pesto's iOS settings, under Keyboard & AutoFill, open Collections and add two and reorder
@@ -489,8 +488,8 @@ On a signed device build, with a pinned clip, a snippet with a date placeholder 
 - **Bottom row**: Space, Return and Delete act in the field, Space and Delete repeat while held, 123 opens the pad and
   its other face brings the clips back. The globe key
   shows on a device without a system switch key; a tap moves to the next keyboard, a long press lists them.
-- **History Lock**: turn it on in Pesto and let it lock: the keyboard says "No text clips yet." With "Show clips in widgets,
-  AutoFill and the keyboard while locked" on, the clips come back.
+- **History Lock**: turn it on in Pesto and let it lock: the keyboard says "No text clips yet." With "Allow in Widgets and
+  Keyboard while locked" on, the clips come back.
 - **Clear History** empties the set; turning off "Insert from Pesto in other apps" in Keyboard & AutoFill (or removing the keyboard / turning off Allow Full Access in iOS Settings) hides the clips and shows the setup prompt.
 - **No paste prompt**: in all of the above, iOS never asks to allow a paste from Pesto.
 - **Memory**: run `PestoKeyboard` from Xcode attached to Notes and watch the memory gauge while the full set shows and

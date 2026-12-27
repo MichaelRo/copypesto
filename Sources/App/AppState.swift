@@ -342,6 +342,7 @@ final class AppState {
     @ObservationIgnored var welcomeKeychain: KeychainPageController.Asker?
     /// False when storage fell back to memory: nothing of this session survives a quit, and no backup may be written.
     @ObservationIgnored var storeIsOnDisk = true
+    @ObservationIgnored var storeFailedOutOfSpace = false
     /// How long a pasted secret stays on the pasteboard if nothing else is copied; a test shortens it.
     @ObservationIgnored var secretClearDelay: Duration = .seconds(30)
     @ObservationIgnored var secretClearTask: Task<Void, Never>?

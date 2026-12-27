@@ -69,6 +69,7 @@ extension AppDelegate {
     /// cooperative `activate()`, which left Settings behind it. Activating with ignoringOtherApps brings it to front
     /// immediately; asking Launch Services is the resilient fallback if the process has not become active.
     func bringToFront(_ window: NSWindow) {
+        installEditMenuUndo()
         NSApp.activate(ignoringOtherApps: true)
         window.orderFrontRegardless()
         window.makeKeyAndOrderFront(nil)

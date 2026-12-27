@@ -6,6 +6,7 @@ struct ShareSheetView: View {
 
     private static let accent = BrandAccent.color
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         NavigationStack {
@@ -190,14 +191,27 @@ struct ShareSheetView: View {
                     .foregroundStyle(Self.accent)
                     .frame(width: 22)
                     .accessibilityHidden(true)
-                Text("Collection")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                Spacer(minLength: 8)
-                Text(selected?.name ?? String(localized: "All History"))
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(.primary)
-                    .lineLimit(1)
+                if typeSize.isAccessibilitySize {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Collection")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                        Text(selected?.name ?? String(localized: "All History"))
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(.primary)
+                            .lineLimit(2)
+                    }
+                    Spacer(minLength: 4)
+                } else {
+                    Text("Collection")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                    Spacer(minLength: 8)
+                    Text(selected?.name ?? String(localized: "All History"))
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                }
                 Image(systemName: "chevron.up.chevron.down")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)

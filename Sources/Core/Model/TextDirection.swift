@@ -17,6 +17,18 @@ public enum TextDirection: Equatable, Sendable {
         return nil
     }
 
+    /// Direction for a clip body: code, links, and color literals always flow left-to-right even on RTL-configured
+    /// devices; other text follows its first strong letter (returning `nil` for punctuation/digits so the view
+    /// inherits the system direction).
+    public static func forClip(type: ClipboardType, text: String) -> TextDirection? {
+        switch type {
+        case .code, .url, .color:
+            .leftToRight
+        case .text, .image, .file:
+            natural(of: text)
+        }
+    }
+
     private static func isStrongRTL(_ value: UInt32) -> Bool {
         switch value {
         case 0x0590...0x08FF, 0xFB1D...0xFDFF, 0xFE70...0xFEFF:

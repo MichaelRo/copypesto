@@ -32,7 +32,7 @@ final class ShareViewController: UIViewController {
         preferredContentSize = CGSize(width: 420, height: 340)
         if let sheet = sheetPresentationController {
             let compact = UISheetPresentationController.Detent.custom(identifier: .init("pesto-compact")) { context in
-                min(380, context.maximumDetentValue * 0.52)
+                min(context.maximumDetentValue, max(260, min(380, context.maximumDetentValue * 0.52)))
             }
             sheet.detents = [compact, .medium(), .large()]
             sheet.selectedDetentIdentifier = compact.identifier

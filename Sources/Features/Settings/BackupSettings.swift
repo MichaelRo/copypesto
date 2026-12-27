@@ -233,7 +233,10 @@ struct BackupSettings: View {
             HStack(spacing: 8) {
                 Text("Where your copies live")
                 Spacer(minLength: 12)
-                Text(folder.lastPathComponent).pestoQuiet().lineLimit(1).truncationMode(.middle)
+                Text(SyncFolderLocation.displayName(for: folder))
+                    .pestoQuiet()
+                    .lineLimit(1)
+                    .truncationMode(.middle)
                 Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([folder]) }
                 Button("Change\u{2026}", action: changeFolder)
                     .disabled(working)

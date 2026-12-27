@@ -67,13 +67,20 @@ struct KeyboardSearchPage: View {
         Self.showsSearchGlyph(for: query.text)
     }
 
+    private var showsInputMethodHint: Bool {
+        inputMethodLanguageName != nil && query.text.isEmpty
+    }
+
     private var fit: KeyboardSearchLayout {
-        KeyboardSearchLayout.fitting(size: model.keyboardSize, isRegular: isRegular, isLandscape: isLandscape)
+        KeyboardSearchLayout.fitting(
+            size: model.keyboardSize, isRegular: isRegular, isLandscape: isLandscape,
+            extraTopHeight: showsInputMethodHint ? 34 : 0
+        )
     }
 
     var body: some View {
         let fit = fit
-        let showsInputMethodHint = inputMethodLanguageName != nil && query.text.isEmpty
+        let showsInputMethodHint = showsInputMethodHint
         VStack(spacing: 0) {
             topRow(fit).padding(.bottom, showsInputMethodHint ? 2 : fit.sectionGap)
             if showsInputMethodHint, let name = inputMethodLanguageName {
@@ -256,7 +263,8 @@ struct KeyboardSearchPage: View {
             KeyboardClipKey(
                 entry: entry,
                 cardSize: KeyboardSearchMetrics.resultCard(size: model.keyboardSize, isRegular: isRegular),
-                feedback: nil, theme: model.menu.accent, appIcon: model.menu.appIcon(for: entry)
+                feedback: nil, theme: model.menu.accent, appIcon: model.menu.appIcon(for: entry),
+                mediaRevision: model.mediaReloadRevision
             )
         case .strip:
             KeyboardMatchPill(entry: entry, height: fit.trayHeight - 4)

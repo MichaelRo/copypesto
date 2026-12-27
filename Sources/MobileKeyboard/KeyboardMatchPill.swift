@@ -41,7 +41,7 @@ struct KeyboardMatchPill: View {
             loadedImage = await KeyboardThumbnails.shared.loadSmallImage(for: entry.id, data: data)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: title))
+        .accessibilityLabel(Text(verbatim: CardPreviewText.spokenExcerpt(title)))
         .accessibilityHint(entry.kind == .image ? Text("Copies this picture") : Text("Inserts this clip"))
         .accessibilityAddTraits(.isButton)
     }

@@ -327,7 +327,7 @@ struct KeyboardRootView: View {
         let entryFeedback = feedback?.id == entry.id ? feedback?.kind : nil
         KeyboardClipKey(
             entry: entry, cardSize: cardSize, feedback: entryFeedback, theme: model.menu.accent,
-            appIcon: model.menu.appIcon(for: entry)
+            appIcon: model.menu.appIcon(for: entry), mediaRevision: model.mediaReloadRevision
         )
         .modifier(KeyboardCardActions(
             entry: entry,

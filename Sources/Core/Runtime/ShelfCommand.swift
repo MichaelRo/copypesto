@@ -87,12 +87,10 @@ public enum ShelfCommand: Equatable, Sendable {
     )
     -> ShelfCommand? {
         let isDigitKey = digitKeyCodes[keyCode] != nil
-        if typed == "[" || (option && isDigitKey && base == "[") {
-            return option && base == "[" && !isDigitKey ? .previousAppChip : .previousCollection
-        }
-        if typed == "]" || (option && isDigitKey && base == "]") {
-            return option && base == "]" && !isDigitKey ? .nextAppChip : .nextCollection
-        }
+        if base == "[" { return option && !isDigitKey ? .previousAppChip : .previousCollection }
+        if base == "]" { return option && !isDigitKey ? .nextAppChip : .nextCollection }
+        if typed == "[" { return .previousCollection }
+        if typed == "]" { return .nextCollection }
         return nil
     }
 }

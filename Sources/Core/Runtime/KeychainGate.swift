@@ -8,9 +8,11 @@ final class KeychainGate: Sendable {
     private struct Calls {
         var questions = 0
         var silent = 0
+        var waitingQuestions = 0
     }
 
     private let calls = Mutex(Calls())
+    private let silentDrained = DispatchSemaphore(value: 0)
     private let setMayAsk: @Sendable (Bool) -> Void
 
     init(setMayAsk: @escaping @Sendable (Bool) -> Void) {
@@ -28,15 +30,43 @@ final class KeychainGate: Sendable {
             return true
         }
         guard isAlone else { return nil }
-        defer { calls.withLock { $0.silent -= 1 } }
+        defer {
+            let wakeCount = calls.withLock { calls -> Int in
+                calls.silent -= 1
+                guard calls.silent == 0, calls.waitingQuestions > 0 else { return 0 }
+                let count = calls.waitingQuestions
+                calls.waitingQuestions = 0
+                return count
+            }
+            for _ in 0..<wakeCount {
+                silentDrained.signal()
+            }
+        }
         return isUnlocked() == false ? nil : call()
     }
 
     /// A silent call never waits for the person, so this is short.
     func beginQuestion() {
-        calls.withLock { $0.questions += 1 }
-        while !openedForQuestion() {
-            Thread.sleep(forTimeInterval: 0.001)
+        let needsWait = calls.withLock { calls -> Bool in
+            calls.questions += 1
+            if calls.silent == 0 {
+                setMayAsk(true)
+                return false
+            }
+            calls.waitingQuestions += 1
+            return true
+        }
+        while needsWait {
+            silentDrained.wait()
+            let opened = calls.withLock { calls -> Bool in
+                if calls.silent == 0 {
+                    setMayAsk(true)
+                    return true
+                }
+                calls.waitingQuestions += 1
+                return false
+            }
+            if opened { return }
         }
     }
 
@@ -44,14 +74,6 @@ final class KeychainGate: Sendable {
         calls.withLock { calls in
             calls.questions -= 1
             if calls.questions == 0 { setMayAsk(false) }
-        }
-    }
-
-    private func openedForQuestion() -> Bool {
-        calls.withLock { calls in
-            guard calls.silent == 0 else { return false }
-            setMayAsk(true)
-            return true
         }
     }
 }

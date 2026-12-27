@@ -81,8 +81,9 @@ struct ClipSummary: Equatable {
                 visual: .symbol(type.presentation.symbolName), isPinned: item.isPinned, isCovered: false
             )
         case .text, .code:
+            let excerpt = CardPreviewText.spokenExcerpt(item.cardText)
             return ClipSummary(
-                title: custom ?? item.cardText, detail: custom == nil ? nil : item.cardText, source: source,
+                title: custom ?? excerpt, detail: custom == nil ? nil : excerpt, source: source,
                 visual: .symbol(type.presentation.symbolName), isPinned: item.isPinned, isCovered: false
             )
         }

@@ -139,6 +139,8 @@ extension StorageService {
             }
             do {
                 try await verifyPicture(data)
+            } catch is CancellationError {
+                return
             } catch {
                 Self.analysisLogger.debug("GIF upgrade skipped by strict screening")
                 await handleFailedGIFUpgrade(itemID, exceededLimit: false)

@@ -22,10 +22,10 @@ final class ServicesProvider: NSObject {
     func copyToPesto(
         _ pasteboard: NSPasteboard,
         userData _: String?,
-        error: AutoreleasingUnsafeMutablePointer<NSString>
+        error: AutoreleasingUnsafeMutablePointer<NSString?>?
     ) {
         guard AppPasteboard.withBoardLock({ Self.copyText(from: pasteboard, to: AppPasteboard.general) }) else {
-            error.pointee = "Select some text to copy to Pesto." as NSString
+            error?.pointee = "Select some text to copy to Pesto." as NSString
             return
         }
     }

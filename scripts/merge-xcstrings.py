@@ -22,8 +22,11 @@ def load(path):
 
 
 def dump(document, path):
+    """Written as Xcode writes a catalog (sorted keys, a space on both sides of the colon), so a merge changes only
+    the entries it merged."""
+    document["strings"] = dict(sorted(document["strings"].items()))
     with open(path, "w", encoding="utf-8") as handle:
-        handle.write(json.dumps(document, ensure_ascii=False, indent=2, separators=(",", ": ")) + "\n")
+        handle.write(json.dumps(document, ensure_ascii=False, indent=2, separators=(",", " : ")) + "\n")
 
 
 def merge(base, ours, theirs):

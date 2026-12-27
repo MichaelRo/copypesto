@@ -22,6 +22,53 @@ does not make a new one silently: it asks (`KeyLossChoice`) whether to quit, sta
 restore. A new device cannot open an old store; encrypted backup (ADR 0010) and multi-device sync (ADR 0017) handle
 transfer.
 
+**macOS asks only after a button in Pesto, and at launch only about the clips' key (Mac; added 2026-12-27).** The login Keychain asks for the
+person's password when an item was made by a copy of Pesto with another signature, and when it is locked. The question
+came from the first read at launch, before any window, up to six times in a row, and a no could end in the offer to
+delete the history. Now:
+- macOS may not ask by itself, at launch or later. A read that would ask fails at once, unless it runs inside
+  `KeychainQuestions.asking`, which only a press of a button leads to. A locked keychain is not touched at all: one call,
+  even a lookup of an item that is not there, makes macOS refuse its unlock dialog to the process from then on (tried on
+  macOS 15.7 and 26.6). Every call on the login keychain therefore goes through `KeychainQuestions`
+  (`KeychainGateScanTests`).
+- `HistoryKeyAccess` is what a silent look finds. Ready or absent: Pesto opens. Otherwise the Keychain page
+  (`KeychainPageController`, stages in `KeyApproval`) says what macOS will ask and why; only its button leads to a
+  dialog. A no keeps the page with *Try Again* and never offers to delete anything: a key that is there but cannot be
+  read is `keychainUnavailable`, not a key that does not open the history.
+- **A name proves nothing.** Another copy of Pesto, or another app, can store a key under any name. `HistoryKeyVault` tries
+  every stored key (`blobKey`, `blobKey.2`, … newest first, then the old bundle ID's) on a few small clips and uses the
+  one that opens them. *Start With Empty History* is offered only when every stored key was read and none does, and then
+  makes a new key. Until that is settled no key is used and none is made (`waitForSettling`); reading never makes one.
+- A yes for the history's key lasts. After *Allow* (not *Always Allow*) the key that opened the history is stored again as
+  an item this copy of Pesto made and is read back before it is used.
+- **A new install is never asked.** With no history on disk a key left by another copy opens nothing, so it is passed over
+  (this copy could not delete it) and the new key takes the next name. A locked keychain is handled inside the welcome,
+  when its button makes the key, or by itself once the keychain is unlocked.
+- **Backup and sync never ask at launch.** Each item asks on its own, and several password dialogs in a row look like
+  malware. A closed key leaves the feature paused (`BackupProblem.keyClosed`, `SyncStatus.keyClosed`), and the menu bar
+  says so. *Resume Backup…*, *Resume Sync…* and the other buttons that need the key say first what macOS will ask, and how
+  often (`FeatureKeys`), and only for a key that is read now, not one an earlier group or a reset left. After *Allow* the
+  key holds until Pesto quits or the feature is turned off (`KeychainAnswers`); after *Always Allow* none is kept.
+  Reading an item's name never asks.
+- **No half-done step with a closed key.** *Leave Sync* changes nothing until the keys are open, because the other
+  devices believe only a signed goodbye. *Turn Sync Off* works without a key. Clear Everything with *Delete Backup* asks
+  for the key first, and says so when a file this key wrote stands under another Mac's name.
+- **A question waits for silent reads under way** (`KeychainGate`): macOS has one switch for the process, and a read that
+  began before the question could put up a dialog of its own.
+- The page tells people to click *Always Allow*. With *Allow*, macOS can ask twice for one item: once for the item's list of
+  apps and once for its signature list. This comes from Apple's published Security source; Apple's documentation does not
+  describe it.
+- The device ID lives in the preferences. An old Keychain item that only a password would open is passed over for a new ID:
+  sync came after the move to the preferences, and a backup under an earlier ID is found by its name and key and carried
+  on (`OwnBackupFiles.adoptEarlierName`).
+- **Not done: copies of the backup and sync keys sealed under the history's key.** That would save those questions, but
+  every release since 1.0.1 has one signature and never asks, and the history's key would then open backups and sync too.
+- **Accepted: an app that can write to the person's Keychain can bring the page up.** With no history on disk, an item under
+  a free name is passed over; with one, a key that opens nothing is skipped. Such an app could change the preferences as
+  well, so nothing is gained by hiding from it.
+- Clear Everything replaces the key in every numbered item and removes the old bundle ID's. An item macOS does not let
+  Pesto change keeps the old key behind the person's password, and the new key gets a name above it.
+
 **What is sealed and bound.** Each item is its own ciphertext with its item id and field name as associated data
 (`BlobEncryption.associatedData`, `pesto.v2|<item id>|<field>`), so a ciphertext moved to another row or field does not
 open:
@@ -73,7 +120,8 @@ never checks `.color` directly.
 
 **Clear Everything replaces the key.** `StorageService.clearEverything` deletes rows, sidecar files, learned rules and
 caches, then replaces the install key in place (`BlobEncryption.rotateKey`: `SecItemUpdate` to keep its access list,
-`SecItemAdd` if absent), rendering bytes left in SQLite freed pages unreadable. Rows go first so a crash in between
+`SecItemAdd` if absent), rendering bytes left in SQLite freed pages unreadable. Items of this install with a lower
+number are overwritten with the new key too, where macOS lets this copy change them. Rows go first so a crash in between
 leaves no orphaned ciphertext. Test and UI-test launches keep a fixed session key (`StorageEnvironment.keyRotator`).
 Backups and sync use separate keys and are unaffected (ADRs 0010, 0017).
 
@@ -92,7 +140,8 @@ unlocked, uncovered clip for the `pesto` CLI and AppleScript (ADR 0011), cleared
 - Tests: `OnDiskEncryptionTests`, `CiphertextBindingTests`, `ItemMetadataEncryptionTests`, `EmbeddingEncryptionTests`,
   `ColorClearTextGateTests`, `StorageRepairTests`, `SpotlightCleanupTests`, `HistoryLockGateTests`,
   `ClearEverythingResidueTests`, `RecognizedTextTests`, `RecognizedTextIngestTests`, `PictureFingerprintTests`,
-  `LookalikeDedupeTests`, `SyncCaptureMethodTests`.
+  `LookalikeDedupeTests`, `SyncCaptureMethodTests`, `KeyApprovalTests`, `HistoryKeyVaultTests`, `HistoryKeychainTests`, `KeychainPermissionTests`, `KeychainPageTests`, `KeychainGateScanTests`,
+  `StorageDeviceIDTests`.
 
 ## Docs affected
-`docs/guide/privacy-and-security.md`, `Sources/Core/Storage/CLAUDE.md`, `Sources/Core/Pasteboard/CLAUDE.md`, `AGENTS.md` (security invariant 2).
+`docs/guide/privacy-and-security.md`, `docs/guide/getting-started.md`, `docs/guide/troubleshooting.md`, `docs/guide/faq.md`, `Sources/Core/Storage/CLAUDE.md`, `Sources/Core/Pasteboard/CLAUDE.md`, `AGENTS.md` (security invariant 2).

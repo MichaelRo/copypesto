@@ -8,7 +8,7 @@ import Testing
 struct MobileSyncStatusTests {
     private static let notYetExchanged: [SyncStatus] = [
         .off, .paused, .receiving(done: 1, total: 4), .waitingForFolder, .folderMissing,
-        .nothingNew(since: .now), .needsKey, .refused("A file from another device is damaged."),
+        .nothingNew(since: .now), .needsKey, .keyClosed, .refused("A file from another device is damaged."),
         .storageFull(isICloud: true), .storageFull(isICloud: false)
     ]
     private static let successWords = ["up to date", "connected", "synced", "in sync", "all set"]

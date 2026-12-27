@@ -57,7 +57,7 @@ struct AutoBackupServiceTests {
         backupFile.deletingPathExtension().appendingPathExtension("previous.pestobackup")
     }
 
-    private func clipCount(in file: URL, key: BackupKey) throws -> Int {
+    func clipCount(in file: URL, key: BackupKey) throws -> Int {
         try BackupFile.read(Data(contentsOf: file), credential: .recoveryKey(key)).records.count(where: {
             $0.kind == .item
         })

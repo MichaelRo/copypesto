@@ -93,6 +93,12 @@ struct MobileSyncStatus: Equatable {
                 tone: .attention,
                 needsKey: true
             )
+        case .keyClosed:
+            MobileSyncStatus(
+                title: String(localized: "Paused"),
+                detail: String(localized: "Sync goes on when this device is unlocked."),
+                tone: .attention
+            )
         case let .storageFull(isICloud):
             MobileSyncStatus(
                 title: isICloud ? String(localized: "iCloud Drive is full") : String(localized: "Sync folder is full"),

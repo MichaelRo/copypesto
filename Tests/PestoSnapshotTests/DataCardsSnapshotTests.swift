@@ -1,19 +1,18 @@
 // SPDX-License-Identifier: MIT
 import AppKit
-import PestoCore
 import SnapshotTesting
 import SwiftData
 import SwiftUI
 import XCTest
 @testable import Pesto
+@testable import PestoCore
 
 /// The Backup and Sync cards of Settings → Data (ADR 0012), both off, as a grouped form. Baselines are OS-specific
 /// (see `ClipboardCardTests`).
 @MainActor
 final class DataCardsSnapshotTests: XCTestCase {
-    private func makeController() throws -> SyncController {
+    private func makeController(secrets: any SecretStoring = SnapshotSecrets()) throws -> SyncController {
         let container = try ModelContainerSetup.makeInMemory()
-        let secrets = SnapshotSecrets()
         var environment = SyncController.Environment(
             container: container, storage: StorageService(modelContainer: container),
             folder: URL(fileURLWithPath: "/Users/Shared/Pesto Snapshots/Pesto/Pesto Sync"),
@@ -27,11 +26,11 @@ final class DataCardsSnapshotTests: XCTestCase {
     }
 
     private func snapshot(
-        withSync: Bool, size: CGSize, scheme: ColorScheme = .dark,
+        withSync: Bool, size: CGSize, scheme: ColorScheme = .dark, sync: SyncController? = nil,
         file: StaticString = #filePath, testName: String = #function, line: UInt = #line
     ) throws {
         let appState = AppState()
-        if withSync { appState.syncController = try makeController() }
+        if withSync { appState.syncController = try sync ?? makeController() }
         let container = try ModelContainerSetup.makeInMemory()
         let form = SwiftUI.Form { BackupSettings() }.formStyle(.grouped)
         let root = form
@@ -63,4 +62,31 @@ final class DataCardsSnapshotTests: XCTestCase {
     func test_backupOnly_whenSyncIsUnavailable() throws {
         try snapshot(withSync: false, size: CGSize(width: 600, height: 380))
     }
+
+    /// Both wait for their keys, each with a button of its own.
+    func test_bothPaused() throws {
+        let backup = AutoBackupSettings()
+        defer {
+            backup.turnOff()
+            AppDefaults.store.set(false, for: Setting.syncEnabled)
+        }
+        backup.isEnabled = true
+        backup.folder = URL(fileURLWithPath: "/Users/Shared/Pesto Snapshots/Pesto")
+        backup.problem = .keyClosed
+        AppDefaults.store.set(true, for: Setting.syncEnabled)
+        let sync = try makeController(secrets: ClosedSecrets())
+        sync.resumeIfEnabled()
+
+        XCTAssertEqual(sync.status, .keyClosed)
+        try snapshot(withSync: true, size: CGSize(width: 600, height: 760), sync: sync)
+    }
+}
+
+private struct ClosedSecrets: SecretStoring {
+    func read(service _: String, account _: String) throws -> Data? {
+        throw KeychainSecretStore.Failure(status: errSecAuthFailed)
+    }
+
+    func write(_: Data, service _: String, account _: String) throws {}
+    func delete(service _: String, account _: String) {}
 }

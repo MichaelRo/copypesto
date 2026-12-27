@@ -176,6 +176,23 @@ public enum SyncGroupManager {
         layout: SyncFolderLayout, keyStore: any SyncKeyStoring, preferring joined: Data? = nil
     ) throws
     -> SyncGroupOpening {
+        let ordered = vaults(layout: layout, preferring: joined)
+        guard let newest = ordered.first else { return .empty }
+        for candidate in ordered {
+            guard let key = try keyStore.syncKey(vaultID: newest.vaultID, epoch: candidate.epoch),
+                  candidate.accepts(key) else
+            {
+                if candidate.epoch == newest.epoch { return .needsKey(newest) }
+                continue
+            }
+            let devices = devices(layout: layout, vault: candidate, key: key)
+            return .ready(SyncGroup(vault: candidate, key: key, devices: devices))
+        }
+        return .needsKey(newest)
+    }
+
+    /// The vaults of the folder's group, newest first.
+    static func vaults(layout: SyncFolderLayout, preferring joined: Data?) -> [SyncVault] {
         var candidates: [(vault: SyncVault, hash: String)] = []
         for url in layout.vaultFiles() {
             guard let expectedEpoch = SyncFolderLayout.vaultEpoch(fromFileName: url.lastPathComponent),
@@ -189,22 +206,11 @@ public enum SyncGroupManager {
         guard let vaultID = joined
             .flatMap({ id in candidates.contains { $0.vault.vaultID == id } ? id : nil }) ?? lowest else
         {
-            return .empty
+            return []
         }
-        let ordered = candidates.filter { $0.vault.vaultID == vaultID }
+        return candidates.filter { $0.vault.vaultID == vaultID }
             .sorted { ($0.vault.epoch, $1.hash) > ($1.vault.epoch, $0.hash) }
-        guard let newest = ordered.first?.vault else { return .empty }
-        for candidate in ordered.map(\.vault) {
-            guard let key = try keyStore.syncKey(vaultID: vaultID, epoch: candidate.epoch),
-                  candidate.accepts(key) else
-            {
-                if candidate.epoch == newest.epoch { return .needsKey(newest) }
-                continue
-            }
-            let devices = devices(layout: layout, vault: candidate, key: key)
-            return .ready(SyncGroup(vault: candidate, key: key, devices: devices))
-        }
-        return .needsKey(newest)
+            .map(\.vault)
     }
 
     /// The group as it stands now, or nil when the folder holds none this Mac can open.

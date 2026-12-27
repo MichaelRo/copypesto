@@ -34,9 +34,10 @@ enum ScriptingContext {
     /// Contents intent and its Focus filter.
     static var setContentHidden: (@MainActor (Bool) -> Void)?
 
-    /// Whether automation may read or paste history right now. False while History Lock is on, and false when the app
-    /// has not finished starting, so a caller cannot get in by racing the launch.
+    /// Whether automation may read or paste history right now. False while History Lock is on, while the history's key
+    /// is not settled, and when the app has not finished starting, so a caller cannot get in by racing the launch.
     static var historyIsAccessible: Bool {
-        appState?.isHistoryLockedNow() == false
+        guard let appState else { return false }
+        return !appState.isHistoryLockedNow() && !appState.isEncryptionKeyUnresolved
     }
 }

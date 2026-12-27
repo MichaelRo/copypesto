@@ -15,26 +15,28 @@ public struct ThisDeviceSyncKeyStore: SyncKeyStoring {
         self.secrets = secrets
     }
 
-    private func account(_ vaultID: Data, _ epoch: UInt32) -> String {
-        "\(AppIdentity.bundleID).syncKey.\(vaultID.hexString).\(epoch)"
+    static let accountPrefix = "\(AppIdentity.bundleID).syncKey."
+
+    static func account(_ vaultID: Data, _ epoch: UInt32) -> String {
+        "\(accountPrefix)\(vaultID.hexString).\(epoch)"
     }
 
     public func syncKey(vaultID: Data, epoch: UInt32) throws -> SyncKey? {
-        try secrets.read(service: AppIdentity.keychainService, account: account(vaultID, epoch))
+        try secrets.read(service: AppIdentity.keychainService, account: Self.account(vaultID, epoch))
             .map { try SyncKey(data: $0) }
     }
 
     public func saveSyncKey(_ key: SyncKey, vaultID: Data, epoch: UInt32) throws {
         if let existing = try syncKey(vaultID: vaultID, epoch: epoch) {
             if existing == key { return }
-            secrets.delete(service: AppIdentity.keychainService, account: account(vaultID, epoch))
+            secrets.delete(service: AppIdentity.keychainService, account: Self.account(vaultID, epoch))
         }
-        try secrets.write(key.data, service: AppIdentity.keychainService, account: account(vaultID, epoch))
+        try secrets.write(key.data, service: AppIdentity.keychainService, account: Self.account(vaultID, epoch))
     }
 
     public func deleteSyncKeys(vaultID: Data) throws {
         for epoch in UInt32(1)...64 {
-            secrets.delete(service: AppIdentity.keychainService, account: account(vaultID, epoch))
+            secrets.delete(service: AppIdentity.keychainService, account: Self.account(vaultID, epoch))
         }
     }
 }

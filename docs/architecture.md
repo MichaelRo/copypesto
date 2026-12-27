@@ -139,7 +139,7 @@ flowchart TB
 
 Pesto separates its per-device history encryption key from extension and sync keys so no extension can open `clips.store` or read the history key (ADRs 0002, 0021, 0022, 0023).
 
-- **History key (`BlobEncryption`)**: Generated once per install (`AppIdentity.blobKeyAccount`, `kSecAttrAccessibleWhenUnlockedThisDeviceOnly`, never synchronized, not Secure Enclave wrapped) and cached in process via `Mutex<KeyState>`. Every sealed field binds its row UUID and field name as AES-256-GCM associated data (`pesto.v2|<itemID>|<field>` for `blob`, `preview`, `metadata`, `embedding`; `pesto.v2|<id>|recognized-text` in `RecognizedTextStore`; `<id>` in `LinkPreviewImageStore`; `pesto.sealed-file:<filename>` in `SealedFile`).
+- **History key (`BlobEncryption`)**: Generated once per install (`AppIdentity.blobKeyAccount`, or a numbered name when another copy of Pesto left a key there; `HistoryKeyVault` picks the one that opens the history, `kSecAttrAccessibleWhenUnlockedThisDeviceOnly`, never synchronized, not Secure Enclave wrapped) and cached in process by `HistoryKeyVault`. Every sealed field binds its row UUID and field name as AES-256-GCM associated data (`pesto.v2|<itemID>|<field>` for `blob`, `preview`, `metadata`, `embedding`; `pesto.v2|<id>|recognized-text` in `RecognizedTextStore`; `<id>` in `LinkPreviewImageStore`; `pesto.sealed-file:<filename>` in `SealedFile`).
 - **Plaintext exceptions**: Validated color literals (`ColorPreviewPolicy`), masked secret previews (`sensitivityMaskedPreview`), structural metadata (app name, timestamps, byte size, kind, pin/collection flags), and `last-item.json` (`LastItemStore`, owner-only `0600`, cleared by History Lock) for `PestoCLI` and AppleScript.
 - **Sealed memory Undo**: `UndoHistory` keeps at most 20 actions / 16 MB of sealed snapshots in memory only (never credentials, expiring clips, or >4 MB clips), cleared on lock, wipe, or quit (ADR 0008).
 - **App-group & Keychain isolation**:
@@ -150,7 +150,7 @@ Pesto separates its per-device history encryption key from extension and sync ke
 ```mermaid
 flowchart LR
     subgraph Keychain["Keychain Access Isolation"]
-        KC_Own["App-Only Keychain (ThisDeviceOnly)<br/>blobKey | inboxKey (PestoMobile)<br/>syncDeviceKeys | backupKey"]
+        KC_Own["App-Only Keychain (ThisDeviceOnly)<br/>blobKey (or blobKey.2, …) | inboxKey (PestoMobile)<br/>syncDeviceKeys | backupKey"]
         KC_QI["Quick-Insert Group (ThisDeviceOnly)<br/>prefix.net.copypesto.pesto.quick-insert<br/>quickInsertKey"]
         KC_WGT["Widget Group (ThisDeviceOnly)<br/>prefix.net.copypesto.pesto.widget<br/>widgetKey"]
     end

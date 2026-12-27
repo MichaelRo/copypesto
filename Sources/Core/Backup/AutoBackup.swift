@@ -181,6 +181,20 @@ public struct AutoBackupSettings {
         return name.hasSuffix("(\(fragment)).pestobackup") || name.hasSuffix("(\(fragment))\(previousSuffix)")
     }
 
+    /// The backup of a Mac of this name or its previous copy, whatever device ID it carries, or none.
+    static func isBackupFile(named file: String, forMac name: String) -> Bool {
+        let current = file.replacingOccurrences(of: previousSuffix, with: ".pestobackup")
+        if current == legacyFileName(forMac: name) { return true }
+        let start = "Pesto Backup \u{2013} \(safeMacName(name)) ("
+        guard current.hasPrefix(start), current.hasSuffix(").pestobackup") else { return false }
+        let fragment = current.dropFirst(start.count).dropLast(").pestobackup".count)
+        return !fragment.isEmpty && fragment.count <= 8 && fragment.allSatisfy { $0.isLetter || $0.isNumber }
+    }
+
+    static func isBackupFile(named file: String) -> Bool {
+        file.hasPrefix("Pesto Backup \u{2013} ") && file.hasSuffix(".pestobackup")
+    }
+
     static let previousSuffix = ".previous.pestobackup"
 
     static func previousName(of name: String) -> String {

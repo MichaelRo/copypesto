@@ -17,6 +17,7 @@ struct OnboardingWelcomePage: View {
 
     let access: Access
     var isCompact = false
+    var keychain: KeychainPageController?
     let isBusy: Bool
     let failure: (message: String, retry: () -> Void)?
     let turnOn: () -> Void
@@ -27,13 +28,12 @@ struct OnboardingWelcomePage: View {
     @FocusState private var focus: Focus?
     @Environment(\.pestoAccent) private var accent
     @Environment(\.dynamicTypeSize) private var typeSize
-    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(spacing: 0) {
-                    brand
+                    WelcomeBrand()
                     OnboardingDemo(height: isCompact || typeSize.isAccessibilitySize ? 210 : 232, focus: $focus)
                         .padding(.top, 18)
                     Text("Find what you copied. Paste it again.")
@@ -55,7 +55,11 @@ struct OnboardingWelcomePage: View {
             }
             .scrollBounceBehavior(.basedOnSize)
             Spacer(minLength: 0)
-            permissionCard
+            if let keychain {
+                KeychainCard(stage: keychain.approval.stage, goOn: { Task { await keychain.goOn() } })
+            } else {
+                permissionCard
+            }
         }
         .padding(.horizontal, 36)
         .padding(.top, 44)
@@ -71,23 +75,6 @@ struct OnboardingWelcomePage: View {
     private func howToOpen(_ keys: String) -> String {
         keys.isEmpty ? String(localized: "Open the shelf from Pesto\u{2019}s menu bar icon, then double-click a clip.")
             : String(localized: "Press \(keys) in any app, then double-click a clip.")
-    }
-
-    private var brand: some View {
-        HStack(spacing: 11) {
-            Image("AppIconBasil").resizable().frame(width: 40, height: 40)
-            Image("PestoWordmark")
-                .renderingMode(.template)
-                .resizable()
-                .scaledToFit()
-                .frame(height: 27)
-                .foregroundStyle(Color(hex: scheme == .dark ? BrandPalette.parmesan : BrandPalette.accentLight) ??
-                    accent)
-                .offset(y: 3)
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Pesto")
-        .accessibilityAddTraits(.isImage)
     }
 
     private var permissionCard: some View {

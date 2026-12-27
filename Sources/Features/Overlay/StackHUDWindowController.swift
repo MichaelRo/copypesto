@@ -181,7 +181,14 @@ final class StackHUDWindowController {
         viewModel.update(stack: stack)
         announce(stack)
         if let panel {
+            let size = measuredPanelSize()
+            if panel.frame.size != size {
+                panel.setContentSize(size)
+                panel.contentView?.frame = NSRect(origin: .zero, size: size)
+                positionPanel(panel)
+            }
             panel.orderFront(nil)
+            panel.invalidateShadow()
         } else {
             createPanel()
             slideIn()
@@ -229,11 +236,16 @@ final class StackHUDWindowController {
     /// Drops in from the top edge, as Motion's `pestoMove` does for views; with Reduce Motion it just appears.
     private func slideIn() {
         guard let panel else { return }
-        guard !Motion.reduceMotion else { return panel.orderFront(nil) }
+        guard !Motion.reduceMotion else {
+            panel.orderFront(nil)
+            panel.invalidateShadow()
+            return
+        }
         let resting = panel.frame.origin
         panel.setFrameOrigin(NSPoint(x: resting.x, y: resting.y + 14))
         panel.alphaValue = 0
         panel.orderFront(nil)
+        panel.invalidateShadow()
         NSAnimationContext.runAnimationGroup { context in
             context.duration = 0.22
             context.timingFunction = CAMediaTimingFunction(name: .easeOut)
@@ -242,13 +254,21 @@ final class StackHUDWindowController {
         }
     }
 
+    private func measuredPanelSize() -> NSSize {
+        let hudView = StackHUDView(model: viewModel)
+        let measured = SafeHostingView.measuredSize(pesto: hudView, in: CGSize(width: 340, height: 140))
+        return NSSize(width: 340, height: max(measured.height, 54))
+    }
+
     private func createPanel() {
         let hudView = StackHUDView(model: viewModel)
+        let size = measuredPanelSize()
         let hosting = SafeHostingView(pesto: hudView)
-        hosting.frame = NSRect(x: 0, y: 0, width: 340, height: 54)
+        hosting.frame = NSRect(origin: .zero, size: size)
+        SafeHostingView.clipRoundedCorners(hosting, radius: 14)
 
         let newPanel = NSPanel(
-            contentRect: NSRect(x: 0, y: 0, width: 340, height: 54),
+            contentRect: NSRect(origin: .zero, size: size),
             styleMask: [.nonactivatingPanel, .borderless, .fullSizeContentView],
             backing: .buffered,
             defer: false

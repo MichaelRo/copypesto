@@ -18,10 +18,22 @@ struct ClipWindowChips: View {
     @State private var newTag = ""
     @FocusState private var tagFocused: Bool
 
+    static func pinChip(isPinned: Bool) -> (label: String, icon: String) {
+        isPinned
+            ? (String(localized: "Pinned"), "pin.fill")
+            : (String(localized: "Pin"), "pin")
+    }
+
     var body: some View {
+        let pin = Self.pinChip(isPinned: item.isPinned)
         PlaceholderFlowLayout(spacing: 6) {
-            PestoChip(label: String(localized: "Pinned"), icon: "pin", isActive: item.isPinned, action: togglePin)
-                .accessibilityIdentifier(AccessibilityID.clipInspectorPinned)
+            PestoChip(
+                label: pin.label,
+                icon: pin.icon,
+                isActive: item.isPinned,
+                action: togglePin
+            )
+            .accessibilityIdentifier(AccessibilityID.clipInspectorPinned)
             PestoChip(
                 label: collectionName, icon: collection?.symbolName ?? "tray", isActive: false,
                 menuItems: collectionMenu, action: {}

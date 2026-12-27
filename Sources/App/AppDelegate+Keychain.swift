@@ -60,7 +60,6 @@ extension AppDelegate {
         appState.isEncryptionKeyUnresolved = true
         // The rest of launch waits, so what this one window needs is set up here.
         applyAppearance()
-        setupMainMenu()
         let page = KeychainPageController(
             access: access, asker: .init(historyKeychain)
         ) { [weak self] in

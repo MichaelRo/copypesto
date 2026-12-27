@@ -106,7 +106,7 @@ public enum DetailPopoverContent {
 
         public init(
             _ item: ClipboardItem, collectionName: String?, shownText: String, wasCut: Bool, isRevealed: Bool,
-            rgb: RGB?
+            rgb: RGB?, characterCountOverride: Int? = nil
         ) {
             self.init(
                 type: item.type,
@@ -114,7 +114,7 @@ public enum DetailPopoverContent {
                 isRemote: item.isRemote,
                 copiedAt: item.copiedAt,
                 byteSize: item.byteSize,
-                characterCount: item.textLength,
+                characterCount: characterCountOverride ?? item.textLength,
                 shownText: shownText,
                 wasCut: wasCut,
                 language: item.detectedLanguage,

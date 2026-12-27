@@ -27,7 +27,9 @@
             <parameter name="with query" code="quer" type="text" description="The search query string.">
                 <cocoa key="query"/>
             </parameter>
-            <result type="text" list="yes" description="The matching clip previews, newest first."/>
+            <result description="The matching clip previews, newest first.">
+                <type type="text" list="yes"/>
+            </result>
         </command>
 
         <command name="paste item" code="pestpste"
@@ -41,7 +43,9 @@
         <command name="list collections" code="pestpbds"
                  description="Return the names of all collections, in display order.">
             <cocoa class="ListCollectionsCommand"/>
-            <result type="text" list="yes" description="The collection names, in display order."/>
+            <result description="The collection names, in display order.">
+                <type type="text" list="yes"/>
+            </result>
         </command>
 
         <command name="clear history" code="pestclrh"

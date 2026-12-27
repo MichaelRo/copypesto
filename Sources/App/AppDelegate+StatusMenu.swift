@@ -8,7 +8,8 @@ import SwiftUI
 
 extension AppDelegate: NSMenuDelegate {
     func setupStatusItem() {
-        setupMainMenu()
+        registerServices()
+        installEditMenuUndo()
         // The icon is shown unless the person turned it off in Settings → General.
         if statusItem == nil {
             createStatusItem()
@@ -16,114 +17,30 @@ extension AppDelegate: NSMenuDelegate {
     }
 
     @MainActor
-    func setupMainMenu() {
-        let mainMenu = NSMenu()
-        mainMenu.addItem(appMenuItem())
-        mainMenu.addItem(fileMenuItem())
-        mainMenu.addItem(editMenuItem())
-        let (windowItem, windowMenu) = windowMenuItem()
-        mainMenu.addItem(windowItem)
-        NSApp.windowsMenu = windowMenu
-        NSApp.mainMenu = mainMenu
-    }
-
-    @MainActor
-    private func appMenuItem() -> NSMenuItem {
-        let appMenu = NSMenu(title: "Pesto")
-        appMenu.addItem(makeItem("About Pesto", action: #selector(statusShowAbout)))
-        appMenu.addItem(.separator())
-        appMenu.addItem(makeItem("Settings…", action: #selector(statusOpenSettings), key: ","))
-        let servicesItem = NSMenuItem(title: String(localized: "Services"), action: nil, keyEquivalent: "")
-        let servicesMenu = NSMenu(title: String(localized: "Services"))
-        servicesItem.submenu = servicesMenu
-        NSApp.servicesMenu = servicesMenu
+    func registerServices() {
         if LaunchMode.current.usesSystemIntegrations {
             NSApp.servicesProvider = ServicesProvider.shared
             NSUpdateDynamicServices()
         }
-        appMenu.addItem(.separator())
-        appMenu.addItem(servicesItem)
-        appMenu.addItem(.separator())
-        appMenu.addItem(makeItem("Hide Pesto", action: #selector(NSApplication.hide(_:)), key: "h", target: NSApp))
-        let hideOthers = makeItem(
-            "Hide Others", action: #selector(NSApplication.hideOtherApplications(_:)), key: "h", target: NSApp
-        )
-        hideOthers.keyEquivalentModifierMask = [.command, .option]
-        appMenu.addItem(hideOthers)
-        appMenu.addItem(makeItem(
-            "Show All", action: #selector(NSApplication.unhideAllApplications(_:)), target: NSApp
-        ))
-        appMenu.addItem(.separator())
-        appMenu.addItem(makeItem("Quit Pesto", action: #selector(NSApplication.terminate(_:)), key: "q", target: NSApp))
-        let item = NSMenuItem()
-        item.submenu = appMenu
-        return item
     }
 
     @MainActor
-    private func fileMenuItem() -> NSMenuItem {
-        let fileMenu = NSMenu(title: String(localized: "File"))
-        fileMenu.addItem(
-            NSMenuItem(
-                title: String(localized: "Close Window"),
-                action: #selector(NSWindow.performClose(_:)),
-                keyEquivalent: "w"
-            )
-        )
-        let item = NSMenuItem()
-        item.submenu = fileMenu
-        return item
+    func installEditMenuUndo() {
+        let controller = activeEditMenuUndo()
+        if controller.install(into: NSApp.mainMenu) { return }
+        // SwiftUI builds `NSApp.mainMenu` asynchronously during scene launch; retry on the next turn.
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            _ = self.activeEditMenuUndo().install(into: NSApp.mainMenu)
+        }
     }
 
     @MainActor
-    private func editMenuItem() -> NSMenuItem {
-        let editMenu = NSMenu(title: String(localized: "Edit"))
-        let undoController = EditMenuUndo(appState: appState)
-        editMenuUndo = undoController
-        editMenu.addItem(undoController.undoItem)
-        editMenu.addItem(undoController.redoItem)
-        editMenu.addItem(.separator())
-        editMenu.addItem(
-            NSMenuItem(title: String(localized: "Cut"), action: #selector(NSText.cut(_:)), keyEquivalent: "x")
-        )
-        editMenu.addItem(
-            NSMenuItem(title: String(localized: "Copy"), action: #selector(NSText.copy(_:)), keyEquivalent: "c")
-        )
-        editMenu.addItem(
-            NSMenuItem(title: String(localized: "Paste"), action: #selector(NSText.paste(_:)), keyEquivalent: "v")
-        )
-        editMenu.addItem(
-            NSMenuItem(title: String(localized: "Delete"), action: #selector(NSText.delete(_:)), keyEquivalent: "")
-        )
-        editMenu.addItem(
-            NSMenuItem(
-                title: String(localized: "Select All"),
-                action: #selector(NSText.selectAll(_:)),
-                keyEquivalent: "a"
-            )
-        )
-        let item = NSMenuItem()
-        item.submenu = editMenu
-        return item
-    }
-
-    @MainActor
-    private func windowMenuItem() -> (NSMenuItem, NSMenu) {
-        let windowMenu = NSMenu(title: String(localized: "Window"))
-        windowMenu.addItem(NSMenuItem(
-            title: String(localized: "Minimize"), action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m"
-        ))
-        windowMenu.addItem(NSMenuItem(
-            title: String(localized: "Zoom"), action: #selector(NSWindow.performZoom(_:)), keyEquivalent: ""
-        ))
-        windowMenu.addItem(.separator())
-        windowMenu.addItem(NSMenuItem(
-            title: String(localized: "Bring All to Front"), action: #selector(NSApplication.arrangeInFront(_:)),
-            keyEquivalent: ""
-        ))
-        let item = NSMenuItem()
-        item.submenu = windowMenu
-        return (item, windowMenu)
+    private func activeEditMenuUndo() -> EditMenuUndo {
+        if let existing = editMenuUndo { return existing }
+        let created = EditMenuUndo(appState: appState)
+        editMenuUndo = created
+        return created
     }
 
     /// The icon follows the menu bar. With Light or Dark forced on the app the status window is asked what the bar

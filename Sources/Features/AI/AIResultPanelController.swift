@@ -348,8 +348,10 @@ final class AIResultPanelController {
         // A hosting view that does not drive its window reports no fitting size, so the height came back as the 170 pt
         // floor and the panel grew to its real 362 pt after it was placed: each part's panel was then placed off its
         // middle and drifted down the display until its buttons were off it. A hosting controller measures the content.
-        let needed = NSHostingController(rootView: view.frame(width: width))
-            .sizeThatFits(in: CGSize(width: width, height: AIResultLayout.maximumMeasuredHeight)).height
+        let needed = SafeHostingView.measuredSize(
+            pesto: view.frame(width: width),
+            in: CGSize(width: width, height: AIResultLayout.maximumMeasuredHeight)
+        ).height
         let visible = (TargetScreen.current() ?? NSScreen.main)?.visibleFrame.height ?? 900
         let cap = AIResultLayout.panelCap(visibleHeight: visible, readsInParts: result.progress != nil)
         let height = min(max(needed, 170), cap)
@@ -380,10 +382,7 @@ final class AIResultPanelController {
         tearDownPanel()
 
         content.frame = NSRect(origin: .zero, size: size)
-        content.wantsLayer = true
-        content.layer?.cornerRadius = 16
-        content.layer?.cornerCurve = .continuous
-        content.layer?.masksToBounds = true
+        SafeHostingView.clipRoundedCorners(content, radius: 16)
 
         let newPanel = AIResultPanel(size: size) { [weak self] in
             if let onEscape {

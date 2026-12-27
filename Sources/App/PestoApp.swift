@@ -14,6 +14,16 @@ struct PestoApp: App {
                 .environment(appDelegate.appState)
                 .modelContainerIfAvailable(appDelegate.appState.historyContainer)
         }
+        .commands {
+            CommandGroup(replacing: .appInfo) {
+                Button("About Pesto") { appDelegate.statusShowAbout() }
+            }
+            CommandGroup(replacing: .appSettings) {
+                Button("Settings\u{2026}") { appDelegate.statusOpenSettings() }
+                    .keyboardShortcut(",", modifiers: .command)
+            }
+            CommandGroup(replacing: .newItem) {}
+        }
     }
 }
 

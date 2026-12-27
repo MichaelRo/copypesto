@@ -8,6 +8,7 @@ import WidgetKit
 @available(macOS 26.0, *)
 struct OpenPestoIntent: AppIntent {
     static let title: LocalizedStringResource = "Open Pesto"
+    static let isDiscoverable = false
     static let openAppWhenRun = false
 
     func perform() async throws -> some IntentResult & OpensIntent {

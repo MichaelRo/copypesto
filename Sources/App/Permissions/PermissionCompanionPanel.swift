@@ -39,6 +39,7 @@ final class PermissionCompanionPanel: NSPanel {
         setAccessibilityLabel(String(localized: "Turn on auto-paste"))
         let hosting = SafeHostingView(pesto: content)
         hosting.allowsFirstMouse = true
+        SafeHostingView.clipRoundedCorners(hosting, radius: 18)
         contentView = hosting
     }
 

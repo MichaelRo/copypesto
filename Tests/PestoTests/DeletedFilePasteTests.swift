@@ -57,5 +57,53 @@ extension HostedGlobals {
             #expect(result != nil)
             #expect(shownToasts.isEmpty)
         }
+
+        @Test("when the shelf is already visible, a deleted file clip sets the inline banner without a duplicate toast")
+        func whenFilesDeletedWhileShelfVisible_thenNoDuplicateFilesGoneToast() {
+            let missingPath = FileManager.default.temporaryDirectory
+                .appendingPathComponent("pesto-deleted-\(UUID().uuidString).txt")
+            let item = ClipboardItem(
+                type: .file,
+                previewText: FileClip.encode([missingPath]),
+                contentHash: UUID().uuidString,
+                byteSize: missingPath.path.utf8.count,
+                deviceID: "test",
+                sequenceNumber: 1
+            )
+
+            let state = AppState()
+            state.isOverlayVisible = true
+            var shownToasts: [StatusToast] = []
+            state.showToast = { shownToasts.append($0) }
+
+            let result = state.writeItem(item)
+            #expect(result == nil)
+            #expect(shownToasts.isEmpty)
+            #expect(state.lastUserError != nil)
+        }
+
+        @Test("when only the floating window is visible, a deleted file clip still shows the filesGone toast")
+        func whenFilesDeletedInFloatingWindow_thenFilesGoneToastStillShows() {
+            let missingPath = FileManager.default.temporaryDirectory
+                .appendingPathComponent("pesto-deleted-\(UUID().uuidString).txt")
+            let item = ClipboardItem(
+                type: .file,
+                previewText: FileClip.encode([missingPath]),
+                contentHash: UUID().uuidString,
+                byteSize: missingPath.path.utf8.count,
+                deviceID: "test",
+                sequenceNumber: 1
+            )
+
+            let state = AppState()
+            state.isOverlayVisible = false
+            state.isPinnedWindowVisible = true
+            var shownToasts: [StatusToast] = []
+            state.showToast = { shownToasts.append($0) }
+
+            let result = state.writeItem(item)
+            #expect(result == nil)
+            #expect(shownToasts == [.filesGone])
+        }
     }
 }

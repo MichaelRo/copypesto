@@ -3693,7 +3693,6 @@
       }
     },
     "Hidden clip" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -3710,6 +3709,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Hidden on Lock Screen"
+          }
+        }
+      }
+    },
+    "Hidden picture" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hidden picture"
           }
         }
       }
@@ -5484,6 +5493,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Picture"
+          }
+        }
+      }
+    },
+    "Picture, %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Picture, %@"
           }
         }
       }

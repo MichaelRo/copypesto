@@ -152,8 +152,7 @@ public final class SyncController {
 
     /// "Pesto \u{203A} Pesto Sync": the last two parts of the folder, how a person would say where it is.
     public var folderDisplayName: String {
-        [env.folder.deletingLastPathComponent().lastPathComponent, env.folder.lastPathComponent]
-            .joined(separator: " \u{203A} ")
+        SyncFolderLocation.displayName(for: env.folder)
     }
 
     public var keyMode: SyncKeyMode {

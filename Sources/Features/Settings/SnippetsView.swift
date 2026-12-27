@@ -210,7 +210,8 @@ struct SnippetsView: View {
             HStack(spacing: 8) {
                 Text("Filled in when you paste. Add Question\u{2026} in the editor asks one instead.")
                     .pestoCaption()
-                    .lineLimit(1)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
                 Spacer()
                 if let guide = URL(string: "https://copypesto.net/docs/settings/#snippets") {
                     Link("See the guide", destination: guide)

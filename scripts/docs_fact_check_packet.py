@@ -28,7 +28,7 @@ def latest_tag(repo: pathlib.Path) -> str:
 def extract_settings(setting_file: pathlib.Path) -> list[tuple[str, str]]:
     text = setting_file.read_text(encoding="utf-8")
     pattern = re.compile(
-        r"public\s+static\s+let\s+(\w+)\s*=\s*SettingKey<[^>]+>\([^)]*?defaultValue:\s*([^\n)]+)",
+        r"public\s+static\s+let\s+(\w+)\s*=\s*SettingKey(?:<[^>]+>)?\([^)]*?default:\s*([^\n)]+)",
         re.MULTILINE | re.DOTALL,
     )
     out: list[tuple[str, str]] = []

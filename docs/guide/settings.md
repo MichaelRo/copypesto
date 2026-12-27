@@ -169,7 +169,7 @@ The export leaves out clips in collections locked on this device.
 
 The top shows your clip count, the space Pesto's folder takes on disk and your oldest clip, and follows new copies. The form starts with History, followed by Backup and Sync.
 
-- **History:** how long to keep clips (1 day to forever; default 1 month) and how many (default 5,000); pinned clips are
+- **History:** how long to keep clips (1 day to forever; default 90 days on Mac, 30 days on iPhone and iPad) and how many (default 5,000); pinned clips are
   never removed. Clear history when the screen locks, or on quit.
 - **Backup:** a card with the switch *Back up this Mac*, one sentence and the buttons. Turning the switch on opens the same set-up sheet as *Set Up Backup…* (a folder and a way to unlock the file come first), and canceling leaves it off. It is off until you set it up, and it is per Mac. It keeps one encrypted file
   of your clips (with their pins and their place in a collection), snippets, collections and settings, which you can restore on any Mac. A backup never

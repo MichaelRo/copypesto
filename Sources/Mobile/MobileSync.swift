@@ -97,7 +97,7 @@ final class MobileSync {
     var folderName: String? {
         guard folderProblem == nil, let url = controller?.folderURL else { return nil }
         let parent = FileManager.default.displayName(atPath: url.deletingLastPathComponent().path)
-        return [parent, url.lastPathComponent].joined(separator: " \u{203A} ")
+        return SyncFolderLocation.displayName(for: url, parentDisplayName: parent)
     }
 
     // MARK: The folder and the app's life

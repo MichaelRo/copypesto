@@ -157,14 +157,14 @@ struct SyncRows: View {
         switch controller.postQuantumReadiness {
         case .readyToRotate:
             Text("""
-            All devices in this sync support post-quantum encryption. \
+            All devices in this sync support stronger encryption. \
             Use Reset Sync\u{2026} to rotate your sync key and remove older pairing grants.
             """)
             .pestoCaption()
         case .waitingForPeers:
             Text("""
             Update your other devices to macOS 26 or iOS and iPadOS 26 or later \
-            before rotating to post-quantum sync keys.
+            before upgrading your sync key.
             """)
             .pestoCaption()
         case .notApplicable, .upToDate:

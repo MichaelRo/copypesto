@@ -111,7 +111,8 @@ struct ShortcutsSettings: View {
     private func shelfKeyCell(_ shelfKey: ShelfKey) -> some View {
         HStack(spacing: 4) {
             Text(verbatim: shelfKey.action)
-                .lineLimit(1)
+                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 8)
             ForEach(Array(shelfKey.keys.enumerated()), id: \.offset) { _, symbol in
                 Keycap(symbol: symbol)

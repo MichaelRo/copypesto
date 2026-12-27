@@ -75,4 +75,31 @@ struct SyncFolderLocationTests {
         controller.pause()
         #expect(controller.status == .off)
     }
+
+    @Test("displayName hides internal File Provider and CloudDocs parent names")
+    func whenFormattingDisplayName_thenInternalSystemParentsAreSanitized() {
+        let fpURL = URL(fileURLWithPath: "/private/var/mobile/File Provider Storage/Pesto Sync")
+        #expect(SyncFolderLocation.displayName(for: fpURL, parentDisplayName: "File Provider Storage") == "Pesto Sync")
+
+        let cloudURL = URL(
+            fileURLWithPath: "/Users/me/Library/Mobile Documents/com~apple~CloudDocs/Pesto Sync"
+        )
+        #expect(SyncFolderLocation.displayName(for: cloudURL) == "iCloud Drive \u{203A} Pesto Sync")
+
+        let docsInCloudURL = URL(
+            fileURLWithPath: "/Users/me/Library/Mobile Documents/com~apple~CloudDocs/Documents/Pesto Sync"
+        )
+        #expect(SyncFolderLocation.displayName(for: docsInCloudURL) == "Documents \u{203A} Pesto Sync")
+
+        let uuidParentURL = URL(
+            fileURLWithPath: "/private/var/mobile/File Provider Storage/11111111-2222-3333-4444-555555555555/Pesto Sync"
+        )
+        #expect(SyncFolderLocation.displayName(for: uuidParentURL) == "Pesto Sync")
+
+        let rootURL = URL(fileURLWithPath: "/Pesto Sync")
+        #expect(SyncFolderLocation.displayName(for: rootURL) == "Pesto Sync")
+
+        let normalURL = URL(fileURLWithPath: "/Volumes/Work/Pesto Sync")
+        #expect(SyncFolderLocation.displayName(for: normalURL) == "Work \u{203A} Pesto Sync")
+    }
 }

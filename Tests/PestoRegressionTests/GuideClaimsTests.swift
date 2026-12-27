@@ -94,4 +94,23 @@ struct GuideClaimsTests {
         #expect(privacy.contains("15 minutes, an hour, four hours or until Pesto quits"))
         #expect(privacy.contains("any clip over 10 MB, are never sent"), "sync skips clips over the backup's 10 MB")
     }
+
+    @Test(
+        "retention defaults in the guide match OnboardingDefaults, Setting.retentionDays and Setting.retentionMaxItems"
+    )
+    func retentionDefaultsInGuideMatchCode() throws {
+        #expect(OnboardingDefaults.newInstallRetentionDays == 90)
+        #expect(Setting.retentionDays.defaultValue == 30)
+        #expect(Setting.retentionMaxItems.defaultValue == 5000)
+
+        for path in ["docs/guide/moving-from.md", "docs/guide/faq.md", "docs/guide/settings.md"] {
+            let text = try guide(path)
+            #expect(text.contains("90 days"), "\(path) must name the 90-day Mac retention default")
+            #expect(text.contains("30 days"), "\(path) must name the 30-day iOS retention default")
+        }
+        let faq = try guide("docs/guide/faq.md")
+        #expect(faq.contains("5,000"))
+        let settings = try guide("docs/guide/settings.md")
+        #expect(settings.contains("5,000"))
+    }
 }

@@ -25,7 +25,7 @@ struct SettingsPaneHeader<Accessory: View>: View {
                 subtitle
                     .font(.callout)
                     .foregroundStyle(Color.primary.opacity(0.7))
-                    .lineLimit(1)
+                    .lineLimit(2)
             }
             Spacer(minLength: 8)
             HStack(spacing: 8) { accessory() }.fixedSize()

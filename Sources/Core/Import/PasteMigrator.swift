@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 #if os(macOS)
 import AppKit
-import CryptoKit
 import SwiftData
 
 /// Imports items read from the Paste app (`PasteLibraryReader`) into Pesto.
@@ -16,6 +15,10 @@ public actor PasteMigrator {
     public struct Summary: Sendable, Equatable {
         public var imported: Int
         public var skipped: Int
+        /// Of `skipped`: clips Pesto already held, or that the library held twice.
+        public var alreadyHere = 0
+        /// Clips not read any more because what was decoded passed `ImportCap.perImport`.
+        public var leftByLimits = 0
         /// False when the import added more clips than one Undo holds (`UndoPolicy.maxClipsPerEntry`).
         public var isUndoable = true
 
@@ -37,7 +40,7 @@ public actor PasteMigrator {
         var processedHashes = Set<String>()
         var addedIDs: [UUID] = []
         var createdBoards: [PinboardSnapshot] = []
-        var key: SymmetricKey?
+        var locks = CollectionLocks.thisDevice
     }
 
     /// A record from an app on the exclusion list is skipped, as it would have been when copied: the list is how a
@@ -67,49 +70,71 @@ public actor PasteMigrator {
         return finish(run, undoHistory: undoHistory)
     }
 
-    /// Imports the clips of `plan` from `snapshot` one group at a time, so a library of any size costs one group of
+    /// Imports the clips of `plan` from `source` one group at a time, so a Paste library of any size costs one group of
     /// memory. Between groups the work `ingest` leaves for later (judging pictures and long texts, computing search
     /// vectors) is waited for, which keeps that backlog to one group as well. Pinboards come first and history newest
-    /// first, so an import cut short has already kept what matters most. The snapshot is discarded at the end.
+    /// first, so an import cut short has already kept what matters most. The plan knows only stored sizes, so what a
+    /// compressed library decodes to is counted here against the cap. The source is discarded at the end. A person's
+    /// Stop
+    /// comes through `isStopRequested` and not by cancelling the task, which would cut short the picture in hand.
     public func migrate(
         plan: PasteImportPlan,
-        from snapshot: PasteLibrarySnapshot,
+        from source: any ImportRecordSource,
         includingHistory: Bool,
         exclusionRules: ExclusionRules = ExclusionRules(),
         undoHistory: UndoHistory? = nil,
-        progress: (@Sendable (_ done: Int, _ total: Int) async -> Void)? = nil
+        maxDecodedBytes: Int = ImportCap.perImport.maxBytes,
+        locks: CollectionLocks = .thisDevice,
+        progress: (@Sendable (_ done: Int, _ total: Int) async -> Void)? = nil,
+        isStopRequested: @Sendable () -> Bool = { false },
+        canRecordUndo: @Sendable () -> Bool = { true }
     ) async throws
-    -> Summary {
+        -> Summary
+    {
         let storage = StorageService(modelContainer: modelContainer)
-        var run = Run()
+        var run = Run(locks: locks)
         let total = plan.selectedCount(includingHistory: includingHistory)
         var done = 0
+        var decodedBytes = 0
         do {
             for group in plan.batches(includingHistory: includingHistory) {
-                try Task.checkCancellation()
-                let batch = try await snapshot.records(for: group[...])
-                run.summary.skipped += batch.undecodable
-                for record in batch.records {
-                    try await process(record, exclusionRules: exclusionRules, storage: storage, run: &run)
+                var rest = group[...]
+                while !rest.isEmpty {
+                    try Task.checkCancellation()
+                    if done > 0, isStopRequested() { throw CancellationError() }
+                    guard decodedBytes < maxDecodedBytes else {
+                        run.summary.leftByLimits += rest.count
+                        break
+                    }
+                    let batch = try await source.batch(for: rest)
+                    run.summary.skipped += batch.undecodable
+                    for record in batch.records {
+                        try Task.checkCancellation()
+                        guard !isStopRequested() else { throw CancellationError() }
+                        try await process(record, exclusionRules: exclusionRules, storage: storage, run: &run)
+                    }
+                    await storage.waitForBackgroundWork()
+                    decodedBytes += batch.bytes
+                    done += batch.read
+                    rest = rest.dropFirst(max(batch.read, 1))
+                    await progress?(done, total)
                 }
-                await storage.waitForBackgroundWork()
-                done += group.count
-                await progress?(done, total)
             }
         } catch {
-            await snapshot.discard()
-            let partial = finish(run, undoHistory: undoHistory)
+            await storage.waitForBackgroundWork()
+            await source.discard()
+            let partial = finish(run, undoHistory: undoHistory, canRecordUndo: canRecordUndo)
             throw partial.imported > 0 ? Interrupted(summary: partial, cause: error) : error
         }
-        await snapshot.discard()
-        return finish(run, undoHistory: undoHistory)
+        await source.discard()
+        return finish(run, undoHistory: undoHistory, canRecordUndo: canRecordUndo)
     }
 
-    func finish(_ run: Run, undoHistory: UndoHistory?) -> Summary {
+    func finish(_ run: Run, undoHistory: UndoHistory?, canRecordUndo: () -> Bool = { true }) -> Summary {
         var summary = run.summary
         let changed = !run.addedIDs.isEmpty || !run.createdBoards.isEmpty
         if run.addedIDs.count > UndoPolicy.maxClipsPerEntry { summary.isUndoable = false }
-        if let undoHistory, changed, run.addedIDs.count <= UndoPolicy.maxClipsPerEntry {
+        if let undoHistory, canRecordUndo(), changed, run.addedIDs.count <= UndoPolicy.maxClipsPerEntry {
             let added = AddedClips(kind: .imported, ids: run.addedIDs, boards: run.createdBoards)
             undoHistory.record(UndoEntry(.clipsAdded(added)))
         }
@@ -124,10 +149,14 @@ public actor PasteMigrator {
         storage: StorageService,
         run: inout Run
     ) async throws {
+        guard !Self.isMarkedConcealed(record),
+              !(record.sourceBundleID.map { exclusionRules.isExcluded($0) } ?? false) else
+        {
+            run.summary.skipped += 1
+            return
+        }
         let flattened = await Self.flattenedRichText(of: record)
         guard let capture = Self.makeCapture(from: record, flattenedRichText: flattened),
-              !Self.isMarkedConcealed(record),
-              !(record.sourceBundleID.map { exclusionRules.isExcluded($0) } ?? false),
               !Self.isTooLarge(capture) else
         {
             run.summary.skipped += 1
@@ -137,39 +166,39 @@ public actor PasteMigrator {
         // distinct items, not raw record count.
         guard run.processedHashes.insert(capture.contentHash).inserted else {
             run.summary.skipped += 1
+            run.summary.alreadyHere += 1
             return
         }
 
-        let key = try run.key ?? BlobEncryption().loadOrCreateKey()
-        run.key = key
+        let key = try BlobEncryption().loadOrCreateKey()
         let forms = ContentHash.candidates(for: capture.contentHash, key: key)
         let descriptor = FetchDescriptor<ClipboardItem>(predicate: #Predicate { forms.contains($0.contentHash) })
         let alreadyThere = try !modelContext.fetch(descriptor).isEmpty
         if alreadyThere {
             run.summary.skipped += 1
+            run.summary.alreadyHere += 1
             return
         }
         let boardID: UUID? = if let pinboardName = record.pinboard {
-            try collectionID(forPinboardNamed: pinboardName, created: &run.createdBoards)
+            try collectionID(forPinboardNamed: pinboardName, isLocked: record.isPinboardLocked, run: &run)
         } else {
             nil
         }
         do {
-            try await storage.ingest(capture, bumpsExistingDuplicate: false)
+            // In its collection from the first save on: a clip of a locked one is never in the open history.
+            try await storage.ingest(capture, bumpsExistingDuplicate: false, collectionID: boardID)
         } catch is ClipSizePolicy.TooLarge {
             run.summary.skipped += 1
             return
         }
 
-        // ingest deduplicates by content hash; fetch the resulting new item
-        // and attach it to the target collection.
+        // `ingest` stores nothing when Pesto holds a picture that looks the same.
         guard let item = try modelContext.fetch(descriptor).first else {
             run.summary.skipped += 1
+            run.summary.alreadyHere += 1
             return
         }
-        if let boardID {
-            item.collectionID = boardID
-        } else if record.title == FirstRunSamples.snippetTitle {
+        if boardID == nil, record.title == FirstRunSamples.snippetTitle {
             item.isPinned = true
         }
         if let title = record.title, !title.isEmpty, item.customTitle == nil {
@@ -197,6 +226,7 @@ public actor PasteMigrator {
         guard let selected = PasteboardTypeDetector.detect(types: types), selected == .rtf || selected == .rtfd,
               plainText(in: record) == nil,
               let base64 = record.representations.first(where: { $0.uti == selected.rawValue })?.dataBase64,
+              base64.utf8.count / 4 * 3 <= PasteboardWatcher.maxRichTextBytes,
               let data = Data(base64Encoded: base64) else { return nil }
         return await RichTextFlattener.plainText(from: data, type: selected)
     }
@@ -265,11 +295,17 @@ public actor PasteMigrator {
         return payload.isEmpty ? nil : payload
     }
 
-    private func collectionID(forPinboardNamed name: String, created: inout [PinboardSnapshot]) throws -> UUID {
+    /// The collection a pinboard's clips go into: the person's own of that name, or a new one. A locked pinboard never
+    /// lands in an open collection: it gets a locked one of its own, locked before the first clip is in it.
+    private func collectionID(forPinboardNamed name: String, isLocked: Bool, run: inout Run) throws -> UUID {
         let descriptor = FetchDescriptor<Pinboard>(predicate: #Predicate { $0.name == name })
-        if let existing = try modelContext.fetch(descriptor).first(where: CollectionTargets.accepts) {
-            return existing.id
-        }
+        let locked = run.locks.current()
+        let sameName = try modelContext.fetch(descriptor).filter(CollectionTargets.accepts)
+        let madeNow = Set(run.createdBoards.map(\.id))
+        let match = isLocked
+            ? sameName.first { locked.contains($0.id) }
+            : sameName.first { !locked.contains($0.id) } ?? sameName.first { !madeNow.contains($0.id) }
+        if let match { return match.id }
 
         let style = Self.style(for: name)
         let maxOrder = try modelContext.fetch(FetchDescriptor<Pinboard>()).map(\.sortOrder).max() ?? -1
@@ -279,9 +315,10 @@ public actor PasteMigrator {
             colorHex: style.color,
             sortOrder: maxOrder + 1
         )
+        if isLocked { run.locks.lock(pinboard.id) }
         modelContext.insert(pinboard)
         try modelContext.saveOrRollback()
-        created.append(PinboardSnapshot(pinboard))
+        run.createdBoards.append(PinboardSnapshot(pinboard))
         return pinboard.id
     }
 

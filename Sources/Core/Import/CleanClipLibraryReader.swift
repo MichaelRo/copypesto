@@ -3,7 +3,8 @@
 import Foundation
 import SQLite3
 
-/// CleanClip stores its clips in SQLite (`Storage.sqlite`).
+/// CleanClip stores its clips in SQLite (`Storage.sqlite`). Since 2.4 the database holds only the start of a long text
+/// and a small picture: the whole content is a file in the `PrivateData` folder of a folder beside the database's.
 public enum CleanClipLibraryReader {
     public static var defaultDatabaseURL: URL {
         FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(
@@ -12,6 +13,10 @@ public enum CleanClipLibraryReader {
     }
 
     public static func read(databaseAt url: URL) throws -> ClipboardAppLibrary {
+        try read(databaseAt: url, into: ClipboardAppRecords())
+    }
+
+    static func read(databaseAt url: URL, into room: ClipboardAppRecords) throws -> ClipboardAppLibrary {
         typealias Reader = ClipboardAppLibraryReader
         let dbDir = url.deletingLastPathComponent()
         return try Reader.withCopy(of: url, named: url.lastPathComponent) { db, externalFolder in
@@ -19,11 +24,13 @@ public enum CleanClipLibraryReader {
                 throw Reader.ReadError.notRecognized
             }
             let groupNames = readGroupNames(in: db)
+            let samples = Set(readGroupNames(in: db, tutorial: true).keys).subtracting(groupNames.keys)
             let query = try makeQuery(in: db)
             let rows = try Reader.prepare(db, query)
             defer { sqlite3_finalize(rows) }
             return try collectRecords(
-                from: rows, dbDir: dbDir, externalFolder: externalFolder, groupNames: groupNames
+                from: rows, folders: Folders(database: dbDir, external: externalFolder),
+                groupNames: groupNames, samples: samples, into: room
             )
         }
     }
@@ -43,49 +50,53 @@ public enum CleanClipLibraryReader {
         case (false, false): "0"
         }
         let orderTime = itemCols.contains("ZLASTCOPIEDAT")
-            ? "i.ZLASTCOPIEDAT, "
-            : (itemCols.contains("ZFIRSTCOPIEDAT") ? "i.ZFIRSTCOPIEDAT, " : "")
+            ? "i.ZLASTCOPIEDAT DESC, "
+            : (itemCols.contains("ZFIRSTCOPIEDAT") ? "i.ZFIRSTCOPIEDAT DESC, " : "")
         let pinExpr = itemCols.contains("ZPIN") ? "i.ZPIN" : "NULL"
         let aliasExpr = itemCols.contains("ZALIAS") ? "i.ZALIAS" : "NULL"
         let metaExpr = contentCols.contains("ZMETADATA") ? "c.ZMETADATA" : "NULL"
         let valueExpr = contentCols.contains("ZVALUE") ? "c.ZVALUE" : "NULL"
         let pidExpr = contentCols.contains("ZPERSISTENTID") ? "c.ZPERSISTENTID" : "NULL"
-        let previewExpr = contentCols.contains("ZPREVIEWDATA") ? "c.ZPREVIEWDATA" : "NULL"
+        let wholeExpr = contentCols.contains("ZISMETADATAFULL") ? "COALESCE(c.ZISMETADATAFULL, 0)" : "NULL"
+        let isUnlisted = listSource(in: db).map { " AND i.Z_PK NOT IN (SELECT \($0.items) \($0.clause))" } ?? ""
         return """
         SELECT i.Z_PK, \(appExpr), \(timeExpr), \(pinExpr), \(aliasExpr),
-               c.ZTYPE, \(metaExpr), \(valueExpr), \(pidExpr), \(previewExpr)
+               c.ZTYPE, \(metaExpr), \(valueExpr), \(pidExpr), \(wholeExpr)
         FROM ZHISTORYITEM i LEFT JOIN ZHISTORYITEMCONTENT c ON c.ZITEM = i.Z_PK
-        ORDER BY \(orderTime)i.Z_PK, c.Z_PK
+        ORDER BY COALESCE(\(pinExpr), '') IN ('', '0')\(isUnlisted), \(orderTime)i.Z_PK DESC, c.Z_PK
         """
     }
 
-    private static func readGroupNames(in db: OpaquePointer) -> [Int64: String] {
+    /// Which clips are in a list the person made, as SQL after `SELECT … `: `j` is the clip's place in the list `g`.
+    private static func listSource(in db: OpaquePointer, tutorial: Bool = false) -> (items: String, clause: String)? {
         typealias Reader = ClipboardAppLibraryReader
         let tables = Reader.tableNames(in: db)
-        guard tables.contains("ZGROUPITEM") else { return [:] }
-        let groupCols = Reader.columnNames(of: "ZGROUPITEM", in: db)
-        guard groupCols.contains("Z_PK"), groupCols.contains("ZNAME") else { return [:] }
-        guard let join = groupJoinTable(in: db, tables: tables) else { return [:] }
+        guard tables.contains("ZGROUPITEM") else { return nil }
+        let columns = Reader.columnNames(of: "ZGROUPITEM", in: db)
+        guard columns.contains("Z_PK"), columns.contains("ZNAME"),
+              let join = groupJoinTable(in: db, tables: tables) else { return nil }
+        // CleanClip's own lists have a preset name; one the person called "Tutorial" has none.
+        let ownList = columns.contains("ZPRESETID") ? "COALESCE(g.ZPRESETID, '')" : "LOWER(g.ZNAME)"
+        let smart = columns.contains("ZISSMARTLIST") ? " AND COALESCE(g.ZISSMARTLIST, 0) = 0" : ""
+        let deleted = columns.contains("ZSOFTDELETED") ? " AND COALESCE(g.ZSOFTDELETED, 0) = 0" : ""
+        return ("j.\(join.items)", """
+        FROM \(join.table) j JOIN ZGROUPITEM g ON g.Z_PK = j.\(join.groups)
+        WHERE COALESCE(g.ZNAME, '') != ''\(smart)\(deleted)
+          AND \(ownList) \(tutorial ? "= 'tutorial'" : "NOT IN ('all', 'tutorial')")
+        """)
+    }
 
-        let smartClause = groupCols.contains("ZISSMARTLIST") ? "COALESCE(g.ZISSMARTLIST, 0) = 0" : "1 = 1"
-        let deletedClause = groupCols.contains("ZSOFTDELETED") ? "COALESCE(g.ZSOFTDELETED, 0) = 0" : "1 = 1"
-        let orderClause = groupCols.contains("ZPIN") ? "ORDER BY g.ZPIN, g.Z_PK" : "ORDER BY g.Z_PK"
-        let sql = """
-        SELECT j.\(join.items), g.ZNAME
-        FROM \(join.table) j
-        JOIN ZGROUPITEM g ON g.Z_PK = j.\(join.groups)
-        WHERE \(smartClause) AND \(deletedClause)
-          AND g.ZNAME IS NOT NULL AND g.ZNAME != '' AND g.ZNAME NOT IN ('All', 'Tutorial')
-        \(orderClause)
-        """
-        guard let rows = try? Reader.prepare(db, sql) else { return [:] }
+    private static func readGroupNames(in db: OpaquePointer, tutorial: Bool = false) -> [Int64: String] {
+        typealias Reader = ClipboardAppLibraryReader
+        guard let lists = listSource(in: db, tutorial: tutorial) else { return [:] }
+        let order = Reader.columnNames(of: "ZGROUPITEM", in: db).contains("ZPIN") ? "g.ZPIN, g.Z_PK" : "g.Z_PK"
+        let query = "SELECT \(lists.items), g.ZNAME \(lists.clause) ORDER BY \(order)"
+        guard let rows = try? Reader.prepare(db, query) else { return [:] }
         defer { sqlite3_finalize(rows) }
         var map: [Int64: String] = [:]
         while sqlite3_step(rows) == SQLITE_ROW {
             let itemPK = sqlite3_column_int64(rows, 0)
-            if map[itemPK] == nil, let name = Reader.text(rows, 1), !name.isEmpty {
-                map[itemPK] = name
-            }
+            if map[itemPK] == nil, let name = Reader.name(rows, 1) { map[itemPK] = name }
         }
         return map
     }
@@ -112,67 +123,70 @@ public enum CleanClipLibraryReader {
         return nil
     }
 
+    private struct Folders {
+        let database: URL
+        let external: URL
+
+        /// CleanClip 2.4 keeps `PrivateData` in a folder of its bundle ID, beside the database's.
+        func content(named name: String) -> ClipboardAppPayload {
+            let path = ["PrivateData", "HistoryItemContents", name]
+            let beside = database.deletingLastPathComponent().appendingPathComponent("com.antiless.cleanclip.mac")
+            let found = ClipboardAppLibraryReader.containedFile(path, inside: beside)
+            return found == .leftOut(.missingFile)
+                ? ClipboardAppLibraryReader.containedFile(path, inside: database) : found
+        }
+    }
+
     private static func collectRecords(
         from rows: OpaquePointer,
-        dbDir: URL,
-        externalFolder: URL,
-        groupNames: [Int64: String]
+        folders: Folders,
+        groupNames: [Int64: String],
+        samples: Set<Int64>,
+        into room: ClipboardAppRecords
     ) throws
     -> ClipboardAppLibrary {
         typealias Reader = ClipboardAppLibraryReader
-        var order: [Int64] = []
-        var items: [Int64: Pending] = [:]
-        var status = sqlite3_step(rows)
-        while status == SQLITE_ROW {
-            defer { status = sqlite3_step(rows) }
-            let key = sqlite3_column_int64(rows, 0)
-            if items[key] == nil {
-                guard order.count < Reader.maxRecords else { throw Reader.ReadError.tooLarge }
-                order.append(key)
-                let pinStr = Reader.text(rows, 3)
-                let isPinned = pinStr != nil && pinStr != "0" && !(pinStr?.isEmpty ?? true)
-                let alias = Reader.text(rows, 4).flatMap { $0.isEmpty ? nil : $0 }
-                items[key] = Pending(
-                    app: Reader.text(rows, 1),
-                    time: sqlite3_column_double(rows, 2),
-                    pinboard: groupNames[key] ?? (isPinned ? "Pinned in CleanClip" : nil),
-                    title: alias
-                )
-            }
-            if let rep = representation(from: rows, dbDir: dbDir, externalFolder: externalFolder) {
-                items[key]?.representations.append(rep)
-            }
+        var found = room
+        try Reader.collectPieces(from: rows, into: &found) { rows in
+            let isPinned = !["", "0"].contains(Reader.text(rows, 3) ?? "")
+            return ClipboardAppItem(
+                pinboard: groupNames[sqlite3_column_int64(rows, 0)] ?? (isPinned ? "Pinned in CleanClip" : nil),
+                title: Reader.title(rows, 4),
+                timestamp: Reader.date(from: sqlite3_column_double(rows, 2)),
+                sourceBundleID: Reader.text(rows, 1)
+            )
+        } piece: { rows in
+            let isSample = samples.contains(sqlite3_column_int64(rows, 0)) && ["", "0"]
+                .contains(Reader.text(rows, 3) ?? "")
+            return isSample ? .leftOut(.sample) : content(from: rows, folders: folders)
         }
-        guard status == SQLITE_DONE else { throw Reader.ReadError.unreadable }
-        return buildLibrary(order: order, items: items)
+        return found.libraryOldestFirst
     }
 
-    private static func representation(
-        from rows: OpaquePointer,
-        dbDir: URL,
-        externalFolder: URL
-    )
-    -> PasteImportRecord.Representation? {
+    /// The whole content or nothing: a text's first 2,000 characters or a small picture is never passed off as the
+    /// clip. An older library does not say whether its text is whole (`ZISMETADATAFULL`), so the
+    /// text it has is taken.
+    private static func content(from rows: OpaquePointer, folders: Folders) -> ClipboardAppContent {
         typealias Reader = ClipboardAppLibraryReader
         let type = Reader.text(rows, 5) ?? "public.utf8-plain-text"
-        if let blob = Reader.blob(rows, 7, externalFolder: externalFolder), !blob.isEmpty {
-            return .init(uti: type, dataBase64: blob.base64EncodedString())
+        guard type != "com.antiless.cleanclip.mac.ocrtext" else { return .leftOut(.unreadable) }
+        guard !ExclusionRules.concealedTypeMarkers.contains(type) else { return .leftOut(.concealed) }
+        if case let .data(blob) = Reader.payload(rows, 7, externalFolder: folders.external) {
+            return ClipboardAppContent(uti: type, .data(blob))
         }
-        if let pid = Reader.text(rows, 8), isValidUUID(pid), isSafeUTI(type),
-           let fileData = Reader.readContainedFile(
-               relativeComponents: ["PrivateData", "HistoryItemContents", "\(pid).\(type)"],
-               inside: dbDir
-           )
+        var file = ClipboardAppPayload.leftOut(.missingFile)
+        if let id = Reader.text(rows, 8), isValidUUID(id), isSafeUTI(type) {
+            file = folders.content(named: "\(id).\(type)")
+        }
+        if case .data = file { return ClipboardAppContent(uti: type, file) }
+
+        let saysWhole = sqlite3_column_type(rows, 9) != SQLITE_NULL
+        if !saysWhole || sqlite3_column_int(rows, 9) != 0,
+           sqlite3_column_bytes(rows, 6) > 0, Reader.text(rows, 6) != "\u{FFFC}"
         {
-            return .init(uti: type, dataBase64: fileData.base64EncodedString())
+            return Reader.content(rows, 6, uti: type)
         }
-        if let meta = Reader.text(rows, 6), !meta.isEmpty, meta != "\u{FFFC}" {
-            return .init(uti: type, dataBase64: Data(meta.utf8).base64EncodedString())
-        }
-        if let preview = Reader.blob(rows, 9, externalFolder: externalFolder), !preview.isEmpty {
-            return .init(uti: "public.jpeg", dataBase64: preview.base64EncodedString())
-        }
-        return nil
+        return ClipboardAppContent(uti: type, file)
     }
 
     private static func isValidUUID(_ value: String) -> Bool {
@@ -187,33 +201,6 @@ public enum CleanClipLibraryReader {
             of: #"^[A-Za-z0-9][A-Za-z0-9._-]*$"#,
             options: .regularExpression
         ) != nil
-    }
-
-    private static func buildLibrary(order: [Int64], items: [Int64: Pending]) -> ClipboardAppLibrary {
-        var records: [PasteImportRecord] = []
-        var skipped = 0
-        for key in order {
-            guard let item = items[key], !item.representations.isEmpty else {
-                skipped += 1
-                continue
-            }
-            records.append(PasteImportRecord(
-                pinboard: item.pinboard,
-                title: item.title,
-                timestamp: ClipboardAppLibraryReader.date(from: item.time),
-                sourceBundleID: item.app,
-                representations: item.representations
-            ))
-        }
-        return ClipboardAppLibrary(records: records, skipped: skipped)
-    }
-
-    private struct Pending {
-        var app: String?
-        var time: Double
-        var pinboard: String?
-        var title: String?
-        var representations: [PasteImportRecord.Representation] = []
     }
 }
 #endif

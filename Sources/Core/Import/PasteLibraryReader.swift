@@ -3,9 +3,9 @@
 import Foundation
 import SQLite3
 
-/// Finds Paste's local Core Data mirror (`Paste.db`) and opens a copy of it as a `PasteLibrarySnapshot`. It works on a
-/// copy, so a running Paste is never disturbed and the original is never opened for writing; it never writes anywhere
-/// but a temporary folder the snapshot removes. See `decisions/0011-read-only-surfaces.md` and
+/// Finds Paste's library (`db.sqlite` since version 5, `Paste.db` before) and opens a copy of it as a
+/// `PasteLibrarySnapshot`. It works on a copy, so a running Paste is never disturbed and the original is never opened
+/// for writing; it never writes anywhere but a temporary folder the snapshot removes. See
 /// `decisions/0011-read-only-surfaces.md`.
 public enum PasteLibraryReader {
     public enum ReadError: Error, Equatable {
@@ -17,31 +17,36 @@ public enum PasteLibraryReader {
 
     public static let maxRecordBytes = 50_000_000
 
+    /// Where the panel for choosing a library opens when none was found.
     public static var defaultLocation: URL {
-        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("com.wiheads.paste", isDirectory: true)
+        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        let folders = ["com.wiheads.paste-direct", "com.wiheads.paste"].map {
+            support.appendingPathComponent($0, isDirectory: true)
+        }
+        return folders.first { FileManager.default.fileExists(atPath: $0.path) } ?? support
     }
 
-    public static var defaultDatabaseURL: URL {
-        defaultLocation.appendingPathComponent("Paste.db")
-    }
-
+    /// The newer file comes first everywhere: an update leaves the old `Paste.db` behind. The App Store's folder is
+    /// from two public bug reports, and Setapp's is a guess after the other two; a wrong one is never found.
     public static func candidateDatabaseURLs(
         homeDirectory: URL = FileManager.default.homeDirectoryForCurrentUser
     )
     -> [URL] {
         let library = homeDirectory.appendingPathComponent("Library", isDirectory: true)
-        return [
-            library.appendingPathComponent("Application Support/com.wiheads.paste/Paste.db"),
-            library.appendingPathComponent("Group Containers/group.com.wiheads.paste/Paste.db"),
-            library.appendingPathComponent(
-                "Containers/com.wiheads.paste/Data/Library/Application Support/Paste/Paste.db"
-            ),
-            library.appendingPathComponent(
-                "Containers/com.wiheads.paste-setapp/Data/Library/Application Support/Paste/Paste.db"
-            ),
-            library.appendingPathComponent("Application Support/com.wiheads.paste-setapp/Paste.db")
+        let folders = [
+            "Application Support/com.wiheads.paste-direct",
+            "Containers/com.wiheads.paste/Data/Library/Application Support/Paste",
+            "Application Support/com.wiheads.paste",
+            "Containers/com.wiheads.paste-setapp/Data/Library/Application Support/Paste",
+            "Application Support/com.wiheads.paste-setapp"
         ]
+        return folders.map { library.appendingPathComponent("\($0)/db.sqlite") } + [
+            "Application Support/com.wiheads.paste/Paste.db",
+            "Group Containers/group.com.wiheads.paste/Paste.db",
+            "Containers/com.wiheads.paste/Data/Library/Application Support/Paste/Paste.db",
+            "Containers/com.wiheads.paste-setapp/Data/Library/Application Support/Paste/Paste.db",
+            "Application Support/com.wiheads.paste-setapp/Paste.db"
+        ].map { library.appendingPathComponent($0) }
     }
 
     public static func existingDatabaseURL(
@@ -56,35 +61,30 @@ public enum PasteLibraryReader {
         let table: String
         let snippets: String
         let lists: String
+        var holdsOnlyHistory = false
     }
 
     /// Core Data names a many-to-many join table after the order of its entities (`Z_6LISTS`, columns `Z_6SNIPPETS` and
     /// `Z_13LISTS` in the version this was written against), and the numbers change when Paste's model does. The table
-    /// is found by what its two columns end in.
+    /// is found by what its two columns end in. The first model named it after the history alone
+    /// (`Z_4PASTEBOARDHISTORIES`).
     static func joinTable(in db: OpaquePointer) -> JoinTable? {
-        var statement: OpaquePointer?
-        let tables = "SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'Z\\_%' ESCAPE '\\'"
-        guard sqlite3_prepare_v2(db, tables, -1, &statement, nil) == SQLITE_OK, let rows = statement else { return nil }
-        var names: [String] = []
-        while sqlite3_step(rows) == SQLITE_ROW {
-            names.append(text(rows, 0) ?? "")
-        }
-        sqlite3_finalize(rows)
-        for name in names.sorted() where isValidJoinTableName(name) {
+        for name in ClipboardAppLibraryReader.tableNames(in: db).sorted() where isValidJoinTableName(name) {
             let columns = columnNames(of: name, in: db)
             let snippets = columns.first { $0.range(of: #"^Z_\d+SNIPPETS$"#, options: .regularExpression) != nil }
-            let lists = columns.first { $0.range(of: #"^Z_\d+LISTS$"#, options: .regularExpression) != nil }
+            let lists = columns.first(where: isValidJoinTableName)
             if let snippets, let lists, columns.count == 2 { return JoinTable(
                 table: name,
                 snippets: snippets,
-                lists: lists
+                lists: lists,
+                holdsOnlyHistory: lists.hasSuffix("PASTEBOARDHISTORIES")
             ) }
         }
         return nil
     }
 
     static func isValidJoinTableName(_ name: String) -> Bool {
-        name.range(of: #"^Z_\d+LISTS$"#, options: .regularExpression) != nil
+        name.range(of: #"^Z_\d+(LISTS|PASTEBOARDHISTORIES)$"#, options: .regularExpression) != nil
     }
 
     static func columnNames(of table: String, in db: OpaquePointer) -> [String] {
@@ -105,7 +105,8 @@ public enum PasteLibraryReader {
 
     static func blob(_ statement: OpaquePointer, _ column: Int32) -> Data? {
         guard let bytes = sqlite3_column_blob(statement, column) else { return nil }
-        return Data(bytes: bytes, count: Int(sqlite3_column_bytes(statement, column)))
+        let count = Int(sqlite3_column_bytes(statement, column))
+        return count <= maxRecordBytes ? Data(bytes: bytes, count: count) : nil
     }
 }
 
@@ -144,7 +145,7 @@ enum PasteExternalPayload {
               !name.contains("/"), !name.contains("\\"), !name.contains("\0") else { return nil }
         let dirFD = Darwin.open(folder.path, O_RDONLY | O_NOFOLLOW | O_DIRECTORY)
         guard dirFD >= 0 else { return nil }
-        let descriptor = Darwin.openat(dirFD, name, O_RDONLY | O_NOFOLLOW)
+        let descriptor = Darwin.openat(dirFD, name, O_RDONLY | O_NOFOLLOW | O_NONBLOCK)
         close(dirFD)
         guard descriptor >= 0 else { return nil }
         var info = stat()
@@ -196,11 +197,6 @@ enum PasteArchiveDecoder {
         func encode(with _: NSCoder) {}
     }
 
-    /// A column value: the inline marker byte, then the archive.
-    static func representations(in blob: Data) -> [PasteImportRecord.Representation]? {
-        blob.count > 1 ? representations(inArchive: blob.dropFirst()) : nil
-    }
-
     static func representations(inArchive archive: Data) -> [PasteImportRecord.Representation]? {
         guard let unarchiver = try? NSKeyedUnarchiver(forReadingFrom: archive) else { return nil }
         unarchiver.requiresSecureCoding = true
@@ -208,28 +204,11 @@ enum PasteArchiveDecoder {
         unarchiver.setClass(Item.self, forClassName: "PasteCore.PasteboardItem")
         defer { unarchiver.finishDecoding() }
         guard let items = unarchiver.decodeObject(of: [NSArray.self, Item.self], forKey: NSKeyedArchiveRootObjectKey)
-            as? [Item], let first = items.first else { return nil }
-        if items.count > 1 {
-            let fileURLs: [URL] = items.compactMap { item in
-                guard let raw = item.data["public.file-url"],
-                      let str = String(data: raw, encoding: .utf8)?
-                          .trimmingCharacters(in: .whitespacesAndNewlines),
-                          let url = URL(string: str), url.isFileURL else { return nil }
-                return url
-            }
-            if fileURLs.count > 1 {
-                let encoded = FileClip.encode(fileURLs)
-                return [PasteImportRecord.Representation(
-                    uti: "public.file-url",
-                    dataBase64: Data(encoded.utf8).base64EncodedString()
-                )]
-            }
-        }
-        let ordered = first.types.filter { first.data[$0] != nil }
-        let representations = ordered.compactMap { uti in
-            first.data[uti].map { PasteImportRecord.Representation(uti: uti, dataBase64: $0.base64EncodedString()) }
-        }
-        return representations.isEmpty ? nil : representations
+            as? [Item] else { return nil }
+        return PastePasteboardItem.representations(
+            of: items.map { PastePasteboardItem(types: $0.types, data: $0.data) },
+            limit: PasteLibraryReader.maxRecordBytes
+        )
     }
 }
 #endif

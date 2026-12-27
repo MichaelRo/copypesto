@@ -116,6 +116,7 @@ extension AppState {
         aiResult = nil
         aiIsLoading = false
         aiRun = nil
+        libraryImport.stopForLock()
         storageService?.undoHistory.clear()
         syncController?.historyDidLock()
         stopSimilarityWork()

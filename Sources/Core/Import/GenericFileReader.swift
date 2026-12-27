@@ -86,11 +86,11 @@ public enum GenericFileReader {
         }
         var records: [PasteImportRecord] = []
         let total = min(candidates.count, ClipboardAppLibraryReader.maxRecords)
-        var skipped = file.truncatedRows + max(0, candidates.count - total)
+        var leftOut = ImportLeftOut(.overBudget, file.truncatedRows + max(0, candidates.count - total))
         for (index, candidate) in candidates.prefix(total).enumerated() {
             let trimmed = candidate.text.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !trimmed.isEmpty, trimmed.count <= maxClipCharacters else {
-                skipped += 1
+                leftOut.add(trimmed.isEmpty ? .unreadable : .tooLarge)
                 continue
             }
             // Rows with no date keep the file's order, the later ones newer, the last one at the import time.
@@ -104,7 +104,7 @@ public enum GenericFileReader {
                 )]
             ))
         }
-        return ClipboardAppLibrary(records: records, skipped: skipped)
+        return ClipboardAppLibrary(records: records, leftOut: leftOut)
     }
 
     // MARK: Decoding and format

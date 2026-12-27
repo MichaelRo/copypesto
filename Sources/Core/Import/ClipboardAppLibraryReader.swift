@@ -3,15 +3,18 @@
 import Foundation
 import SQLite3
 
-/// What a reader found in another clipboard app's library: the clips, and how many entries it could not use (pictures
-/// and anything that is not text, items with no content).
+/// What a reader found in another clipboard app's library: the clips, and how many entries stay out and why.
 public struct ClipboardAppLibrary: Sendable {
     public let records: [PasteImportRecord]
-    public let skipped: Int
+    public let leftOut: ImportLeftOut
 
-    public init(records: [PasteImportRecord], skipped: Int) {
+    public init(records: [PasteImportRecord], leftOut: ImportLeftOut = ImportLeftOut()) {
         self.records = records
-        self.skipped = skipped
+        self.leftOut = leftOut
+    }
+
+    public var skipped: Int {
+        leftOut.total
     }
 }
 
@@ -25,12 +28,18 @@ public enum ClipboardAppLibraryReader {
         case tooLarge
         case notRecognized
         case unreadable
+        /// The app's older file, which it moves to the format Pesto reads when its newer version is opened.
+        case needsUpdate
     }
 
     public static let maxDatabaseBytes = 1_000_000_000
     public static let maxRecords = 20_000
     public static let maxValueBytes = 50_000_000
+    /// What the clips of one library may add up to. They are all in memory until they are imported.
+    public static let maxPayloadBytes = 500_000_000
     static let inlineMarker: UInt8 = 0x01
+    static let maxShortTextBytes = 16_000
+    private static let maxTitleLength = 1000
 
     static func withCopy<Result>(
         of url: URL, named name: String, fileManager: FileManager = .default,
@@ -47,54 +56,59 @@ public enum ClipboardAppLibraryReader {
         _ body: (OpaquePointer, URL) throws -> Result
     )
     throws -> Result {
+        // The file is copied and opened by name, so a link is followed here once, and what it leads to must be a plain
+        // file: a pipe would hold the copy up, and a link among the copies would open the original.
+        let url = url.resolvingSymlinksInPath()
         guard fileManager.fileExists(atPath: url.path) else { throw ReadError.notFound }
-        guard let mainSize = (try? fileManager.attributesOfItem(atPath: url.path))?[.size] as? Int else {
+        let sidecars = ["-wal", "-shm"].map { URL(fileURLWithPath: url.path + $0) }
+            .filter { fileManager.fileExists(atPath: $0.path) }
+        guard ([url] + sidecars).allSatisfy({ isRegularFile($0, fileManager: fileManager) }) else {
             throw ReadError.unreadable
         }
-        var totalSize = mainSize
-        for suffix in ["-wal", "-shm"] {
-            let sidecarPath = url.path + suffix
-            if fileManager.fileExists(atPath: sidecarPath) {
-                guard let sideSize = (try? fileManager.attributesOfItem(atPath: sidecarPath))?[.size] as? Int else {
-                    throw ReadError.unreadable
-                }
-                let (sum, overflow) = totalSize.addingReportingOverflow(sideSize)
-                guard !overflow else { throw ReadError.tooLarge }
-                totalSize = sum
-            }
-        }
-        guard totalSize <= maxDatabaseBytes else { throw ReadError.tooLarge }
+        guard databaseBytes(at: url, fileManager: fileManager) <= maxDatabaseBytes else { throw ReadError.tooLarge }
         let folder = fileManager.temporaryDirectory
             .appendingPathComponent("\(PestoTempFolders.importPrefix)\(UUID().uuidString)")
         try fileManager.createDirectory(
             at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700]
         )
-        defer { try? fileManager.removeItem(at: folder) }
+        PestoTempFolders.hold(folder)
+        defer { PestoTempFolders.remove(folder) }
         let copy = folder.appendingPathComponent(name)
         do {
             try fileManager.copyItem(at: url, to: copy)
-            for suffix in ["-wal", "-shm"] {
-                let sidecar = URL(fileURLWithPath: url.path + suffix)
-                if fileManager.fileExists(atPath: sidecar.path) {
-                    try fileManager.copyItem(at: sidecar, to: URL(fileURLWithPath: copy.path + suffix))
-                }
+            for sidecar in sidecars {
+                let suffix = sidecar.path.dropFirst(url.path.count)
+                try fileManager.copyItem(at: sidecar, to: URL(fileURLWithPath: copy.path + suffix))
             }
         } catch {
             throw ReadError.unreadable
         }
-        var handle: OpaquePointer?
-        guard sqlite3_open_v2(copy.path, &handle, SQLITE_OPEN_READONLY, nil) == SQLITE_OK, let db = handle else {
-            sqlite3_close(handle)
+        do {
+            return try BoundedSQLite.withDatabase(at: copy) { db in
+                try body(db, PasteExternalPayload.folder(besideDatabaseAt: url))
+            }
+        } catch BoundedSQLite.Failure.cannotOpen {
             throw ReadError.unreadable
         }
-        defer { sqlite3_close(db) }
-        return try body(db, PasteExternalPayload.folder(besideDatabaseAt: url))
+    }
+
+    /// The size of a database with the files SQLite keeps beside it.
+    static func databaseBytes(at url: URL, fileManager: FileManager = .default) -> Int {
+        ["", "-wal", "-shm"].reduce(0) { sum, suffix in
+            let size = (try? fileManager.attributesOfItem(atPath: url.path + suffix))?[.size] as? Int
+            return sum.addingReportingOverflow(size ?? 0).overflow ? .max : sum + (size ?? 0)
+        }
+    }
+
+    private static func isRegularFile(_ url: URL, fileManager: FileManager = .default) -> Bool {
+        (try? fileManager.attributesOfItem(atPath: url.path))?[.type] as? FileAttributeType == .typeRegular
     }
 
     static func tableNames(in db: OpaquePointer) -> Set<String> {
         var statement: OpaquePointer?
-        guard sqlite3_prepare_v2(db, "SELECT name FROM sqlite_master WHERE type = 'table'", -1, &statement, nil)
-            == SQLITE_OK, let rows = statement else { return [] }
+        // A virtual table says "table" too, and reading one runs code of its own.
+        let tables = "SELECT name FROM sqlite_master WHERE type = 'table' AND sql LIKE 'CREATE TABLE%'"
+        guard sqlite3_prepare_v2(db, tables, -1, &statement, nil) == SQLITE_OK, let rows = statement else { return [] }
         defer { sqlite3_finalize(rows) }
         var found = Set<String>()
         while sqlite3_step(rows) == SQLITE_ROW {
@@ -131,31 +145,135 @@ public enum ClipboardAppLibraryReader {
         return rows
     }
 
-    /// Steps through every row, counting the ones `record` cannot use. More than `maxRecords` rows is `tooLarge`.
+    /// Steps through rows that each hold one whole clip.
     static func collect(
-        from rows: OpaquePointer, record: (OpaquePointer) -> PasteImportRecord?
-    ) throws
-    -> ClipboardAppLibrary {
-        var records: [PasteImportRecord] = []
-        var skipped = 0
-        var seen = 0
-        var status = sqlite3_step(rows)
-        while status == SQLITE_ROW {
-            defer { status = sqlite3_step(rows) }
-            seen += 1
-            guard seen <= maxRecords else { throw ReadError.tooLarge }
-            guard let found = record(rows) else {
-                skipped += 1
-                continue
-            }
-            records.append(found)
+        from rows: OpaquePointer, into found: inout ClipboardAppRecords,
+        item: (OpaquePointer) -> ClipboardAppItem, contents: (OpaquePointer) -> [ClipboardAppContent]
+    ) throws {
+        try eachRow(of: rows) {
+            guard !found.isFull else { return found.leaveOut(.overBudget) }
+            add(item(rows), autoreleasepool { contents(rows) }, to: &found)
         }
-        guard status == SQLITE_DONE else { throw ReadError.unreadable }
-        return ClipboardAppLibrary(records: records, skipped: skipped)
     }
 
-    static func text(_ statement: OpaquePointer, _ column: Int32) -> String? {
-        sqlite3_column_text(statement, column).map { String(cString: $0) }
+    /// Steps through rows that each hold one piece of a clip. Column 0 says which clip, and a clip's rows come one
+    /// after the other, so only one clip's pieces are held besides the ones already gathered.
+    static func collectPieces(
+        from rows: OpaquePointer, into found: inout ClipboardAppRecords,
+        item: (OpaquePointer) -> ClipboardAppItem, piece: (OpaquePointer) -> ClipboardAppContent,
+        completing: (String, [ClipboardAppContent]) -> [ClipboardAppContent] = { $1 }
+    ) throws {
+        var current: (key: String, item: ClipboardAppItem)?
+        var pieces: [ClipboardAppContent] = []
+        var bytes = 0
+        var pieceLimitExceeded = false
+        func finish() {
+            guard let current else { return }
+            guard !found.isFull else { return found.leaveOut(.overBudget) }
+            guard !pieceLimitExceeded, bytes <= found.remainingBytes else {
+                if bytes > found.maxBytes || pieceLimitExceeded {
+                    found.leaveOut(.tooLarge)
+                } else {
+                    found.leaveOutOverBudget()
+                }
+                return
+            }
+            add(current.item, completing(current.key, pieces), to: &found)
+        }
+        try eachRow(of: rows) {
+            guard let key = text(rows, 0) else { return }
+            if key != current?.key {
+                finish()
+                current = (key, item(rows))
+                (pieces, bytes, pieceLimitExceeded) = ([], 0, false)
+            }
+            guard !found.isFull, !pieceLimitExceeded, bytes <= found.remainingBytes else { return }
+            guard pieces.count < PasteItemsDecoder.maxItems else {
+                pieceLimitExceeded = true
+                return
+            }
+            let next = autoreleasepool { piece(rows) }
+            if case let .representation(representation) = next { bytes += representation.dataBase64.utf8.count / 4 * 3 }
+            pieces.append(next)
+        }
+        finish()
+    }
+
+    /// Adds a clip made of what could be read of it, or counts it under the first thing that kept its content out.
+    static func add(_ item: ClipboardAppItem, _ contents: [ClipboardAppContent], to found: inout ClipboardAppRecords) {
+        let reasons = contents.compactMap { content in
+            if case let .leftOut(reason) = content { reason } else { nil }
+        }
+        guard !reasons.contains(.concealed) else { return found.leaveOut(.concealed) }
+        let representations = onePerType(contents.compactMap(\.representation))
+        guard representations.isEmpty else {
+            return found.add(PasteImportRecord(
+                pinboard: item.pinboard, title: item.title, timestamp: item.timestamp,
+                sourceBundleID: item.sourceBundleID, representations: representations
+            ))
+        }
+        found.leaveOut(reasons.first { $0 != .unreadable } ?? .unreadable)
+    }
+
+    /// A copy of several files is a piece per file, and Pesto keeps such a clip as one list. Of any other type the
+    /// first piece counts.
+    private static func onePerType(
+        _ representations: [PasteImportRecord.Representation]
+    )
+    -> [PasteImportRecord.Representation] {
+        let fileType = "public.file-url"
+        var seen = Set<String>()
+        let files = representations.filter { $0.uti == fileType }
+        return representations.compactMap { representation in
+            guard seen.insert(representation.uti).inserted else { return nil }
+            guard representation.uti == fileType, files.count > 1 else { return representation }
+            let urls = files.compactMap { Data(base64Encoded: $0.dataBase64) }
+                .compactMap { String(data: $0, encoding: .utf8) }.flatMap(FileClip.urls)
+            guard !urls.isEmpty else { return representation }
+            return .init(uti: fileType, dataBase64: Data(FileClip.encode(urls).utf8).base64EncodedString())
+        }
+    }
+
+    private static func eachRow(of rows: OpaquePointer, _ body: () -> Void) throws {
+        var status = sqlite3_step(rows)
+        while status == SQLITE_ROW {
+            body()
+            status = sqlite3_step(rows)
+        }
+        guard status == SQLITE_DONE else { throw ReadError.unreadable }
+    }
+
+    /// A short value: a key, a type, an address. One that is longer than any of those is no value.
+    static func text(_ statement: OpaquePointer, _ column: Int32, limit: Int = maxShortTextBytes) -> String? {
+        guard let bytes = sqlite3_column_text(statement, column),
+              Int(sqlite3_column_bytes(statement, column)) <= limit else { return nil }
+        return String(cString: bytes)
+    }
+
+    /// The name of a list or a clip, cleaned and cut as one from a file is. Nil when nothing is left of it.
+    static func name(_ statement: OpaquePointer, _ column: Int32, maxLength: Int = CollectionFilePolicy.maxNameLength)
+        -> String?
+    {
+        guard let bytes = sqlite3_column_text(statement, column) else { return nil }
+        let count = min(Int(sqlite3_column_bytes(statement, column)), maxShortTextBytes)
+        let value = UnsafeBufferPointer(start: bytes, count: count)
+        // The cut can fall inside a character, which is at most four bytes long.
+        let start = (0..<4).lazy.compactMap { String(bytes: value.dropLast($0), encoding: .utf8) }.first ?? ""
+        let cleaned = CollectionFilePolicy.sanitizedName(start, maxLength: maxLength)
+        return cleaned.isEmpty ? nil : cleaned
+    }
+
+    static func title(_ statement: OpaquePointer, _ column: Int32) -> String? {
+        name(statement, column, maxLength: maxTitleLength)
+    }
+
+    /// A column that holds a clip's own text.
+    static func content(
+        _ statement: OpaquePointer, _ column: Int32, uti: String = "public.utf8-plain-text"
+    )
+    -> ClipboardAppContent {
+        guard Int(sqlite3_column_bytes(statement, column)) <= maxValueBytes else { return .leftOut(.tooLarge) }
+        return .text(text(statement, column, limit: maxValueBytes) ?? "", uti: uti)
     }
 
     static func blob(
@@ -166,23 +284,38 @@ public enum ClipboardAppLibraryReader {
         limit: Int = maxValueBytes
     )
     -> Data? {
-        guard let bytes = sqlite3_column_blob(statement, column) else { return nil }
+        payload(
+            statement, column, externalFolder: externalFolder, unwrapsInlineMarker: unwrapsInlineMarker, limit: limit
+        ).data
+    }
+
+    static func payload(
+        _ statement: OpaquePointer,
+        _ column: Int32,
+        externalFolder: URL? = nil,
+        unwrapsInlineMarker: Bool = true,
+        limit: Int = maxValueBytes
+    )
+    -> ClipboardAppPayload {
+        guard let bytes = sqlite3_column_blob(statement, column) else { return .leftOut(.unreadable) }
         let count = Int(sqlite3_column_bytes(statement, column))
-        guard count > 0 else { return nil }
+        guard count > 0 else { return .leftOut(.unreadable) }
         let firstByte = bytes.load(as: UInt8.self)
         if count < 64, firstByte == PasteExternalPayload.externalMarker {
             let value = Data(bytes: bytes, count: count)
             if let fileName = PasteExternalPayload.fileName(in: value) {
-                return PasteExternalPayload.read(fileName, in: externalFolder, limit: limit)
+                guard let externalFolder else { return .leftOut(.missingFile) }
+                return containedFile([fileName], inside: externalFolder, limit: limit)
             }
-            if value.dropFirst().contains(0) { return nil }
+            if value.dropFirst().contains(0) { return .leftOut(.unreadable) }
         }
         if unwrapsInlineMarker, firstByte == inlineMarker {
-            guard count > 1, count - 1 <= limit else { return nil }
-            return Data(bytes: bytes.advanced(by: 1), count: count - 1)
+            guard count > 1 else { return .leftOut(.unreadable) }
+            guard count - 1 <= limit else { return .leftOut(.tooLarge) }
+            return .data(Data(bytes: bytes.advanced(by: 1), count: count - 1))
         }
-        guard count <= limit else { return nil }
-        return Data(bytes: bytes, count: count)
+        guard count <= limit else { return .leftOut(.tooLarge) }
+        return .data(Data(bytes: bytes, count: count))
     }
 
     static func isPlainFileName(_ name: String) -> Bool {
@@ -200,36 +333,37 @@ public enum ClipboardAppLibraryReader {
         limit: Int = maxValueBytes
     )
     -> Data? {
-        guard !relativeComponents.isEmpty, relativeComponents.allSatisfy(isPlainFileName) else { return nil }
+        containedFile(relativeComponents, inside: rootFolder, limit: limit).data
+    }
+
+    /// A plain file under `rootFolder`, reached one component at a time without following a link, and opened without
+    /// waiting, so a pipe with nobody writing to it cannot hold the import up.
+    static func containedFile(
+        _ relativeComponents: [String], inside rootFolder: URL, limit: Int = maxValueBytes
+    )
+    -> ClipboardAppPayload {
+        guard let last = relativeComponents.last, relativeComponents.allSatisfy(isPlainFileName) else {
+            return .leftOut(.missingFile)
+        }
         var dirFD = Darwin.open(rootFolder.path, O_RDONLY | O_DIRECTORY)
-        guard dirFD >= 0 else { return nil }
+        guard dirFD >= 0 else { return .leftOut(.missingFile) }
         for component in relativeComponents.dropLast() {
             let nextFD = Darwin.openat(dirFD, component, O_RDONLY | O_NOFOLLOW | O_DIRECTORY)
             close(dirFD)
-            guard nextFD >= 0 else { return nil }
+            guard nextFD >= 0 else { return .leftOut(.missingFile) }
             dirFD = nextFD
         }
-        guard let last = relativeComponents.last else {
-            close(dirFD)
-            return nil
-        }
-        let fileFD = Darwin.openat(dirFD, last, O_RDONLY | O_NOFOLLOW)
+        let fileFD = Darwin.openat(dirFD, last, O_RDONLY | O_NOFOLLOW | O_NONBLOCK)
         close(dirFD)
-        guard fileFD >= 0 else { return nil }
-        var info = stat()
-        guard fstat(fileFD, &info) == 0,
-              (info.st_mode & S_IFMT) == S_IFREG,
-              info.st_size > 0,
-              Int(info.st_size) <= limit else
-        {
-            close(fileFD)
-            return nil
-        }
+        guard fileFD >= 0 else { return .leftOut(.missingFile) }
         let handle = FileHandle(fileDescriptor: fileFD, closeOnDealloc: true)
-        guard let data = try? handle.read(upToCount: limit + 1), !data.isEmpty, data.count <= limit else {
-            return nil
+        var info = stat()
+        guard fstat(fileFD, &info) == 0, (info.st_mode & S_IFMT) == S_IFREG, info.st_size > 0 else {
+            return .leftOut(.missingFile)
         }
-        return data
+        guard Int(info.st_size) <= limit else { return .leftOut(.tooLarge) }
+        guard let data = try? handle.read(upToCount: limit + 1), !data.isEmpty else { return .leftOut(.missingFile) }
+        return data.count <= limit ? .data(data) : .leftOut(.tooLarge)
     }
 
     static func imageUTI(forExtension ext: String) -> String? {

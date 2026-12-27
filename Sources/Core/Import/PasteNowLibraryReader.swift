@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT
 #if os(macOS)
-import Compression
 import Foundation
 import SQLite3
 
@@ -37,13 +36,11 @@ public enum PasteNowLibraryReader {
             ? "i.ZTIMESTAMP"
             : (itemCols.contains("ZUPDATEDATE") ? "i.ZUPDATEDATE" : "0")
         let orderTime = itemCols.contains("ZTIMESTAMP")
-            ? "i.ZTIMESTAMP, "
-            : (itemCols.contains("ZUPDATEDATE") ? "i.ZUPDATEDATE, " : "")
+            ? "i.ZTIMESTAMP DESC, "
+            : (itemCols.contains("ZUPDATEDATE") ? "i.ZUPDATEDATE DESC, " : "")
         let rtfExpr = itemCols.contains("ZRTFDATA") ? "i.ZRTFDATA" : "NULL"
         let urlExpr = itemCols.contains("ZURLDATA") ? "i.ZURLDATA" : "NULL"
         let baseUTIExpr = itemCols.contains("ZBASEUNIFORMTYPE") ? "i.ZBASEUNIFORMTYPE" : "NULL"
-        let secondaryUTIExpr = itemCols.contains("ZSECONDARYUNIFORMTYPE") ? "i.ZSECONDARYUNIFORMTYPE" : "NULL"
-        let thumbExpr = itemCols.contains("ZTHUMBNAILIMAGE") ? "i.ZTHUMBNAILIMAGE" : "NULL"
 
         let appJoin = makeAppJoin(tables: tables, itemCols: itemCols, db: db)
         let listJoin = makeListJoin(tables: tables, itemCols: itemCols, db: db)
@@ -51,14 +48,13 @@ public enum PasteNowLibraryReader {
 
         return """
         SELECT i.Z_PK, \(titleExpr), \(textExpr), \(timeExpr), \(appJoin.expr),
-               \(rtfExpr), \(urlExpr), \(listJoin.expr), \(baseUTIExpr), \(secondaryUTIExpr),
-               \(thumbExpr), \(dataJoin.compressedExpr), \(dataJoin.dataExpr)
+               \(rtfExpr), \(urlExpr), \(listJoin.expr), \(baseUTIExpr),
+               \(dataJoin.compressedExpr), \(dataJoin.dataExpr)
         FROM ZPASTEITEM i
         \(appJoin.clause)
         \(listJoin.clause)
         \(dataJoin.clause)
-        ORDER BY \(orderTime)i.Z_PK
-        LIMIT \(Reader.maxRecords + 1)
+        ORDER BY COALESCE(\(listJoin.expr), '') IN ('', 'All'), \(orderTime)i.Z_PK DESC
         """
     }
 
@@ -113,7 +109,11 @@ public enum PasteNowLibraryReader {
         }
         let compressed = dataCols.contains("ZCOMPRESSED") ? "COALESCE(d.ZCOMPRESSED, 0)" : "0"
         let clause = if itemCols.contains("ZITEMDATA"), dataCols.contains("ZPASTEITEM") {
-            "LEFT JOIN ZPASTEITEMDATA d ON d.Z_PK = i.ZITEMDATA OR (i.ZITEMDATA IS NULL AND d.ZPASTEITEM = i.Z_PK)"
+            """
+            LEFT JOIN ZPASTEITEMDATA d ON d.Z_PK = COALESCE(
+                i.ZITEMDATA, (SELECT o.Z_PK FROM ZPASTEITEMDATA o WHERE o.ZPASTEITEM = i.Z_PK LIMIT 1)
+            )
+            """
         } else if itemCols.contains("ZITEMDATA") {
             "LEFT JOIN ZPASTEITEMDATA d ON d.Z_PK = i.ZITEMDATA"
         } else if dataCols.contains("ZPASTEITEM") {
@@ -131,59 +131,67 @@ public enum PasteNowLibraryReader {
     ) throws
     -> ClipboardAppLibrary {
         typealias Reader = ClipboardAppLibraryReader
-        return try Reader.collect(from: rows) { record(from: $0, externalFolder: externalFolder) }
+        var found = ClipboardAppRecords()
+        try Reader.collect(from: rows, into: &found) { rows in
+            let list = Reader.name(rows, 7) ?? ""
+            return ClipboardAppItem(
+                pinboard: ["", "All"].contains(list) ? nil : list,
+                title: Reader.title(rows, 1),
+                timestamp: Reader.date(from: sqlite3_column_double(rows, 3)),
+                sourceBundleID: Reader.text(rows, 4).flatMap { $0.isEmpty ? nil : $0 }
+            )
+        } contents: { contents(from: $0, externalFolder: externalFolder) }
+        return found.libraryOldestFirst
     }
 
-    private static func record(from rows: OpaquePointer, externalFolder: URL) -> PasteImportRecord? {
-        typealias Reader = ClipboardAppLibraryReader
-        var reps = representationsFromItemData(rows: rows, externalFolder: externalFolder)
+    /// The small preview in the database never stands in for the clip.
+    private static func contents(from rows: OpaquePointer, externalFolder: URL) -> [ClipboardAppContent] {
+        let itemData = representationsFromItemData(rows: rows, externalFolder: externalFolder)
+        let isConcealed = itemData.contains { if case .leftOut(.concealed) = $0 { true } else { false } }
+        guard !isConcealed else { return [.leftOut(.concealed)] }
+        var reps = itemData.compactMap(\.representation)
         appendColumnRepresentations(rows: rows, externalFolder: externalFolder, into: &reps)
-        if reps.isEmpty,
-           let thumb = Reader.blob(rows, 10, externalFolder: externalFolder), !thumb.isEmpty
-        {
-            let uti = Reader.imageUTI(forBytes: thumb) ?? validImageUTI(Reader.text(rows, 9)) ?? "public.png"
-            reps.append(.init(uti: uti, dataBase64: thumb.base64EncodedString()))
-        }
-        guard !reps.isEmpty else { return nil }
-        let listName = Reader.text(rows, 7)
-        let pinboard = (listName != nil && listName != "All" && !(listName?.isEmpty ?? true)) ? listName : nil
-        let title = Reader.text(rows, 1).flatMap { $0.isEmpty ? nil : $0 }
-        return PasteImportRecord(
-            pinboard: pinboard,
-            title: title,
-            timestamp: Reader.date(from: sqlite3_column_double(rows, 3)),
-            sourceBundleID: Reader.text(rows, 4).flatMap { $0.isEmpty ? nil : $0 },
-            representations: reps
-        )
+        return reps.isEmpty ? itemData : reps.map { .representation($0) }
     }
 
     private static func representationsFromItemData(
         rows: OpaquePointer,
         externalFolder: URL
     )
-    -> [PasteImportRecord.Representation] {
+    -> [ClipboardAppContent] {
         typealias Reader = ClipboardAppLibraryReader
-        guard let rawPayload = Reader.blob(rows, 12, externalFolder: externalFolder), !rawPayload.isEmpty else {
-            return []
+        let raw = Reader.payload(rows, 10, externalFolder: externalFolder)
+        guard case let .data(rawPayload) = raw else {
+            return [ClipboardAppContent(uti: "", raw)]
         }
-        let isCompressed = sqlite3_column_int(rows, 11) == 1
+        let isCompressed = sqlite3_column_int(rows, 9) == 1
         let plistData: Data
         if isCompressed {
-            guard let decompressed = decompressLZFSE(rawPayload, limit: Reader.maxValueBytes) else { return [] }
-            plistData = decompressed
+            do {
+                plistData = try BoundedDecompression.decode(rawPayload, .lzfse, limit: Reader.maxValueBytes)
+            } catch BoundedDecompression.Failure.tooLarge {
+                return [.leftOut(.tooLarge)]
+            } catch {
+                return [.leftOut(.unreadable)]
+            }
         } else {
             plistData = rawPayload
         }
         guard let items = (try? PropertyListSerialization.propertyList(
             from: plistData, options: [], format: nil
-        )) as? [[String: Any]] else { return [] }
+        )) as? NSArray else { return [] }
+        guard items.count <= PasteItemsDecoder.maxItems else { return [.leftOut(.tooLarge)] }
+        // A small file can name the same bytes many times over.
+        var bytesLeft = Reader.maxValueBytes
         return items.compactMap { entry in
-            guard let uti = entry["type"] as? String, !uti.isEmpty,
-                  let data = entry["data"] as? Data, !data.isEmpty, data.count <= Reader.maxValueBytes else
-            {
+            guard let entry = entry as? NSDictionary, let uti = entry["type"] as? String, !uti.isEmpty else {
                 return nil
             }
-            return .init(uti: uti, dataBase64: data.base64EncodedString())
+            let data = entry["data"] as? Data ?? Data()
+            bytesLeft -= data.count
+            return ClipboardAppContent(
+                uti: uti, bytesLeft < 0 ? .leftOut(.tooLarge) : data.isEmpty ? .leftOut(.unreadable) : .data(data)
+            )
         }
     }
 
@@ -195,7 +203,7 @@ public enum PasteNowLibraryReader {
         typealias Reader = ClipboardAppLibraryReader
         let existing = Set(reps.map(\.uti))
         let baseType = Reader.text(rows, 8)
-        if let text = Reader.text(rows, 2), !text.isEmpty {
+        if let text = Reader.text(rows, 2, limit: Reader.maxValueBytes), !text.isEmpty {
             if baseType == "public.file-url", text.hasPrefix("/") || text.hasPrefix("file://") {
                 let urlString = text.hasPrefix("file://") ? text : URL(fileURLWithPath: text).absoluteString
                 let rep = PasteImportRecord.Representation(
@@ -221,44 +229,6 @@ public enum PasteNowLibraryReader {
            let urlData = Reader.blob(rows, 6, externalFolder: externalFolder), !urlData.isEmpty
         {
             reps.append(.init(uti: "public.url", dataBase64: urlData.base64EncodedString()))
-        }
-    }
-
-    private static func validImageUTI(_ candidate: String?) -> String? {
-        guard let candidate else { return nil }
-        let known: Set = [
-            "public.png", "public.jpeg", "public.tiff", "public.heic", "com.compuserve.gif", "public.gif", "public.webp"
-        ]
-        return known.contains(candidate) ? candidate : nil
-    }
-
-    static func decompressLZFSE(_ input: Data, limit: Int = ClipboardAppLibraryReader.maxValueBytes) -> Data? {
-        guard !input.isEmpty else { return nil }
-        let chunkSize = 65_536
-        let dstBuffer = UnsafeMutablePointer<UInt8>.allocate(capacity: chunkSize)
-        defer { dstBuffer.deallocate() }
-        return input.withUnsafeBytes { (srcRaw: UnsafeRawBufferPointer) -> Data? in
-            guard let srcBase = srcRaw.bindMemory(to: UInt8.self).baseAddress else { return nil }
-            var stream = compression_stream(
-                dst_ptr: dstBuffer, dst_size: 0, src_ptr: srcBase, src_size: 0, state: nil
-            )
-            guard compression_stream_init(&stream, COMPRESSION_STREAM_DECODE, COMPRESSION_LZFSE)
-                == COMPRESSION_STATUS_OK else { return nil }
-            defer { compression_stream_destroy(&stream) }
-            stream.src_ptr = srcBase
-            stream.src_size = input.count
-            var output = Data()
-            while true {
-                let remaining = stream.src_size
-                stream.dst_ptr = dstBuffer
-                stream.dst_size = chunkSize
-                let status = compression_stream_process(&stream, Int32(COMPRESSION_STREAM_FINALIZE.rawValue))
-                let produced = chunkSize - stream.dst_size
-                guard output.count + produced <= limit else { return nil }
-                if produced > 0 { output.append(dstBuffer, count: produced) }
-                if status == COMPRESSION_STATUS_END { return output }
-                guard status == COMPRESSION_STATUS_OK, produced > 0 || stream.src_size < remaining else { return nil }
-            }
         }
     }
 }

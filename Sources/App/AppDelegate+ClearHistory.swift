@@ -36,6 +36,7 @@ extension AppDelegate {
     func clearNonPinnedAndTempFiles(_ context: String) async {
         guard let service = storageService else { return }
         appState.cancelActiveStack?()
+        await appState.libraryImport.stopAndWait()
         do {
             let ids = try await service.clearNonPinned(in: .all)
             await AutoBackupSettings().lowerBaseline(by: ids.count, remaining: (try? service.clipCount()) ?? 0)
@@ -67,6 +68,7 @@ extension AppDelegate {
                   await ProtectedAction.permitted(reason: reason) else { return }
             do {
                 appState.cancelActiveStack?()
+                await appState.libraryImport.stopAndWait()
                 let ids = try await service.clearNonPinned(in: range, clearsSyncedDevices: true)
                 await AutoBackupSettings().lowerBaseline(by: ids.count, remaining: (try? service.clipCount()) ?? 0)
                 await forgetClearedClips(range)

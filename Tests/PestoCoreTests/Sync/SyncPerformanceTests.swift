@@ -33,11 +33,25 @@ private func cpuSeconds() -> Double {
 @Suite("Sync costs: ingest, an idle pass, the first send and the first receive", .serialized)
 @MainActor
 struct SyncPerformanceTests {
-    let layout = SyncFolderLayout(
-        root: FileManager.default.temporaryDirectory.appendingPathComponent("pesto-sync-perf-\(UUID().uuidString)")
-    )
     let time = TimeBox()
     let clipCount = Int(ProcessInfo.processInfo.environment["PESTO_SYNC_PERF_CLIPS"] ?? "") ?? 2000
+
+    /// How much the process grew, as the least of up to three passes: it is shared with every suite running beside this
+    /// one, and what a neighbor allocates only adds to a pass.
+    private func leastGrowth(under budget: Double, _ pass: (SyncFolderLayout) async throws -> Double) async throws
+        -> Double
+    {
+        var least = Double.infinity
+        for _ in 0..<3 where least >= budget {
+            let layout = SyncFolderLayout(
+                root: FileManager.default.temporaryDirectory
+                    .appendingPathComponent("pesto-sync-perf-\(UUID().uuidString)")
+            )
+            defer { try? FileManager.default.removeItem(at: layout.root) }
+            least = try await min(least, pass(layout))
+        }
+        return least
+    }
 
     private func ingest(_ storage: StorageService, count: Int, prefix: String) async throws -> Double {
         let started = ContinuousClock.now
@@ -75,6 +89,10 @@ struct SyncPerformanceTests {
 
     @Test("an idle pass over a synced history is cheap, and the first send and receive stay within memory")
     func passCosts() async throws {
+        #expect(try await leastGrowth(under: 150, measurePass) < 150)
+    }
+
+    private func measurePass(_ layout: SyncFolderLayout) async throws -> Double {
         let a = try SyncSite(name: "mac-a", layout: layout, time: time)
         let b = try SyncSite(name: "mac-b", layout: layout, time: time)
         let made = try SyncGroupManager.create(
@@ -123,16 +141,15 @@ struct SyncPerformanceTests {
         let onCI = ProcessInfo.processInfo.environment["PESTO_CI"] != nil
             || ProcessInfo.processInfo.environment["CI"] != nil
         if !onCI { #expect(idleMs < 100, "an idle pass every 30 s must stay far under 0.5% CPU") }
-        #expect(memoryAfterReceive - memoryBefore < 150)
+        return memoryAfterReceive - memoryBefore
     }
 
     @Test("syncing a batch of picture clips stays within memory and delivers every picture")
     func picturePassStaysWithinMemoryBudget() async throws {
-        let pictureLayout = SyncFolderLayout(
-            root: FileManager.default.temporaryDirectory
-                .appendingPathComponent("pesto-sync-pic-perf-\(UUID().uuidString)")
-        )
-        defer { try? FileManager.default.removeItem(at: pictureLayout.root) }
+        #expect(try await leastGrowth(under: 150, measurePicturePass) < 150)
+    }
+
+    private func measurePicturePass(_ pictureLayout: SyncFolderLayout) async throws -> Double {
         let a = try SyncSite(name: "mac-a", layout: pictureLayout, time: time)
         let b = try SyncSite(name: "mac-b", layout: pictureLayout, time: time)
         let made = try SyncGroupManager.create(
@@ -160,7 +177,7 @@ struct SyncPerformanceTests {
         let receivedCount = try ModelContext(b.container).fetchCount(FetchDescriptor<ClipboardItem>())
         report("sync \(pictureCount) pictures (64 KB each): received \(receivedCount), +\(memoryDelta) MB")
         #expect(receivedCount == pictureCount)
-        #expect(memoryDelta < 150)
+        return memoryDelta
     }
 }
 

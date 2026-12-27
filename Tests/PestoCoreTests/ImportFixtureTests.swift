@@ -14,18 +14,18 @@ struct ImportFixtureTests {
         let paste = try #require(ImportFixture.preview(named: "paste", now: now))
 
         #expect(maccy.appName == "Maccy")
-        #expect(maccy.pinnedCount == 2 && maccy.historyCount == 3 && maccy.skipped == 1)
+        #expect(maccy.pinnedCount == 2 && maccy.historyCount == 2 && maccy.plan.unusable == 1)
         #expect(alfred.appName == "Alfred")
-        #expect(alfred.pinnedCount == 0 && alfred.historyCount == 3 && alfred.skipped == 2)
+        #expect(alfred.pinnedCount == 0 && alfred.historyCount == 2 && alfred.plan.unusable == 2)
         #expect(paste.appName == "Paste")
-        #expect(paste.hasPins && paste.historyCount == 3)
+        #expect(paste.hasPins && paste.historyCount == 2)
     }
 
-    @Test("every fixture has a clip older than the default retention, so the sheet's warning can be seen")
-    func whenFixtures_thenSomeHistoryExpires() throws {
+    @Test("every fixture has a clip older than the default retention, so the sheet has one to leave out")
+    func whenFixtures_thenSomeHistoryIsTooOld() throws {
         for name in ["maccy", "alfred", "paste"] {
             let preview = try #require(ImportFixture.preview(named: name, now: now))
-            #expect(preview.expiring(retention: .default, now: now, includingHistory: true) == 1, "\(name)")
+            #expect(preview.plan.historyTooOld == 1, "\(name)")
         }
     }
 

@@ -24,8 +24,8 @@ extension HostedGlobals {
 
             let container = try ModelContainerSetup.makeInMemory()
             let snapshot = try PasteLibrarySnapshot.open(databaseAt: dbURL, temporaryDirectory: scratch)
-            let plan = try await snapshot.plan(cap: .paste, retention: forever)
-            let preview = ImportPreview(paste: plan, snapshot: snapshot)
+            let plan = try await snapshot.plan(cap: .perImport, retention: forever)
+            let preview = ImportPreview(appName: "Paste", plan: plan, source: snapshot)
 
             #expect(preview.pinnedCount == 1)
             #expect(preview.historyCount == 1)
@@ -34,9 +34,7 @@ extension HostedGlobals {
             #expect(beforeDiscard.count == 1)
 
             // Simulate user clicking Cancel on the preview sheet without calling migrate.
-            if let snap = preview.snapshot {
-                await snap.discard()
-            }
+            await preview.source.discard()
 
             let afterDiscard = try FileManager.default.contentsOfDirectory(atPath: scratch.path)
                 .filter { $0.hasPrefix("pesto-paste-") }

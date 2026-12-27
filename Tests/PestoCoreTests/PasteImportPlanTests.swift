@@ -5,7 +5,7 @@ import Testing
 
 @Suite("Which clips of a big Paste library an import takes")
 struct PasteImportPlanTests {
-    private let now = Date(timeIntervalSince1970: 1000 * 86_400)
+    private let now = Date(timeIntervalSince1970: 1000 * 86_400 + 7)
     private let forever = RetentionPolicy(maxAge: .infinity, maxItemCount: 1_000_000, maxTotalBytes: .max)
 
     private func row(

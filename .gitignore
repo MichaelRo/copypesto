@@ -30,6 +30,7 @@ AuthKey_*.p8
 *.sqlite
 *.sqlite-shm
 *.sqlite-wal
+!Tests/PestoCoreTests/Fixtures/ImportSamples/**/*.sqlite
 
 # Test output
 *.xcresult/

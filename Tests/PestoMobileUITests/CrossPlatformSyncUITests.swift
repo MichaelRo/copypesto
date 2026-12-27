@@ -25,7 +25,7 @@ final class CrossPlatformSyncUITests: MobileUITestCase {
     }
 
     private func joinSyncFolder(in app: XCUIApplication, recoveryKey: String) {
-        element(MobileAccessibilityID.settingsButton, in: app).tap()
+        openSettings("devices", in: app)
         let syncLink = element(MobileAccessibilityID.syncSettingsLink, in: app)
         for _ in 0..<8 where !syncLink.isHittable {
             app.swipeUp()

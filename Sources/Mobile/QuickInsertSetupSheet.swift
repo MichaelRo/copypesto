@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT
-import AuthenticationServices
 import PestoCore
 import SwiftUI
 import UIKit
@@ -9,11 +8,12 @@ struct QuickInsertSetupSheet: View {
     @Environment(MobileAppState.self) private var appState
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
-    @Environment(\.scenePhase) private var scenePhase
-    @State private var isAutoFillEnabled = false
-    @State private var isKeyboardAdded = false
-    @State private var autoFillStatusNote: String?
+    @State private var declinedAutoFill = false
     @AppStorage(Setting.keyboardCapture) private var keyboardCapture: String
+
+    private var status: QuickInsertStatus {
+        appState.quickInsertStatus
+    }
 
     var body: some View {
         NavigationStack {
@@ -28,50 +28,29 @@ struct QuickInsertSetupSheet: View {
                             Pesto never stores or reads your passwords.
                             """
                         ),
-                        isReady: isAutoFillEnabled
+                        isReady: status.isAutoFillOn
                     )
-                    if isAutoFillEnabled {
-                        Button("Open AutoFill Settings") {
-                            Task {
-                                await AutoFillSettings.openSettings()
-                                await refreshStatus()
-                            }
-                        }
+                    if status.isAutoFillOn {
+                        openAutoFillButton
                     } else {
                         Button("Turn On AutoFill\u{2026}") {
-                            AppDefaults.store.set(true, for: Setting.autoFillEnabled)
-                            AppDefaults.store.set(true, for: Setting.quickInsertEnabled)
-                            appState.quickInsertSettingChanged()
-                            Task {
-                                let granted = await ASSettingsHelper.requestToTurnOnCredentialProviderExtension()
-                                if granted {
-                                    isAutoFillEnabled = true
-                                    autoFillStatusNote = nil
-                                    try? await Task.sleep(for: .milliseconds(250))
-                                } else {
-                                    autoFillStatusNote = String(
-                                        localized:
-                                        "Opened Settings. Turn on Pesto under AutoFill & Passwords."
-                                    )
-                                    await AutoFillSettings.openSettings()
-                                }
-                                await refreshStatus(keepGranted: granted)
-                            }
+                            Task { declinedAutoFill = await !appState.turnOnAutoFill() }
                         }
-                    }
-                    if let autoFillStatusNote, !isAutoFillEnabled {
-                        Text(autoFillStatusNote)
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
+                        if declinedAutoFill {
+                            Text("AutoFill is still off. You can turn it on in \(AutoFillSettings.path).")
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                            openAutoFillButton
+                        }
                     }
                 }
 
                 Section {
                     statusRow(
-                        title: isKeyboardAdded
+                        title: status.isKeyboardAdded
                             ? String(localized: "Pesto Keyboard (Added)")
                             : String(localized: "Pesto Keyboard"),
-                        subtitle: isKeyboardAdded
+                        subtitle: status.isKeyboardAdded
                             ? String(
                                 localized: """
                                 Added in Keyboards. Make sure Allow Full Access is turned on in iOS Settings \
@@ -80,13 +59,13 @@ struct QuickInsertSetupSheet: View {
                             )
                             : String(
                                 localized: """
-                                Add Pesto in iOS Settings under General, Keyboard, Keyboards, and turn on \
-                                Allow Full Access.
+                                Go to Settings \u{2192} General \u{2192} Keyboard \u{2192} Keyboards \u{2192} Add \
+                                New Keyboard and choose Pesto. Then turn on Allow Full Access.
                                 """
                             ),
-                        isReady: isKeyboardAdded
+                        isReady: status.isKeyboardAdded
                     )
-                    Button("Open iOS Settings") {
+                    Button("Open Pesto in iOS Settings") {
                         openAppSettings()
                     }
                 }
@@ -114,12 +93,8 @@ struct QuickInsertSetupSheet: View {
                     Button("Done") { dismiss() }
                 }
             }
-            .task { await refreshStatus() }
-            .onChange(of: scenePhase) { _, phase in
-                if phase == .active {
-                    Task { await refreshStatus() }
-                }
-            }
+            .settingsGround()
+            .follows(status)
         }
     }
 
@@ -144,11 +119,8 @@ struct QuickInsertSetupSheet: View {
         .padding(.vertical, 2)
     }
 
-    private func refreshStatus(keepGranted: Bool = false) async {
-        let state = await ASCredentialIdentityStore.shared.state()
-        isAutoFillEnabled = state.isEnabled || keepGranted
-        if isAutoFillEnabled { autoFillStatusNote = nil }
-        isKeyboardAdded = PestoKeyboardPresence.isAdded
+    private var openAutoFillButton: some View {
+        Button("Open AutoFill Settings") { Task { await AutoFillSettings.open() } }
     }
 
     private func openAppSettings() {

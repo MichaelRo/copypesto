@@ -62,6 +62,7 @@ struct BackupSettingsView: View {
             }
         }
         .navigationTitle("Backup")
+        .presentsInSettings(isBackingUp || isChoosingFile || restoring != nil || revealedKey != nil)
         .onAppear(perform: refresh)
         .sheet(isPresented: $isBackingUp, onDismiss: refresh) {
             BackupNowSheet()

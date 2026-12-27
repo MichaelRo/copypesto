@@ -68,6 +68,27 @@ final class LayoutSwapUITests: MobileUITestCase {
         capture("ipad-after-swap-regular")
     }
 
+    func test_onIPad_theOpenSettingsPageSurvivesTheSwapThereAndBack() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "the iPad pass")
+        let app = launch()
+        XCTAssertTrue(element(MobileAccessibilityID.clipCard, in: app).waitForExistence(timeout: timeout))
+        openSettings("privacy", in: app)
+        let learned = element(MobileAccessibilityID.learnedRulesButton, in: app)
+        XCTAssertTrue(learned.waitForExistence(timeout: timeout))
+        learned.tap()
+        let page = element(MobileAccessibilityID.learnsFromChoicesToggle, in: app)
+        XCTAssertTrue(page.waitForExistence(timeout: timeout))
+
+        let control = element("uitest-swap-layout-settings", in: app)
+        for layout in ["compact", "regular"] {
+            control.tap()
+            XCTAssertTrue(waitForCondition(timeout: timeout) { control.exists && control.label == layout }, layout)
+            XCTAssertTrue(page.waitForExistence(timeout: timeout), "the page is still open in the \(layout) layout")
+            capture("ipad-settings-after-swap-\(layout)")
+        }
+        XCTAssertTrue(element(MobileAccessibilityID.settingsPage("privacy"), in: app).exists)
+    }
+
     func test_onIPad_theGridKeepsItsFirstCardAcrossTheSwap() throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "the iPad pass")
         XCUIDevice.shared.orientation = .landscapeLeft

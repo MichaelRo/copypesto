@@ -39,7 +39,7 @@ final class WelcomeUITests: MobileUITestCase {
     }
 
     private func linkPreviewsValue(in app: XCUIApplication) -> String? {
-        tap(MobileAccessibilityID.settingsButton, in: app)
+        openSettings("privacy", in: app)
         let toggle = app.switches[MobileAccessibilityID.linkPreviewsToggle].firstMatch
         for _ in 0..<8 where !toggle.isHittable {
             app.swipeUp()
@@ -109,7 +109,7 @@ final class WelcomeUITests: MobileUITestCase {
         tap(MobileAccessibilityID.welcomeSkip, in: app)
         waitForLibrary(in: app)
 
-        tap(MobileAccessibilityID.settingsButton, in: app)
+        openSettings("support", in: app)
         let again = app.buttons[MobileAccessibilityID.showWelcomeAgain].firstMatch
         for _ in 0..<10 where !again.isHittable {
             app.swipeUp()

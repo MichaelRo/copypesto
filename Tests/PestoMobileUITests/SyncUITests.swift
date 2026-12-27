@@ -32,7 +32,7 @@ final class SyncUITests: MobileUITestCase {
         if let simulatedQR { env["PESTO_UITEST_SIMULATED_QR"] = simulatedQR }
         let app = launch(environment: env)
         XCTAssertTrue(element(MobileAccessibilityID.clipCard, in: app).waitForExistence(timeout: timeout))
-        element(MobileAccessibilityID.settingsButton, in: app).tap()
+        openSettings("devices", in: app)
         let syncLink = element(MobileAccessibilityID.syncSettingsLink, in: app)
         for _ in 0..<8 where !syncLink.isHittable {
             app.swipeUp()
@@ -68,7 +68,7 @@ final class SyncUITests: MobileUITestCase {
         let keyText = element(MobileAccessibilityID.syncRecoveryKey, in: app)
         XCTAssertTrue(keyText.waitForExistence(timeout: timeout))
         XCTAssertFalse(keyText.label.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-        app.buttons["Done"].tap()
+        tapDone(in: app)
 
         let turnOff = element(MobileAccessibilityID.syncTurnOffButton, in: app)
         scrollTo(turnOff, in: app)
@@ -81,8 +81,8 @@ final class SyncUITests: MobileUITestCase {
         let joinButton = app.buttons["Join and Merge"]
         if joinButton.waitForExistence(timeout: 5) {
             joinButton.tap()
-        } else if app.buttons["Done"].waitForExistence(timeout: 2) {
-            app.buttons["Done"].tap()
+        } else if keyText.waitForExistence(timeout: 2) {
+            tapDone(in: app)
         }
 
         let leave = element(MobileAccessibilityID.syncLeaveButton, in: app)
@@ -120,7 +120,7 @@ final class SyncUITests: MobileUITestCase {
         XCTAssertTrue(showCode.waitForExistence(timeout: timeout))
         showCode.tap()
         XCTAssertTrue(element(MobileAccessibilityID.syncPairingCodeImage, in: app).waitForExistence(timeout: timeout))
-        app.buttons["Done"].tap()
+        tapDone(in: app)
 
         // Re-open needsKey and test invalid then valid Recovery Key
         XCTAssertTrue(turnOnButton.waitForExistence(timeout: timeout))
@@ -136,9 +136,8 @@ final class SyncUITests: MobileUITestCase {
         field.tap()
         field.typeText("not-a-valid-key")
         app.buttons["Continue"].tap()
-        let doneError = app.buttons["Done"]
-        XCTAssertTrue(doneError.waitForExistence(timeout: timeout), "invalid recovery key shows error sheet")
-        doneError.tap()
+        XCTAssertTrue(field.waitForNonExistence(timeout: timeout), "invalid recovery key shows error sheet")
+        tapDone(in: app)
 
         XCTAssertTrue(turnOnButton.waitForExistence(timeout: timeout))
         turnOnButton.tap()
@@ -217,7 +216,7 @@ final class SyncUITests: MobileUITestCase {
 
         let rotatedKey = element(MobileAccessibilityID.syncRecoveryKey, in: app)
         XCTAssertTrue(rotatedKey.waitForExistence(timeout: timeout))
-        app.buttons["Done"].tap()
+        tapDone(in: app)
         XCTAssertTrue(element(MobileAccessibilityID.syncTurnOffButton, in: app).exists)
     }
 }

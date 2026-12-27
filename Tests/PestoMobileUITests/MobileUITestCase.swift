@@ -36,6 +36,29 @@ class MobileUITestCase: XCTestCase {
         app.descendants(matching: .any).matching(identifier: identifier).firstMatch
     }
 
+    /// Opens Settings; on iPad, also the sidebar's row that holds what the test looks for.
+    func openSettings(_ page: String, in app: XCUIApplication) {
+        element(MobileAccessibilityID.settingsButton, in: app).tap()
+        showSettingsPage(page, in: app)
+    }
+
+    func showSettingsPage(_ page: String, in app: XCUIApplication) {
+        guard UIDevice.current.userInterfaceIdiom == .pad else { return }
+        let row = element(MobileAccessibilityID.settingsPage(page), in: app)
+        XCTAssertTrue(row.waitForExistence(timeout: timeout), "the sidebar has \(page)")
+        row.tap()
+    }
+
+    /// The Done of the sheet that is up. On iPad the Settings sheet under it keeps one of its own.
+    func tapDone(in app: XCUIApplication) {
+        let buttons = app.buttons.matching(NSPredicate(format: "label == %@", "Done"))
+        XCTAssertTrue(buttons.firstMatch.waitForExistence(timeout: timeout))
+        guard let top = buttons.allElementsBoundByIndex.last(where: \.isHittable) else {
+            return XCTFail("no Done can be tapped")
+        }
+        top.tap()
+    }
+
     func cards(in app: XCUIApplication) -> XCUIElementQuery {
         app.descendants(matching: .any).matching(identifier: MobileAccessibilityID.clipCard)
     }

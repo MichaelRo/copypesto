@@ -22,12 +22,23 @@ public enum LinkShape: Equatable, Sendable {
         case let .mediaLink(provider, _, _, _):
             switch provider {
             case "Spotify", "Apple Music": "music.note"
+            case "Apple Podcasts": "mic"
             case "YouTube", "Vimeo", "TikTok": "play.rectangle"
-            case "WhatsApp", "Telegram": "bubble.left.and.bubble.right"
-            case "X", "Instagram", "LinkedIn", "Facebook": "at"
+            case "WhatsApp", "Telegram", "Messenger", "Slack", "Discord", "Reddit":
+                "bubble.left.and.bubble.right"
+            case "App Store", "Amazon": "bag"
+            case "X", "Instagram", "LinkedIn", "Facebook", "Threads", "Bluesky": "at"
             default: "play.rectangle"
             }
-        case .workspaceDoc: "doc.text"
+        case let .workspaceDoc(provider, _, _):
+            switch provider {
+            case "Wikipedia": "book.closed"
+            case "Claude", "ChatGPT", "Gemini", "Perplexity": "sparkles"
+            case "Stack Overflow", "Super User", "Server Fault", "Ask Ubuntu": "questionmark.bubble"
+            case "Google Drive", "Dropbox": "folder"
+            case "npm", "PyPI", "crates.io": "shippingbox"
+            default: "doc.text"
+            }
         case .breadcrumb: "globe"
         }
     }
@@ -37,7 +48,13 @@ public enum LinkShape: Equatable, Sendable {
     public var searchableProvider: String? {
         switch self {
         case let .repository(host, _, _, _):
-            host == "gitlab.com" ? "GitLab" : "GitHub"
+            if host == "gitlab.com" {
+                "GitLab"
+            } else if host == "swiftpackageindex.com" {
+                "Swift Package Index"
+            } else {
+                "GitHub"
+            }
         case .localhost:
             nil
         case let .mapPlace(provider, _),
@@ -74,17 +91,9 @@ public enum LinkShape: Equatable, Sendable {
             }
         }
 
-        // 3. Maps places (`google.com/maps/place/<PlaceName>`, `*.google.com/maps/place/...`, `maps.apple.com`).
-        let isGoogleHost = bareHost == "google.com" || hasSubdomainSuffix(bareHost, ".google.com")
-        if (isGoogleHost && segments.first == "maps") || bareHost == "maps.apple.com" {
-            if let placeIdx = segments.firstIndex(of: "place"), segments.indices.contains(placeIdx + 1) {
-                let rawPlace = segments[placeIdx + 1].replacingOccurrences(of: "+", with: " ")
-                let decoded = sanitizeDisplay(rawPlace.removingPercentEncoding ?? rawPlace)
-                if !decoded.isEmpty {
-                    let provider = bareHost == "maps.apple.com" ? "Apple Maps" : "Google Maps"
-                    return .mapPlace(provider: provider, place: decoded)
-                }
-            }
+        // 3. Maps places, directions, and coordinate pins (`google.com/maps/...`, `maps.apple.com/place/...`).
+        if let mapShape = parseGoogleOrAppleMaps(host: bareHost, segments: segments) {
+            return mapShape
         }
 
         // 4. Meeting links (Zoom, Google Meet, Microsoft Teams) — query strings (`?pwd=`) already stripped above.
@@ -97,13 +106,17 @@ public enum LinkShape: Equatable, Sendable {
             return doc
         }
 
-        // 6. Media & social/messaging links without OG image (YouTube, Spotify, Apple Music, Vimeo, X, Instagram,
-        //    TikTok, LinkedIn, Telegram, WhatsApp, Facebook) — query/tracking/draft params stay stripped.
+        // 6. Media, social/messaging, and extended providers (Reddit, App Store, Slack, Wikipedia, Amazon,
+        //    Stack Overflow, Discord, AI chats, Drive/Dropbox, Messenger, package registries, Substack/Medium,
+        //    Apple Podcasts, Threads/Bluesky, Obsidian Publish) — query/tracking/opaque params stay stripped.
         if let media = parseMediaLink(host: bareHost, segments: segments, rawPath: path) {
             return media
         }
         if let social = parseSocialOrMessagingLink(host: bareHost, segments: segments) {
             return social
+        }
+        if let extended = parseExtendedLink(host: bareHost, segments: segments) {
+            return extended
         }
 
         // 7. Default clean breadcrumb (drop `www.` prefix, keep up to 3 readable segments).
@@ -158,7 +171,7 @@ public enum LinkShape: Equatable, Sendable {
         )
     }
 
-    private static func hasSubdomainSuffix(_ host: String, _ suffix: String) -> Bool {
+    static func hasSubdomainSuffix(_ host: String, _ suffix: String) -> Bool {
         host.count > suffix.count && host.hasSuffix(suffix)
     }
 
@@ -310,7 +323,7 @@ public enum LinkShape: Equatable, Sendable {
         return nil
     }
 
-    private static func humanizeSlug(_ raw: String) -> String? {
+    static func humanizeSlug(_ raw: String) -> String? {
         let decoded = (raw.removingPercentEncoding ?? raw)
             .replacingOccurrences(of: "-", with: " ")
             .replacingOccurrences(of: "_", with: " ")
@@ -328,12 +341,12 @@ public enum LinkShape: Equatable, Sendable {
         return stem.isEmpty ? nil : humanizeSlug(stem)
     }
 
-    private static func looksOpaqueID(_ text: String) -> Bool {
+    static func looksOpaqueID(_ text: String) -> Bool {
         text.count >= 16 && !text.contains(" ") && text.allSatisfy { $0.isLetter || $0.isNumber }
     }
 
     /// Strips control and format (including bidi override) Unicode scalars, collapses whitespace, and caps length.
-    private static func sanitizeDisplay(_ value: String, maxCharacters: Int = 64) -> String {
+    static func sanitizeDisplay(_ value: String, maxCharacters: Int = 64) -> String {
         var scalars = String.UnicodeScalarView()
         scalars.reserveCapacity(min(value.unicodeScalars.count, maxCharacters))
         var pendingSpace = false

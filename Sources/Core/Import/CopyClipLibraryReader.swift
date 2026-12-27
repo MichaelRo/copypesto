@@ -3,53 +3,66 @@
 import Foundation
 import SQLite3
 
-/// CopyClip stores its plain-text clipboard history in an SQLite database.
+/// CopyClip and CopyClip 2 store their text clips in an SQLite database, each in its own container.
 public enum CopyClipLibraryReader {
+    public static func candidateDatabaseURLs(
+        homeDirectory: URL = FileManager.default.homeDirectoryForCurrentUser
+    )
+    -> [URL] {
+        ["com.fiplab.copyclip2", "com.fiplab.clipboard"].map { bundleID in
+            homeDirectory.appendingPathComponent(
+                "Library/Containers/\(bundleID)/Data/Library/Application Support/CopyClip/copyclip.sqlite"
+            )
+        }
+    }
+
     public static var defaultDatabaseURL: URL {
-        let primary = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(
-            "Library/Containers/com.fiplab.clipboard/Data/Library/Application Support/CopyClip/copyclip.sqlite"
-        )
-        if FileManager.default.fileExists(atPath: primary.path) { return primary }
-        return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(
-            "Library/Containers/com.fiplab.copyclip/Data/Library/Application Support/CopyClip/CopyClip.sqlite"
-        )
+        let candidates = candidateDatabaseURLs()
+        return candidates.first { FileManager.default.fileExists(atPath: $0.path) } ?? candidates[0]
     }
 
     public static func read(databaseAt url: URL) throws -> ClipboardAppLibrary {
         typealias Reader = ClipboardAppLibraryReader
         return try Reader.withCopy(of: url, named: "CopyClip.sqlite") { db in
-            let isModern = Reader.hasTables(db, ["ZCLIPPING"])
-            let isLegacyCoreData = !isModern && Reader.hasTables(db, ["ZCLIPITEM"])
-            let isSqlite = !isModern && !isLegacyCoreData && Reader.hasTables(db, ["clips"])
-            guard isModern || isLegacyCoreData || isSqlite else { throw Reader.ReadError.notRecognized }
-            let query = isModern
-                ? """
-                SELECT c.ZCONTENTS, c.ZDATERECORDED FROM ZCLIPPING c \
-                ORDER BY c.ZDATERECORDED LIMIT \(Reader.maxRecords + 1)
-                """
-                : (isLegacyCoreData
-                    ? "SELECT ZCONTENT, ZDATE FROM ZCLIPITEM ORDER BY ZDATE LIMIT \(Reader.maxRecords + 1)"
-                    : "SELECT content, created_at FROM clips ORDER BY created_at LIMIT \(Reader.maxRecords + 1)")
+            let tables = Reader.tableNames(in: db)
+            let query = if tables.contains("ZCLIPPING") {
+                clippingQuery(in: db, tables: tables)
+            } else if tables.contains("ZCLIPITEM") {
+                "SELECT ZCONTENT, ZDATE, NULL, NULL, 0 FROM ZCLIPITEM ORDER BY ZDATE DESC"
+            } else if tables.contains("clips") {
+                "SELECT content, created_at, NULL, NULL, 0 FROM clips ORDER BY created_at DESC"
+            } else {
+                throw Reader.ReadError.notRecognized
+            }
             let rows = try Reader.prepare(db, query)
             defer { sqlite3_finalize(rows) }
-            return try Reader.collect(from: rows) { rows in
-                guard let text = Reader.text(rows, 0), !text.isEmpty else { return nil }
-                let rawTime = sqlite3_column_double(rows, 1)
-                let date = rawTime > 1_000_000_000
-                    ? Date(timeIntervalSince1970: rawTime)
-                    : (rawTime > 0 ? Date(timeIntervalSinceReferenceDate: rawTime) : .now)
-                return PasteImportRecord(
-                    pinboard: nil,
-                    title: nil,
-                    timestamp: date,
-                    sourceBundleID: "com.fiplab.clipboard",
-                    representations: [.init(
-                        uti: "public.utf8-plain-text",
-                        dataBase64: Data(text.utf8).base64EncodedString()
-                    )]
+            var found = ClipboardAppRecords()
+            try Reader.collect(from: rows, into: &found) { rows in
+                ClipboardAppItem(
+                    pinboard: sqlite3_column_int(rows, 4) != 0 ? "Pinned in CopyClip" : nil,
+                    title: Reader.title(rows, 3),
+                    timestamp: Reader.date(from: sqlite3_column_double(rows, 1)),
+                    sourceBundleID: Reader.text(rows, 2).flatMap { $0.isEmpty ? nil : $0 }
                 )
+            } contents: { rows in
+                [Reader.content(rows, 0)]
             }
+            return found.libraryOldestFirst
         }
+    }
+
+    private static func clippingQuery(in db: OpaquePointer, tables: Set<String>) -> String {
+        typealias Reader = ClipboardAppLibraryReader
+        let columns = Reader.columnNames(of: "ZCLIPPING", in: db)
+        let knowsApps = columns.contains("ZSOURCE") && tables.contains("ZSOURCEAPP")
+            && Reader.columnNames(of: "ZSOURCEAPP", in: db).isSuperset(of: ["Z_PK", "ZBUNDLE"])
+        let pinned = columns.contains("ZPINNED") ? "COALESCE(c.ZPINNED, 0)" : "NULL"
+        return """
+        SELECT c.ZCONTENTS, c.ZDATERECORDED, \(knowsApps ? "a.ZBUNDLE" : "NULL"),
+               \(columns.contains("ZDISPLAYTITLE") ? "c.ZDISPLAYTITLE" : "NULL"), \(pinned)
+        FROM ZCLIPPING c \(knowsApps ? "LEFT JOIN ZSOURCEAPP a ON a.Z_PK = c.ZSOURCE" : "")
+        ORDER BY \(pinned) DESC, c.ZDATERECORDED DESC
+        """
     }
 }
 #endif

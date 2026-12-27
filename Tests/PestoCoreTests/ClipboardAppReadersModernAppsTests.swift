@@ -1,51 +1,12 @@
 // SPDX-License-Identifier: MIT
 import Foundation
-import SQLite3
 import Testing
 @testable import PestoCore
 
-private final class ModernFixtureDatabase {
-    let directory: URL
-    let url: URL
-    private var db: OpaquePointer?
-
-    init(_ statements: String, named name: String = "fixture.sqlite") throws {
-        directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("modern-fixture-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        url = directory.appendingPathComponent(name)
-        guard sqlite3_open(url.path, &db) == SQLITE_OK else { throw ClipboardAppLibraryReader.ReadError.unreadable }
-        guard sqlite3_exec(db, statements, nil, nil, nil) == SQLITE_OK else {
-            sqlite3_close(db)
-            throw ClipboardAppLibraryReader.ReadError.unreadable
-        }
-        sqlite3_close(db)
-    }
-
-    func createExternalFile(subpath: String, data: Data) throws -> URL {
-        let target = directory.appendingPathComponent(subpath)
-        try FileManager.default.createDirectory(
-            at: target.deletingLastPathComponent(), withIntermediateDirectories: true
-        )
-        try data.write(to: target)
-        return target
-    }
-
-    deinit { try? FileManager.default.removeItem(at: directory) }
-}
-
-private func hex(_ text: String) -> String {
-    Data(text.utf8).map { String(format: "%02x", $0) }.joined()
-}
-
-private func hex(_ data: Data) -> String {
-    data.map { String(format: "%02x", $0) }.joined()
-}
-
 @Suite("CleanClip library reader")
 struct CleanClipLibraryReaderTests {
-    private func cleanclip(_ rows: String) throws -> ModernFixtureDatabase {
-        try ModernFixtureDatabase("""
+    private func cleanclip(_ rows: String) throws -> LibraryFixtureDatabase {
+        try LibraryFixtureDatabase("""
         CREATE TABLE ZHISTORYITEM (
             Z_PK INTEGER PRIMARY KEY, ZAPPLICATION VARCHAR, ZFIRSTCOPIEDAT TIMESTAMP, ZLASTCOPIEDAT TIMESTAMP,
             ZALIAS VARCHAR, ZPIN VARCHAR, ZTITLE VARCHAR
@@ -92,8 +53,8 @@ struct CleanClipLibraryReaderTests {
         #expect(library.skipped == 1)
     }
 
-    @Test("when PrivateData external file exists, resolves payload and falls back to ZPREVIEWDATA JPEG when absent")
-    func whenPrivateDataExistsOrAbsent_thenResolvesAndFallsBackToPreview() throws {
+    @Test("when PrivateData external file exists, it is read; when it is gone, the small preview is not the clip")
+    func whenPrivateDataExistsOrAbsent_thenOnlyTheWholePictureIsRead() throws {
         let uuid1 = "A36CE7EA-697E-4392-99FF-F590B3338AFB"
         let uuid2 = "B47DF8FB-7A8F-4403-AA00-A601C4449B0C"
         let png = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
@@ -104,15 +65,14 @@ struct CleanClipLibraryReaderTests {
         INSERT INTO ZHISTORYITEM VALUES (2, NULL, 1, 3, NULL, NULL, '\u{FFFC}');
         INSERT INTO ZHISTORYITEMCONTENT VALUES (2, 2, '\(uuid2)', 'public.png', NULL, x'\(hex(jpeg))', NULL);
         """)
-        _ = try fixture.createExternalFile(subpath: "PrivateData/HistoryItemContents/\(uuid1).public.png", data: png)
+        try fixture.createExternalFile(subpath: "PrivateData/HistoryItemContents/\(uuid1).public.png", data: png)
 
         let library = try CleanClipLibraryReader.read(databaseAt: fixture.url)
 
-        #expect(library.records.count == 2)
+        try #require(library.records.count == 1)
+        #expect(library.leftOut == ImportLeftOut(.missingFile, 1))
         #expect(library.records[0].representations.map(\.uti) == ["public.png"])
         #expect(Data(base64Encoded: library.records[0].representations[0].dataBase64) == png)
-        #expect(library.records[1].representations.map(\.uti) == ["public.jpeg"])
-        #expect(Data(base64Encoded: library.records[1].representations[0].dataBase64) == jpeg)
     }
 
     @Test("when CleanClip PrivateData has traversal or symlink, then rejects safely")
@@ -137,9 +97,11 @@ struct CleanClipLibraryReaderTests {
         #expect(library.skipped == 2)
     }
 
-    @Test("when CleanClip has ZGROUPITEM collections, then excludes smart lists, soft-deleted, All, and Tutorial")
+    @Test(
+        "when CleanClip has groups, then smart and deleted lists are no collection, and its tutorial stays out"
+    )
     func whenCleanClipHasGroups_thenPopulatesUserCollections() throws {
-        let fixture = try ModernFixtureDatabase("""
+        let fixture = try LibraryFixtureDatabase("""
         CREATE TABLE ZGROUPITEM (
             Z_PK INTEGER PRIMARY KEY, ZISSMARTLIST INTEGER, ZSOFTDELETED INTEGER, ZPIN INTEGER, ZNAME VARCHAR
         );
@@ -164,15 +126,39 @@ struct CleanClipLibraryReaderTests {
 
         let library = try CleanClipLibraryReader.read(databaseAt: fixture.url)
 
-        #expect(library.records.count == 3)
+        try #require(library.records.count == 2)
         #expect(library.records[0].pinboard == "Work")
         #expect(library.records[1].pinboard == "Pinned in CleanClip")
-        #expect(library.records[2].pinboard == nil)
+        #expect(library.leftOut == ImportLeftOut(.sample, 1))
+    }
+
+    @Test("a list the person called Tutorial is theirs, and clips in a list are read before the history")
+    func whenListHasThePresetsName_thenItIsTheirs() throws {
+        let fixture = try cleanclip("""
+        CREATE TABLE ZGROUPITEM (Z_PK INTEGER PRIMARY KEY, ZNAME VARCHAR, ZPRESETID VARCHAR);
+        CREATE TABLE Z_1ITEMS (Z_1GROUPS INTEGER, Z_2ITEMS INTEGER);
+        INSERT INTO ZGROUPITEM VALUES (1, 'Tutorial', NULL), (2, 'Tutorial', 'tutorial');
+        INSERT INTO ZHISTORYITEM VALUES (1, NULL, 1, 1, NULL, NULL, 't'), (2, NULL, 1, 2, NULL, NULL, 't'),
+            (3, NULL, 1, 3, NULL, NULL, 't');
+        INSERT INTO ZHISTORYITEMCONTENT VALUES (1, 1, NULL, 'public.utf8-plain-text', 'mine', NULL, NULL),
+            (2, 2, NULL, 'public.utf8-plain-text', 'theirs', NULL, NULL),
+            (3, 3, NULL, 'public.utf8-plain-text', 'history', NULL, NULL);
+        INSERT INTO Z_1ITEMS VALUES (1, 1), (2, 2);
+        """)
+
+        let library = try CleanClipLibraryReader.read(databaseAt: fixture.url)
+        let roomForOne = try CleanClipLibraryReader.read(
+            databaseAt: fixture.url, into: ClipboardAppRecords(maxRecords: 1)
+        )
+
+        #expect(library.records.map(\.pinboard) == ["Tutorial", nil])
+        #expect(library.leftOut == ImportLeftOut(.sample, 1))
+        #expect(roomForOne.records.map(\.pinboard) == ["Tutorial"])
     }
 
     @Test("when older CleanClip schema lacks ZALIAS, ZPERSISTENTID, and ZPREVIEWDATA, then reads cleanly")
     func whenOlderCleanClipSchema_thenReadsCleanly() throws {
-        let fixture = try ModernFixtureDatabase("""
+        let fixture = try LibraryFixtureDatabase("""
         CREATE TABLE ZHISTORYITEM (
             Z_PK INTEGER PRIMARY KEY, ZAPPLICATION VARCHAR, ZFIRSTCOPIEDAT TIMESTAMP, ZLASTCOPIEDAT TIMESTAMP,
             ZPIN VARCHAR, ZTITLE VARCHAR
@@ -197,7 +183,7 @@ struct CleanClipLibraryReaderTests {
 struct PasteNowLibraryReaderTests {
     @Test("reads PasteNow clips with lists mapped to pinboards")
     func readsPasteNowItems() throws {
-        let fixture = try ModernFixtureDatabase("""
+        let fixture = try LibraryFixtureDatabase("""
         CREATE TABLE ZPASTEITEM (
             Z_PK INTEGER PRIMARY KEY, ZTITLE VARCHAR, ZTEXT VARCHAR, ZTIMESTAMP TIMESTAMP,
             ZAPPBUNDLEID VARCHAR, ZBASEUNIFORMTYPE VARCHAR, ZRTFDATA BLOB, ZURLDATA BLOB, ZLIST INTEGER
@@ -235,7 +221,7 @@ struct PasteNowLibraryReaderTests {
         let uuid = "11223344-5566-4777-8888-99AABBCCDDEE"
         let ref = "02" + hex(uuid) + "00"
 
-        let fixture = try ModernFixtureDatabase("""
+        let fixture = try LibraryFixtureDatabase("""
         CREATE TABLE ZPASTEITEM (
             Z_PK INTEGER PRIMARY KEY, ZTITLE VARCHAR, ZTEXT VARCHAR, ZTIMESTAMP TIMESTAMP, ZAPPBUNDLEID VARCHAR,
             ZBASEUNIFORMTYPE VARCHAR, ZRTFDATA BLOB, ZURLDATA BLOB, ZTHUMBNAILIMAGE BLOB, ZITEMDATA INTEGER,
@@ -251,7 +237,7 @@ struct PasteNowLibraryReaderTests {
         INSERT INTO ZPASTEITEMDATA VALUES (1, 1, 1, x'\(hex(compressed1))');
         INSERT INTO ZPASTEITEMDATA VALUES (2, 1, 2, x'\(ref)');
         """, named: "PasteNow.sqlite")
-        _ = try fixture.createExternalFile(subpath: ".PasteNow_SUPPORT/_EXTERNAL_DATA/\(uuid)", data: compressed2)
+        try fixture.createExternalFile(subpath: ".PasteNow_SUPPORT/_EXTERNAL_DATA/\(uuid)", data: compressed2)
 
         let library = try PasteNowLibraryReader.read(databaseAt: fixture.url)
 
@@ -263,11 +249,13 @@ struct PasteNowLibraryReaderTests {
         #expect(Data(base64Encoded: library.records[1].representations[0].dataBase64) == png)
     }
 
-    @Test("when PasteNow external image is missing, falls back to ZTHUMBNAILIMAGE and emits file-url for file paths")
-    func whenPasteNowExternalMissingOrFileURL_thenFallsBackAndEmitsFileURL() throws {
+    @Test(
+        "when a PasteNow picture's file is missing, its small preview is not passed off as the clip; a path is a file"
+    )
+    func whenPasteNowExternalMissingOrFileURL_thenLeavesItOutAndEmitsFileURL() throws {
         let png = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
         let missingRef = "02" + hex("AAAAAAAA-BBBB-4CCC-8DDD-EEEEEEEEEEEE") + "00"
-        let fixture = try ModernFixtureDatabase("""
+        let fixture = try LibraryFixtureDatabase("""
         CREATE TABLE ZPASTEITEM (
             Z_PK INTEGER PRIMARY KEY, ZTITLE VARCHAR, ZTEXT VARCHAR, ZTIMESTAMP TIMESTAMP, ZAPPBUNDLEID VARCHAR,
             ZBASEUNIFORMTYPE VARCHAR, ZRTFDATA BLOB, ZURLDATA BLOB, ZTHUMBNAILIMAGE BLOB, ZITEMDATA INTEGER,
@@ -289,18 +277,17 @@ struct PasteNowLibraryReaderTests {
 
         let library = try PasteNowLibraryReader.read(databaseAt: fixture.url)
 
-        try #require(library.records.count == 2)
-        #expect(library.skipped == 1)
-        #expect(library.records[0].representations.map(\.uti) == ["public.png"])
-        #expect(Data(base64Encoded: library.records[0].representations[0].dataBase64) == png)
-        #expect(library.records[1].representations.map(\.uti) == ["public.file-url"])
-        let fileData = try #require(Data(base64Encoded: library.records[1].representations[0].dataBase64))
+        try #require(library.records.count == 1)
+        #expect(library.leftOut[.missingFile] == 1)
+        #expect(library.leftOut[.unreadable] == 1)
+        #expect(library.records[0].representations.map(\.uti) == ["public.file-url"])
+        let fileData = try #require(Data(base64Encoded: library.records[0].representations[0].dataBase64))
         #expect(String(data: fileData, encoding: .utf8) == "file:///Users/test/notes.pdf")
     }
 
     @Test("when older PasteNow schema lacks ZPASTEITEMDATA and ZTHUMBNAILIMAGE, reads legacy columns cleanly")
     func whenOlderPasteNowSchema_thenReadsLegacyColumns() throws {
-        let fixture = try ModernFixtureDatabase("""
+        let fixture = try LibraryFixtureDatabase("""
         CREATE TABLE ZPASTEITEM (
             Z_PK INTEGER PRIMARY KEY, ZTITLE VARCHAR, ZTEXT VARCHAR, ZTIMESTAMP TIMESTAMP,
             ZAPPBUNDLEID VARCHAR, ZRTFDATA BLOB, ZURLDATA BLOB
@@ -316,13 +303,15 @@ struct PasteNowLibraryReaderTests {
         #expect(Data(base64Encoded: record.representations[0].dataBase64) == Data("legacy pastenow".utf8))
     }
 
-    @Test("when LZFSE output exceeds limit, bounded decompression returns nil")
-    func whenLZFSEExceedsLimit_thenReturnsNil() throws {
+    @Test("when LZFSE output exceeds limit, bounded decompression says it is too large")
+    func whenLZFSEExceedsLimit_thenTooLarge() throws {
         let big = Data(repeating: 0x41, count: 4096)
         let compressed = try (big as NSData).compressed(using: .lzfse) as Data
 
-        #expect(PasteNowLibraryReader.decompressLZFSE(compressed, limit: 1024) == nil)
-        #expect(PasteNowLibraryReader.decompressLZFSE(compressed, limit: 4096) == big)
+        #expect(throws: BoundedDecompression.Failure.tooLarge) {
+            try BoundedDecompression.decode(compressed, .lzfse, limit: 1024)
+        }
+        #expect(try BoundedDecompression.decode(compressed, .lzfse, limit: 4096) == big)
     }
 
     @Test("when PasteNow plist has file-reference URL and ZTEXT has path, prefers readable path URL")
@@ -332,7 +321,7 @@ struct PasteNowLibraryReaderTests {
             format: .binary, options: 0
         )
         let compressed = try Data([0x01]) + ((plist as NSData).compressed(using: .lzfse) as Data)
-        let fixture = try ModernFixtureDatabase("""
+        let fixture = try LibraryFixtureDatabase("""
         CREATE TABLE ZPASTEITEM (Z_PK INTEGER PRIMARY KEY, ZTEXT VARCHAR, ZTIMESTAMP TIMESTAMP,
             ZBASEUNIFORMTYPE VARCHAR, ZITEMDATA INTEGER);
         CREATE TABLE ZPASTEITEMDATA (Z_PK INTEGER PRIMARY KEY, ZCOMPRESSED INTEGER, ZPASTEITEM INTEGER, ZDATA BLOB);
@@ -353,7 +342,7 @@ struct PasteNowLibraryReaderTests {
 struct PastePalLibraryReaderTests {
     @Test("modern ZCDCLIPBOARDITEM table is read with bundle ID and pin")
     func readsModernTable() throws {
-        let fixture = try ModernFixtureDatabase("""
+        let fixture = try LibraryFixtureDatabase("""
         CREATE TABLE ZCDCLIPBOARDITEM (
             Z_PK INTEGER PRIMARY KEY, ZSTRING VARCHAR, ZCREATEDAT TIMESTAMP, ZAPPBUNDLEID VARCHAR, ZISPINNED INTEGER
         );
@@ -369,7 +358,7 @@ struct PastePalLibraryReaderTests {
 
     @Test("legacy ZPASTEDITEM table is also supported")
     func readsLegacyTable() throws {
-        let fixture = try ModernFixtureDatabase("""
+        let fixture = try LibraryFixtureDatabase("""
         CREATE TABLE ZPASTEDITEM (
             Z_PK INTEGER PRIMARY KEY, ZTEXT VARCHAR, ZDATE TIMESTAMP,
             ZSOURCEAPPBUNDLEIDENTIFIER VARCHAR, ZISPINNED INTEGER
@@ -390,7 +379,7 @@ struct PastePalLibraryReaderTests {
         let jpeg = Data([0xFF, 0xD8, 0xFF, 0xE0])
         let colID = hex("col-work")
         let ref = "02" + hex(uuid) + "00"
-        let fixture = try ModernFixtureDatabase("""
+        let fixture = try LibraryFixtureDatabase("""
         CREATE TABLE ZCDBLOB (Z_PK INTEGER PRIMARY KEY, ZITEM INTEGER, ZDATA BLOB);
         CREATE TABLE ZCDCOLLECTION (Z_PK INTEGER PRIMARY KEY, ZNAME VARCHAR, ZID BLOB);
         CREATE TABLE ZCDCLIPBOARDITEM (
@@ -420,8 +409,8 @@ struct PastePalLibraryReaderTests {
             5, 0, 0, NULL, 50, NULL, 'file', NULL, NULL, NULL, NULL, '/Users/test/doc.pdf', NULL, NULL, NULL
         );
         """, named: "PastePal2.sqlite")
-        _ = try fixture.createExternalFile(subpath: ".PastePal2_SUPPORT/_EXTERNAL_DATA/\(uuid)", data: png)
-        _ = try fixture.createExternalFile(subpath: "images/shot.jpg", data: jpeg)
+        try fixture.createExternalFile(subpath: ".PastePal2_SUPPORT/_EXTERNAL_DATA/\(uuid)", data: png)
+        try fixture.createExternalFile(subpath: "images/shot.jpg", data: jpeg)
 
         let library = try PastePalLibraryReader.read(databaseAt: fixture.url)
 
@@ -439,7 +428,7 @@ struct PastePalLibraryReaderTests {
 
     @Test("when PastePal2 ZCONTENTIMAGEFILEURL has traversal, outside path, or symlink, then rejects safely")
     func whenPastePal2ImagePathUnsafe_thenRejectsSafely() throws {
-        let fixture = try ModernFixtureDatabase("""
+        let fixture = try LibraryFixtureDatabase("""
         CREATE TABLE ZCDCLIPBOARDITEM (
             Z_PK INTEGER PRIMARY KEY, ZCREATEDAT TIMESTAMP, ZCONTENTIMAGEFILEURL VARCHAR
         );
@@ -463,8 +452,8 @@ struct PastePalLibraryReaderTests {
 
 @Suite("Clipy library reader")
 struct ClipyLibraryReaderTests {
-    private func clipy(_ rows: String) throws -> ModernFixtureDatabase {
-        try ModernFixtureDatabase("""
+    private func clipy(_ rows: String) throws -> LibraryFixtureDatabase {
+        try LibraryFixtureDatabase("""
         CREATE TABLE pasteboardHistories (
             id TEXT PRIMARY KEY NOT NULL, title TEXT, pasteboardTypes TEXT, deviceID TEXT, updateAt INTEGER
         );
@@ -490,22 +479,19 @@ struct ClipyLibraryReaderTests {
         #expect(Data(base64Encoded: record.representations[0].dataBase64) == Data("clipy text".utf8))
     }
 
-    @Test("when Clipy history has no assets, falls back to title as plain text with nil custom title")
-    func whenClipyHistoryHasNoAssets_thenTitleFallsBackToPlainText() throws {
+    @Test("when Clipy history has no assets, its cut title is not passed off as the text")
+    func whenClipyHistoryHasNoAssets_thenLeftOut() throws {
         let fixture = try clipy("INSERT INTO pasteboardHistories VALUES ('h1', 'Fallback title', '[]', NULL, 100);")
 
         let library = try ClipyLibraryReader.read(databaseAt: fixture.url)
 
-        let record = try #require(library.records.first)
-        #expect(record.title == nil)
-        #expect(record.representations.map(\.uti) == ["public.utf8-plain-text"])
-        #expect(Data(base64Encoded: record.representations[0].dataBase64) == Data("Fallback title".utf8))
+        #expect(library.records.isEmpty && library.leftOut == ImportLeftOut(.missingFile, 1))
     }
 
-    @Test("when Clipy image history has no image asset, falls back to thumbnail asset as public.tiff")
-    func whenClipyImageMissingAsset_thenFallsBackToThumbnailTiff() throws {
+    @Test("when Clipy image history has no image asset, its thumbnail is not passed off as the picture")
+    func whenClipyImageMissingAsset_thenThumbnailStaysOut() throws {
         let tiff = Data([0x4D, 0x4D, 0x00, 0x2A, 0x00, 0x00])
-        let fixture = try ModernFixtureDatabase("""
+        let fixture = try LibraryFixtureDatabase("""
         CREATE TABLE pasteboardHistories (
             id TEXT PRIMARY KEY NOT NULL, title TEXT, pasteboardTypes TEXT, deviceID TEXT, updateAt INTEGER
         );
@@ -524,14 +510,12 @@ struct ClipyLibraryReaderTests {
         let library = try ClipyLibraryReader.read(databaseAt: fixture.url)
 
         let record = try #require(library.records.first)
-        #expect(record.representations.contains { $0.uti == "public.tiff" })
-        let tiffRep = try #require(record.representations.first { $0.uti == "public.tiff" })
-        #expect(Data(base64Encoded: tiffRep.dataBase64) == tiff)
+        #expect(record.representations.map(\.uti) == ["public.html"])
     }
 
     @Test("when Clipy has snippets and snippetFolders, imports enabled snippets only")
     func whenClipyHasSnippets_thenImportsEnabledSnippets() throws {
-        let fixture = try ModernFixtureDatabase("""
+        let fixture = try LibraryFixtureDatabase("""
         CREATE TABLE pasteboardHistories (
             id TEXT PRIMARY KEY NOT NULL, title TEXT, pasteboardTypes TEXT, deviceID TEXT, updateAt INTEGER
         );

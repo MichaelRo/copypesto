@@ -5,64 +5,48 @@ import Testing
 
 @Suite("What an import tells the person")
 struct ImportReportTests {
-    private let now = Date(timeIntervalSince1970: 100 * 86_400)
-
-    private func record(daysAgo: Double, pinboard: String? = nil) -> PasteImportRecord {
-        PasteImportRecord(
-            pinboard: pinboard, title: nil, timestamp: now.addingTimeInterval(-daysAgo * 86_400),
-            sourceBundleID: nil, representations: []
+    private func plan(history: Int, leftOut: Int = 0, tooOld: Int = 0, known: Int = 0) -> PasteImportPlan {
+        let entries = (0..<history).map {
+            PasteImportPlan.Entry(
+                snippetKey: Int64($0), dataKey: Int64($0), bytes: 1, timestamp: .now, pinboard: nil
+            )
+        }
+        var plan = PasteImportPlan(
+            pinboards: [], history: entries, libraryClips: history + leftOut + tooOld + known,
+            leftOut: .init(.unreadable, leftOut),
+            pinboardsLeftByCap: 0, historyLeftByCap: 0, historyTooOld: tooOld, historyOverLimit: 0,
+            displacedExisting: 0
         )
+        plan.alreadyInPesto = known
+        return plan
     }
 
-    private func report(
-        _ records: [PasteImportRecord], imported: Int, skipped: Int = 0, librarySkipped: Int = 0, keepDays: Int = 30
+    private func summary(
+        imported: Int, skipped: Int = 0, alreadyHere: Int = 0, leftByLimits: Int = 0
     )
-    -> ImportReport {
-        ImportReport(
-            summary: .init(imported: imported, skipped: skipped), librarySkipped: librarySkipped, records: records,
-            retention: RetentionPolicy(maxAge: Double(keepDays) * 86_400, maxItemCount: 5000, maxTotalBytes: 1 << 30),
-            now: now
-        )
+    -> PasteMigrator.Summary {
+        var summary = PasteMigrator.Summary(imported: imported, skipped: skipped)
+        summary.alreadyHere = alreadyHere
+        summary.leftByLimits = leftByLimits
+        return summary
     }
 
-    @Test("skipped clips add the migrator's and the reader's counts")
-    func whenSkipped_thenBothCountsAdd() {
-        let result = report([record(daysAgo: 1)], imported: 1, skipped: 2, librarySkipped: 3)
-
-        #expect(result.imported == 1)
-        #expect(result.skipped == 5)
-    }
-
-    @Test("history older than the retention setting is counted as about to expire")
-    func whenOldHistory_thenExpiring() {
-        let records = [record(daysAgo: 3), record(daysAgo: 45), record(daysAgo: 400)]
-
-        #expect(report(records, imported: 3).expiring == 2)
-        #expect(report(records, imported: 3, keepDays: 500).expiring == 0)
-    }
-
-    @Test("pinned clips never expire, so a pinboard's old clips are not counted")
-    func whenPinned_thenNotExpiring() {
-        let records = [record(daysAgo: 400, pinboard: "Commands"), record(daysAgo: 400)]
-
-        #expect(report(records, imported: 2).expiring == 1)
-    }
-
-    @Test("it never claims more clips will expire than were imported")
-    func whenFewerImported_thenCapped() {
-        let records = [record(daysAgo: 100), record(daysAgo: 100), record(daysAgo: 100)]
-
-        #expect(report(records, imported: 1).expiring == 1)
-    }
-
-    @Test("clips left behind by a limit are reported apart from the ones that were left out")
-    func whenLimited_thenLeftByLimitsIsItsOwnCount() {
+    @Test("every clip of the library is in exactly one of the counts")
+    func whenFinished_thenTheCountsAddUp() {
+        let plan = plan(history: 20, leftOut: 3, tooOld: 5, known: 4)
         let result = ImportReport(
-            summary: .init(imported: 4180, skipped: 15), librarySkipped: 5, leftByLimits: 25_800,
-            retention: RetentionPolicy(maxAge: .infinity, maxItemCount: 5000, maxTotalBytes: 1 << 30), now: now
+            summary: summary(imported: 10, skipped: 7, alreadyHere: 6, leftByLimits: 3), plan: plan,
+            includingHistory: true
         )
 
-        #expect(result.leftByLimits == 25_800)
-        #expect(result.skipped == 20 && result.expiring == 0)
+        #expect(result.imported == 10 && result.alreadyHere == 10 && result.leftOut == 4 && result.stayed == 8)
+        #expect(result.imported + result.alreadyHere + result.leftOut + result.stayed == plan.libraryClips)
+    }
+
+    @Test("history the person left out counts as staying in the other app")
+    func whenHistoryIsOff_thenItStayed() {
+        let result = ImportReport(summary: summary(imported: 0), plan: plan(history: 20), includingHistory: false)
+
+        #expect(result.stayed == 20 && result.leftOut == 0)
     }
 }

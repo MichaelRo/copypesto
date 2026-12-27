@@ -359,9 +359,7 @@ final class AppState {
     var installedImportSources: [ImportSource] = []
     /// A Settings row to scroll to and flash once the pane is showing (the banner's Choose… takes the person there).
     var pendingSettingsRow: String?
-    /// What each app's import brought in during this session; not remembered, because a newer library can be imported
-    /// tomorrow and a stored flag would then be wrong.
-    var importedThisSession: [ImportSource: Int] = [:]
+    let libraryImport = LibraryImport()
     /// Set when the offer is accepted; Settings, Data starts that import once it is showing.
     var pendingImportSource: ImportSource?
     var pendingSnippetSeed: UUID?

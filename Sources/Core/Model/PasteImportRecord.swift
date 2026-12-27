@@ -5,8 +5,8 @@ import Foundation
 /// representations (UTI → raw bytes, base64-encoded). Import picks the primary representation via
 /// `PasteboardTypeDetector` so classification matches live capture exactly.
 /// See `decisions/0011-read-only-surfaces.md`.
-public struct PasteImportRecord: Codable, Sendable {
-    public struct Representation: Codable, Sendable {
+public struct PasteImportRecord: Sendable {
+    public struct Representation: Sendable {
         public let uti: String
         public let dataBase64: String
 
@@ -24,6 +24,13 @@ public struct PasteImportRecord: Codable, Sendable {
     public let timestamp: Date
     public let sourceBundleID: String?
     public let representations: [Representation]
+    /// The pinboard was locked in the other app, so its collection is locked on this device (ADR 0003).
+    public var isPinboardLocked = false
+
+    /// The bytes its representations hold, from the length of their base64 text.
+    public var payloadBytes: Int {
+        representations.reduce(0) { $0 + $1.dataBase64.utf8.count / 4 * 3 }
+    }
 
     public init(
         pinboard: String?,

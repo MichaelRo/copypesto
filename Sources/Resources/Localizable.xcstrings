@@ -418,6 +418,72 @@
         }
       }
     },
+    "%lld clips are empty or of a kind Pesto cannot read, and are left out." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld clip is empty or of a kind Pesto cannot read, and is left out."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld clips are empty or of a kind Pesto cannot read, and are left out."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld clips are locked in Paste. New ones go into a locked collection." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld clip is locked in Paste. A new one goes into a locked collection."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld clips are locked in Paste. New ones go into a locked collection."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld clips are older than the Keep clips for limit and stay behind." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld clip is older than the Keep clips for limit and stays behind."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld clips are older than the Keep clips for limit and stay behind."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld clips are over 50 MB and are left out." : {
       "localizations" : {
         "en" : {
@@ -433,6 +499,116 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%lld clips are over 50 MB and are left out."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld clips are past the Keep at most limit and stay behind." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld clip is past the Keep at most limit and stays behind."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld clips are past the Keep at most limit and stay behind."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld clips are past what one import can hold and are left out." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld clip is past what one import can hold and is left out."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld clips are past what one import can hold and are left out."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld clips are too large for Pesto and are left out." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld clip is too large for Pesto and is left out."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld clips are too large for Pesto and are left out."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld clips came in and stay in Pesto." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld clip came in and stays in Pesto."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld clips came in and stay in Pesto."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld clips came in, and Undo takes them back." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld clip came in, and Undo takes it back."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld clips came in, and Undo takes them back."
                 }
               }
             }
@@ -543,6 +719,28 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%lld clips lost their picture or file in Paste's folder and are left out."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld clips lost their picture, file or text in the app and are left out." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld clip lost its picture, file or text in the app and is left out."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld clips lost their picture, file or text in the app and are left out."
                 }
               }
             }
@@ -682,6 +880,28 @@
         }
       }
     },
+    "%lld clips were marked private, as passwords are, and are left out." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld clip was marked private, as passwords are, and is left out."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld clips were marked private, as passwords are, and are left out."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld clips with secrets were left out." : {
       "extractionState" : "stale",
       "localizations" : {
@@ -812,6 +1032,28 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%lld could not be read and were left out."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld could not come in." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld could not come in."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld could not come in."
                 }
               }
             }
@@ -1064,6 +1306,50 @@
         }
       }
     },
+    "%lld of your older Pesto clips will go to make room." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld of your older Pesto clips will go to make room."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld of your older Pesto clips will go to make room."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld sample clips that came with the app are left out." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld sample clip that came with the app is left out."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld sample clips that came with the app are left out."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld saved clips are only on this Mac. Back them up?" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1176,6 +1462,28 @@
         }
       }
     },
+    "%lld stayed in %@." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld stayed in %2$@."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld stayed in %2$@."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld were already here." : {
       "localizations" : {
         "en" : {
@@ -1191,6 +1499,28 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%lld were already here."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld were already in Pesto." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld was already in Pesto."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld were already in Pesto."
                 }
               }
             }
@@ -7291,6 +7621,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "URL"
+          }
+        }
+      }
+    },
+    "Undo cannot take back more than %lld clips at once." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Undo cannot take back more than %lld clip at once."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Undo cannot take back more than %lld clips at once."
+                }
+              }
+            }
           }
         }
       }

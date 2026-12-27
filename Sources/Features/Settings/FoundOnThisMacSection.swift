@@ -48,12 +48,13 @@ struct FoundOnThisMacSection: View {
                 .accessibilityHidden(true)
             Text(source.name)
             Spacer(minLength: 8)
-            if let count = appState.importedThisSession[source] {
+            if let count = appState.libraryImport.importedThisSession[source] {
                 Text("Imported \(count) clips")
                     .pestoCaption()
             } else {
                 Button("Import\u{2026}") { start(source) }
                     .buttonStyle(.bordered)
+                    .disabled(appState.libraryImport.isRunning)
             }
         }
         .padding(.vertical, 6)

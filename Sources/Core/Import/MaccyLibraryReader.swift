@@ -3,7 +3,7 @@
 import Foundation
 import SQLite3
 
-/// Maccy keeps its history in SwiftData (`Storage.sqlite`, 2.x) or Core Data (`CoreData.sqlite`, 1.x):
+/// Maccy keeps its history in `Storage.sqlite` (seen in 0.27, 1.0 and 2.8):
 /// `ZHISTORYITEM` (app, copy times, pin) and `ZHISTORYITEMCONTENT` (pasteboard types and `ZVALUE` blobs).
 public enum MaccyLibraryReader {
     public static func candidateDatabaseURLs(
@@ -58,13 +58,13 @@ public enum MaccyLibraryReader {
         case (false, false): "0"
         }
         let orderTime = itemCols.contains("ZLASTCOPIEDAT")
-            ? "i.ZLASTCOPIEDAT, "
-            : (itemCols.contains("ZFIRSTCOPIEDAT") ? "i.ZFIRSTCOPIEDAT, " : "")
+            ? "i.ZLASTCOPIEDAT DESC, "
+            : (itemCols.contains("ZFIRSTCOPIEDAT") ? "i.ZFIRSTCOPIEDAT DESC, " : "")
         let pinExpr = itemCols.contains("ZPIN") ? "i.ZPIN" : "NULL"
         return """
         SELECT i.Z_PK, \(appExpr), \(timeExpr), \(pinExpr), c.ZTYPE, c.ZVALUE
         FROM ZHISTORYITEM i LEFT JOIN ZHISTORYITEMCONTENT c ON c.ZITEM = i.Z_PK
-        ORDER BY \(orderTime)i.Z_PK, c.Z_PK
+        ORDER BY COALESCE(\(pinExpr), '') = '', \(orderTime)i.Z_PK DESC, c.Z_PK
         """
     }
 
@@ -74,50 +74,18 @@ public enum MaccyLibraryReader {
     ) throws
     -> ClipboardAppLibrary {
         typealias Reader = ClipboardAppLibraryReader
-        struct Pending {
-            var application: String?
-            var time: Double
-            var pinned: Bool
-            var representations: [PasteImportRecord.Representation] = []
+        var found = ClipboardAppRecords()
+        try Reader.collectPieces(from: rows, into: &found) { rows in
+            ClipboardAppItem(
+                pinboard: (Reader.text(rows, 3) ?? "").isEmpty ? nil : "Pinned in Maccy",
+                timestamp: Reader.date(from: sqlite3_column_double(rows, 2)),
+                sourceBundleID: Reader.text(rows, 1)
+            )
+        } piece: { rows in
+            guard let type = Reader.text(rows, 4) else { return .leftOut(.unreadable) }
+            return ClipboardAppContent(uti: type, Reader.payload(rows, 5, externalFolder: externalFolder))
         }
-        var order: [Int64] = []
-        var items: [Int64: Pending] = [:]
-        var status = sqlite3_step(rows)
-        while status == SQLITE_ROW {
-            defer { status = sqlite3_step(rows) }
-            let key = sqlite3_column_int64(rows, 0)
-            if items[key] == nil {
-                guard order.count < Reader.maxRecords else { throw Reader.ReadError.tooLarge }
-                order.append(key)
-                items[key] = Pending(
-                    application: Reader.text(rows, 1),
-                    time: sqlite3_column_double(rows, 2),
-                    pinned: !(Reader.text(rows, 3) ?? "").isEmpty
-                )
-            }
-            guard let type = Reader.text(rows, 4),
-                  let value = Reader.blob(rows, 5, externalFolder: externalFolder),
-                  !value.isEmpty, value.count <= Reader.maxValueBytes else { continue }
-            items[key]?.representations.append(.init(uti: type, dataBase64: value.base64EncodedString()))
-        }
-        guard status == SQLITE_DONE else { throw Reader.ReadError.unreadable }
-
-        var records: [PasteImportRecord] = []
-        var skipped = 0
-        for key in order {
-            guard let item = items[key], !item.representations.isEmpty else {
-                skipped += 1
-                continue
-            }
-            records.append(PasteImportRecord(
-                pinboard: item.pinned ? "Pinned in Maccy" : nil,
-                title: nil,
-                timestamp: Reader.date(from: item.time),
-                sourceBundleID: item.application,
-                representations: item.representations
-            ))
-        }
-        return ClipboardAppLibrary(records: records, skipped: skipped)
+        return found.libraryOldestFirst
     }
 }
 #endif

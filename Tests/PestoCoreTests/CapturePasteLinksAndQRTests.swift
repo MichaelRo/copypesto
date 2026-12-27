@@ -76,20 +76,25 @@ struct CapturePasteLinksAndQRTests {
         let small = Data((String(repeating: "<style>", count: 2000) + "<p>ok</p>").utf8)
         let large = Data((String(repeating: "<style>", count: 8000) + "<p>ok</p>").utf8)
 
-        let clock = ContinuousClock()
-        let textSmall = clock.measure { _ = HTMLText.plainText(from: small) }
-        let textLarge = clock.measure { _ = HTMLText.plainText(from: large) }
+        let textSmall = Self.fastest { _ = HTMLText.plainText(from: small) }
+        let textLarge = Self.fastest { _ = HTMLText.plainText(from: large) }
         #expect(textLarge < .seconds(2))
         if textSmall > .milliseconds(1) {
             #expect(textLarge < textSmall * 10)
         }
 
-        let mdSmall = clock.measure { _ = HTMLMarkdown.convert(small) }
-        let mdLarge = clock.measure { _ = HTMLMarkdown.convert(large) }
+        let mdSmall = Self.fastest { _ = HTMLMarkdown.convert(small) }
+        let mdLarge = Self.fastest { _ = HTMLMarkdown.convert(large) }
         #expect(mdLarge < .seconds(2))
         if mdSmall > .milliseconds(1) {
             #expect(mdLarge < mdSmall * 10)
         }
+    }
+
+    /// One run can lose its core to another suite, which a ratio of two single runs reads as growth.
+    private static func fastest(_ work: () -> Void) -> Duration {
+        let clock = ContinuousClock()
+        return (0..<5).map { _ in clock.measure(work) }.min() ?? .zero
     }
 
     @Test("adversarial classifier inputs finish quickly without backtracking stalls")

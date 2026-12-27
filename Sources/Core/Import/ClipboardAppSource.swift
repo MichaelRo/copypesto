@@ -45,7 +45,7 @@ public enum ClipboardAppSource: String, CaseIterable, Sendable {
     }
 
     public var canChooseDirectories: Bool {
-        self == .unclutter
+        self == .unclutter || self == .pastebot
     }
 
     public func read(databaseAt url: URL) async throws -> ClipboardAppLibrary {

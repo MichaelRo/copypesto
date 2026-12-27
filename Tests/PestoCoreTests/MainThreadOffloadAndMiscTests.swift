@@ -264,7 +264,7 @@ struct MainThreadOffloadAndMiscTests {
         #expect(history.redoLabel == nil, "stale redo must be dropped even when oversized action is not undoable")
     }
 
-    @Test("PestoTempFolders removes import and paste leftovers at launch and skips them while importing")
+    @Test("PestoTempFolders removes import and paste leftovers, but not the copy an import is reading")
     func whenSweepingTempFolders_thenImportLeftoversRemovedUnlessImportActive() throws {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("pesto-test-sweep-\(UUID().uuidString)", isDirectory: true)
@@ -279,17 +279,15 @@ struct MainThreadOffloadAndMiscTests {
             try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         }
 
-        PestoTempFolders.withActiveImport {
-            PestoTempFolders.sweep(in: root)
-        }
+        PestoTempFolders.hold(importDir)
+        PestoTempFolders.sweep(in: root)
         #expect(!FileManager.default.fileExists(atPath: qlDir.path))
-        #expect(FileManager.default.fileExists(atPath: importDir.path))
-        #expect(FileManager.default.fileExists(atPath: pasteDir.path))
+        #expect(FileManager.default.fileExists(atPath: importDir.path), "an import is reading it")
+        #expect(!FileManager.default.fileExists(atPath: pasteDir.path))
         #expect(FileManager.default.fileExists(atPath: unrelatedDir.path))
 
-        PestoTempFolders.sweep(in: root)
+        PestoTempFolders.remove(importDir)
         #expect(!FileManager.default.fileExists(atPath: importDir.path))
-        #expect(!FileManager.default.fileExists(atPath: pasteDir.path))
         #expect(FileManager.default.fileExists(atPath: unrelatedDir.path))
     }
 

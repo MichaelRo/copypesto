@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 import Foundation
+import os
 import Synchronization
 
 /// Shared inventory and sweep of temporary files and folders Pesto writes into `$TMPDIR`.
@@ -21,29 +22,54 @@ public enum PestoTempFolders {
     /// Every temp folder prefix owned by Pesto's production paths (checked by regression scan tests).
     public static let allPrefixes: [String] = alwaysSweepPrefixes + importPrefixes
 
-    private static let activeImports = Mutex(0)
+    private static let inUse = Mutex(Set<String>())
+    private static let logger = Logger(subsystem: AppIdentity.logSubsystem, category: "TempFolders")
 
-    public static var hasActiveImports: Bool {
-        activeImports.withLock { $0 > 0 }
+    /// An import's copy of a library is not swept while it is being read. `remove` lets go of it.
+    public static func hold(_ folder: URL) {
+        inUse.withLock { _ = $0.insert(folder.lastPathComponent) }
     }
 
-    public static func withActiveImport<T>(_ body: () throws -> T) rethrows -> T {
-        activeImports.withLock { $0 += 1 }
-        defer { activeImports.withLock { $0 -= 1 } }
-        return try body()
+    /// Removes a folder of Pesto's own. A copy takes the *Locked* mark and the access list of the file it was made
+    /// from, and either would keep another app's whole history in the temp folder.
+    public static func remove(_ folder: URL, fileManager: FileManager = .default) {
+        _ = inUse.withLock { $0.remove(folder.lastPathComponent) }
+        guard fileManager.fileExists(atPath: folder.path) else { return }
+        #if os(macOS)
+        let inside = fileManager.enumerator(at: folder, includingPropertiesForKeys: nil)?.allObjects as? [URL] ?? []
+        for url in [folder] + inside {
+            allowRemoval(of: url)
+        }
+        #endif
+        do {
+            try fileManager.removeItem(at: folder)
+        } catch {
+            let code = (error as NSError).code
+            logger.error("A temporary folder could not be removed: \(code, privacy: .public)")
+        }
     }
 
-    /// Removes stale Pesto temp folders and exported `.ics` event files in `directory`.
-    /// When `includeImportFolders` is `nil`, import folders are removed whenever no import is currently active.
+    #if os(macOS)
+    private static func allowRemoval(of url: URL) {
+        if let empty = acl_init(0) {
+            acl_set_link_np(url.path, ACL_TYPE_EXTENDED, empty)
+            acl_free(UnsafeMutableRawPointer(empty))
+        }
+        lchflags(url.path, 0)
+    }
+    #endif
+
+    /// Removes stale Pesto temp folders and exported `.ics` event files in `directory`, and leaves the copies an import
+    /// is reading unless `includeImportFolders` says otherwise.
     public static func sweep(
         in directory: URL = FileManager.default.temporaryDirectory,
         includeImportFolders: Bool? = nil
     ) {
-        let sweepImports = includeImportFolders ?? !hasActiveImports
-        let prefixes = sweepImports ? allPrefixes : alwaysSweepPrefixes
+        let prefixes = includeImportFolders == false ? alwaysSweepPrefixes : allPrefixes
+        let held = includeImportFolders == true ? [] : inUse.withLock { $0 }
         let names = (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []
-        for name in names where matches(name, prefixes: prefixes) {
-            try? FileManager.default.removeItem(at: directory.appendingPathComponent(name))
+        for name in names where matches(name, prefixes: prefixes) && !held.contains(name) {
+            remove(directory.appendingPathComponent(name))
         }
     }
 

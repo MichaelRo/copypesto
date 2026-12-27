@@ -25,6 +25,7 @@ extension AppDelegate {
             appState.commandBarSuggestions = { try? await service.commandBarSuggestions() }
             appState.clearEverything = { [weak self] in
                 self?.appState.cancelActiveStack?()
+                await self?.appState.libraryImport.stopAndWait()
                 ThumbnailCache.shared.clear()
                 ThumbnailService.clearAll()
                 LinkPreviewCache.shared.clear()

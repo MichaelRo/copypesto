@@ -25,18 +25,16 @@ public enum UnclutterLibraryReader {
         guard fileManager.fileExists(atPath: historyURL.path) else {
             throw Reader.ReadError.notRecognized
         }
-        guard let size = (try? fileManager.attributesOfItem(atPath: historyURL.path))?[.size] as? Int,
-              size <= Reader.maxDatabaseBytes else
-        {
-            throw Reader.ReadError.tooLarge
+        let data = switch BoundedRegularFile.read(
+            at: historyURL.resolvingSymlinksInPath(), maxBytes: Reader.maxDatabaseBytes
+        ) {
+        case let .data(data): data
+        case .tooLarge: throw Reader.ReadError.tooLarge
+        case .unavailable: throw Reader.ReadError.unreadable
         }
-        guard let data = try? Data(contentsOf: historyURL),
-              let historyDict = (try? PropertyListSerialization.propertyList(
-                  from: data, options: [], format: nil
-              )) as? [String: Any] else
-        {
-            throw Reader.ReadError.notRecognized
-        }
+        guard let historyDict = (try? PropertyListSerialization.propertyList(
+            from: data, options: [], format: nil
+        )) as? [String: Any] else { throw Reader.ReadError.notRecognized }
 
         let baseDir = historyURL.deletingLastPathComponent()
         let favURL = baseDir.appendingPathComponent("favorites.plist")
@@ -56,90 +54,87 @@ public enum UnclutterLibraryReader {
             return nil
         }()
 
-        var records: [PasteImportRecord] = []
-        var skipped = 0
+        var found = ClipboardAppRecords()
         if let favLoaded {
-            await processEntries(
-                favLoaded.dict, baseDir: favLoaded.baseDir, isPinned: true, records: &records, skipped: &skipped
+            await add(favLoaded.dict, baseDir: favLoaded.baseDir, isPinned: true, to: &found)
+        }
+        await add(historyDict, baseDir: baseDir, isPinned: false, to: &found)
+        return found.library
+    }
+
+    private static func add(
+        _ dict: [String: Any], baseDir: URL, isPinned: Bool, to found: inout ClipboardAppRecords
+    ) async {
+        for key in dict.keys.sorted(by: { (Int($0) ?? 0) < (Int($1) ?? 0) }) {
+            guard !found.isFull else {
+                found.leaveOut(.overBudget)
+                continue
+            }
+            guard let entry = dict[key] as? [String: Any] else {
+                found.leaveOut(.unreadable)
+                continue
+            }
+            await ClipboardAppLibraryReader.add(
+                ClipboardAppItem(
+                    pinboard: isPinned ? "Favorites in Unclutter" : nil,
+                    timestamp: (entry["timestamp"] as? Date) ?? .now,
+                    sourceBundleID: entry["sourceAppBundleId"] as? String
+                ),
+                [content(of: entry, baseDir: baseDir)], to: &found
             )
         }
-        await processEntries(historyDict, baseDir: baseDir, isPinned: false, records: &records, skipped: &skipped)
-        return ClipboardAppLibrary(records: records, skipped: skipped)
     }
 
-    private static func processEntries(
-        _ dict: [String: Any],
-        baseDir: URL,
-        isPinned: Bool,
-        records: inout [PasteImportRecord],
-        skipped: inout Int
-    ) async {
+    private enum Kind {
+        static let link = 2
+        static let picture = 3
+        static let files = 5
+    }
+
+    /// Text and pictures are files in Unclutter's own folder. A link is the address itself and copied files are a list
+    /// of paths, so neither is ever opened.
+    private static func content(of entry: [String: Any], baseDir: URL) async -> ClipboardAppContent {
         typealias Reader = ClipboardAppLibraryReader
-        let sortedKeys = dict.keys.sorted { (Int($0) ?? 0) < (Int($1) ?? 0) }
-        for (index, key) in sortedKeys.enumerated() {
-            if records.count >= Reader.maxRecords {
-                skipped += sortedKeys.count - index
-                return
+        let kind = (entry["type"] as? Int) ?? 0
+        if let paths = entry["content"] as? [String] {
+            let urls = paths.filter { $0.hasPrefix("/") }.map { URL(fileURLWithPath: $0) }
+            return kind == Kind.files ? .text(FileClip.encode(urls), uti: "public.file-url") : .leftOut(.unreadable)
+        }
+        guard let content = entry["content"] as? String, !content.isEmpty else { return .leftOut(.unreadable) }
+        if kind == Kind.link {
+            return .text(content)
+        }
+        guard let path = confinedPath(content, in: baseDir) else { return .leftOut(.missingFile) }
+        switch Reader.containedFile(path, inside: baseDir) {
+        case let .leftOut(reason): return .leftOut(reason)
+        case let .data(data):
+            if kind == Kind.picture || path.last?.lowercased().hasSuffix(".png") == true {
+                return ClipboardAppContent(uti: Reader.imageUTI(forBytes: data) ?? "public.png", .data(data))
             }
-            guard let entry = dict[key] as? [String: Any],
-                  let contentPath = entry["content"] as? String else
-            {
-                skipped += 1
-                continue
-            }
-            guard let resolvedURL = confinedURL(contentPath: contentPath, baseDir: baseDir),
-                  let fileData = BoundedRegularFile.data(at: resolvedURL, maxBytes: Reader.maxValueBytes),
-                  !fileData.isEmpty else
-            {
-                skipped += 1
-                continue
-            }
-            let type = (entry["type"] as? Int) ?? 0
-            let reps: [PasteImportRecord.Representation]
-            if type == 3 || resolvedURL.pathExtension.lowercased() == "png" {
-                reps = [.init(uti: "public.png", dataBase64: fileData.base64EncodedString())]
-            } else if let text = await extractText(from: fileData), !text.isEmpty {
-                reps = [.init(uti: "public.utf8-plain-text", dataBase64: Data(text.utf8).base64EncodedString())]
-            } else {
-                skipped += 1
-                continue
-            }
-            let date = (entry["timestamp"] as? Date) ?? .now
-            let bundleID = entry["sourceAppBundleId"] as? String
-            records.append(PasteImportRecord(
-                pinboard: isPinned ? "Favorites in Unclutter" : nil,
-                title: nil,
-                timestamp: date,
-                sourceBundleID: bundleID,
-                representations: reps
-            ))
+            let text = await extractText(from: data) ?? ""
+            return sampleFavorites.contains(text) ? .leftOut(.sample) : .text(text)
         }
     }
 
-    private static func confinedURL(contentPath: String, baseDir: URL) -> URL? {
-        guard !contentPath.isEmpty else { return nil }
-        let resolvedBase = baseDir.resolvingSymlinksInPath().standardizedFileURL
-        if contentPath.hasPrefix("/") {
-            let direct = URL(fileURLWithPath: contentPath).standardizedFileURL
-            if direct.path.hasPrefix(resolvedBase.path + "/") {
-                return direct
-            }
-            // Staged Unclutter backups keep the original container path; only allow the leaf filename inside `baseDir`.
-            if contentPath.contains("/Unclutter/Clipboard/")
-                || contentPath.contains("/Unclutter/Clipboard Favorites/")
-            {
-                let leaf = direct.lastPathComponent
-                guard !leaf.isEmpty, leaf != ".", leaf != ".." else { return nil }
-                let staged = resolvedBase.appendingPathComponent(leaf).standardizedFileURL
-                return staged.path.hasPrefix(resolvedBase.path + "/") ? staged : nil
-            }
-            return nil
+    /// The two favorites a new Unclutter starts with.
+    private static let sampleFavorites: Set = [
+        "Sample favorite clip.\nTo favorite a clip, click on star in history.",
+        "To unfavorite a clip, click on its big star."
+    ]
+
+    /// Where in the chosen folder a clip's file is. A folder restored from a backup still names the old one's place, so
+    /// there only the file's name counts.
+    private static func confinedPath(_ content: String, in baseDir: URL) -> [String]? {
+        guard content.hasPrefix("/") else { return content.split(separator: "/").map(String.init) }
+        let path = URL(fileURLWithPath: content).standardizedFileURL.path
+        for base in [baseDir.standardizedFileURL.path, baseDir.resolvingSymlinksInPath().path]
+            where path.hasPrefix(base + "/")
+        {
+            return path.dropFirst(base.count + 1).split(separator: "/").map(String.init)
         }
-        let components = contentPath.split(separator: "/", omittingEmptySubsequences: false)
-        guard !components.contains(".."), !components.contains(".") else { return nil }
-        let candidate = resolvedBase.appendingPathComponent(contentPath).standardizedFileURL
-        guard candidate.path.hasPrefix(resolvedBase.path + "/") else { return nil }
-        return candidate
+        let isUnclutters = ["/Unclutter/Clipboard/", "/Unclutter/Clipboard Favorites/"]
+            .contains(where: content.contains)
+        return isUnclutters ? [URL(fileURLWithPath: path).lastPathComponent] : nil
     }
 
     private static func extractText(from data: Data) async -> String? {

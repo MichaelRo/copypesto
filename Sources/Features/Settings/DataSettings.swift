@@ -55,39 +55,12 @@ struct DataSettings: View {
                 info: DataImportInfo.otherLibrary,
                 messages: [.importPaste, .importSnippets]
             ) {
-                Menu("Import\u{2026}") {
-                    Button("From Paste\u{2026}", action: importFromPaste)
-                        .accessibilityIdentifier(AccessibilityID.importPasteButton)
-                    Button("From Maccy\u{2026}") { importFromClipboardApp(.maccy) }
-                        .accessibilityIdentifier(AccessibilityID.importMaccyButton)
-                    Button("From Alfred\u{2026}") { importFromClipboardApp(.alfred) }
-                        .accessibilityIdentifier(AccessibilityID.importAlfredButton)
-                    Button("From CleanClip\u{2026}") { importFromClipboardApp(.cleanclip) }
-                        .accessibilityIdentifier(AccessibilityID.importCleanClipButton)
-                    Button("From PasteNow\u{2026}") { importFromClipboardApp(.pastenow) }
-                        .accessibilityIdentifier(AccessibilityID.importPasteNowButton)
-                    Button("From CopyClip\u{2026}") { importFromClipboardApp(.copyclip) }
-                        .accessibilityIdentifier(AccessibilityID.importCopyClipButton)
-                    Button("From PastePal\u{2026}") { importFromClipboardApp(.pastepal) }
-                        .accessibilityIdentifier(AccessibilityID.importPastePalButton)
-                    Button("From Pastebot\u{2026}") { importFromClipboardApp(.pastebot) }
-                        .accessibilityIdentifier(AccessibilityID.importPastebotButton)
-                    Button("From Clipy\u{2026}") { importFromClipboardApp(.clipy) }
-                        .accessibilityIdentifier(AccessibilityID.importClipyButton)
-                    Button("From Flycut\u{2026}") { importFromClipboardApp(.flycut) }
-                        .accessibilityIdentifier(AccessibilityID.importFlycutButton)
-                    Button("From Unclutter\u{2026}") { importFromClipboardApp(.unclutter) }
-                        .accessibilityIdentifier(AccessibilityID.importUnclutterButton)
-                    Button("Other File\u{2026}", action: importOtherFile)
-                        .accessibilityIdentifier(AccessibilityID.importOtherFileButton)
-                    Button("Snippets File\u{2026}", action: importSnippetsFile)
-                        .accessibilityIdentifier(AccessibilityID.importSnippetsButton)
+                if appState.libraryImport.isRunning {
+                    ImportProgressRow()
+                } else {
+                    importResult
+                    importMenu
                 }
-                .menuStyle(.borderedButton)
-                .controlSize(.small)
-                .fixedSize()
-                .accessibilityLabel("Import from another app")
-                .accessibilityIdentifier(AccessibilityID.importFromAppMenu)
             }
             .settingsRow("Import from another app")
         } header: {
@@ -110,13 +83,19 @@ struct DataSettings: View {
             case .unclutter: importFromClipboardApp(.unclutter)
             }
         }
+        .onChange(of: appState.isHistoryLocked) { _, locked in
+            if locked {
+                closePreview()
+                otherFile = nil
+            }
+        }
         .sheet(item: $otherFile) { chosen in
             OtherFileSheet(
                 fileName: chosen.name, file: chosen.file,
                 onCancel: { otherFile = nil },
                 onContinue: { library in
                     otherFile = nil
-                    importPreview = ImportPreview(appName: chosen.name, library: library)
+                    showPreview(of: library, from: chosen.name)
                 }
             )
         }
@@ -124,22 +103,53 @@ struct DataSettings: View {
             if let preview = importPreview {
                 ImportPreviewSheet(
                     preview: preview,
-                    retention: RetentionPolicy.fromDefaults(AppDefaults.store),
                     onCancel: { closePreview() },
-                    onImport: { includeHistory in
-                        if preview.plan != nil {
-                            importPlanned(preview, includingHistory: includeHistory)
-                            return
-                        }
-                        importPreview = nil
-                        runPasteImport(
-                            preview.records(includingHistory: includeHistory),
-                            librarySkipped: preview.skipped,
-                            appName: preview.appName
-                        )
-                    }
+                    onImport: { importPlanned(preview, includingHistory: $0) }
                 )
             }
+        }
+    }
+
+    private var importMenu: some View {
+        Menu("Import\u{2026}") {
+            Button("From Paste\u{2026}", action: importFromPaste)
+                .accessibilityIdentifier(AccessibilityID.importPasteButton)
+            Button("From Maccy\u{2026}") { importFromClipboardApp(.maccy) }
+                .accessibilityIdentifier(AccessibilityID.importMaccyButton)
+            Button("From Alfred\u{2026}") { importFromClipboardApp(.alfred) }
+                .accessibilityIdentifier(AccessibilityID.importAlfredButton)
+            Button("From CleanClip\u{2026}") { importFromClipboardApp(.cleanclip) }
+                .accessibilityIdentifier(AccessibilityID.importCleanClipButton)
+            Button("From PasteNow\u{2026}") { importFromClipboardApp(.pastenow) }
+                .accessibilityIdentifier(AccessibilityID.importPasteNowButton)
+            Button("From CopyClip\u{2026}") { importFromClipboardApp(.copyclip) }
+                .accessibilityIdentifier(AccessibilityID.importCopyClipButton)
+            Button("From PastePal\u{2026}") { importFromClipboardApp(.pastepal) }
+                .accessibilityIdentifier(AccessibilityID.importPastePalButton)
+            Button("From Pastebot\u{2026}") { importFromClipboardApp(.pastebot) }
+                .accessibilityIdentifier(AccessibilityID.importPastebotButton)
+            Button("From Clipy\u{2026}") { importFromClipboardApp(.clipy) }
+                .accessibilityIdentifier(AccessibilityID.importClipyButton)
+            Button("From Flycut\u{2026}") { importFromClipboardApp(.flycut) }
+                .accessibilityIdentifier(AccessibilityID.importFlycutButton)
+            Button("From Unclutter\u{2026}") { importFromClipboardApp(.unclutter) }
+                .accessibilityIdentifier(AccessibilityID.importUnclutterButton)
+            Button("Other File\u{2026}", action: importOtherFile)
+                .accessibilityIdentifier(AccessibilityID.importOtherFileButton)
+            Button("Snippets File\u{2026}", action: importSnippetsFile)
+                .accessibilityIdentifier(AccessibilityID.importSnippetsButton)
+        }
+        .menuStyle(.borderedButton)
+        .controlSize(.small)
+        .fixedSize()
+        .accessibilityLabel("Import from another app")
+        .accessibilityIdentifier(AccessibilityID.importFromAppMenu)
+    }
+
+    @ViewBuilder
+    private var importResult: some View {
+        if messages[.importPaste] == nil, let text = appState.libraryImport.message {
+            Text(text).pestoCaption().accessibilityIdentifier(AccessibilityID.importResult)
         }
     }
 
@@ -265,38 +275,6 @@ struct DataSettings: View {
         }
     }
 
-    private func importFromClipboardApp(_ app: ClipboardAppSource) {
-        Task {
-            guard await ProtectedAction.permitted(reason: "Import clips from \(app.name)") else {
-                return flash(.importPaste, "Not imported.")
-            }
-            if let preview = ImportFixture.preview(forApp: app.name, in: ImportFixture.requested) {
-                return importPreview = preview
-            }
-            let panel = NSOpenPanel()
-            panel.directoryURL = app.defaultDatabaseURL.deletingLastPathComponent()
-            panel.nameFieldStringValue = app.defaultDatabaseURL.lastPathComponent
-            panel.message = "Choose \(app.name)\u{2019}s library file. Pesto reads a copy and never changes it."
-            panel.allowsMultipleSelection = false
-            panel.canChooseDirectories = app.canChooseDirectories
-            panel.treatsFilePackagesAsDirectories = true
-            guard panel.runModal() == .OK, let url = panel.url else { return }
-            do {
-                let library = try await Task.detached { try await app.read(databaseAt: url) }.value
-                guard !library.records.isEmpty else {
-                    return flash(.importPaste, "No clips found in that file.", seconds: 5)
-                }
-                importPreview = ImportPreview(appName: app.name, library: library)
-            } catch ClipboardAppLibraryReader.ReadError.notRecognized {
-                flash(.importPaste, "That is not a \(app.name) library.", seconds: 5)
-            } catch ClipboardAppLibraryReader.ReadError.tooLarge {
-                flash(.importPaste, "That file is too large to import.", seconds: 5)
-            } catch {
-                flash(.importPaste, "Couldn’t read that file. Choose another one.", seconds: 5)
-            }
-        }
-    }
-
     private func importSnippetsFile() {
         guard let url = chooseJSONFile() else { return }
         let service = appState.storageService ?? StorageService(modelContainer: modelContext.container)
@@ -340,80 +318,9 @@ struct DataSettings: View {
         }
         return parts.joined(separator: " ")
     }
-
-    func importMessage(_ report: ImportReport) -> String {
-        var parts = [
-            report
-                .imported == 0 ? String(localized: "Nothing new.") :
-                String(localized: "\(report.imported) clips imported.")
-        ]
-        if !report.isUndoable, report.imported > 0 {
-            parts.append(String(localized: "Undo is not available for an import this large."))
-        }
-        if report.leftByLimits > 0 {
-            parts.append(String(localized: "\(report.leftByLimits.formatted()) stayed in Paste because of the limits."))
-        }
-        if report.skipped > 0 {
-            parts
-                .append(
-                    String(
-                        localized: "\(report.skipped) were left out (duplicates, excluded apps, unreadable)."
-                    )
-                )
-        }
-        if report.expiring > 0 {
-            parts
-                .append(
-                    String(
-                        localized: "\(report.expiring) of them are older than the Keep clips for limit and will go."
-                    )
-                )
-        }
-        return parts.joined(separator: " ")
-    }
 }
 
 private extension DataSettings {
-    func runPasteImport(_ records: [PasteImportRecord], librarySkipped: Int = 0, appName: String? = nil) {
-        let container = modelContext.container
-        let undoHistory = appState.undoHistory
-        Task {
-            guard await ProtectedAction.permitted(reason: "Import clips from \(appName ?? "another app")") else {
-                return flash(.importPaste, "Not imported.")
-            }
-            flash(.importPaste, "Importing\u{2026}", seconds: 60)
-            do {
-                let summary = try await PasteMigrator(modelContainer: container).migrate(
-                    records: records, exclusionRules: ExclusionRules.fromSettings(), undoHistory: undoHistory
-                )
-                let report = ImportReport(
-                    summary: summary, librarySkipped: librarySkipped, records: records,
-                    retention: RetentionPolicy.fromDefaults(AppDefaults.store)
-                )
-                if let source = ImportSource.allCases.first(where: { $0.name == appName }) {
-                    appState.importedThisSession[source, default: 0] += report.imported
-                }
-                flash(.importPaste, importMessage(report), seconds: report.skipped + report.expiring > 0 ? 14 : 6)
-            } catch let interrupted as PasteMigrator.Interrupted {
-                dataSettingsLogger.error(
-                    "Paste import stopped: \(interrupted.cause.localizedDescription, privacy: .public)"
-                )
-                if let source = ImportSource.allCases.first(where: { $0.name == appName }) {
-                    appState.importedThisSession[source, default: 0] += interrupted.summary.imported
-                }
-                let came = CountText.clips(interrupted.summary.imported)
-                flash(
-                    .importPaste,
-                    String(localized: "Couldn’t finish importing. \(came) came in, and \u{2318}Z takes them back."),
-                    seconds: 3600
-                )
-            } catch {
-                dataSettingsLogger.error("Paste import failed: \(error.localizedDescription, privacy: .public)")
-                flash(.importPaste, "Couldn’t import from that library. Try again.", seconds: 5)
-            }
-        }
-    }
-
     func rebuildSemanticIndex() {
         isRebuildingIndex = true
         let container = modelContext.container

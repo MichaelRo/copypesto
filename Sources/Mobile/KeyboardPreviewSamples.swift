@@ -9,7 +9,7 @@ enum KeyboardPreviewSamples {
     static func entries(now: Date = .now) -> [QuickInsertEntry] {
         [
             entry(.pinned, .text, String(localized: "12 Basil Lane, Springfield"), minutes: 900, color: "#FF2D55"),
-            entry(.recent, .url, "https://github.com/MichaelRo/copypesto/pull/520", minutes: 2, color: "#1A8CFF"),
+            entry(.recent, .url, "https://copypesto.net/guide/sync", minutes: 2, color: "#1A8CFF"),
             entry(
                 .snippets, .text, String(localized: "Thanks, see you at {{time}}"), minutes: 4000, color: "#5856D6",
                 snippet: true

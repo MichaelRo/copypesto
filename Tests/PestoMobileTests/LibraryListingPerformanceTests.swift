@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MIT
+import CryptoKit
 import Foundation
 import SwiftData
 import Testing
+import UIKit
 @testable import PestoCore
 @testable import PestoMobile
 
@@ -69,5 +71,161 @@ struct LibraryListingPerformanceTests {
         let sorted = samples.sorted()
         let median = sorted[sorted.count / 2]
         #expect(median < 150, "LibraryListing median \(median) ms exceeded 150 ms")
+    }
+
+    @Test("PestoKeyboard and PestoAutoFill open sealed quick-insert sets and predecode thumbnails fast")
+    func whenKeyboardAndAutoFillOpenSealedSet_thenLatencyStaysWithinBudgets() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("mobile-ext-perf-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let key = SymmetricKey(size: .bits256)
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let png = Self.makeSolidPNG(size: CGSize(width: 240, height: 180))
+        let entries: [QuickInsertEntry] = (0..<240).map { idx in
+            let isImage = idx < 6
+            return QuickInsertEntry(
+                id: UUID(),
+                section: idx < 20 ? .pinned : .recent,
+                kind: isImage ? .image : .text,
+                title: isImage ? "Photo \(idx)" : "Clip \(idx)",
+                text: isImage ? "" : "Body text for clip \(idx) copied on Mac",
+                expandsOnInsert: false,
+                date: now.addingTimeInterval(Double(-idx * 30)),
+                thumbnail: isImage ? png : nil
+            )
+        }
+        let set = QuickInsertSet(createdAt: now, entries: entries, accent: .brand, keyboardSize: .system)
+        let quickFile = QuickInsertFile(root: root)
+        try quickFile.write(set, with: key)
+
+        let thumbnails = KeyboardThumbnails()
+        let keyboardOpenMs = try Self.medianMs {
+            let loaded = try quickFile.read(with: key)
+            let menu = KeyboardMenu(hasFullAccess: true, now: now) { loaded }
+            let predecoded = KeyboardThumbnails.predecodePictures(for: menu.entries(for: .all), key: key)
+            #expect(predecoded.count == 6)
+            thumbnails.removeAll()
+            let generation = thumbnails.currentGeneration
+            thumbnails.installPredecoded(predecoded, expectedGeneration: generation)
+            #expect(thumbnails.cachedPicture(for: entries[0].id) != nil)
+            thumbnails.removeAll()
+        }
+        let autoFillOpenMs = try Self.medianMs {
+            let loaded = try quickFile.read(with: key)
+            let menu = QuickInsertMenu(set: loaded, now: now)
+            #expect(!menu.groups(matching: "", chip: .all).isEmpty)
+        }
+
+        if ProcessInfo.processInfo.environment["CI"] == nil {
+            #expect(keyboardOpenMs < 120, "Keyboard open + 6-thumb predecode \(keyboardOpenMs) ms exceeded 120 ms")
+            #expect(autoFillOpenMs < 40, "AutoFill open \(autoFillOpenMs) ms exceeded 40 ms")
+        }
+    }
+
+    @Test("PestoWidget snapshot decode and PestoShare collections + HPKE inbox seal stay fast")
+    func whenWidgetAndShareExtensionsOpenAndSeal_thenLatencyStaysWithinBudgets() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("mobile-ext-perf-ws-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let key = SymmetricKey(size: .bits256)
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let widgetSnapshot = WidgetSnapshot(
+            createdAt: now,
+            theme: .brand,
+            clips: (0..<8).map {
+                WidgetClip(
+                    id: UUID(), kind: .text, text: "Widget clip \($0)", source: "Notes",
+                    date: now.addingTimeInterval(Double(-$0 * 60)), isPinned: false
+                )
+            }
+        )
+        let widgetFile = SealedGroupFile(root: root, format: .widgetSnapshot)
+        try widgetFile.write(widgetSnapshot, with: key)
+        let widgetOpenMs = try Self.medianMs {
+            let decoded = try widgetFile.read(WidgetSnapshot.self, with: key)
+            #expect(decoded.clips.count == 8)
+        }
+
+        let shareSnapshot = ShareCollectionsSnapshot(
+            entries: (0..<12).map {
+                ShareCollectionsSnapshot.Entry(id: UUID(), name: "Col \($0)", symbolName: "folder", colorHex: "#2F8B4C")
+            }
+        )
+        let shareFile = SealedGroupFile(root: root, format: .shareCollections)
+        try shareFile.write(shareSnapshot, with: key)
+        let inbox = SharedInbox(root: root)
+        let inboxKeys = InboxKeyStore(secrets: MemorySecrets())
+        try inbox.publish(InboxPublicKey(inboxKeys.loadOrCreatePair()))
+        let shareAndSealMs = try Self.medianMs {
+            let cols = try shareFile.read(ShareCollectionsSnapshot.self, with: key)
+            #expect(cols.entries.count == 12)
+            let item = try #require(InboxItem.text("Shared article link https://copypesto.net"))
+            try inbox.deposit(item)
+        }
+
+        if ProcessInfo.processInfo.environment["CI"] == nil {
+            #expect(widgetOpenMs < 20, "Widget snapshot decode \(widgetOpenMs) ms exceeded 20 ms")
+            #expect(shareAndSealMs < 40, "Share decode + HPKE seal \(shareAndSealMs) ms exceeded 40 ms")
+        }
+    }
+
+    private static func medianMs(runs: Int = 5, _ block: () throws -> Void) rethrows -> Double {
+        let clock = ContinuousClock()
+        var samples: [Double] = []
+        samples.reserveCapacity(runs)
+        for _ in 0..<runs {
+            let duration = try clock.measure { try block() }
+            let ms = Double(duration.components.seconds) * 1000.0
+                + Double(duration.components.attoseconds) / 1_000_000_000_000_000.0
+            samples.append(ms)
+        }
+        samples.sort()
+        return samples[samples.count / 2]
+    }
+
+    private static func makeSolidPNG(size: CGSize) -> Data {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let image = UIGraphicsImageRenderer(size: size, format: format).image { ctx in
+            UIColor.systemGreen.setFill()
+            ctx.fill(CGRect(origin: .zero, size: size))
+        }
+        return image.pngData() ?? Data()
+    }
+}
+
+extension MobilePasteboardGlobals {
+    @Suite("iOS and iPadOS copyAsync stays fast")
+    @MainActor
+    struct MobileCopyPerformanceTests {
+        @Test("iOS and iPadOS copyAsync stays fast for text and 64 KB clips")
+        func whenCopyingClipsViaCopyAsync_thenLatencyStaysUnderBudget() async throws {
+            let library = try await MobileTestLibrary()
+            let small = try await library.add("Quick reply clip")
+            let longText = String(repeating: "Long document line. ", count: 3400)
+            try await library.service.ingest(#require(ClipCapture.text(longText)))
+            let large = try await library.settle()
+            #expect(large.byteSize > 32_768)
+
+            let clock = ContinuousClock()
+            var samples: [Double] = []
+            for _ in 0..<5 {
+                let duration = await clock.measure {
+                    #expect(await library.state.copyAsync(small))
+                    #expect(await library.state.copyAsync(large))
+                }
+                let ms = Double(duration.components.seconds) * 1000.0
+                    + Double(duration.components.attoseconds) / 1_000_000_000_000_000.0
+                samples.append(ms)
+            }
+            let median = samples.sorted()[samples.count / 2]
+            if ProcessInfo.processInfo.environment["CI"] == nil {
+                #expect(median < 150, "copyAsync small+64KB median \(median) ms exceeded 150 ms")
+            }
+        }
     }
 }

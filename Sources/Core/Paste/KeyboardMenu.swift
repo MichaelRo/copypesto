@@ -32,6 +32,10 @@ public struct KeyboardMenu: Equatable, Sendable {
     public let appIcons: [String: Data]
     private let entries: [QuickInsertEntry]
     private let collections: [QuickInsertCollection]
+    private let allEntries: [QuickInsertEntry]
+    private let pinnedEntries: [QuickInsertEntry]
+    private let snippetEntries: [QuickInsertEntry]
+    private let entriesByCollection: [UUID: [QuickInsertEntry]]
     private let searchIndex: KeyboardSearchIndex
 
     public func isLockedAt(_ now: Date) -> Bool {
@@ -58,17 +62,28 @@ public struct KeyboardMenu: Equatable, Sendable {
             appIcons = [:]
             entries = []
             collections = []
+            allEntries = []
+            pinnedEntries = []
+            snippetEntries = []
+            entriesByCollection = [:]
             searchIndex = KeyboardSearchIndex(entries: [])
             return
         }
         let set = loadSet()
         let activeSet = (set?.keyboardEnabled == true) ? set : nil
         let isLocked = activeSet?.isLockedAt(now) == true
-        entries = isLocked ? [] : (activeSet?.entries ?? []).filter {
+        let filteredEntries: [QuickInsertEntry] = isLocked ? [] : (activeSet?.entries ?? []).filter {
             !$0.expandsOnInsert || TemplateExpander.fillsWithoutSystemContext($0.text)
         }
-        searchIndex = KeyboardSearchIndex(entries: entries)
-        collections = isLocked ? [] : (activeSet?.collections ?? [])
+        let activeCollections = isLocked ? [] : (activeSet?.collections ?? [])
+        entries = filteredEntries
+        collections = activeCollections
+        let buckets = Self.buildBuckets(entries: filteredEntries, collections: activeCollections)
+        allEntries = buckets.all
+        pinnedEntries = buckets.pinned
+        snippetEntries = buckets.snippets
+        entriesByCollection = buckets.byCollection
+        searchIndex = KeyboardSearchIndex(entries: filteredEntries)
         appIcons = isLocked ? [:] : (activeSet?.appIcons ?? [:])
         returnsAfterInsert = activeSet?.returnsAfterInsert ?? true
         accent = activeSet?.accent ?? .brand
@@ -85,46 +100,106 @@ public struct KeyboardMenu: Equatable, Sendable {
         } else {
             state = .ready
         }
-        let sections: [ChipLabel] = [
-            ChipLabel(chip: .pinned, title: String(localized: "Pinned"), symbolName: "pin"),
-            ChipLabel(chip: .snippets, title: String(localized: "Snippets"), symbolName: "text.badge.plus")
-        ]
-        let found = entries
-        let carried = Set(found.map(\.id))
-        let allChip = found.isEmpty ? [] : [
-            ChipLabel(chip: .all, title: String(localized: "All"), symbolName: "tray.full")
-        ]
-        chips = allChip
-            + sections.filter { label in found.contains { Self.belongs($0, to: label.chip) } }
-            + collections.filter { $0.entryIDs.contains(where: carried.contains) }
-            .map { ChipLabel(chip: .collection($0.id), title: $0.name, symbolName: $0.symbolName, color: $0.color) }
+        chips = Self.makeChips(buckets: buckets, collections: activeCollections)
+    }
+
+    private static func makeChips(
+        buckets: Buckets,
+        collections: [QuickInsertCollection]
+    )
+    -> [ChipLabel] {
+        var result: [ChipLabel] = []
+        if !buckets.all.isEmpty {
+            result.append(ChipLabel(chip: .all, title: String(localized: "All"), symbolName: "tray.full"))
+        }
+        if !buckets.pinned.isEmpty {
+            result.append(ChipLabel(chip: .pinned, title: String(localized: "Pinned"), symbolName: "pin"))
+        }
+        if !buckets.snippets.isEmpty {
+            result.append(
+                ChipLabel(chip: .snippets, title: String(localized: "Snippets"), symbolName: "text.badge.plus")
+            )
+        }
+        var seenCollections = Set<UUID>()
+        for collection in collections where seenCollections.insert(collection.id).inserted {
+            guard let items = buckets.byCollection[collection.id], !items.isEmpty else { continue }
+            result.append(ChipLabel(
+                chip: .collection(collection.id),
+                title: collection.name,
+                symbolName: collection.symbolName,
+                color: collection.color
+            ))
+        }
+        return result
     }
 
     public func entries(for chip: Chip) -> [QuickInsertEntry] {
         switch chip {
         case .all:
-            // Newest first, as the shelf's All: a pinned clip keeps its pin on its card, not the head of the row.
-            var seen = Set<UUID>()
-            let byID = Dictionary(entries.map { ($0.id, $0) }) { first, _ in first }
-            let collectionEntries = collections.flatMap { $0.entryIDs.compactMap { byID[$0] } }
-            return (entries + collectionEntries)
-                .filter { seen.insert($0.id).inserted }
-                .enumerated()
-                .sorted {
-                    $0.element.date != $1.element.date ? $0.element.date > $1.element.date : $0.offset < $1.offset
-                }
-                .map(\.element)
-        case .pinned, .snippets:
-            var seen = Set<UUID>()
-            return entries.filter { Self.belongs($0, to: chip) && seen.insert($0.id).inserted }
+            allEntries
+        case .pinned:
+            pinnedEntries
+        case .snippets:
+            snippetEntries
         case let .collection(id):
-            let byID = Dictionary(entries.map { ($0.id, $0) }) { first, _ in first }
+            entriesByCollection[id] ?? []
+        }
+    }
+
+    public func warmSearchIndex() {
+        searchIndex.warm()
+    }
+
+    public func clearSearchIndex() {
+        searchIndex.clear()
+    }
+
+    private struct Buckets {
+        let all: [QuickInsertEntry]
+        let pinned: [QuickInsertEntry]
+        let snippets: [QuickInsertEntry]
+        let byCollection: [UUID: [QuickInsertEntry]]
+    }
+
+    private static func buildBuckets(
+        entries: [QuickInsertEntry],
+        collections: [QuickInsertCollection]
+    )
+    -> Buckets {
+        guard !entries.isEmpty else {
+            return Buckets(all: [], pinned: [], snippets: [], byCollection: [:])
+        }
+        var byID: [UUID: QuickInsertEntry] = [:]
+        byID.reserveCapacity(entries.count)
+        var uniqueEntries: [QuickInsertEntry] = []
+        uniqueEntries.reserveCapacity(entries.count)
+        var pinned: [QuickInsertEntry] = []
+        var snippets: [QuickInsertEntry] = []
+        for entry in entries {
+            guard byID[entry.id] == nil else { continue }
+            byID[entry.id] = entry
+            uniqueEntries.append(entry)
+            if entry.section == .pinned { pinned.append(entry) }
+            if entry.expandsOnInsert { snippets.append(entry) }
+        }
+        var byCollection: [UUID: [QuickInsertEntry]] = [:]
+        byCollection.reserveCapacity(collections.count)
+        for collection in collections where byCollection[collection.id] == nil {
             var seen = Set<UUID>()
-            return collections.first { $0.id == id }?.entryIDs.compactMap { entryID in
+            seen.reserveCapacity(collection.entryIDs.count)
+            byCollection[collection.id] = collection.entryIDs.compactMap { entryID in
                 guard seen.insert(entryID).inserted else { return nil }
                 return byID[entryID]
-            } ?? []
+            }
         }
+        // Newest first, preserving original order on equal timestamps (matching the shelf's All).
+        let all = uniqueEntries
+            .enumerated()
+            .sorted {
+                $0.element.date != $1.element.date ? $0.element.date > $1.element.date : $0.offset < $1.offset
+            }
+            .map(\.element)
+        return Buckets(all: all, pinned: pinned, snippets: snippets, byCollection: byCollection)
     }
 
     /// Every clip the set carries, once, that matches `word`: those whose title starts with it first, then those
@@ -144,8 +219,9 @@ public struct KeyboardMenu: Equatable, Sendable {
             let leading = rows.filter { $0.labelBytes.starts(with: needleBytes) }
             let leadingIDs = Set(leading.map(\.entry.id))
             let inside = rows.filter { row in
-                !leadingIDs.contains(row.entry.id) && row.bodyBytes
-                    .contains { KeyboardSearchIndex.contains($0, needle: needleBytes) }
+                guard !leadingIDs.contains(row.entry.id) else { return false }
+                return KeyboardSearchIndex.contains(row.labelBytes, needle: needleBytes)
+                    || row.extraBodyBytes.contains { KeyboardSearchIndex.contains($0, needle: needleBytes) }
             }
             matchedByText = (leading + inside).map(\.entry)
         }

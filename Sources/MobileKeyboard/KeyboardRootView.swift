@@ -12,32 +12,49 @@ struct KeyboardRootView: View {
     let keys: KeyboardKeys
     weak var controller: UIInputViewController?
 
+    private enum LoadingStage {
+        case quiet
+        case paperCards
+        case delayedSpinner
+    }
+
+    fileprivate struct ShownIdentity: Hashable {
+        let chip: KeyboardMenu.Chip?
+        let filterTitle: String?
+    }
+
     @State var pendingSnippet: KeyboardPendingSnippet?
     @State private var showsPad = false
     @State private var showsSettings = false
     @State private var chip: KeyboardMenu.Chip?
     @State private var feedback: (id: UUID, kind: KeyboardClipKey.Feedback)?
     @State var isScreenCaptured = false
+    @State private var loadingStage: LoadingStage = .quiet
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var keyboardColorScheme: ColorScheme {
         model.appearanceIsDark.map { $0 ? .dark : .light } ?? colorScheme
     }
 
+    private var activeTheme: WidgetSnapshot.Theme {
+        model.isLoadingClips ? model.loadingTheme : model.menu.accent
+    }
+
     private var resolvedAccent: Color {
-        Color(hex: model.menu.accent.accent(dark: keyboardColorScheme == .dark)) ?? BrandAccent.color
+        Color(hex: activeTheme.accent(dark: keyboardColorScheme == .dark)) ?? BrandAccent.color
     }
 
     private var resolvedAccentLabel: Color {
-        let hex = model.menu.accent.accent(dark: keyboardColorScheme == .dark)
+        let hex = activeTheme.accent(dark: keyboardColorScheme == .dark)
         return Color(hex: ContrastRatio.labelHex(onFill: hex)) ?? .white
     }
 
     private var resolvedSurface: Color {
-        Color(hex: model.menu.accent.ground(dark: keyboardColorScheme == .dark)) ?? .opaqueSurface
+        Color(hex: activeTheme.ground(dark: keyboardColorScheme == .dark)) ?? .opaqueSurface
     }
 
     var body: some View {
@@ -78,11 +95,18 @@ struct KeyboardRootView: View {
                     )
                 } else {
                     VStack(spacing: 6) {
-                        if model.menu.state == .ready, !showsPad { chipRow }
+                        if !showsPad {
+                            if model.menu.state == .ready {
+                                chipRow
+                            } else if model.isLoadingClips {
+                                loadingChipSlot
+                            }
+                        }
                         content
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                         bottomRow
                     }
+                    .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: model.isLoadingClips)
                 }
             }
             .blur(radius: isScreenCaptured ? 16 : 0)
@@ -121,9 +145,26 @@ struct KeyboardRootView: View {
         .environment(\.pestoSurface, resolvedSurface)
         .tint(resolvedAccent)
         .sensoryFeedback(.impact(weight: .light), trigger: feedback?.id)
-        .onDisappear { closeSnippetFill() }
-        .onChange(of: model.menu) { _, current in
-            if let pendingSnippet, !current.entries(for: .all).contains(pendingSnippet.entry) { closeSnippetFill() }
+        .onDisappear {
+            closeSnippetFill()
+            loadingStage = .quiet
+        }
+        .task(id: model.isLoadingClips) {
+            guard model.isLoadingClips else {
+                loadingStage = .quiet
+                return
+            }
+            loadingStage = .quiet
+            try? await Task.sleep(for: .milliseconds(90))
+            guard !Task.isCancelled, model.isLoadingClips else { return }
+            loadingStage = .paperCards
+            try? await Task.sleep(for: .milliseconds(260))
+            guard !Task.isCancelled, model.isLoadingClips else { return }
+            loadingStage = .delayedSpinner
+            model.announce(String(localized: "Loading clips"))
+        }
+        .onChange(of: model.menuRevision) { _, _ in
+            if let pendingSnippet, !model.menu.entries(for: .all).contains(pendingSnippet.entry) { closeSnippetFill() }
         }
         .onChange(of: isScreenCaptured) { _, captured in if captured { closeSnippetFill() } }
     }
@@ -144,7 +185,7 @@ struct KeyboardRootView: View {
     private var content: some View {
         switch model.menu.state {
         case _ where model.isLoadingClips && !showsPad:
-            ProgressView("Loading Clips")
+            loadingShelfContent
         case .restricted:
             VStack(spacing: 8) {
                 note("To show your clips, allow Full Access in Settings > General > Keyboard > Keyboards > Pesto.")
@@ -193,6 +234,48 @@ struct KeyboardRootView: View {
                 note("No clips match.")
             } else {
                 shelf
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var loadingChipSlot: some View {
+        if loadingStage == .quiet {
+            Color.clear
+                .frame(height: 30)
+                .accessibilityHidden(true)
+        } else {
+            KeyboardLoadingChips(isDark: keyboardColorScheme == .dark)
+        }
+    }
+
+    @ViewBuilder
+    private var loadingShelfContent: some View {
+        let isRegular = sizeClass == .regular
+        let isLandscape = verticalSizeClass == .compact
+        let rowCount = KeyboardLayout.rows(
+            size: model.keyboardSize,
+            isRegular: isRegular,
+            isLandscape: isLandscape
+        )
+        let cardSize = KeyboardLayout.cardSize(size: model.keyboardSize, isRegular: isRegular)
+        ZStack {
+            if loadingStage == .quiet {
+                Color.clear
+                    .accessibilityHidden(true)
+            } else {
+                KeyboardLoadingShelf(
+                    rows: rowCount,
+                    card: cardSize,
+                    isDark: keyboardColorScheme == .dark,
+                    reduceTransparency: reduceTransparency
+                )
+            }
+            if loadingStage == .delayedSpinner {
+                ProgressView("Loading clips\u{2026}")
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 8)
+                    .background(.ultraThinMaterial, in: .capsule)
             }
         }
     }
@@ -300,7 +383,23 @@ struct KeyboardRootView: View {
         }
     }
 
-    private var shelf: some View {
+    func showFeedback(_ kind: KeyboardClipKey.Feedback, for id: UUID, duration: Duration) {
+        feedback = (id, kind)
+        let announcement = switch kind {
+        case .inserted: String(localized: "Inserted ✓")
+        case .copiedImage: String(localized: "Copied, paste it")
+        case .copiedSmallImage: String(localized: "Small copy. Open Pesto for the original.")
+        }
+        UIAccessibility.post(notification: .announcement, argument: announcement)
+        Task { @MainActor in
+            try? await Task.sleep(for: duration)
+            if feedback?.id == id, feedback?.kind == kind { feedback = nil }
+        }
+    }
+}
+
+private extension KeyboardRootView {
+    var shelf: some View {
         let isRegular = sizeClass == .regular
         let isLandscape = verticalSizeClass == .compact
         let rowCount = KeyboardLayout.rows(
@@ -323,7 +422,7 @@ struct KeyboardRootView: View {
     }
 
     @ViewBuilder
-    private func cardView(entry: QuickInsertEntry, cardSize: CGSize) -> some View {
+    func cardView(entry: QuickInsertEntry, cardSize: CGSize) -> some View {
         let entryFeedback = feedback?.id == entry.id ? feedback?.kind : nil
         KeyboardClipKey(
             entry: entry, cardSize: cardSize, feedback: entryFeedback, theme: model.menu.accent,
@@ -344,30 +443,24 @@ struct KeyboardRootView: View {
     }
 
     /// A new chip or search starts the row at its first card.
-    private var shownIdentity: String {
-        "\(String(describing: selectedChip))-\(model.shelfFilter?.title ?? "")"
+    var shownIdentity: ShownIdentity {
+        ShownIdentity(chip: selectedChip, filterTitle: model.shelfFilter?.title)
     }
 
-    func showFeedback(_ kind: KeyboardClipKey.Feedback, for id: UUID, duration: Duration) {
-        feedback = (id, kind)
-        let announcement = switch kind {
-        case .inserted: String(localized: "Inserted ✓")
-        case .copiedImage: String(localized: "Copied, paste it")
-        case .copiedSmallImage: String(localized: "Small copy. Open Pesto for the original.")
+    func setSearching(_ isOn: Bool) {
+        if isOn {
+            model.openSearch()
+            let menu = model.menu
+            Task.detached(priority: .userInitiated) {
+                menu.warmSearchIndex()
+            }
+        } else {
+            model.closeSearch()
         }
-        UIAccessibility.post(notification: .announcement, argument: announcement)
-        Task { @MainActor in
-            try? await Task.sleep(for: duration)
-            if feedback?.id == id, feedback?.kind == kind { feedback = nil }
-        }
-    }
-
-    private func setSearching(_ isOn: Bool) {
-        if isOn { model.openSearch() } else { model.closeSearch() }
         keys.relayout()
     }
 
-    private var bottomRow: some View {
+    var bottomRow: some View {
         HStack(spacing: 6) {
             if model.menu.state != .restricted {
                 Button { showsPad.toggle() } label: {
@@ -401,7 +494,7 @@ struct KeyboardRootView: View {
     }
 
     @ViewBuilder
-    private var padToggleLabel: some View {
+    var padToggleLabel: some View {
         if showsPad {
             Image(systemName: "rectangle.on.rectangle")
                 .accessibilityLabel(Text("Clips"))
@@ -420,5 +513,65 @@ extension View {
         } else {
             self
         }
+    }
+}
+
+private struct KeyboardLoadingChips: View {
+    let isDark: Bool
+
+    var body: some View {
+        HStack(spacing: 6) {
+            ForEach([48.0, 68.0, 76.0], id: \.self) { width in
+                Capsule()
+                    .fill(Color.primary.opacity(isDark ? 0.07 : 0.055))
+                    .frame(width: width, height: 28)
+            }
+            Spacer(minLength: 0)
+            Capsule()
+                .fill(Color.primary.opacity(isDark ? 0.08 : 0.06))
+                .frame(width: 34, height: 30)
+        }
+        .frame(height: 30)
+        .environment(\.layoutDirection, KeyboardLetters.isActiveLocaleRTL ? .rightToLeft : .leftToRight)
+        .accessibilityHidden(true)
+    }
+}
+
+private struct KeyboardLoadingShelf: View {
+    let rows: Int
+    let card: CGSize
+    let isDark: Bool
+    let reduceTransparency: Bool
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    private static let shape = RoundedRectangle(cornerRadius: CardGridLayout.cornerRadius, style: .continuous)
+
+    var body: some View {
+        let fillOpacity: Double = if isDark {
+            reduceTransparency ? 0.14 : 0.065
+        } else {
+            reduceTransparency ? 0.90 : 0.72
+        }
+        HStack(alignment: .top, spacing: 6) {
+            ForEach(0..<8, id: \.self) { _ in
+                VStack(spacing: 6) {
+                    ForEach(0..<rows, id: \.self) { _ in
+                        Self.shape
+                            .fill(Color.white.opacity(fillOpacity))
+                            .overlay {
+                                Self.shape.strokeBorder(
+                                    Color.primary.opacity(contrast == .increased ? 0.25 : 0.08),
+                                    lineWidth: 0.75
+                                )
+                            }
+                            .frame(width: card.width, height: card.height)
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .environment(\.layoutDirection, KeyboardLetters.isActiveLocaleRTL ? .rightToLeft : .leftToRight)
+        .clipped()
+        .accessibilityHidden(true)
     }
 }

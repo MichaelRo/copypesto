@@ -164,6 +164,11 @@ extension MobileAppState {
             // leaves the keyboard blank or stale (Cook #4). Sidecar thumbnails, GIFs, and pictures follow after.
             stillTarget.pictures.keepOnly(set)
             try stillTarget.file.write(set, with: key)
+            try? KeyboardSizeStore(root: stillTarget.file.root).saveTheme(
+                set.accent,
+                fallbackSize: set.keyboardSize,
+                at: set.createdAt
+            )
             lastQuickInsertSet = set
             Self.postQuickInsertUpdatedNotification()
 

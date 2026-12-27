@@ -62,5 +62,21 @@ struct KeyboardSizeStoreTests {
 
         let second = try #require(store.load())
         #expect(second == KeyboardSizeStore.Record(size: .small, updatedAt: secondDate))
+
+        let mortar = WidgetSnapshot.Theme(
+            lightGround: "#EFECE7", darkGround: "#1D1B18", lightAccent: "#7A553A", darkAccent: "#C89D7C"
+        )
+        try store.saveTheme(mortar, at: Date(timeIntervalSince1970: 1_800_000_999))
+        let themed = try #require(store.load())
+        #expect(themed.size == .small)
+        #expect(themed.updatedAt == secondDate)
+        #expect(themed.theme == mortar)
+
+        let thirdDate = Date(timeIntervalSince1970: 1_800_001_500)
+        try store.save(.large, at: thirdDate)
+        let preserved = try #require(store.load())
+        #expect(preserved.size == .large)
+        #expect(preserved.updatedAt == thirdDate)
+        #expect(preserved.theme == mortar)
     }
 }

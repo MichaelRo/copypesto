@@ -242,6 +242,26 @@ struct StackSnippetTests {
         #expect(result.richPayload == nil)
     }
 
+    @Test("a protected snippet never leaks expanded plaintext into previewText")
+    @MainActor
+    func whenProtectedSnippetExpanded_thenPreviewStaysMasked() {
+        let secret = PasteStack.Item(
+            previewText: "•••• {{masked}}",
+            payloadKind: .text("token={{input:Env}}"),
+            pasteboardData: Data("token={{input:Env}}".utf8),
+            pasteboardType: "public.utf8-plain-text",
+            isProtected: true
+        )
+        let result = secret.expandingSnippet(
+            fills: SnippetFills(values: ["Env": "prod-secret-value"]), targetApp: "Terminal", clipboard: ""
+        )
+
+        #expect(result.isProtected)
+        #expect(result.previewText == "•••• {{masked}}")
+        #expect(!result.previewText.contains("prod-secret-value"))
+        #expect(result.payloadKind == .text("token=prod-secret-value"))
+    }
+
     @Test("an item with {{selection}} substitutes the provided selection")
     @MainActor
     func whenStackItemHasSelection_thenExpandsWithSelection() {

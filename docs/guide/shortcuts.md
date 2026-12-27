@@ -42,7 +42,7 @@ These work while the shelf is open.
 | **⌘I** | Show the focused clip's details (its title, text, chips and note) in the Clip window, with nothing focused |
 | **⌘K** | Open the focused clip's actions, the same menu a right-click shows. **Return** runs the highlighted row. |
 | **⌘C** | Copy the focused clip to the clipboard without pasting (it moves to the front); with several text clips selected, copy them joined by a blank line as Paste All does; in the search field it copies the selected text |
-| **⌘Y** | Quick Look the focused clip (not for a covered or hidden one); **Esc** closes the preview and leaves the shelf open |
+| **⌘Y** | Quick Look the focused clip (not for a covered or hidden one); **⌘Y**, **Space** or **Esc** closes the preview and leaves the shelf open |
 | **⌘[** **⌘]** | Switch collections |
 | **⌥⌘[** **⌥⌘]** or **⌥⌘←** **⌥⌘→** | Switch app filter: no filter, then each app chip in turn |
 | **⌘N** | Add a collection |

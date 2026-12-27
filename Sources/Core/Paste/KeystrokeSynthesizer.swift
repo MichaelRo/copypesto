@@ -56,32 +56,13 @@ public struct KeystrokeSynthesizer: Sendable {
     /// if Accessibility permission is granted: otherwise macOS drops it silently (see
     /// `PasteCoordinator.keystrokeTier`, which checks first).
     public func synthesizeCommandV() throws {
-        let source = CGEventSource(stateID: .privateState)
-        let keyCode = keyCodeForV()
-        guard let down = CGEvent(keyboardEventSource: source, virtualKey: keyCode, keyDown: true),
-              let up = CGEvent(keyboardEventSource: source, virtualKey: keyCode, keyDown: false) else
-        {
-            throw Error.eventCreationFailed
-        }
-        down.flags = .maskCommand
-        up.flags = .maskCommand
-        poster.post(down)
-        poster.post(up)
+        try press(keyCodeForV(), flags: .maskCommand, from: CGEventSource(stateID: .privateState))
         Self.logger.debug("Paste tier 2: CGEvent Cmd+V posted to HID tap")
     }
 
     /// Presses one key with no modifier: the advance key of a paste stack (ADR 0009).
     public func synthesizeKey(_ keyCode: CGKeyCode) throws {
-        let source = CGEventSource(stateID: .privateState)
-        guard let down = CGEvent(keyboardEventSource: source, virtualKey: keyCode, keyDown: true),
-              let up = CGEvent(keyboardEventSource: source, virtualKey: keyCode, keyDown: false) else
-        {
-            throw Error.eventCreationFailed
-        }
-        down.flags = []
-        up.flags = []
-        poster.post(down)
-        poster.post(up)
+        try press(keyCode, from: CGEventSource(stateID: .privateState))
     }
 
     /// The most left arrows a paste posts to put the caret at `{{cursor}}`; a longer tail leaves the caret at the end.
@@ -92,18 +73,29 @@ public struct KeystrokeSynthesizer: Sendable {
     public func synthesizeLeftArrows(count: Int) throws {
         guard count > 0 else { return }
         let source = CGEventSource(stateID: .privateState)
-        let key = Self.leftArrowKeyCode
         for _ in 0..<min(count, Self.maxCaretMoves) {
-            guard let down = CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: true),
-                  let up = CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: false) else
-            {
-                throw Error.eventCreationFailed
-            }
-            down.flags = []
-            up.flags = []
-            poster.post(down)
-            poster.post(up)
+            try press(Self.leftArrowKeyCode, from: source)
         }
+    }
+
+    private func press(_ keyCode: CGKeyCode, flags: CGEventFlags = [], from source: CGEventSource?) throws {
+        guard let down = CGEvent(keyboardEventSource: source, virtualKey: keyCode, keyDown: true),
+              let up = CGEvent(keyboardEventSource: source, virtualKey: keyCode, keyDown: false) else
+        {
+            throw Error.eventCreationFailed
+        }
+        for event in [down, up] {
+            event.flags = flags
+            event.setIntegerValueField(.eventSourceUserData, value: Self.ownMark)
+            poster.post(event)
+        }
+    }
+
+    /// Travels with every key Pesto posts, so its watch for the person's ⌘V can tell the two apart.
+    private static let ownMark: Int64 = 0x50_6573_746F
+
+    public static func isOwn(_ event: CGEvent) -> Bool {
+        event.getIntegerValueField(.eventSourceUserData) == ownMark
     }
 }
 #endif

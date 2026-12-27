@@ -282,4 +282,29 @@ struct OnboardingWindowTests {
         #expect(size.height == height)
         #expect(size.width == OnboardingView.windowSize.width)
     }
+
+    @Test("the practice field takes ⌘A from a Hebrew keyboard, and leaves ⌥⌘A alone")
+    func whenKeyboardIsHebrew_thenEditingKeysWork() throws {
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 200, height: 60), styleMask: .titled, backing: .buffered, defer: true
+        )
+        window.isReleasedWhenClosed = false
+        let field = PracticeTextView(frame: NSRect(x: 0, y: 0, width: 200, height: 60))
+        window.contentView?.addSubview(field)
+        field.string = "Toast the pine nuts"
+        field.setSelectedRange(NSRange(location: 0, length: 0))
+        try #require(window.makeFirstResponder(field))
+
+        #expect(try !field.performKeyEquivalent(with: commandShin(plus: .option)))
+        #expect(field.selectedRange().length == 0)
+        #expect(try field.performKeyEquivalent(with: commandShin()))
+        #expect(field.selectedRange().length == 19)
+    }
+
+    private func commandShin(plus extra: NSEvent.ModifierFlags = []) throws -> NSEvent {
+        try #require(NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: extra.union(.command), timestamp: 0, windowNumber: 0,
+            context: nil, characters: "ש", charactersIgnoringModifiers: "ש", isARepeat: false, keyCode: 0
+        ))
+    }
 }

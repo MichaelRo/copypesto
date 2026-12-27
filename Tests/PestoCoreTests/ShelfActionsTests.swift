@@ -203,6 +203,36 @@ struct ShelfActionsTests {
         if case let .text(text) = bare.payloadKind { #expect(text == "snippet") } else { Issue.record("not text") }
     }
 
+    @Test("the stack's panel names a clip by its title or a picture's size, and never by what a cover hides")
+    func whenStacking_thenThePanelHasSomethingToSay() throws {
+        let picture = try clip("pixels", type: .image)
+        picture.pixelWidth = 1200
+        picture.pixelHeight = 800
+        #expect(PasteStack.Item(clip: picture)?.label == "Picture, 1200 × 800")
+
+        picture.customTitle = "Kitchen plan"
+        #expect(PasteStack.Item(clip: picture)?.label == "Kitchen plan")
+
+        picture.customTitle = "   \n  "
+        #expect(PasteStack.Item(clip: picture)?.label == "Picture, 1200 × 800")
+
+        #expect(try PasteStack.Item(clip: clip("plain words", withBlob: false))?.label == nil)
+
+        let covered = try clip("my private words", withBlob: false)
+        covered.isNSFW = true
+        covered.updateMetadata { $0.alwaysCovered = true }
+        let item = try #require(PasteStack.Item(clip: covered))
+        #expect(item.label == "Hidden clip")
+        #expect(item.textToWrite == "my private words", "it still pastes what it holds")
+
+        let unknownSecret = try clip("super-secret-value", withBlob: false)
+        unknownSecret.sensitivityRaw = "future_unknown_category"
+        let unknownItem = try #require(PasteStack.Item(clip: unknownSecret))
+        #expect(unknownItem.isProtected)
+        #expect(!unknownItem.previewText.contains("super-secret-value"))
+        #expect(unknownItem.previewText == "Hidden clip")
+    }
+
     @Test("quick paste last takes the second clip when the newest one is what is on the clipboard")
     func whenBoardHoldsTheNewestClip_thenQuickPasteLastTakesTheSecond() {
         #expect(QuickPasteLast.index(historyCount: 3, boardHoldsUnrecordedCopy: false) == 1)

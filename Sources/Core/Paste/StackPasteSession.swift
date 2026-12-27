@@ -14,43 +14,44 @@ public final class StackPasteSession {
 
     public private(set) var isWatching = false
     private var monitor: Any?
-    private var ownPasteUntil = Date.distantPast
-    private var preparing: Task<Void, Never>?
+    private var onUserPaste: (@MainActor () -> Void)?
+    private var isNextClipReady = true
+    private(set) var preparing: Task<Void, Never>?
     private var pressing: Task<Void, Never>?
-
-    /// The ⌘V Pesto posts itself to paste the first clip must not be counted as the person's.
-    public func ignoreOwnPaste(for seconds: TimeInterval = 1.5) {
-        ownPasteUntil = Date.now.addingTimeInterval(seconds)
-    }
-
-    private var ownPasteInFlight: Bool {
-        Date.now < ownPasteUntil
-    }
 
     /// Watches for ⌘V in every app. A launch that uses no system integrations (a test) only records that it is
     /// watching, so a test can drive the stack without a real keystroke.
     public func watch(onUserPaste: @escaping @MainActor () -> Void) {
         guard !isWatching else { return }
         isWatching = true
+        self.onUserPaste = onUserPaste
         guard LaunchMode.current.usesSystemIntegrations else { return }
         let pasteKey = UInt16(KeyboardLayoutKeyCode.current(for: "v") ?? KeystrokeSynthesizer.ansiKeyCodeForV)
         monitor = NSEvent.addGlobalMonitorForEvents(matching: .keyDown) { [weak self] event in
-            let (code, modifiers) = (event.keyCode, event.modifierFlags)
-            Task { @MainActor [weak self] in
-                guard let self else { return }
-                if StackKeyPolicy.isUserPaste(
-                    keyCode: code, modifiers: modifiers, pasteKeyCode: pasteKey, ownPasteInFlight: ownPasteInFlight
-                ) { onUserPaste() }
-            }
+            let isUserPaste = StackKeyPolicy.isUserPaste(
+                keyCode: event.keyCode, modifiers: event.modifierFlags, pasteKeyCode: pasteKey,
+                isOwnEvent: event.cgEvent.map(KeystrokeSynthesizer.isOwn) ?? false
+            )
+            guard isUserPaste else { return }
+            MainActor.assumeIsolated { self?.userPasted() }
         }
+    }
+
+    /// A ⌘V pressed before the next clip is on the pasteboard pastes the one before once more, so the stack stays where
+    /// it is: moving on would skip a clip.
+    func userPasted() {
+        guard isWatching, isNextClipReady else { return }
+        onUserPaste?()
     }
 
     public func prepare(after delay: Duration = .milliseconds(300), _ work: @escaping @MainActor () -> Void) {
         preparing?.cancel()
+        isNextClipReady = false
         preparing = Task { @MainActor in
             try? await Task.sleep(for: delay)
             guard !Task.isCancelled else { return }
             work()
+            isNextClipReady = true
         }
     }
 
@@ -99,7 +100,9 @@ public final class StackPasteSession {
         preparing = nil
         if let monitor { NSEvent.removeMonitor(monitor) }
         monitor = nil
+        onUserPaste = nil
         isWatching = false
+        isNextClipReady = true
     }
 }
 #endif

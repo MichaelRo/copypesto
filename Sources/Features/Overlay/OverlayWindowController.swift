@@ -19,6 +19,7 @@ final class OverlayWindowController {
     private var appActivateObserver: (any NSObjectProtocol)?
     private var isHiding = false
     private var dragClearanceTimer: Timer?
+    private var isRetakingKeyFocus = false
     private var dragClearancePhase = ShelfDragClearance.Phase.insidePanel
     /// Bumped by every show() so a hide animation that finishes after a re-show cannot order the panel out.
     private var showGeneration = 0
@@ -57,6 +58,29 @@ final class OverlayWindowController {
             Task { @MainActor in appState?.close() }
         }
         appState.onClipDragStarted = { [weak self] in self?.beginDragClearance() }
+        appState.onDragEnded = { [weak self] in self?.retakeKeyFocus() }
+    }
+
+    /// After a drag out of a non-activating panel macOS hands the keyboard to the active app, and AppKit does not
+    /// notice: it still counts the panel as key, so making it key does nothing. Pesto gives the keyboard up first. The
+    /// pause is for macOS 15, where asking for it back at once is lost.
+    private func retakeKeyFocus() {
+        guard appState.isOverlayVisible, !isHiding, !isRetakingKeyFocus else { return }
+        guard NSWorkspace.shared.frontmostApplication != .current else { return panel.makeKeyAndOrderFront(nil) }
+        let generation = showGeneration
+        isRetakingKeyFocus = true
+        NSApp.deactivate()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
+            guard let self else { return }
+            isRetakingKeyFocus = false
+            guard showGeneration == generation, appState.isOverlayVisible, !isHiding else { return }
+            panel.makeKeyAndOrderFront(nil)
+        }
+    }
+
+    static func shouldDismissAfterDrag(phase: ShelfDragClearance.Phase) -> Bool {
+        if case .cleared = phase { return true }
+        return false
     }
 
     /// The shelf stays live while the dragged clip is inside it, then becomes invisible and click-through so the app
@@ -66,7 +90,6 @@ final class OverlayWindowController {
     private func beginDragClearance() {
         dragClearanceTimer?.invalidate()
         dragClearancePhase = .insidePanel
-        updateDragClearance()
         let timer = Timer(timeInterval: 0.016, repeats: true) { [weak self] timer in
             guard let self else {
                 timer.invalidate()
@@ -77,6 +100,7 @@ final class OverlayWindowController {
         timer.tolerance = 0.004
         RunLoop.main.add(timer, forMode: .common)
         dragClearanceTimer = timer
+        updateDragClearance()
     }
 
     private func updateDragClearance() {
@@ -92,23 +116,32 @@ final class OverlayWindowController {
         panel.ignoresMouseEvents = !step.isLive
     }
 
-    /// A shelf that is closing after the drop stays invisible (`show()` resets it); one that stays open comes back.
-    /// The drag flags are cleared after the drop handlers have had their 0.2 s (they run on mouse-up and read
-    /// `draggingItemID`), and only if this drag is still the current one: a drag cancelled inside the panel would
-    /// otherwise keep `isDragging` set and suppress the resign-key and app-activate closes.
+    /// A shelf that is closing after a drop into another app stays out of the way so the target app keeps keyboard
+    /// focus; one whose drag ended or cancelled inside the shelf comes back and retakes the keyboard. The drag flags
+    /// are cleared after the drop handlers have had their 0.2 s (they run on mouse-up and read `draggingItemID`), and
+    /// only if this drag is still the current one.
     private func endDragClearance() {
         dragClearanceTimer?.invalidate()
         dragClearanceTimer = nil
         let endedDragID = appState.draggingItemID
+        let endedOutside = Self.shouldDismissAfterDrag(phase: dragClearancePhase)
+        let generation = showGeneration
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in
             guard let self else { return }
             if let endedDragID, appState.draggingItemID == endedDragID {
                 appState.draggingItemID = nil
                 if appState.draggingPinboardID == nil { appState.isDragging = false }
             }
-            guard dragClearanceTimer == nil, !isHiding, appState.isOverlayVisible else { return }
+            guard showGeneration == generation, dragClearanceTimer == nil, !isHiding, appState.isOverlayVisible else {
+                return
+            }
+            if endedOutside {
+                appState.close()
+                return
+            }
             panel.alphaValue = 1
             panel.ignoresMouseEvents = false
+            appState.onDragEnded?()
         }
     }
 
@@ -327,7 +360,7 @@ final class OverlayWindowController {
     }
 
     func shouldDismissOnResignKey(keyWindow: NSWindow? = NSApp.keyWindow) -> Bool {
-        guard appState.isOverlayVisible, !isHiding, !appState.isDragging else { return false }
+        guard appState.isOverlayVisible, !isHiding, !appState.isDragging, !isRetakingKeyFocus else { return false }
         if appState.keepsShelfOpenForModal { return false }
         if let key = keyWindow {
             if panel.childWindows?.contains(key) == true
@@ -349,7 +382,7 @@ final class OverlayWindowController {
     }
 
     func shouldDismissOnExternalAppActivation(bundleID: String?) -> Bool {
-        guard appState.isOverlayVisible, !isHiding, !appState.isDragging else { return false }
+        guard appState.isOverlayVisible, !isHiding, !appState.isDragging, !isRetakingKeyFocus else { return false }
         if appState.keepsShelfOpenForModal { return false }
         guard let bundleID, bundleID != Bundle.main.bundleIdentifier else { return false }
         return true

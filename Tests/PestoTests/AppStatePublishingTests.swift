@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 import Foundation
 import Observation
+import PestoCore
 import Testing
 @testable import Pesto
 
@@ -99,6 +100,8 @@ extension HostedGlobals {
             let chipID = UUID()
             let button = ButtonState(true)
             var polls = 0
+            var restored = 0
+            state.onDragEnded = { restored += 1 }
 
             state.beginPinboardDrag(
                 chipID,
@@ -112,9 +115,28 @@ extension HostedGlobals {
             #expect(await waitUntil { polls >= 2 })
             #expect(state.draggingPinboardID == chipID)
             #expect(state.isDragging)
+            #expect(restored == 0)
 
             button.isDown = false
             #expect(await waitUntil { state.draggingPinboardID == nil && !state.isDragging })
+            #expect(await waitUntil { restored == 1 }, "a drag takes the keyboard from the shelf")
+        }
+
+        @Test("a collection chip dropped in a new place gives the shelf its keyboard back too")
+        func whenCollectionChipIsDropped_thenKeyFocusIsRestored() async {
+            let state = AppState()
+            let button = ButtonState(true)
+            var restored = 0
+            state.onDragEnded = { restored += 1 }
+            state.beginPinboardDrag(
+                UUID(), isButtonDown: { button.isDown }, pollInterval: .milliseconds(5), settleDelay: .milliseconds(10)
+            )
+
+            state.clearDragState()
+            button.isDown = false
+
+            #expect(await waitUntil { restored == 1 })
+            #expect(!state.isDragging)
         }
 
         @Test("starting a second collection-chip drag prevents the first watchdog from clearing it")
@@ -174,6 +196,51 @@ extension HostedGlobals {
             #expect(state.draggingPinboardID == nil)
             #expect(state.draggingItemID == nil)
             #expect(!state.isDragging)
+        }
+
+        @Test("dropping a collection chip in a gap computes reorder even when liveOrder was not set")
+        func whenChipDropsInGapWithoutLiveOrder_thenResolvedOrderReorders() {
+            let a = UUID(), b = UUID(), c = UUID()
+            let base = [a, b, c]
+            let slots: [UUID: CGRect] = [
+                a: CGRect(x: 0, y: 0, width: 80, height: 28),
+                b: CGRect(x: 88, y: 0, width: 80, height: 28),
+                c: CGRect(x: 176, y: 0, width: 80, height: 28)
+            ]
+
+            let viaBar = ChipRowDropDelegate.fallbackOrder(
+                source: a,
+                baseOrder: base,
+                insertionBar: CollectionReorder.InsertionBar(target: c, side: .after),
+                slots: slots,
+                pointerX: 250
+            )
+            #expect(viaBar == [b, c, a])
+
+            let viaPointer = ChipRowDropDelegate.fallbackOrder(
+                source: a,
+                baseOrder: base,
+                insertionBar: nil,
+                slots: slots,
+                pointerX: 250
+            )
+            #expect(viaPointer == [b, c, a])
+        }
+
+        @Test("ending a chip drag in the floating window restores floating window focus")
+        func whenChipDragEndsInPinnedWindow_thenPinnedFocusHandlerFires() async {
+            let state = AppState()
+            state.isPinnedWindowVisible = true
+            state.isOverlayVisible = false
+            var pinnedRestored = 0
+            var shelfRestored = 0
+            state.onPinnedDragEnded = { pinnedRestored += 1 }
+            state.onDragEnded = { shelfRestored += 1 }
+
+            state.pinboardDragEnded()
+
+            #expect(await waitUntil { pinnedRestored == 1 })
+            #expect(shelfRestored == 0)
         }
     }
 }

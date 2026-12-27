@@ -27,26 +27,20 @@ struct ShelfDeleteConfirmation: View {
     }
 
     var body: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: 6) {
             Image(systemName: "trash")
-                .font(.system(size: 24, weight: .medium))
+                .font(.system(size: 18, weight: .medium))
                 .foregroundStyle(Color.statusBad)
                 .accessibilityHidden(true)
             Text(title)
                 .scaledFont(size: 13, weight: .semibold)
             if let line = named.line {
                 Text(line)
-                    .scaledFont(size: 12)
-                    .lineLimit(3)
+                    .scaledFont(size: 11.5)
+                    .lineLimit(2)
                     .multilineTextAlignment(.center)
                     .accessibilityIdentifier(AccessibilityID.deleteConfirmName)
             }
-            Text(count == 1
-                ? "This removes the clip from your clipboard history."
-                : "This removes them from your clipboard history.")
-                .scaledFont(size: 11)
-                .pestoQuiet()
-                .multilineTextAlignment(.center)
             Text(undoNote)
                 .scaledFont(size: 11)
                 .foregroundStyle(AdaptiveContrast.quiet(contrast))
@@ -61,6 +55,7 @@ struct ShelfDeleteConfirmation: View {
                 .buttonStyle(.pestoCapsule(.confirmDestructive))
                 .accessibilityIdentifier(AccessibilityID.deleteConfirmButton)
             }
+            .padding(.top, 2)
             HStack(spacing: 5) {
                 Keycap(symbol: "return", size: .compact, solid: true)
                 Text("to delete")
@@ -73,7 +68,8 @@ struct ShelfDeleteConfirmation: View {
             .accessibilityAddTraits(.isStaticText)
             .accessibilityLabel("Return to delete, Escape to keep")
         }
-        .padding(20)
+        .padding(.horizontal, 18)
+        .padding(.vertical, 12)
         .frame(width: 300)
         // Solid, not material: over the cards behind it every line of text failed the contrast audit in light mode.
         .background(Color.opaqueSurface)

@@ -279,30 +279,8 @@ private final class UndoableSnippetTextView: NSTextView {
             makeQuestion?(selectedRange())
             return true
         }
-        let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
-        let key = event.charactersIgnoringModifiers?.lowercased()
-        if flags == .command {
-            switch key {
-            case "z":
-                undoManager?.undo()
-                return true
-            case "x":
-                cut(nil)
-                return true
-            case "c":
-                copy(nil)
-                return true
-            case "v":
-                paste(nil)
-                return true
-            case "a":
-                selectAll(nil)
-                return true
-            default:
-                break
-            }
-        } else if flags == [.command, .shift], key == "z" {
-            undoManager?.redo()
+        if let command = FieldEditCommand(event) {
+            perform(command)
             return true
         }
         return super.performKeyEquivalent(with: event)

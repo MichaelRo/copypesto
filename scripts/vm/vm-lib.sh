@@ -184,7 +184,8 @@ vm_start() {
   local name="$1"
   local mode="${2:---no-graphics}"
   vm_log "Starting VM '$name' ($mode)..."
-  tart run "$mode" "$name" >/dev/null 2>&1 &
+  # tart shares the clipboard by default: a test would overwrite the one on this Mac, and two VMs would mix theirs.
+  tart run --no-clipboard "$mode" "$name" >/dev/null 2>&1 &
   vm_wait_ready "$name"
 }
 

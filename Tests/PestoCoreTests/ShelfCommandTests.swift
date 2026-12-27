@@ -58,6 +58,28 @@ struct ShelfCommandTests {
         #expect(ShelfCommand.resolve(characters: nil, keyCode: 0) == .selectAll)
     }
 
+    @Test("on a Hebrew, Russian or Greek keyboard the key in the letter's place works")
+    func whenTheLayoutHasNoLatinLetters_thenTheKeyPositionAnswers() {
+        #expect(ShelfCommand.resolve(characters: "ל", keyCode: 40) == .actions)
+        #expect(ShelfCommand.resolve(characters: "ז", keyCode: 6) == .undo)
+        #expect(ShelfCommand.resolve(characters: "ז", keyCode: 6, shift: true) == .redo)
+        #expect(ShelfCommand.resolve(characters: "ת", keyCode: 43) == .settings)
+        #expect(ShelfCommand.resolve(characters: "ф", keyCode: 0) == .selectAll)
+        #expect(ShelfCommand.resolve(characters: "κ", keyCode: 40) == .actions)
+        #expect(ShelfCommand.resolve(characters: "צ", keyCode: 46) == nil, "M is no command")
+        #expect(ShelfCommand.resolve(characters: "،", keyCode: 43) == .settings)
+        #expect(ShelfCommand.resolve(characters: "「", keyCode: 33) == .previousCollection)
+        #expect(ShelfCommand.resolve(characters: "」", keyCode: 30) == .nextCollection)
+    }
+
+    @Test("the Latin letter macOS gives with ⌘ held is used before the key's position")
+    func whenMacOSGivesALatinLetter_thenItAnswers() {
+        #expect(ShelfCommand.resolve(characters: "ל", keyCode: 7, typedCharacters: "k") == .actions)
+        #expect(ShelfCommand.resolve(characters: "ל", keyCode: 40, typedCharacters: "ל") == .actions)
+        #expect(ShelfCommand.resolve(characters: "ü", keyCode: 33, typedCharacters: "ü") == nil)
+        #expect(ShelfCommand.resolve(characters: "ế", keyCode: 0, typedCharacters: "ế") == nil, "Vietnamese is Latin")
+    }
+
     @Test("the number keys paste by position and Return keeps its own meaning")
     func whenDigitsOrReturn_thenByKeyCode() {
         #expect(ShelfCommand.resolve(characters: "&", keyCode: 18) == .pasteNth(1))

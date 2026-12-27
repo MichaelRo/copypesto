@@ -5,20 +5,28 @@ public enum FieldEditCommand: Equatable, Sendable {
     case cut
     case copy
     case paste
+    case selectAll
     case undo
     case redo
 
-    private static let byCharacter: [String: FieldEditCommand] = ["x": .cut, "c": .copy, "v": .paste, "z": .undo]
-    private static let byUSKeyCode: [UInt16: FieldEditCommand] = [7: .cut, 8: .copy, 9: .paste, 6: .undo]
+    private static let byCharacter: [String: FieldEditCommand] = [
+        "x": .cut, "c": .copy, "v": .paste, "a": .selectAll, "z": .undo
+    ]
+    private static let byUSKeyCode: [UInt16: FieldEditCommand] = [
+        7: .cut, 8: .copy, 9: .paste, 0: .selectAll, 6: .undo
+    ]
 
-    /// Matched like `ShelfCommand`: by the character the key prints, with the US key code as the fallback. Shift only
-    /// turns ⌘Z into redo; ⇧⌘X, ⇧⌘C and ⇧⌘V are not Edit commands.
-    public static func resolve(characters: String?, keyCode: UInt16, shift: Bool) -> FieldEditCommand? {
-        let command: FieldEditCommand? = if let characters, !characters.isEmpty {
-            byCharacter[characters.lowercased()]
-        } else {
-            byUSKeyCode[keyCode]
-        }
+    /// Matched like `ShelfCommand` (`ShortcutKeyMatch`). Shift only turns ⌘Z into redo; with the other letters it is
+    /// not an
+    /// Edit command.
+    public static func resolve(
+        characters: String?, keyCode: UInt16, shift: Bool, typedCharacters: String? = nil
+    )
+    -> FieldEditCommand? {
+        let command = ShortcutKeyMatch.command(
+            characters: characters, typedCharacters: typedCharacters, keyCode: keyCode,
+            byCharacter: byCharacter, byUSKeyCode: byUSKeyCode
+        )
         guard shift else { return command }
         return command == .undo ? .redo : nil
     }

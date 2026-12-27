@@ -29,7 +29,7 @@ so the watcher never re-ingests Pesto's own writes. Pasted secrets use `AppState
   and never after a double-click paste (`Setting.clickHintShownCount`, `Setting.doubleClickPasted`).
 - Delete removes the selection (or focused card) behind an in-shelf confirmation (`ShelfDeleteConfirmation`); ⌘K opens
   the focused card's context menu via `FocusedCardAnchor`; Esc unwinds one layer (prompt → Quick Look → hover card →
-  selection → shelf). ⌘K brings the focused card on screen first and clicks inside the part of it that shows.
+  selection → shelf). ⌘Y, Space and Esc each close Quick Look and leave the shelf open. ⌘K brings the focused card on screen first and clicks inside the part of it that shows.
 - **The selection outlives a search or a filter** (`GridSelection.prune`): the bar says how many it hides, its actions and
   Delete cover them, and the question names them (`ShelfDeletion.name`: the title or what the card shows, never a covered
   clip). Show acts only on clips on the shelf. A collection or Pinned switch, the History Lock and Esc end it.
@@ -62,7 +62,9 @@ so the watcher never re-ingests Pesto's own writes. Pasted secrets use `AppState
 **Paste stacks, Split to Stack & Advance Key:**
 - Two+ selected text/code clips offer **Paste All** (⌘P, joined by blank line) and **Paste One by One** (⇧⌘P), which
   readies the next clip 300 ms after each user plain-⌘V via `StackPasteSession` (Accessibility + `usesSystemIntegrations`
-  only; without Accessibility, the shelf hotkey advances).
+  only; without Accessibility, the shelf hotkey advances). The watch ignores the ⌘V Pesto posts itself
+  (`KeystrokeSynthesizer.isOwn`), and a ⌘V pressed before the next clip is ready does not move the stack on. The panel
+  names a picture by its size and never shows a covered clip's text (`ShelfActions.panelLabel(of:)`).
 - A single qualifying text/code clip (uncovered, ≤ 1 MB, non-pending, decrypted blob only) offers **Paste Lines One by
   One** (2+ non-blank lines) and **Paste Cells One by One** (`StackSplit`, tab-separated cells > lines). Secret parts
   stay protected and masked in the stack HUD.

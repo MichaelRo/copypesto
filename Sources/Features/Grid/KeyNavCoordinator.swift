@@ -193,19 +193,9 @@ final class KeyNavCoordinator {
 
     /// Cut, Copy, Paste, Undo and Redo for the same reason: the panel has no Edit menu to route them.
     private func performFieldEdit(_ event: NSEvent) -> Bool {
-        guard isCommandWithoutOption(event),
-              let command = FieldEditCommand.resolve(
-                  characters: event.charactersIgnoringModifiers, keyCode: event.keyCode,
-                  shift: event.modifierFlags.contains(.shift)
-              ),
+        guard let command = FieldEditCommand(event), command != .selectAll,
               let editor = Self.fieldEditor(of: event) else { return false }
-        switch command {
-        case .cut: editor.cut(nil)
-        case .copy: editor.copy(nil)
-        case .paste: editor.paste(nil)
-        case .undo: editor.undoManager?.undo()
-        case .redo: editor.undoManager?.redo()
-        }
+        editor.perform(command)
         return true
     }
 
@@ -423,7 +413,7 @@ final class KeyNavCoordinator {
         if consumeHistoryCommand(event) { return true }
         guard ShelfCommand.resolve(
             characters: event.charactersIgnoringModifiers, keyCode: event.keyCode,
-            shift: event.modifierFlags.contains(.shift)
+            shift: event.modifierFlags.contains(.shift), typedCharacters: event.characters
         ) == .selectAll else { return false }
         onSelectAll?()
         return true
@@ -433,7 +423,7 @@ final class KeyNavCoordinator {
     private func consumeHistoryCommand(_ event: NSEvent) -> Bool {
         switch ShelfCommand.resolve(
             characters: event.charactersIgnoringModifiers, keyCode: event.keyCode,
-            shift: event.modifierFlags.contains(.shift)
+            shift: event.modifierFlags.contains(.shift), typedCharacters: event.characters
         ) {
         case .undo: onUndo?()
         case .redo: onRedo?()
@@ -526,7 +516,8 @@ private extension KeyNavCoordinator {
         if isCommandWithoutOption(event),
            ShelfCommand.resolve(
                characters: event.charactersIgnoringModifiers, keyCode: event.keyCode,
-               shift: event.modifierFlags.contains(.shift), option: event.modifierFlags.contains(.option)
+               shift: event.modifierFlags.contains(.shift), option: event.modifierFlags.contains(.option),
+               typedCharacters: event.characters
            ) == .selectAll
         {
             Self.fieldEditor(of: event)?.selectAll(nil)

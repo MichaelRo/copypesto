@@ -3,7 +3,8 @@ import Foundation
 
 /// A ⌘ key that works while the shelf is open. A letter or punctuation key is matched by the character it prints, as a
 /// menu item's key equivalent is, so ⌘A is the key labeled A on AZERTY and ⌘K is the K of a Dvorak keyboard. The key
-/// code is the fallback when the system gives no character, and always the answer for the number row and Return.
+/// code is the fallback when the key prints no Latin letter (`ShortcutKeyMatch`), and always the answer for the number
+/// row and Return.
 public enum ShelfCommand: Equatable, Sendable {
     case search
     case previousCollection
@@ -58,11 +59,10 @@ public enum ShelfCommand: Equatable, Sendable {
             return bracket
         }
         if let number = digitKeyCodes[keyCode] { return .pasteNth(number) }
-        let command: ShelfCommand? = if let base, !base.isEmpty {
-            byCharacter[base]
-        } else {
-            byUSKeyCode[keyCode]
-        }
+        let command = ShortcutKeyMatch.command(
+            characters: characters, typedCharacters: typedCharacters, keyCode: keyCode,
+            byCharacter: byCharacter, byUSKeyCode: byUSKeyCode
+        )
 
         return switch command {
         case .pasteAll where shift: .pasteOneByOne

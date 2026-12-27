@@ -80,7 +80,6 @@ extension AppDelegate {
         writeStackItemToPasteboard(item)
         appState.activeStack?.advance()
         let updatedStack = appState.activeStack
-        stackSession.ignoreOwnPaste()
         appState.pasteCoordinator.focusRestoration.capture()
         runPasteTask(.stackAdvance(position: position)) { delegate in
             let outcome = await delegate.appState.pasteCoordinator.executePaste(payload: item.payloadKind)

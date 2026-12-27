@@ -137,17 +137,10 @@ final class PracticeTextView: NSTextView {
 
     /// AppKit offers a key equivalent to every view in the window, so this acts only while the field has the keyboard.
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
-        let isCommandOnly = event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command
-        guard event.type == .keyDown, isCommandOnly, window?.firstResponder === self else {
+        guard event.type == .keyDown, window?.firstResponder === self, let command = FieldEditCommand(event) else {
             return super.performKeyEquivalent(with: event)
         }
-        switch event.charactersIgnoringModifiers?.lowercased() {
-        case "v": paste(nil)
-        case "c": copy(nil)
-        case "x": cut(nil)
-        case "a": selectAll(nil)
-        default: return super.performKeyEquivalent(with: event)
-        }
+        perform(command)
         return true
     }
 }

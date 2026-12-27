@@ -386,6 +386,7 @@ final class AppState {
     @ObservationIgnored var warnedHotkeySlots: Set<Int> = []
     @ObservationIgnored var pasteboardWatcher: PasteboardWatcher?
     @ObservationIgnored var clipboardBeforeLastItemWrite = ""
+    @ObservationIgnored var pendingImageCompanion: PendingImageCompanion?
     let ownWrites = OwnWriteGate()
 
     func attempt(_ failureMessage: String.LocalizationValue, _ body: () throws -> Void) {

@@ -218,7 +218,7 @@ final class HoverCardHost {
         settleTask?.cancel()
         let visible = panel.isVisible
         settleTask = Task { @MainActor [weak self] in
-            if visible { await Task.yield() } else { try? await Task.sleep(for: .milliseconds(30)) }
+            if visible { await Task.yield() } else { try? await Task.sleep(for: .milliseconds(8)) }
             guard !Task.isCancelled else { return }
             self?.reposition()
         }
@@ -311,6 +311,8 @@ private struct HoverCardAnchor: NSViewRepresentable {
 
     final class Coordinator {
         let owner: UUID
+        var presentedOwner: UUID?
+        var presentedTakesPointer = false
 
         init(owner: UUID) {
             self.owner = owner
@@ -325,21 +327,39 @@ private struct HoverCardAnchor: NSViewRepresentable {
         PassiveHoverAnchorView()
     }
 
-    func updateNSView(_ anchor: PassiveHoverAnchorView, context _: Context) {
+    func updateNSView(_ anchor: PassiveHoverAnchorView, context: Context) {
+        let coordinator = context.coordinator
         let presentNow: () -> Void = { [weak anchor] in
             guard let anchor, isPresented, anchor.window != nil else { return }
+            anchor.onWindowAttached = nil
+            if coordinator.presentedOwner == owner,
+               coordinator.presentedTakesPointer == takesPointer,
+               HoverCardHost.shared.isPresenting(owner)
+            {
+                return
+            }
+            coordinator.presentedOwner = owner
+            coordinator.presentedTakesPointer = takesPointer
             HoverCardHost.shared.present(.init(
                 owner: owner, modelID: modelID, container: container, anchor: anchor, takesPointer: takesPointer,
                 content: content,
                 onPointerInside: onPointerInside,
-                onReplaced: { [binding = $isPresented] in binding.wrappedValue = false },
+                onReplaced: { [binding = $isPresented] in
+                    coordinator.presentedOwner = nil
+                    binding.wrappedValue = false
+                },
                 onEscape: onEscape
             ))
         }
-        anchor.onWindowAttached = presentNow
         if isPresented {
-            if anchor.window != nil { presentNow() }
+            if anchor.window != nil {
+                presentNow()
+            } else {
+                anchor.onWindowAttached = presentNow
+            }
         } else {
+            anchor.onWindowAttached = nil
+            coordinator.presentedOwner = nil
             HoverCardHost.shared.dismiss(owner: owner)
         }
     }

@@ -197,13 +197,23 @@ extension AppState {
             attempt("Couldn’t paste this clip. Its saved data will not open.") { throw UnreadableClip() }
             return nil
         }
-        let richPayload = item.blob?.decryptedRichPayload()
+        let richPayload = (item.type == .text || item.type == .code) ? item.blob?.decryptedRichPayload() : nil
         let data = plaintext.flatMap(\.self)
         clipboardBeforeLastItemWrite = ""
+        pendingImageCompanion = nil
         if Self.needsLiveClipboard(item, data: data) {
             clipboardBeforeLastItemWrite = AppPasteboard.withBoardLock {
                 AppPasteboard.general.string(forType: .string) ?? ""
             }
+        }
+        if deferTemplatePlaceholders,
+           item.type == .image,
+           !MediaDecoding.current.decodesInProcess,
+           let mimeType = item.blob?.mimeType,
+           PasteFlavors.needsCompanionImageFlavor(forStoredType: mimeType),
+           let data
+        {
+            pendingImageCompanion = PendingImageCompanion(itemID: item.id, mimeType: mimeType, data: data)
         }
         if deferTemplatePlaceholders,
            let deferred = ClipPasteboardWriter.deferredTemplatePayload(
@@ -259,6 +269,7 @@ extension AppState {
             return nil
         }
         clipboardBeforeLastItemWrite = ""
+        pendingImageCompanion = nil
         return writeToPasteboard { pb in
             Self.beginWrite(on: pb, protected: false)
             pb.writeObjects([fileURL as NSURL])

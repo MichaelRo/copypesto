@@ -473,7 +473,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         lookForScreenShare()
         appState.isOverlayVisible = true
         ensureOverlayController().show()
-        appState.checkAndApplyBiometricLock()
         appState.shelfDidOpen()
     }
 

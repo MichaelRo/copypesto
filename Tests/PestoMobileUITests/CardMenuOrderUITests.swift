@@ -132,28 +132,31 @@ final class CardMenuOrderUITests: MobileUITestCase {
         XCTAssertGreaterThanOrEqual(marked.count, 1, "the clip carries the Teal mark")
     }
 
-    func test_whenLongPressingACard_thenEditSubmenuUsesShortLabelAndPreviewJumpsToEdit() {
+    func test_whenLongPressingACard_thenTheMenuAndThePreviewOpenItsDetails() {
         let app = launch()
         let target = card(containing: "Packing list", in: app)
         XCTAssertTrue(target.waitForExistence(timeout: timeout))
         pressForContextMenu(target, in: app)
 
-        XCTAssertTrue(app.buttons["Edit"].firstMatch.waitForExistence(timeout: timeout), "menu uses short Edit label")
+        XCTAssertTrue(
+            app.buttons["Details"].firstMatch.waitForExistence(timeout: timeout),
+            "menu names the clip's details"
+        )
         XCTAssertFalse(app.buttons["Edit Details"].firstMatch.exists, "legacy Edit Details label must be gone")
 
         let preview = app.buttons["Preview"].firstMatch
         XCTAssertTrue(preview.waitForExistence(timeout: timeout))
         preview.tap()
 
-        let editInPreview = app.buttons["Edit"].firstMatch
+        let detailsInPreview = app.buttons["Details"].firstMatch
         XCTAssertTrue(
-            editInPreview.waitForExistence(timeout: timeout),
-            "ClipPreviewView should offer a direct Edit button"
+            detailsInPreview.waitForExistence(timeout: timeout),
+            "ClipPreviewView offers the clip's details"
         )
-        editInPreview.tap()
+        detailsInPreview.tap()
         XCTAssertTrue(
             element(MobileAccessibilityID.clipTitleField, in: app).waitForExistence(timeout: timeout),
-            "tapping Edit in Preview should open ClipDetailView"
+            "tapping Details in the preview opens ClipDetailView"
         )
     }
 }

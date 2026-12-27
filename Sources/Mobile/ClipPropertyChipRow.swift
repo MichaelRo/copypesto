@@ -114,7 +114,7 @@ private struct StaticChip<Content: View>: View {
     var body: some View {
         content()
             .font(.subheadline.weight(.medium))
-            .foregroundStyle(.secondary)
+            .pestoQuiet()
             .padding(.horizontal, MobileChipStyle.horizontalInset)
             .frame(minHeight: 34)
             .overlay(Capsule().strokeBorder(Color.primary.opacity(contrast == .increased ? 0.45 : 0.18), lineWidth: 1))

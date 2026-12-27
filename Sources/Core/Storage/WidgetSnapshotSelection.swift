@@ -213,13 +213,10 @@ public enum WidgetSnapshotSelection {
         reader.lockedCollections = lockedCollections
         var newest = FetchDescriptor<ClipboardItem>(sortBy: [SortDescriptor(\.timestamp, order: .reverse)])
         newest.fetchLimit = WidgetSnapshotPolicy.scanLimit
-        var pinned = FetchDescriptor<ClipboardItem>(
-            predicate: #Predicate { $0.isPinned && $0.collectionID == nil },
-            sortBy: [SortDescriptor(\.timestamp, order: .reverse)]
-        )
-        pinned.fetchLimit = WidgetSnapshotPolicy.scanLimit
         let lists = try lists(
-            newest: context.fetch(newest), pinned: context.fetch(pinned), collections: members(
+            newest: context.fetch(newest),
+            pinned: newestPinned(in: context, locked: lockedCollections, limit: WidgetSnapshotPolicy.scanLimit),
+            collections: members(
                 in: context,
                 locked: lockedCollections
             ),
@@ -230,6 +227,25 @@ public enum WidgetSnapshotSelection {
             collectionClipIDs: lists.collectionClipIDs, collectionClips: lists.collectionClips,
             thumbnails: lists.thumbnails
         )
+    }
+
+    /// The newest pinned clips outside the locked collections. It reads further while locked ones take the places, by a
+    /// growing limit: SwiftData does not apply a fetch offset to clips that are not saved yet.
+    public static func newestPinned(in context: ModelContext, locked: Set<UUID>, limit: Int) throws
+        -> [ClipboardItem]
+    {
+        var newest = FetchDescriptor<ClipboardItem>(
+            predicate: #Predicate { $0.isPinned },
+            sortBy: [SortDescriptor(\.timestamp, order: .reverse)]
+        )
+        var reach = max(limit, 1)
+        while true {
+            newest.fetchLimit = reach
+            let clips = try context.fetch(newest)
+            let open = clips.filter { clip in clip.collectionID.map { !locked.contains($0) } ?? true }
+            if open.count >= limit || clips.count < reach { return Array(open.prefix(limit)) }
+            reach *= 4
+        }
     }
 
     /// The first collections by `sortOrder` (as Pesto's own lists sort them), each with the clips that may be shown, in
@@ -278,7 +294,6 @@ public enum WidgetSnapshotSelection {
         var pins: [WidgetClip] = []
         for item in pinned where pins.count < WidgetSnapshotPolicy.maxPinned
             && item.isPinned
-            && item.collectionID == nil
             && (chosen[item.id] != nil || mayInclude(item, reader: reader))
         {
             if let known = chosen[item.id] {

@@ -269,8 +269,9 @@ extension GridView {
         let steps = pendingCycleSteps
         pendingCycleSteps = 0
         lastCycleApplied = .now
-        let hasPinned = appState.showPinnedOnly
-            || (appState.historyStore?.hasUncollectedPinned(hidesSensitive: hidesSensitiveClips) ?? false)
+        let hasPinned = appState.showPinnedOnly || appState.historyStore?.hasPinned(
+            hidesSensitive: hidesSensitiveClips, collectionLock: appState.collectionLock
+        ) == true
         var targets: [CycleTarget] = [.all]
         if hasPinned { targets.append(.pinned) }
         targets.append(contentsOf: pinboards.map { .collection($0.id) })

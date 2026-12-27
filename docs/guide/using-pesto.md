@@ -19,7 +19,7 @@ another app that accepts its content. Clips in locked collections can only be dr
 Press **⇧⌘V** to open the shelf. Each card is one clip: text, code, a link, a picture, a file, or a color. A card shows
 a preview, the app it came from, and when.
 
-A text clip that is exactly one emoji or symbol (🍝, a flag, →, ©, ✓, €) is drawn large and centered on its card; two glyphs, a letter or a digit stay ordinary text.
+A text clip that is exactly one emoji or symbol (🍝, a flag, →, ©, ✓, €) is drawn large and centered on its card; two glyphs, a letter or a digit stay ordinary text. A snippet's card shows what it will ask or fill in by name ("Guest, pesto night is on Friday or Saturday").
 
 A text clip shows its paragraphs, with a slim dotted gap for a blank line. A card has no header: the clip starts at the top, and one line at the foot says where it came from (the app's icon and name) and how long ago, after its ⌘ number. The clip's size, such as "64 characters · 8 lines", joins that line on the card you are looking at. A card shows 6, 7 or 8 lines at the Small, Medium and Large sizes.
 
@@ -102,7 +102,7 @@ and iPad, touch and hold a card and choose **Color**.
 ## Pinning
 [Watch a pinned clip paste in Title Case](https://copypesto.net/features/#organize).
 
-Pin a clip to keep it forever: pinned clips and clips in collections are never removed by the retention limits or by *Clear History*. When you have pinned clips that are not in a custom collection, a **Pinned** chip appears next to *All* in the chip bar.
+Pin a clip to keep it forever: pinned clips and clips in collections are never removed by the retention limits or by *Clear History*. When you have pinned clips, a **Pinned** chip appears next to *All* in the chip bar. It lists every pinned clip, also those in a collection, except snippets, which have a collection of their own.
 You can also give up to nine pinned clips their own shortcut (**⌃1** to **⌃9**) that pastes them instantly.
 
 ## Pasting

@@ -406,6 +406,7 @@ targets:
       - path: Sources/MobileShared
       - path: Sources/MobileShare/BrandAccent.swift
       - path: Sources/Shared/Extensions/AdaptiveMaterial.swift
+      - path: Sources/Shared/Extensions/AdaptiveContrast.swift
       - path: Sources/Shared/Extensions/Color+Hex.swift
       - path: Sources/Shared/Components/ClipMarkGlyphs.swift
       - path: Sources/Shared/Extensions/PestoAccentEnvironment.swift
@@ -443,6 +444,7 @@ targets:
         excludes: ["Info.plist", "*.entitlements"]
       - path: Sources/MobileShared
       - path: Sources/Shared/Extensions/AdaptiveMaterial.swift
+      - path: Sources/Shared/Extensions/AdaptiveContrast.swift
       - path: Sources/Shared/Extensions/Color+Hex.swift
       - path: Sources/Shared/Components/ClipMarkGlyphs.swift
       - path: Sources/Shared/Extensions/PestoAccentEnvironment.swift
@@ -524,6 +526,7 @@ targets:
         excludes: ["Info.plist", "*.entitlements", "*.xcprivacy"]
       - path: Sources/MobileShared
       - path: Sources/Shared/Extensions/AdaptiveMaterial.swift
+      - path: Sources/Shared/Extensions/AdaptiveContrast.swift
       - path: Sources/Shared/Extensions/Color+Hex.swift
       - path: Sources/Shared/Components/ClipMarkGlyphs.swift
       - path: Sources/Shared/Extensions/PestoAccentEnvironment.swift

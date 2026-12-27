@@ -55,6 +55,25 @@ final class PadLibraryUITests: MobileUITestCase {
         capture("ipad-keyboard-note")
     }
 
+    func test_onIPad_whenTabAndTheArrowKeysMoveTheFocus_thenTheGridStaysInPlace() throws {
+        XCUIDevice.shared.orientation = .landscapeLeft
+        addTeardownBlock { @MainActor in XCUIDevice.shared.orientation = .portrait }
+        let app = launch()
+        waitForSeededClips(in: app)
+        let leftEdge = { [self] in cards(in: app).allElementsBoundByIndex.map(\.frame.minX).min() }
+        let before = try XCTUnwrap(leftEdge())
+
+        for round in 1...5 {
+            app.typeKey(.tab, modifierFlags: [])
+            for _ in 0..<3 {
+                app.typeKey(.rightArrow, modifierFlags: [])
+            }
+            capture("ipad-grid-after-tab-\(round)")
+            let after = try XCTUnwrap(leftEdge())
+            XCTAssertEqual(after, before, accuracy: 1, "the grid never moves sideways (Tab \(round))")
+        }
+    }
+
     func test_onIPad_aCardsMenuPinsItAndTheSidebarsPinnedShowsIt() {
         let app = launch()
         waitForSeededClips(in: app)

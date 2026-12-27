@@ -9,12 +9,9 @@ import UniformTypeIdentifiers
 @Suite("The keyboard's full-size pictures follow the history")
 @MainActor
 struct QuickInsertPicturesTests {
-    /// What the target asks about while the fixture that owns it is still being made.
     @MainActor
-    private final class Settings {
-        var isOn = true
-        var isKeyboardAdded = true
-        var options = QuickInsertSelection.Options()
+    private final class Owner {
+        weak var fixture: Fixture?
     }
 
     @MainActor
@@ -22,11 +19,13 @@ struct QuickInsertPicturesTests {
         let library: MobileTestLibrary
         let target: QuickInsertTarget
         let item: ClipboardItem
-        let settings = Settings()
+        var isOn = true
+        var isKeyboardAdded: Bool
+        var options = QuickInsertSelection.Options()
 
         init(lock: MobileHistoryLock? = nil, isKeyboardAdded: Bool = true, autoFillOnly: Bool = false) async throws {
-            settings.isKeyboardAdded = isKeyboardAdded
-            settings.options.keyboardEnabled = !autoFillOnly
+            self.isKeyboardAdded = isKeyboardAdded
+            options.keyboardEnabled = !autoFillOnly
             let root = FileManager.default.temporaryDirectory
                 .appendingPathComponent("pesto-pictures-\(UUID().uuidString)", isDirectory: true)
             try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
@@ -41,12 +40,13 @@ struct QuickInsertPicturesTests {
             }
             #expect(await library.state.add(ClipCapture.picture(png, typeIdentifier: UTType.png.identifier)))
             item = try await library.settle()
-            let settings = settings
+            let owner = Owner()
             target = QuickInsertTarget(
                 file: QuickInsertFile(root: root), keys: QuickInsertKeyStore(secrets: InMemorySecretStore()),
-                isEnabled: { settings.isOn }, isKeyboardAdded: { settings.isKeyboardAdded },
-                options: { settings.options }
+                isEnabled: { owner.fixture?.isOn ?? true }, isKeyboardAdded: { owner.fixture?.isKeyboardAdded ?? true },
+                options: { owner.fixture?.options ?? .init() }
             )
+            owner.fixture = self
             library.state.quickInsert = target
             await library.state.writeQuickInsertAsync()
             await library.state.quickInsertPicturesSettled()
@@ -91,7 +91,7 @@ struct QuickInsertPicturesTests {
         case 0: await fixture.library.state.delete([fixture.item.id])
         case 1: await fixture.library.state.clearHistory()
         default:
-            fixture.settings.isOn = false
+            fixture.isOn = false
             fixture.library.state.quickInsertSettingChanged()
         }
 
@@ -132,12 +132,12 @@ struct QuickInsertPicturesTests {
         let fixture = try await Fixture()
         defer { fixture.remove() }
 
-        fixture.settings.isKeyboardAdded = false
+        fixture.isKeyboardAdded = false
         fixture.library.state.reconcileQuickInsertPictures()
         await fixture.library.state.quickInsertPicturesSettled()
         #expect(fixture.files.isEmpty)
 
-        fixture.settings.isKeyboardAdded = true
+        fixture.isKeyboardAdded = true
         fixture.library.state.reconcileQuickInsertPictures()
         await fixture.library.state.quickInsertPicturesSettled()
         #expect(fixture.files.count == 1)

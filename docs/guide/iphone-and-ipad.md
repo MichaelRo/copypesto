@@ -17,9 +17,9 @@ keyboard shortcuts work as you expect.
   text inside pictures. Chips filter by kind, time, source app or *Other Devices*. **Ask** turns a sentence into
   filters, with Apple's on-device model where it is available and with built-in rules otherwise. See
   [Search](using-pesto.md#search) and [Ask Pesto](using-pesto.md#ask-pesto).
-- **A clip's menu.** Touch and hold a card for **Copy As**, **Edit** (title, note, tags), **Edit Text…**,
+- **A clip's menu.** Touch and hold a card for **Copy As**, **Details** (title, note, tags), **Edit Text…**,
   **Color**, **Move to Collection** and the **Privacy** actions. **Delete** is last.
-- **A clip's details.** Tap **Edit** to open the clip: its title at the top, the clip as a card with where it
+- **A clip's details.** Tap **Details** to open the clip: its title at the top, the clip as a card with where it
   came from, when and how long at its foot, then its collection, its tags and a note. Tap any of them and type. A text
   clip's card is its text: tap it to put the cursor there (**Edit Text…** in the menu does the same). There is no Save
   button: a change is kept when you move to another field, tap **Done** or open another clip, and **Undo** in the
@@ -50,6 +50,7 @@ keyboard shortcuts work as you expect.
 - **Add copies when Pesto opens.** Turn it on under *History & Capture* in Settings. iOS asks each time unless you set
   *Paste from Other Apps* to **Allow** for Pesto. *Open iOS Paste Settings* takes you there. If you add copies
   with Paste on a few days, the library offers to turn it on once.
+- **A file you copied on your Mac** shows its name here, not the file. Open it on the Mac.
 - **The Share sheet.** Share text, links, pictures, PDFs (up to 10 MB, sealed), `.pesto` collection files (opened straight in the collection importer), and videos or other files (saved as lightweight file cards with video poster thumbnails) from Safari, Photos, Files or any other app to Pesto.
 - **Shortcuts, the Action Button and Control Center.** **Add Clipboard to Pesto** works from Shortcuts, the Action
   Button, Back Tap and Control Center ([Automation](automation.md)).

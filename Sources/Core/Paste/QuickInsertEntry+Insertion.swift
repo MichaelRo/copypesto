@@ -19,9 +19,11 @@ public extension QuickInsertEntry {
     }
 
     /// The line a picker shows: a snippet's title filled in as it would insert now, so `Thanks, {{date}}` reads as the
-    /// date it gives; a title the person wrote has no placeholders and stands as it is.
+    /// date it gives; one that asks shows the names of its questions, as its card does; a title the person wrote has no
+    /// placeholders and stands as it is.
     func label(at date: Date = .now) -> String {
         guard expandsOnInsert else { return title }
+        guard TemplateExpander.fillsWithoutAsking(title) else { return SnippetCardText.plain(title) }
         return TemplateExpander.expansion(of: title, isSnippet: true, at: date, clipboardProvider: { "" }) ?? title
     }
 }

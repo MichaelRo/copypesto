@@ -35,7 +35,7 @@ struct VoiceOverDetails: Equatable {
         content.note = item.userNote ?? ""
         switch item.type {
         case .text, .code:
-            let preview = item.gridPreview
+            let preview = item.cardText
             content.text = String(preview.prefix(CardPreviewText.previewLength)) +
                 (item.textLength > CardPreviewText.previewLength ? " … Quick Look shows the rest." : "")
         case .url:

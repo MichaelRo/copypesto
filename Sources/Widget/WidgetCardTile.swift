@@ -127,7 +127,7 @@ struct WidgetCardBody: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
                 if let path = clip.linkPath {
-                    Text(path).font(.caption2).foregroundStyle(Color.secondary).lineLimit(isRoomy ? 3 : 2)
+                    Text(path).font(.caption2).foregroundStyle(Color.primary.opacity(0.7)).lineLimit(isRoomy ? 3 : 2)
                 }
             }
         case .color:
@@ -137,27 +137,38 @@ struct WidgetCardBody: View {
                 .minimumScaleFactor(0.6)
                 .foregroundStyle(ink ?? Color.primary)
         case .code:
-            Text(clip.text).font(.caption2.monospaced()).lineLimit(8)
+            Text(words).font(.caption2.monospaced()).lineLimit(8)
         case .file:
             VStack(alignment: .leading, spacing: 4) {
-                Image(systemName: "doc").font(.title3).foregroundStyle(Color.secondary).accessibilityHidden(true)
+                Image(systemName: "doc").font(.title3).foregroundStyle(Color.primary.opacity(0.7))
+                    .accessibilityHidden(true)
                 Text(clip.text).font(.footnote.weight(.medium)).lineLimit(3)
             }
+        case .text where CardPreviewText.isSingleGlyph(clip.text):
+            Text(clip.text.trimmingCharacters(in: .whitespacesAndNewlines))
+                .font(.system(size: 64))
+                .lineLimit(1)
+                .minimumScaleFactor(0.3)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         default:
             if isShort {
-                Text(clip.text)
+                Text(words)
                     .font((isRoomy ? Font.title3 : .headline).weight(.semibold))
                     .lineLimit(4)
                     .minimumScaleFactor(0.8)
             } else {
-                Text(clip.text.trimmingCharacters(in: .whitespacesAndNewlines))
+                Text(words.trimmingCharacters(in: .whitespacesAndNewlines))
                     .font(isRoomy ? .subheadline : .footnote)
                     .lineLimit(8)
             }
         }
     }
 
+    private var words: String {
+        clip.shownText
+    }
+
     private var isShort: Bool {
-        clip.text.count <= CardTreatment.shortTextLimit && !clip.text.contains(where: \.isNewline)
+        words.count <= CardTreatment.shortTextLimit && !words.contains(where: \.isNewline)
     }
 }

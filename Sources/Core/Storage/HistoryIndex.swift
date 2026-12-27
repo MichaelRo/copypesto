@@ -55,60 +55,103 @@ public struct HistoryCriteria: Sendable {
     }
 }
 
-/// One clip reduced to plain values, so filtering the history for a keystroke reads no SwiftData property at all: a
-/// `@Model` getter costs about 0.65 µs, and the shelf used to make some twenty per clip per keystroke.
+/// One clip reduced to compact plain values, so filtering the history for a keystroke reads no SwiftData property at
+/// all: a `@Model` getter costs about 0.65 µs, and the shelf used to make some twenty per clip per keystroke.
 public struct HistoryRow: Sendable {
+    struct Flags: OptionSet, Equatable {
+        let rawValue: UInt8
+        static let nsfw = Flags(rawValue: 1 << 0)
+        static let secret = Flags(rawValue: 1 << 1)
+        static let remote = Flags(rawValue: 1 << 2)
+        static let pinned = Flags(rawValue: 1 << 3)
+        static let template = Flags(rawValue: 1 << 4)
+    }
+
     public let id: UUID
     public let modelID: PersistentIdentifier
     let timestamp: Date
     public let copiedAt: Date
-    let typeRaw: String
-    let sourceBundleID: String?
-    let sourceBundleIDLowercased: String?
-    let isNSFW: Bool
-    let isSecret: Bool
-    let isRemote: Bool
-    let isPinned: Bool
-    let isTemplate: Bool
+    let typeBit: UInt8
+    let flags: Flags
     let expiresAt: Date?
     let collectionID: UUID?
     public let collectionOrder: Int?
     let tagsLowercased: [String]
     let mark: ClipMark?
-    let languageLowercased: String?
+
+    /// Transient values populated in `init` and replaced by interned table indices when absorbed into `HistoryIndex`.
+    var pendingBundleID: String?
+    var pendingLanguage: String?
+    var bundleIDIndex: UInt16 = 0
+    var languageIndex: UInt16 = 0
+
+    /// Transient folded haystack bytes moved into `HistoryIndex.haystackArena` on insertion so 5,000 rows share one
+    /// contiguous byte buffer instead of 5,000 separate heap allocations.
+    var pendingHaystack: [UInt8]
+    var arenaOffset: Int32 = 0
+    var arenaLength: Int32 = 0
+
+    static let separator: UInt8 = 0x01
+
+    var isNSFW: Bool {
+        flags.contains(.nsfw)
+    }
+
+    var isSecret: Bool {
+        flags.contains(.secret)
+    }
+
+    var isRemote: Bool {
+        flags.contains(.remote)
+    }
+
+    var isPinned: Bool {
+        flags.contains(.pinned)
+    }
+
+    var isTemplate: Bool {
+        flags.contains(.template)
+    }
 
     func hasSameFilterScope(as other: HistoryRow) -> Bool {
-        typeRaw == other.typeRaw
-            && sourceBundleID == other.sourceBundleID
-            && isNSFW == other.isNSFW
-            && isSecret == other.isSecret
-            && isRemote == other.isRemote
-            && isPinned == other.isPinned
-            && isTemplate == other.isTemplate
+        typeBit == other.typeBit
+            && bundleIDIndex == other.bundleIDIndex
+            && pendingBundleID == other.pendingBundleID
+            && flags == other.flags
             && expiresAt == other.expiresAt
             && collectionID == other.collectionID
             && tagsLowercased == other.tagsLowercased
             && mark == other.mark
     }
 
-    /// The preview, title, note, tags and a link's page title and site name, each folded for case and accents and
-    /// separated by `separator`.
-    var haystack: [UInt8]
-
-    static let separator: UInt8 = 0x01
+    static func typeBit(for raw: String) -> UInt8 {
+        switch raw {
+        case ClipboardType.text.rawValue: 1 << 0
+        case ClipboardType.url.rawValue: 1 << 1
+        case ClipboardType.image.rawValue: 1 << 2
+        case ClipboardType.file.rawValue: 1 << 3
+        case ClipboardType.color.rawValue: 1 << 4
+        case ClipboardType.code.rawValue: 1 << 5
+        default: 1 << 6
+        }
+    }
 
     public init(_ item: ClipboardItem, includingText: Bool = true) {
         id = item.id
         modelID = item.persistentModelID
         let ts = item.timestamp
         timestamp = ts
-        typeRaw = item.typeRaw
-        sourceBundleID = item.sourceBundleID
-        sourceBundleIDLowercased = item.sourceBundleID?.lowercased()
-        isNSFW = item.isNSFW
-        isSecret = item.sensitivityRaw != nil
-        isRemote = item.isRemote
-        isPinned = item.isPinned
+        let rawType = item.typeRaw
+        typeBit = Self.typeBit(for: rawType)
+        pendingBundleID = item.sourceBundleID
+        var rowFlags: Flags = []
+        if item.isNSFW { rowFlags.insert(.nsfw) }
+        if item.sensitivityRaw != nil { rowFlags.insert(.secret) }
+        if item.isRemote { rowFlags.insert(.remote) }
+        if item.isPinned { rowFlags.insert(.pinned) }
+        let isTemplate = item.isTemplate
+        if isTemplate { rowFlags.insert(.template) }
+        flags = rowFlags
         expiresAt = item.expiresAt
         collectionID = item.collectionID
         let metadata = item.metadata
@@ -116,58 +159,215 @@ public struct HistoryRow: Sendable {
         collectionOrder = metadata.collectionOrder
         mark = metadata.mark
         let tags = metadata.tags
-        let isTemplate = item.isTemplate
-        self.isTemplate = isTemplate
         var loweredTags = tags.map { $0.lowercased() }
         if isTemplate, !loweredTags.contains("snippets") {
             loweredTags.append("snippets")
         }
         tagsLowercased = loweredTags
-        languageLowercased = item.detectedLanguage?.lowercased()
+        pendingLanguage = item.detectedLanguage?.lowercased()
         guard includingText else {
-            haystack = []
+            pendingHaystack = []
             return
         }
-        var parts = [item.searchableGridPreview]
-        parts.append(metadata.customTitle.map(SearchMatching.fold) ?? "")
-        parts.append(metadata.userNote.map(SearchMatching.fold) ?? "")
-        parts.append(contentsOf: tags.map(SearchMatching.fold))
-        parts.append(metadata.ogTitle.map(SearchMatching.fold) ?? "")
-        parts.append(metadata.ogSiteName.map(SearchMatching.fold) ?? "")
-        if isTemplate {
-            parts.append("snippets")
-        }
-        var bytes: [UInt8] = []
-        for (position, part) in parts.enumerated() {
-            if position > 0 { bytes.append(Self.separator) }
-            bytes.append(contentsOf: part.utf8)
-        }
-        haystack = bytes
+        pendingHaystack = Self.buildHaystack(
+            item: item, rawType: rawType, metadata: metadata, tags: tags, flags: rowFlags
+        )
     }
 
-    func contains(_ needle: [UInt8]) -> Bool {
-        guard !haystack.isEmpty, !needle.isEmpty, needle.count <= haystack.count else { return false }
-        return haystack.withUnsafeBytes { hay in
-            needle.withUnsafeBytes { memmem(hay.baseAddress, hay.count, $0.baseAddress, $0.count) != nil }
+    /// Single-decrypt haystack builder: decrypts `gridPreview` once without populating `PreviewTextCache.foldedEntries`
+    /// (5,000 dead duplicate strings), matching `ClipboardItem.searchableGridPreview` semantics bit-for-bit.
+    private static func buildHaystack(
+        item: ClipboardItem,
+        rawType: String,
+        metadata: ItemMetadata,
+        tags: [String],
+        flags: Flags
+    )
+    -> [UInt8] {
+        let rawPreview = item.gridPreview
+        let foldedPreview: String = if let category = item.sensitivity, item.sensitivityMaskedPreview != nil {
+            SearchMatching.fold("\(rawPreview) \(category.searchName)")
+        } else {
+            SearchMatching.fold(rawPreview)
+        }
+        var bytes: [UInt8] = []
+        bytes.reserveCapacity(foldedPreview.utf8.count + 32)
+        bytes.append(contentsOf: foldedPreview.utf8)
+
+        @inline(__always)
+        func appendFolded(_ text: String?) {
+            bytes.append(Self.separator)
+            if let text, !text.isEmpty {
+                bytes.append(contentsOf: SearchMatching.fold(text).utf8)
+            }
+        }
+        appendFolded(metadata.customTitle)
+        appendFolded(metadata.userNote)
+        for tag in tags {
+            appendFolded(tag)
+        }
+        appendFolded(metadata.ogTitle)
+        appendFolded(metadata.ogSiteName)
+        if flags.contains(.template) {
+            bytes.append(Self.separator)
+            bytes.append(contentsOf: "snippets".utf8)
+        }
+        if !flags.contains(.secret), !flags.contains(.nsfw), metadata.alwaysCovered != true {
+            for label in searchableCardLabels(typeRaw: rawType, text: rawPreview) {
+                appendFolded(label)
+            }
+        }
+        return bytes
+    }
+
+    /// Synthesized display labels rendered on a non-secret card face (symbol name like "Em Dash", tracking carrier
+    /// like "UPS", or smart link provider like "YouTube" / "WhatsApp") so typing any word shown on the card finds it.
+    private static func searchableCardLabels(typeRaw: String, text: String) -> [String] {
+        switch typeRaw {
+        case ClipboardType.text.rawValue:
+            let utf8Count = text.utf8.count
+            guard utf8Count > 0, utf8Count <= 128 else { return [] }
+            let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty else { return [] }
+            if trimmed.utf8.count <= 32, let glyph = GlyphSpecimen.parse(trimmed),
+               case let .symbol(_, name) = glyph, let name
+            {
+                return [name]
+            }
+            // Tracking numbers are 10–34 ASCII alphanumerics without newlines; skip prose clips cheaply.
+            if (10...34).contains(trimmed.utf8.count), !trimmed.contains("\n"),
+               let entity = EntityCardSpecimen.parseInstant(trimmed),
+               case let .tracking(carrier, _, _) = entity
+            {
+                return [carrier]
+            }
+            return []
+        case ClipboardType.url.rawValue:
+            guard let display = LinkDisplay.parse(text) else { return [] }
+            let shape = CardSpecimen.linkShape(host: display.host, path: display.rest)
+            return shape.searchableProvider.map { [$0] } ?? []
+        default:
+            return []
         }
     }
 }
 
 /// The history as rows, newest first, kept up to date from what each save changed. It holds the decrypted, folded text
-/// of every clip, so it is dropped with `PreviewTextCache` whenever the history locks or is cleared.
+/// of every clip in one contiguous byte arena, so it is dropped in O(1) whenever the history locks or is cleared.
 public struct HistoryIndex: Sendable {
     public private(set) var rows: [HistoryRow]
     public private(set) var hasSearchText: Bool
 
+    var haystackArena: [UInt8] = []
+    private var deadArenaBytes = 0
+
+    /// Index 0 is reserved for `nil`; indices `1...` hold unique bundle IDs and languages across all rows.
+    var bundleIDs: [String] = [""]
+    var bundleIDsLowercased: [String] = [""]
+    var bundleIDToIndex: [String: UInt16] = [:]
+
+    var languages: [String] = [""]
+    var languageToIndex: [String: UInt16] = [:]
+    var languageCounts: [Int] = [0]
+
     public init(items: [ClipboardItem]) {
-        rows = items.map { HistoryRow($0) }
-        rows.sort { $0.timestamp > $1.timestamp }
+        rows = []
         hasSearchText = true
+        rows.reserveCapacity(items.count)
+        haystackArena.reserveCapacity(items.count * 64)
+        for item in items {
+            var row = HistoryRow(item)
+            absorb(&row)
+            rows.append(row)
+        }
+        rows.sort { $0.timestamp > $1.timestamp }
     }
 
-    public init(rows: [HistoryRow]) {
-        self.rows = rows.sorted { $0.timestamp > $1.timestamp }
+    public init(rows initialRows: [HistoryRow]) {
+        rows = []
         hasSearchText = true
+        rows.reserveCapacity(initialRows.count)
+        haystackArena.reserveCapacity(initialRows.count * 64)
+        for var row in initialRows {
+            absorb(&row)
+            rows.append(row)
+        }
+        rows.sort { $0.timestamp > $1.timestamp }
+    }
+
+    mutating func absorb(_ row: inout HistoryRow) {
+        if let bundle = row.pendingBundleID {
+            row.bundleIDIndex = internBundleID(bundle)
+            row.pendingBundleID = nil
+        }
+        if let lang = row.pendingLanguage {
+            let idx = internLanguage(lang)
+            row.languageIndex = idx
+            languageCounts[Int(idx)] += 1
+            row.pendingLanguage = nil
+        } else {
+            precondition(row.languageIndex == 0 && row.arenaLength == 0, "HistoryRow already absorbed")
+        }
+        if !row.pendingHaystack.isEmpty {
+            let offset = haystackArena.count
+            let length = row.pendingHaystack.count
+            haystackArena.append(contentsOf: row.pendingHaystack)
+            row.arenaOffset = Int32(offset)
+            row.arenaLength = Int32(length)
+            row.pendingHaystack = []
+        }
+    }
+
+    private mutating func internBundleID(_ bundle: String) -> UInt16 {
+        if let existing = bundleIDToIndex[bundle] { return existing }
+        guard bundleIDs.count < Int(UInt16.max) else { return 0 }
+        let idx = UInt16(bundleIDs.count)
+        bundleIDs.append(bundle)
+        bundleIDsLowercased.append(bundle.lowercased())
+        bundleIDToIndex[bundle] = idx
+        return idx
+    }
+
+    private mutating func internLanguage(_ lang: String) -> UInt16 {
+        if let existing = languageToIndex[lang] { return existing }
+        guard languages.count < Int(UInt16.max) else { return 0 }
+        let idx = UInt16(languages.count)
+        languages.append(lang)
+        languageCounts.append(0)
+        languageToIndex[lang] = idx
+        return idx
+    }
+
+    private mutating func removeLanguage(index: UInt16) {
+        let i = Int(index)
+        guard i > 0, i < languageCounts.count, languageCounts[i] > 0 else { return }
+        languageCounts[i] -= 1
+    }
+
+    private mutating func retireArenaSlice(offset: Int32, length: Int32) {
+        let start = Int(offset)
+        let len = Int(length)
+        guard len > 0, start >= 0, start + len <= haystackArena.count else { return }
+        for i in start..<(start + len) {
+            haystackArena[i] = 0
+        }
+        deadArenaBytes += len
+    }
+
+    private mutating func maybeCompactArena() {
+        guard deadArenaBytes > 4096, deadArenaBytes * 4 > haystackArena.count else { return }
+        var compacted: [UInt8] = []
+        compacted.reserveCapacity(max(0, haystackArena.count - deadArenaBytes))
+        for i in rows.indices {
+            let len = Int(rows[i].arenaLength)
+            guard len > 0 else { continue }
+            let oldStart = Int(rows[i].arenaOffset)
+            let newStart = compacted.count
+            compacted.append(contentsOf: haystackArena[oldStart..<(oldStart + len)])
+            rows[i].arenaOffset = Int32(newStart)
+        }
+        haystackArena = compacted
+        deadArenaBytes = 0
     }
 
     public var count: Int {
@@ -177,10 +377,11 @@ public struct HistoryIndex: Sendable {
     /// Inserts a clip, or replaces the row it already has, at the place its timestamp gives it.
     @discardableResult
     public mutating func apply(upserting items: [ClipboardItem]) -> Bool {
-        guard items.count > Self.batchUpsertThreshold else {
-            return applyIndividually(upserting: items)
-        }
-        return applyBatch(upserting: items)
+        let changed = items.count > Self.batchUpsertThreshold
+            ? applyBatch(upserting: items)
+            : applyIndividually(upserting: items)
+        maybeCompactArena()
+        return changed
     }
 
     private static let batchUpsertThreshold = 8
@@ -188,10 +389,14 @@ public struct HistoryIndex: Sendable {
     private mutating func applyIndividually(upserting items: [ClipboardItem]) -> Bool {
         var filterScopeChanged = false
         for item in items {
-            let row = HistoryRow(item, includingText: hasSearchText)
+            var row = HistoryRow(item, includingText: hasSearchText)
+            absorb(&row)
             if let existing = rows.firstIndex(where: { $0.modelID == row.modelID }) {
-                if rows[existing].timestamp == row.timestamp {
-                    if !rows[existing].hasSameFilterScope(as: row) {
+                let old = rows[existing]
+                removeLanguage(index: old.languageIndex)
+                retireArenaSlice(offset: old.arenaOffset, length: old.arenaLength)
+                if old.timestamp == row.timestamp {
+                    if !old.hasSameFilterScope(as: row) {
                         filterScopeChanged = true
                     }
                     rows[existing] = row
@@ -216,20 +421,34 @@ public struct HistoryIndex: Sendable {
         var movedIndices: Set<Int> = []
         var incomingByID: [PersistentIdentifier: HistoryRow] = [:]
         for item in items {
-            let row = HistoryRow(item, includingText: hasSearchText)
+            var row = HistoryRow(item, includingText: hasSearchText)
+            absorb(&row)
             if let existing = indexByModelID[row.modelID] {
                 if movedIndices.contains(existing) {
+                    if let prev = incomingByID[row.modelID] {
+                        removeLanguage(index: prev.languageIndex)
+                        retireArenaSlice(offset: prev.arenaOffset, length: prev.arenaLength)
+                    }
                     incomingByID[row.modelID] = row
-                } else if rows[existing].timestamp == row.timestamp {
-                    if !rows[existing].hasSameFilterScope(as: row) { filterScopeChanged = true }
-                    rows[existing] = row
                 } else {
-                    filterScopeChanged = true
-                    movedIndices.insert(existing)
-                    incomingByID[row.modelID] = row
+                    let old = rows[existing]
+                    removeLanguage(index: old.languageIndex)
+                    retireArenaSlice(offset: old.arenaOffset, length: old.arenaLength)
+                    if old.timestamp == row.timestamp {
+                        if !old.hasSameFilterScope(as: row) { filterScopeChanged = true }
+                        rows[existing] = row
+                    } else {
+                        filterScopeChanged = true
+                        movedIndices.insert(existing)
+                        incomingByID[row.modelID] = row
+                    }
                 }
             } else {
                 filterScopeChanged = true
+                if let prev = incomingByID[row.modelID] {
+                    removeLanguage(index: prev.languageIndex)
+                    retireArenaSlice(offset: prev.arenaOffset, length: prev.arenaLength)
+                }
                 incomingByID[row.modelID] = row
             }
         }
@@ -265,14 +484,23 @@ public struct HistoryIndex: Sendable {
 
     public mutating func apply(removing identifiers: Set<PersistentIdentifier>) {
         guard !identifiers.isEmpty else { return }
+        for row in rows where identifiers.contains(row.modelID) {
+            removeLanguage(index: row.languageIndex)
+            retireArenaSlice(offset: row.arenaOffset, length: row.arenaLength)
+        }
         rows.removeAll { identifiers.contains($0.modelID) }
+        maybeCompactArena()
     }
 
-    /// Forgets the plaintext (the history locked): the rows stay, so the shelf keeps its order, but nothing matches a
-    /// typed query until the text is rebuilt.
+    /// Forgets the plaintext (the history locked): releases the entire byte arena in O(1) so nothing matches a typed
+    /// query until the text is rebuilt.
     public mutating func dropSearchText() {
+        haystackArena.removeAll(keepingCapacity: false)
+        deadArenaBytes = 0
         for position in rows.indices {
-            rows[position].haystack = []
+            rows[position].arenaOffset = 0
+            rows[position].arenaLength = 0
+            rows[position].pendingHaystack = []
         }
         hasSearchText = false
     }
@@ -281,145 +509,11 @@ public struct HistoryIndex: Sendable {
         rows.map(\.id)
     }
 
-    /// The ids of the clips that pass `criteria`, in the history's order. A smart collection is the caller's rule,
-    /// because it reads the clip itself; it replaces the plain collection check.
-    public func matching(_ criteria: HistoryCriteria, smartCollection: ((UUID) -> Bool)? = nil) -> [UUID] {
-        let text = TextQuery(criteria.query, now: criteria.now ?? Date(), rows: rows)
-        if !hasSearchText, !text.isEmpty { return [] }
-        if text.cannotMatch { return [] }
-        let apps = criteria.searchActive ? criteria.appBundleIDs.union(criteria.sources) : criteria.appBundleIDs
-        let matched = rows.filter { row in
-            Self.inScope(row, criteria, apps: apps, smartCollection) && text.matches(row)
-                && (!criteria.searchActive || Self.passesChips(row, criteria))
-        }
-        if criteria.collectionID != nil, smartCollection == nil {
-            return CollectionOrder.sortedRows(matched).map(\.id)
-        }
-        return matched.map(\.id)
-    }
-
     /// Whether Pinned has anything to show, without building its list.
     public func hasPinned(hidesSensitive: Bool, collectionLock: CollectionLock) -> Bool {
         rows.contains { row in
             row.isPinned && !row.isTemplate && !(hidesSensitive && row.isNSFW)
                 && collectionLock.admits(collectionID: row.collectionID, in: nil)
-        }
-    }
-
-    /// Hidden clips, the app chips and the collection.
-    private static func inScope(
-        _ row: HistoryRow, _ criteria: HistoryCriteria, apps: Set<String>, _ smartCollection: ((UUID) -> Bool)?
-    )
-    -> Bool {
-        if let now = criteria.now, !row.isPinned, let expiry = row.expiresAt, expiry != .distantPast, expiry <= now {
-            return false
-        }
-        if criteria.hidesSensitive, row.isNSFW { return false }
-        if criteria.pinnedOnly, !row.isPinned || row.isTemplate { return false }
-        if !apps.isEmpty, !(row.sourceBundleID.map(apps.contains) ?? false) {
-            return false
-        }
-        let scope = smartCollection == nil ? criteria.collectionID : nil
-        if !criteria.collectionLock.admits(collectionID: row.collectionID, in: scope) { return false }
-        if let smartCollection { return smartCollection(row.id) }
-        guard let collection = criteria.collectionID else { return true }
-        return row.collectionID == collection
-    }
-
-    /// The search bar's chips, which apply only while a search is open.
-    private static func passesChips(_ row: HistoryRow, _ criteria: HistoryCriteria) -> Bool {
-        if !criteria.types.isEmpty, !criteria.types.contains(row.typeRaw) { return false }
-        if let cutoff = criteria.dateCutoff, row.timestamp < cutoff { return false }
-        if let before = criteria.dateBefore, row.timestamp >= before { return false }
-        if criteria.sensitiveOnly, !row.isNSFW, !row.isSecret { return false }
-        if criteria.remoteOnly, !row.isRemote { return false }
-        return true
-    }
-
-    /// Parsed query: optional `@` filter tokens / `from:` app filters combined with folded plain-text terms.
-    /// Precomputes all filter sets and date windows once per search so per-row checks stay allocation-free.
-    private struct TextQuery {
-        let isEmpty: Bool
-        let hasTokenFilters: Bool
-        let parsed: ParsedSearchQuery
-        let typeRawValues: Set<String>
-        let dateCutoff: Date?
-        let dateBefore: Date?
-        let tagChecks: [(prefix: String, wholeLanguage: Bool)]
-        let needle: [UInt8]
-        let cannotMatch: Bool
-
-        init(_ raw: String, now: Date, rows: [HistoryRow]) {
-            let parsed = SearchTokenParser.parse(raw)
-            self.parsed = parsed
-            isEmpty = parsed.isEmpty
-            hasTokenFilters = parsed.hasStructuredFilters
-            typeRawValues = parsed.types.isEmpty ? [] : Set(parsed.types.map(\.rawValue))
-            if parsed.dateFilter != .all {
-                let window = ShelfFilter(
-                    hidesSensitive: false, searchActive: true, types: [], sources: [],
-                    date: parsed.dateFilter, sensitiveOnly: false, now: now
-                )
-                dateCutoff = window.dateCutoff
-                dateBefore = window.dateBefore
-            } else {
-                dateCutoff = nil
-                dateBefore = nil
-            }
-            // A whole language name ("java") means that language alone; only a part of a name ("javas") is a prefix.
-            let knownLanguages: Set<String> = parsed.tagPrefixes.isEmpty
-                ? [] : Set(rows.compactMap(\.languageLowercased))
-            tagChecks = parsed.tagPrefixes.map { prefix in
-                let exact = !prefix.isEmpty && knownLanguages.contains(prefix)
-                return (prefix, exact)
-            }
-            needle = parsed.text.isEmpty ? [] : Array(SearchMatching.fold(parsed.text).utf8)
-            cannotMatch = needle.contains(HistoryRow.separator)
-        }
-
-        func matches(_ row: HistoryRow) -> Bool {
-            if isEmpty { return true }
-            if hasTokenFilters, !matchesTokens(row) { return false }
-            return needle.isEmpty || row.contains(needle)
-        }
-
-        private func matchesTokens(_ row: HistoryRow) -> Bool {
-            matchesFlagsAndKind(row) && matchesDateAndTags(row)
-        }
-
-        private func matchesFlagsAndKind(_ row: HistoryRow) -> Bool {
-            if parsed.sensitiveOnly, !row.isSecret, !row.isNSFW { return false }
-            if parsed.nsfwOnly, !row.isNSFW { return false }
-            if parsed.pinnedOnly, !row.isPinned { return false }
-            if parsed.snippetsOnly, !row.isTemplate,
-               !row.tagsLowercased.contains(where: { $0.hasPrefix("snippet") })
-            { return false }
-            if parsed.remoteOnly, !row.isRemote { return false }
-            if !typeRawValues.isEmpty, !typeRawValues.contains(row.typeRaw) { return false }
-            return true
-        }
-
-        private func matchesDateAndTags(_ row: HistoryRow) -> Bool {
-            if parsed.anyMark, row.mark == nil { return false }
-            if !parsed.marks.isEmpty, !(row.mark.map(parsed.marks.contains) ?? false) { return false }
-            if let cutoff = dateCutoff, row.timestamp < cutoff { return false }
-            if let before = dateBefore, row.timestamp >= before { return false }
-            if !parsed.appFilters.isEmpty {
-                guard let bundle = row.sourceBundleIDLowercased else { return false }
-                for app in parsed.appFilters where !bundle.contains(app) {
-                    return false
-                }
-            }
-            for check in tagChecks where !matchesTagOrLanguage(row, check) {
-                return false
-            }
-            return true
-        }
-
-        private func matchesTagOrLanguage(_ row: HistoryRow, _ check: (prefix: String, wholeLanguage: Bool)) -> Bool {
-            if row.tagsLowercased.contains(where: { $0.hasPrefix(check.prefix) }) { return true }
-            guard let language = row.languageLowercased, !check.prefix.isEmpty else { return false }
-            return check.wholeLanguage ? language == check.prefix : language.hasPrefix(check.prefix)
         }
     }
 

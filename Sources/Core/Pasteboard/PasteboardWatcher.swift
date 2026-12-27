@@ -165,7 +165,8 @@ public actor PasteboardWatcher {
         stop()
         let generation = runGeneration
         let source = DispatchSource.makeTimerSource(queue: queue)
-        source.schedule(deadline: .now() + period.timeInterval, repeating: period.timeInterval)
+        let leeway: (Duration) -> DispatchTimeInterval = { .milliseconds(max(5, min(100, Int($0.timeInterval * 200)))) }
+        source.schedule(deadline: .now() + period.timeInterval, repeating: period.timeInterval, leeway: leeway(period))
         let current = PollPeriod(period)
         let idleSeconds = inputIdleSeconds
         let board = pasteboard
@@ -178,7 +179,9 @@ public actor PasteboardWatcher {
             guard adaptive else { return }
             let wanted = PollPolicy.period(secondsSinceInput: idleSeconds())
             if current.change(to: wanted) {
-                source.schedule(deadline: .now() + wanted.timeInterval, repeating: wanted.timeInterval)
+                source.schedule(
+                    deadline: .now() + wanted.timeInterval, repeating: wanted.timeInterval, leeway: leeway(wanted)
+                )
             }
         }
         timer = source

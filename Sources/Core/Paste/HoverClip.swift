@@ -93,8 +93,13 @@ public extension StorageService {
         var animated = false
         if needsMedia {
             if canRead, item.type == .image || isSVG, let blob = item.blob {
-                rawBlobData = blob.decryptedData()
                 isMimeAnimated = blob.mimeType == "com.compuserve.gif" || blob.mimeType == "public.gif"
+                if !isMimeAnimated, let cached = ThumbnailService.cachedHoverStill(for: id) {
+                    rawBlobData = nil
+                    media = cached
+                } else {
+                    rawBlobData = blob.decryptedData()
+                }
             } else {
                 rawBlobData = nil
                 isMimeAnimated = false
@@ -109,7 +114,7 @@ public extension StorageService {
 
         if let rawBlobData {
             (media, animated) = await ThumbnailService.sanitizedHoverMedia(
-                from: rawBlobData, isSVG: isSVG, isMimeAnimated: isMimeAnimated
+                id: id, from: rawBlobData, isSVG: isSVG, isMimeAnimated: isMimeAnimated
             )
             guard !Task.isCancelled, !item.isDeleted else { return nil }
         }

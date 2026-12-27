@@ -134,6 +134,22 @@ public struct EntityDetector: Sendable {
         }
     }
 
+    /// Targeted single-matcher entry points for ingest-time card hints (`CardEntityHintExtractor`) so ingest avoids
+    /// running unrelated phone, email, tracking, coordinate, and link detectors.
+    public static func firstAddress(in text: String) -> String? {
+        for entity in matchAddresses(in: text) {
+            if case let .address(raw) = entity { return raw }
+        }
+        return nil
+    }
+
+    public static func firstDate(in text: String) -> EventDetails? {
+        for entity in matchDates(in: text) {
+            if case let .date(details) = entity { return details }
+        }
+        return nil
+    }
+
     // MARK: - Pattern matching
 
     private static func matchPhones(in text: String) -> [Entity] {

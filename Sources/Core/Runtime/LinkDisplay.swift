@@ -20,7 +20,9 @@ public struct LinkDisplay: Equatable, Sendable {
     /// so nothing here builds a URL to open. Nil when there is no host to lead with (mailto:, file:, text that is not
     /// one link).
     public static func parse(_ text: String) -> LinkDisplay? {
-        memo.value(for: text) { read(text) }
+        let key = scrubbedMemoKey(text)
+        guard !key.isEmpty else { return nil }
+        return memo.value(for: key) { read(key) }
     }
 
     /// The name a page gives itself, when its address bears it out: `GitHub` at github.com, `BBC News` at bbc.co.uk.
@@ -47,7 +49,39 @@ public struct LinkDisplay: Equatable, Sendable {
     }
 
     public static let restLimit = 80
-    private static let memo = StringMemo<LinkDisplay?>()
+    private static let memo = StringMemo<LinkDisplay?>(capacity: 256)
+
+    public static func clearCache() {
+        memo.clear()
+    }
+
+    /// Strips query strings (`?token=`, `?pwd=`), fragments, and `userinfo@` BEFORE memo lookup so sensitive tokens in
+    /// magic links or password-reset URLs never reside as plaintext dictionary keys in RAM.
+    private static func scrubbedMemoKey(_ text: String) -> String {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, !trimmed.contains(where: \.isWhitespace) else { return "" }
+        let beforeQuery = trimmed.firstIndex(where: { $0 == "?" || $0 == "#" }).map { String(trimmed[..<$0]) }
+            ?? trimmed
+        guard !beforeQuery.isEmpty else { return "" }
+        if let schemeEnd = beforeQuery.range(of: "://") {
+            let scheme = beforeQuery[..<schemeEnd.upperBound]
+            let remainder = String(beforeQuery[schemeEnd.upperBound...])
+            return String(scheme) + stripUserInfo(in: remainder)
+        }
+        if beforeQuery.hasPrefix("//") {
+            return "//" + stripUserInfo(in: String(beforeQuery.dropFirst(2)))
+        }
+        // Scheme-less strings containing `:` (e.g. `mailto:`, `file:`, `user:pass@host`) never parse as host-first
+        // links; return `""` so credentials never enter `LinkDisplay.memo`.
+        return beforeQuery.contains(":") ? "" : beforeQuery
+    }
+
+    private static func stripUserInfo(in authorityAndPath: String) -> String {
+        let slash = authorityAndPath.firstIndex(of: "/") ?? authorityAndPath.endIndex
+        let authority = authorityAndPath[..<slash]
+        guard let at = authority.lastIndex(of: "@") else { return authorityAndPath }
+        return String(authorityAndPath[authorityAndPath.index(after: at)...])
+    }
 
     private static func read(_ text: String) -> LinkDisplay? {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)

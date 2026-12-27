@@ -55,8 +55,20 @@ public final class PasteCoordinator {
     }
 
     /// Pastes, then (for a snippet with `{{cursor}}`) moves the caret back over the text that followed it.
-    public func executePaste(payload: PayloadKind, caretOffsetFromEnd: Int? = nil) async -> Outcome {
-        let outcome = await paste(payload: payload, caretOffsetFromEnd: caretOffsetFromEnd)
+    /// An optional `beforeKeystroke` hook (such as XPC image companion encoding) runs concurrently with window
+    /// activation and is awaited before posting `⌘V`.
+    public func executePaste(
+        payload: PayloadKind,
+        caretOffsetFromEnd: Int? = nil,
+        beforeKeystroke: (@MainActor () async -> Void)? = nil
+    ) async
+        -> Outcome
+    {
+        let outcome = await paste(
+            payload: payload,
+            caretOffsetFromEnd: caretOffsetFromEnd,
+            beforeKeystroke: beforeKeystroke
+        )
         // Tier 1 (writtenViaAccessibility) positions the caret directly during AX insertion.
         // Synthesizing left arrows is only needed for Tier 2 (writtenViaKeystroke) where Cmd+V pasted to the end.
         guard recorder == nil, Self.shouldMoveCaret(
@@ -81,10 +93,17 @@ public final class PasteCoordinator {
         return outcome == .writtenViaKeystroke && !isCancelled && targetIsFrontmost && canPost
     }
 
-    private func paste(payload: PayloadKind, caretOffsetFromEnd: Int? = nil) async -> Outcome {
+    private func paste(
+        payload: PayloadKind,
+        caretOffsetFromEnd: Int? = nil,
+        beforeKeystroke: (@MainActor () async -> Void)? = nil
+    ) async
+        -> Outcome
+    {
         let whole = PerfSignposts.paste.begin("coordinatorPaste")
         defer { whole.end() }
         if let recorder {
+            await beforeKeystroke?()
             recorder.record(payload)
             return .writtenViaAccessibility
         }
@@ -94,6 +113,10 @@ public final class PasteCoordinator {
         Self.logger.notice(
             "[paste] execute target=\(targetID, privacy: .public) age=\(ageStr, privacy: .public)s"
         )
+        let prepareTask = beforeKeystroke.map { work in
+            Task { @MainActor in await work() }
+        }
+        defer { prepareTask?.cancel() }
         let activation = PerfSignposts.paste.begin("activate")
         let activated = await focusRestoration.activate(timeout: .milliseconds(250))
         activation.end()
@@ -107,6 +130,15 @@ public final class PasteCoordinator {
         }
         guard activated, let target = focusRestoration.capturedTarget else {
             Self.logger.notice("[paste] fallback: target did not activate in time")
+            return .requiresManualPaste
+        }
+        await withTaskCancellationHandler {
+            await prepareTask?.value
+        } onCancel: {
+            prepareTask?.cancel()
+        }
+        guard !Task.isCancelled else {
+            Self.logger.notice("[paste] cancelled while preparing pasteboard")
             return .requiresManualPaste
         }
 
@@ -131,12 +163,10 @@ public final class PasteCoordinator {
             Self.logger.debug("Paste tier 1: AX direct write skipped/failed, falling through to Tier 2")
         }
 
-        // Tier 2: CGEvent Cmd+V posted to the HID tap.
-        // FocusRestoration.activate() waits until the system says the target has the keyboard, so the target window is
-        // key by the time we reach here — the window server routes the event correctly (ADR 0009).
-        // When triggered directly from a global shortcut like ⌃⌥⌘V or ⌃1–⌃9, the Carbon hotkey fires on key-down while
-        // the person's fingers still hold Control, Option or Shift; wait briefly for those modifiers to clear so the
-        // window server delivers ⌘V rather than ⌃⌥⌘V.
+        return await postCommandV()
+    }
+
+    private func postCommandV() async -> Outcome {
         _ = await Self.waitForConflictingModifiersRelease()
         let synthesizer = keystrokeSynthesizer
         let keystroke = PerfSignposts.paste.begin("commandV")

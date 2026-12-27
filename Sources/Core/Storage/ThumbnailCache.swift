@@ -32,7 +32,7 @@ public final class ThumbnailCache {
 
     private let storage = NSCache<NSUUID, Box>()
 
-    public init(byteLimit: Int = 48 * 1024 * 1024, countLimit: Int = 100) {
+    public init(byteLimit: Int = 32 * 1024 * 1024, countLimit: Int = 64) {
         storage.totalCostLimit = byteLimit
         storage.countLimit = countLimit
     }

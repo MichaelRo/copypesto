@@ -15,6 +15,7 @@ public enum WidgetSnapshotSelection {
         public var fullText: (ClipboardItem) -> String?
         public var recognizedText: (ClipboardItem) -> String?
         public var sourceApp: (ClipboardItem) -> SourceAppLook
+        public var isAnimated: (ClipboardItem) -> Bool
         /// Collections locked on this device (ADR 0003), whose clips are never shown.
         public var lockedCollections: Set<UUID> = []
 
@@ -22,13 +23,18 @@ public enum WidgetSnapshotSelection {
             source: @escaping (ClipboardItem) -> String?, thumbnail: @escaping (ClipboardItem) -> Data? = { _ in nil },
             fullText: @escaping (ClipboardItem) -> String? = { _ in nil },
             recognizedText: @escaping (ClipboardItem) -> String? = { _ in nil },
-            sourceApp: @escaping (ClipboardItem) -> SourceAppLook = { $0.sourceAppLook }
+            sourceApp: @escaping (ClipboardItem) -> SourceAppLook = { $0.sourceAppLook },
+            isAnimated: @escaping (ClipboardItem) -> Bool = {
+                $0.type == .image
+                    && ($0.blob?.mimeType == "com.compuserve.gif" || $0.blob?.mimeType == "public.gif")
+            }
         ) {
             self.source = source
             self.thumbnail = thumbnail
             self.fullText = fullText
             self.recognizedText = recognizedText
             self.sourceApp = sourceApp
+            self.isAnimated = isAnimated
         }
     }
 
@@ -52,7 +58,7 @@ public enum WidgetSnapshotSelection {
         public let thumbnails: [UUID: Data]
     }
 
-    private struct Budget {
+    fileprivate struct Budget {
         var thumbnails = WidgetSnapshotPolicy.maxThumbnailTotalBytes
         var fullTexts = WidgetSnapshotPolicy.maxFullTextTotalBytes
         var thumbnailData: [UUID: Data] = [:]
@@ -121,6 +127,10 @@ public enum WidgetSnapshotSelection {
     {
         let context = ModelContext(container)
         let kept = inputs.previous?.allThumbnails ?? [:]
+        let keptAnimated = Dictionary(
+            (inputs.previous?.allClips ?? []).map { ($0.id, $0.isAnimated) },
+            uniquingKeysWith: { first, _ in first }
+        )
         var uncached: [UUID] = []
         var seenUncached: Set<UUID> = []
         let reader = Reader(
@@ -138,7 +148,12 @@ public enum WidgetSnapshotSelection {
                     ? inputs.recognizedTexts.load(for: item.id)
                     : nil
             },
-            sourceApp: inputs.sourceApp
+            sourceApp: inputs.sourceApp,
+            isAnimated: { item in
+                guard item.type == .image else { return false }
+                if let cached = keptAnimated[item.id] { return cached }
+                return item.blob?.mimeType == "com.compuserve.gif" || item.blob?.mimeType == "public.gif"
+            }
         )
         let base = try snapshot(
             in: context,
@@ -182,6 +197,10 @@ public enum WidgetSnapshotSelection {
         -> WidgetSnapshot
     {
         let kept = previous?.allThumbnails ?? [:]
+        let keptAnimated = Dictionary(
+            (previous?.allClips ?? []).map { ($0.id, $0.isAnimated) },
+            uniquingKeysWith: { first, _ in first }
+        )
         let reader = Reader(
             source: source,
             thumbnail: { item in
@@ -199,7 +218,12 @@ public enum WidgetSnapshotSelection {
             recognizedText: { item in
                 item.type == .image && recognizedTexts.exists(for: item.id) ? recognizedTexts.load(for: item.id) : nil
             },
-            sourceApp: sourceApp
+            sourceApp: sourceApp,
+            isAnimated: { item in
+                guard item.type == .image else { return false }
+                if let cached = keptAnimated[item.id] { return cached }
+                return item.blob?.mimeType == "com.compuserve.gif" || item.blob?.mimeType == "public.gif"
+            }
         )
         return try snapshot(in: context, now: now, theme: theme, reader: reader, lockedCollections: lockedCollections)
     }
@@ -253,32 +277,66 @@ public enum WidgetSnapshotSelection {
     /// one's matches among the newest `smartScanLimit` clips, newest first.
     public static func members(in context: ModelContext, locked: Set<UUID> = []) throws -> [Members] {
         let boards = FetchDescriptor<Pinboard>(sortBy: [SortDescriptor(\.sortOrder)])
-        let collections = try context.fetch(boards).filter { !locked.contains($0.id) }
-            .prefix(WidgetSnapshotPolicy.maxCollections)
-        var window: [ClipboardItem]?
+        let collections = try Array(
+            context.fetch(boards).filter { !locked.contains($0.id) }
+                .prefix(WidgetSnapshotPolicy.maxCollections)
+        )
+        let plainIDs = Set(collections.filter { !$0.isSmart }.map(\.id))
+        let plainWindows = try fetchPlainCollectionWindows(plainIDs: plainIDs, in: context, locked: locked)
+        var smartWindow: [ClipboardItem]?
         var members: [Members] = []
+        members.reserveCapacity(collections.count)
         for board in collections {
             let items: [ClipboardItem]
             if board.isSmart {
-                if window == nil {
+                if smartWindow == nil {
                     var newest = FetchDescriptor<ClipboardItem>(sortBy: [SortDescriptor(\.timestamp, order: .reverse)])
                     newest.fetchLimit = WidgetSnapshotPolicy.smartScanLimit
-                    window = try context.fetch(newest)
+                    smartWindow = try context.fetch(newest)
                 }
-                items = smartMatches(of: board, in: window ?? [], limit: WidgetSnapshotPolicy.maxClips, locked: locked)
-            } else {
-                let id = board.id
-                var newest = FetchDescriptor<ClipboardItem>(
-                    predicate: #Predicate { $0.collectionID == id },
-                    sortBy: [SortDescriptor(\.timestamp, order: .reverse)]
+                items = smartMatches(
+                    of: board, in: smartWindow ?? [], limit: WidgetSnapshotPolicy.maxClips, locked: locked
                 )
-                newest.fetchLimit = WidgetSnapshotPolicy.collectionScanLimit
-                let window = try context.fetch(newest).filter { isEligible($0, locked: locked) }
-                items = Array(CollectionOrder.sorted(window).prefix(WidgetSnapshotPolicy.maxClips))
+            } else {
+                let window = plainWindows[board.id] ?? []
+                items = CollectionOrder.top(WidgetSnapshotPolicy.maxClips, of: window, prewarmed: true)
             }
             members.append(Members(collection: widgetCollection(board), items: items))
         }
         return members
+    }
+
+    private static func fetchPlainCollectionWindows(
+        plainIDs: Set<UUID>,
+        in context: ModelContext,
+        locked: Set<UUID>
+    ) throws
+    -> [UUID: [ClipboardItem]] {
+        guard !plainIDs.isEmpty else { return [:] }
+        let limit = WidgetSnapshotPolicy.collectionScanLimit
+        var windows: [UUID: [ClipboardItem]] = [:]
+        windows.reserveCapacity(plainIDs.count)
+        var toWarm: [ClipboardItem] = []
+        toWarm.reserveCapacity(plainIDs.count * limit)
+        for boardID in plainIDs {
+            let eligible = try fetchSingleCollectionWindow(boardID: boardID, limit: limit, in: context, locked: locked)
+            windows[boardID] = eligible
+            toWarm.append(contentsOf: eligible)
+        }
+        CollectionOrder.warmMetadata(for: toWarm)
+        return windows
+    }
+
+    private static func fetchSingleCollectionWindow(
+        boardID: UUID, limit: Int, in context: ModelContext, locked: Set<UUID>
+    ) throws
+    -> [ClipboardItem] {
+        var newest = FetchDescriptor<ClipboardItem>(
+            predicate: #Predicate { $0.collectionID == boardID },
+            sortBy: [SortDescriptor(\.timestamp, order: .reverse)]
+        )
+        newest.fetchLimit = limit
+        return try context.fetch(newest).filter { isEligible($0, locked: locked) }
     }
 
     /// The lists come newest first and each collection in its own order. The newest clips are chosen first, then the
@@ -340,18 +398,6 @@ public enum WidgetSnapshotSelection {
         ShortcutClipSearch.isOfferedOutsidePesto(item, locked: locked)
     }
 
-    private static func mayInclude(_ item: ClipboardItem, reader: Reader) -> Bool {
-        guard isEligible(item, locked: reader.lockedCollections) else { return false }
-        guard item.type == .image else { return true }
-        if SensitiveContentDetector.detectAnywhere(in: item.displayPreviewText) != nil {
-            return false
-        }
-        if let ocr = reader.recognizedText(item), SensitiveContentDetector.detectAnywhere(in: ocr) != nil {
-            return false
-        }
-        return true
-    }
-
     /// A smart collection whose rules do not decode or compile shows nothing, as it does in Pesto.
     static func smartMatches(
         of board: Pinboard, in window: [ClipboardItem], limit: Int, locked: Set<UUID>
@@ -364,8 +410,22 @@ public enum WidgetSnapshotSelection {
         }
         return matches
     }
+}
 
-    private static func widgetCollection(_ board: Pinboard) -> WidgetCollection {
+private extension WidgetSnapshotSelection {
+    static func mayInclude(_ item: ClipboardItem, reader: Reader) -> Bool {
+        guard isEligible(item, locked: reader.lockedCollections) else { return false }
+        guard item.type == .image else { return true }
+        if SensitiveContentDetector.detectAnywhere(in: item.displayPreviewText) != nil {
+            return false
+        }
+        if let ocr = reader.recognizedText(item), SensitiveContentDetector.detectAnywhere(in: ocr) != nil {
+            return false
+        }
+        return true
+    }
+
+    static func widgetCollection(_ board: Pinboard) -> WidgetCollection {
         WidgetCollection(
             id: board.id, name: cut(board.name, WidgetSnapshotPolicy.maxCollectionNameCharacters),
             symbolName: cut(board.symbolName, WidgetSnapshotPolicy.maxSymbolNameCharacters),
@@ -373,7 +433,7 @@ public enum WidgetSnapshotSelection {
         )
     }
 
-    private static func choose(from items: [ClipboardItem], limit: Int, reader: Reader, budget: inout Budget)
+    static func choose(from items: [ClipboardItem], limit: Int, reader: Reader, budget: inout Budget)
     -> [WidgetClip] {
         var chosen: [WidgetClip] = []
         for item in items where chosen.count < limit && mayInclude(item, reader: reader) {
@@ -382,7 +442,7 @@ public enum WidgetSnapshotSelection {
         return chosen
     }
 
-    private static func clip(for item: ClipboardItem, reader: Reader, budget: inout Budget) -> WidgetClip {
+    static func clip(for item: ClipboardItem, reader: Reader, budget: inout Budget) -> WidgetClip {
         if item.type == .image, budget.thumbnails > 0, budget.thumbnailData[item.id] == nil,
            let made = reader.thumbnail(item),
            made.count <= WidgetSnapshotPolicy.maxThumbnailBytes, made.count <= budget.thumbnails
@@ -400,23 +460,42 @@ public enum WidgetSnapshotSelection {
         let preview = item.displayPreviewText
         let link = item.type == .url ? LinkDisplay.parse(preview) : nil
         let shown = item.type == .file ? URL(fileURLWithPath: preview).lastPathComponent : preview
+        let fileExt: String? = item.type == .file ? {
+            let urls = FileClip.urls(from: preview)
+            guard urls.count == 1, let first = urls.first, !first.hasDirectoryPath else { return nil }
+            let ext = first.pathExtension.uppercased()
+            return ext.isEmpty || ext.count > 5 ? nil : ext
+        }() : nil
+        let colorHexValue = colorHex(of: item, preview: preview)
+        let colorLitValue: String? = colorHexValue != nil
+            ? cut(preview.trimmingCharacters(in: .whitespacesAndNewlines), ColorPreviewPolicy.maximumLength) : nil
+        let boundedLanguage: String? = item.type == .code
+            ? item.detectedLanguage.map { cut($0, 24) }.flatMap { $0.isEmpty ? nil : $0 } : nil
+        let boundedHint: EntityCardSpecimen? = item.type == .text && item.sensitivityRaw == nil
+            ? item.metadata.entityHint?.boundedForExport() : nil
         let look = reader.sourceApp(item)
         return WidgetClip(
             id: item.id, kind: item.type, text: cut(shown, WidgetSnapshotPolicy.maxPreviewCharacters),
             fullText: whole,
             linkHost: link.map { cut($0.host, WidgetSnapshotPolicy.maxLinkPartCharacters) },
             linkPath: link.flatMap { $0.rest.isEmpty ? nil : cut($0.rest, WidgetSnapshotPolicy.maxLinkPartCharacters) },
-            colorHex: colorHex(of: item, preview: preview),
+            colorHex: colorHexValue,
+            colorLiteral: colorLitValue,
             source: reader.source(item)
                 .flatMap { $0.isEmpty ? nil : cut($0, WidgetSnapshotPolicy.maxSourceCharacters) },
             date: item.timestamp, isPinned: item.isPinned, thumbnail: nil,
             sourceBundleID: look.bundleID, sourceColorHex: look.colorHex,
-            pictureSignals: item.type == .image ? item.metadata.pictureSignals : nil
+            pictureSignals: item.type == .image ? item.metadata.pictureSignals : nil,
+            detectedLanguage: boundedLanguage,
+            isAnimated: item.type == .image && reader.isAnimated(item),
+            fileSymbol: item.type == .file ? FileClip.symbolName(forText: preview) : nil,
+            fileExtension: fileExt,
+            entityHint: boundedHint
         )
     }
 
     /// A color clip's swatch: its stored preview is the color's text, the one preview kept in the clear (ADR 0002).
-    private static func colorHex(of item: ClipboardItem, preview: String) -> String? {
+    static func colorHex(of item: ClipboardItem, preview: String) -> String? {
         switch item.type {
         case .color: ColorPreviewPolicy.mayStoreInTheClear(preview)
             ? ColorLiteralParser.color(fromWholeString: preview).map(hex)
@@ -425,11 +504,11 @@ public enum WidgetSnapshotSelection {
         }
     }
 
-    private static func cut(_ text: String, _ limit: Int) -> String {
+    static func cut(_ text: String, _ limit: Int) -> String {
         EncodedText.prefix(text, maxCharacters: limit)
     }
 
-    private static func hex(_ color: HexColorComponents) -> String {
+    static func hex(_ color: HexColorComponents) -> String {
         func byte(_ channel: Double) -> Int {
             Int((min(max(channel, 0), 1) * 255).rounded())
         }

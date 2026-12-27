@@ -16,6 +16,7 @@ public enum TextArrival {
         [
             item.contentHash,
             item.sensitivityRaw ?? "",
+            item.detectedLanguage ?? "",
             item.metadataNonce?.base64EncodedString() ?? "",
             item.isNSFW ? "1" : "0",
             item.isPinned ? "1" : "0",

@@ -50,18 +50,16 @@ public enum MarketingSeed {
         case clay, git, swiftDocs, standup, designFile, groceries, invitation, leaf, json, method
         case hotel, nuts, focaccia, releaseNotes, budgetSheet, pounding, cheese, sqlQuery
         case wifi, apiKey, token
+        case pestoTable, launchChecklist, pestoDiff, prLink, translucentBasil, trackingPackage, standupZoom, stagingIP
+        case jwtSample
+        case genoaMaps, genoaWiki, dinnerPlaylist, slackChannel, emDashSymbol, curlHealth
 
         var id: UUID {
             makeID(group: 1, number: rawValue)
         }
 
-        /// The iPhone and iPad app draws a single emoji as small text, so the cheese is only on the Mac's shelf.
         static func shown(_ clips: [Clip]) -> [Clip] {
-            #if os(iOS)
-            clips.filter { $0 != .cheese }
-            #else
             clips
-            #endif
         }
     }
 
@@ -70,11 +68,14 @@ public enum MarketingSeed {
     static let snippetText = "{{input:Guest}}, pesto night is on {{choice:Day options=\"Friday|Saturday\"}}. "
         + "Bring {{input:Ingredient default=\"fresh basil\"}}. Leave the blender at home."
     private static let webLead: [Clip] = [
-        .invitation, .leaf, .json, .pounding, .guide, .secret, .clay, .pass, .cheese, .method, .recipeFile, .gate,
-        .packing
+        .invitation, .pass, .prLink, .translucentBasil, .secret, .pounding, .json, .recipeFile, .snippet,
+        .pestoTable, .cheese, .launchChecklist, .trackingPackage, .standupZoom, .pestoDiff, .emDashSymbol,
+        .leaf, .clay, .guide, .gate, .packing
     ]
     private static let storeLead: [Clip] = [
-        .gate, .pass, .clay, .packing, .leaf, .guide, .secret, .pounding, .swift, .mortar, .snippet
+        .gate, .pass, .prLink, .translucentBasil, .secret, .pounding, .json, .recipeFile, .snippet,
+        .pestoTable, .cheese, .launchChecklist, .trackingPackage, .standupZoom, .pestoDiff, .emDashSymbol,
+        .leaf, .clay, .guide, .packing, .swift, .mortar
     ]
 
     /// What an iPhone picture for the App Store is about (`PESTO_UITEST_MARKETING_SCENE`).
@@ -86,13 +87,16 @@ public enum MarketingSeed {
             switch self {
             case .everyday:
                 (
-                    [.hotel, .pass, .pounding, .groceries, .clay, .guide, .json, .secret, .leaf, .packing, .snippet],
-                    [2, 190, 205, 215, 250, 310, 370, 430, 560, 620, 800]
+                    [
+                        .hotel, .pass, .prLink, .translucentBasil, .secret, .pounding, .json, .recipeFile,
+                        .snippet, .pestoTable, .cheese, .trackingPackage
+                    ],
+                    [2, 190, 205, 215, 250, 310, 370, 430, 560, 620, 710, 800]
                 )
             case .secrets:
                 (
-                    [.secret, .apiKey, .wifi, .token, .hotel, .leaf, .guide, .groceries, .pass, .pounding],
-                    [2, 25, 95, 130, 190, 215, 250, 310, 370, 430]
+                    [.secret, .jwtSample, .apiKey, .wifi, .token, .hotel, .leaf, .guide, .groceries, .pass],
+                    [2, 12, 25, 95, 130, 190, 215, 250, 310, 430]
                 )
             // The booking an event is named after.
             case .booking:
@@ -129,11 +133,12 @@ public enum MarketingSeed {
 
         func entries(now: Date) -> [Entry] {
             let (lead, minutes) = clips
-            let leftOut: Set<Clip> = self == .synced ? [.gate, .wifi, .apiKey, .token, .secret] : [
+            let leftOut: Set<Clip> = self == .synced ? [.gate, .wifi, .apiKey, .token, .jwtSample, .secret] : [
                 .gate,
                 .wifi,
                 .apiKey,
-                .token
+                .token,
+                .jwtSample
             ]
             let newestFirst = Clip.shown(lead + Clip.allCases.filter { !lead.contains($0) && !leftOut.contains($0) })
             return newestFirst.enumerated().reversed().map { index, clip in
@@ -150,7 +155,7 @@ public enum MarketingSeed {
         if opening == .storePreview { return previewEntries(now: now) }
         if opening == .storeSet { return storeScene.entries(now: now) }
         let lead = opening == .web ? webLead : storeLead
-        let onlyInStoreSet: Set<Clip> = [.wifi, .apiKey, .token]
+        let onlyInStoreSet: Set<Clip> = [.wifi, .apiKey, .token, .jwtSample]
         let newestFirst = Clip.shown(
             lead + Clip.allCases.filter { !lead.contains($0) && !onlyInStoreSet.contains($0) }
         )
@@ -226,25 +231,29 @@ private extension MarketingSeed.Clip {
 
     var collectionID: UUID {
         let index = switch self {
-        case .gate, .guide, .packing, .pass, .hotel, .wifi: 0
-        case .mortar, .snippet, .groceries, .invitation, .leaf, .method, .focaccia, .pounding, .cheese: 1
-        case .standup, .recipeFile, .releaseNotes, .budgetSheet: 2
-        case .basil, .clay, .designFile, .nuts: 3
-        case .secret, .swift, .git, .swiftDocs, .json, .sqlQuery, .apiKey, .token: 4
+        case .gate, .guide, .packing, .pass, .hotel, .wifi, .trackingPackage, .genoaMaps, .genoaWiki: 0
+        case .mortar, .snippet, .groceries, .invitation, .leaf, .method, .focaccia, .pounding, .cheese, .pestoTable,
+             .dinnerPlaylist: 1
+        case .standup, .recipeFile, .releaseNotes, .budgetSheet, .launchChecklist, .standupZoom, .slackChannel: 2
+        case .basil, .clay, .designFile, .nuts, .translucentBasil, .emDashSymbol: 3
+        case .secret, .swift, .git, .swiftDocs, .json, .sqlQuery, .apiKey, .token, .jwtSample, .pestoDiff, .prLink,
+             .stagingIP, .curlHealth: 4
         }
         return MarketingSeed.collections[index].id
     }
 
     var app: MarketingSourceApp {
         switch self {
-        case .guide, .swiftDocs, .secret: .browser
+        case .guide, .swiftDocs, .secret, .trackingPackage, .prLink, .standupZoom, .genoaMaps, .genoaWiki,
+             .dinnerPlaylist, .slackChannel: .browser
         case .invitation, .focaccia, .groceries, .pounding, .cheese: .messages
-        case .basil, .clay: .design
-        case .json, .git: .terminal
-        case .swift, .sqlQuery, .apiKey, .token: .editor
+        case .basil, .clay, .translucentBasil, .emDashSymbol: .design
+        case .json, .git, .stagingIP, .curlHealth: .terminal
+        case .swift, .sqlQuery, .apiKey, .token, .jwtSample, .pestoDiff: .editor
         case .recipeFile, .designFile, .budgetSheet: .files
         case .pass, .mortar, .leaf, .nuts: .preview
-        case .gate, .packing, .snippet, .standup, .method, .hotel, .releaseNotes, .wifi: .notes
+        case .gate, .packing, .snippet, .standup, .method, .hotel, .releaseNotes, .wifi, .pestoTable,
+             .launchChecklist: .notes
         }
     }
 
@@ -294,6 +303,22 @@ private extension MarketingSeed.Clip {
         case .wifi: "password: no-blender-allowed"
         case .apiKey: "api_key = \"pesto-sample-key-not-real-0000\""
         case .token: "access_token = \"pesto-sample-token-not-real-0000\""
+        case .jwtSample: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9."
+            + "eyJzdWIiOiJwZXN0byIsIm5hbWUiOiJBZGEgTG92ZWxhY2UifQ.c2lnbmF0dXJlLWJ5dGVz"
+        case .pestoTable: "Ingredient\tQty\tPrice\nFresh basil\t2\t$4.50\nPine nuts\t1\t$12.00\nPecorino\t1\t$9.50"
+        case .launchChecklist: "## Dinner Prep\n- [x] Toast **pine nuts**\n- [ ] Wash `basil` leaves\n> No blender"
+        case .pestoDiff: "@@ -12,2 +12,2 @@\n- let oil = .canola\n+ let oil = .extraVirginOlive"
+        case .prLink: "https://github.com/MichaelRo/copypesto/pull/525"
+        case .translucentBasil: "rgba(82, 157, 110, 0.4)"
+        case .trackingPackage: "1Z999AA10123456784"
+        case .standupZoom: "https://us02web.zoom.us/j/84219304412"
+        case .stagingIP: "10.0.0.42/24"
+        case .genoaMaps: "https://www.google.com/maps/place/Via+Garibaldi,+Genoa"
+        case .genoaWiki: "https://en.wikipedia.org/wiki/Pesto"
+        case .dinnerPlaylist: "https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT"
+        case .slackChannel: "https://pesto-team.slack.com/archives/C04N82K1L/p1735300000123456"
+        case .emDashSymbol: "\u{2014}"
+        case .curlHealth: "curl -sS -X POST https://api.copypesto.net/v1/health -H \"Accept: application/json\""
         case .pass, .mortar, .leaf, .nuts, .pounding: nil
         }
     }

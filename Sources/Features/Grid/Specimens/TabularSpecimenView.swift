@@ -22,9 +22,15 @@ struct TabularSpecimenView: View {
         let maxRows = max(2, Int((budget - headerReserve - 14) / (rowFont * 1.48)))
         let visibleRows = Array(table.rows.prefix(maxRows))
         let compactColumns = cardDimensions.width < 155 && table.numericColumns.count >= 3
-        let shownColIndices = compactColumns
-            ? [0, table.numericColumns.lastIndex(of: true) ?? (table.numericColumns.count - 1)]
-            : Array(0..<table.numericColumns.count)
+        let shownColIndices: [Int] = if compactColumns {
+            [
+                0,
+                (1..<table.numericColumns.count).last(where: { table.numericColumns[$0] })
+                    ?? (table.numericColumns.count - 1)
+            ]
+        } else {
+            Array(0..<table.numericColumns.count)
+        }
         let isTruncated = table.isTruncated
             || table.totalRows > (visibleRows.count + (table.headers == nil ? 0 : 1))
             || table.totalColumns > shownColIndices.count

@@ -54,7 +54,7 @@ public extension StorageService {
                     $0.entityHint = nil
                 }
             }
-            PreviewTextCache.shared.clear()
+            StorageCachePurge.clearPlaintextMemos()
             try saveOrRollback()
         } catch {
             modelContext.rollback()
@@ -105,7 +105,7 @@ public extension StorageService {
                 try applySensitivity(nil, preview: preview, to: clip)
                 clip.updateMetadata { $0.shownByChoice = true }
             }
-            PreviewTextCache.shared.clear()
+            StorageCachePurge.clearPlaintextMemos()
             try saveOrRollback()
         } catch {
             modelContext.rollback()
@@ -238,7 +238,7 @@ extension StorageService {
         }
         guard !covered.isEmpty else { return 0 }
         try saveOrRollback()
-        PreviewTextCache.shared.clear()
+        StorageCachePurge.clearPlaintextMemos()
         for item in covered {
             ThumbnailService.invalidate(id: item.id)
             lastItemStore.clear(ifItemID: item.id)

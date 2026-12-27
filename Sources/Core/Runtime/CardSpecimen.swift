@@ -67,16 +67,27 @@ public enum CardSpecimen: Equatable, Sendable {
         }
     }
 
-    private static let memoCapacity = 6000
-    private static let textMemo = StringMemo<CardSpecimen>(capacity: memoCapacity)
-    private static let codeMemo = StringMemo<CodeCardSpecimen>(capacity: memoCapacity)
-    private static let linkShapeMemo = StringMemo<LinkShape>(capacity: memoCapacity)
+    private struct CodeKey: Hashable {
+        let language: String?
+        let text: String
+    }
 
-    /// Purges all cached plaintext specimen keys and values on History Lock or Clear History (ADR 0002, ADR 0003).
+    private struct LinkKey: Hashable {
+        let host: String
+        let path: String
+    }
+
+    private static let textMemo = StringMemo<CardSpecimen>(capacity: 512)
+    private static let codeMemo = BoundedMemo<CodeKey, CodeCardSpecimen>(capacity: 256)
+    private static let linkShapeMemo = BoundedMemo<LinkKey, LinkShape>(capacity: 256)
+
+    /// Purges all cached plaintext specimen keys and values on History Lock, Clear History, Clear Everything,
+    /// Treat-as-Secret, and text mutations (ADR 0002, ADR 0003).
     public static func clearCache() {
         textMemo.clear()
         codeMemo.clear()
         linkShapeMemo.clear()
+        CardTreatment.clearCache()
         LinkDisplay.clearCache()
     }
 
@@ -130,16 +141,24 @@ public enum CardSpecimen: Equatable, Sendable {
 
     public static func codeSpecimen(for text: String, language: String? = nil) -> CodeCardSpecimen {
         let bounded = boundedPreview(text)
-        let key = "\(language ?? "")\u{1F}\(bounded)"
+        let key = CodeKey(language: language, text: bounded)
         return codeMemo.value(for: key) { CodeCardSpecimen.parse(bounded, language: language) }
     }
 
     public static func linkShape(host: String, path: String) -> LinkShape {
-        let key = "\(host)\u{1F}\(path)"
+        let key = LinkKey(host: host, path: path)
         return linkShapeMemo.value(for: key) { LinkShape.parse(host: host, path: path) }
     }
 
     private static func boundedPreview(_ text: String) -> String {
-        text.count > CardPreviewText.previewLength ? String(text.prefix(CardPreviewText.previewLength)) : text
+        guard text.utf8.count > CardPreviewText.previewLength else { return text }
+        guard let cut = text.index(
+            text.startIndex,
+            offsetBy: CardPreviewText.previewLength,
+            limitedBy: text.endIndex
+        ) else {
+            return text
+        }
+        return String(text[..<cut])
     }
 }

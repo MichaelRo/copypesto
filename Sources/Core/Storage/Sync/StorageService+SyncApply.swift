@@ -196,7 +196,7 @@ extension StorageService {
         BarcodeDetector.invalidate(id: item.id)
         similarity.remove(item.id)
         lastItemStore.clear(ifItemID: item.id)
-        PreviewTextCache.shared.clear()
+        StorageCachePurge.clearPlaintextMemos()
     }
 
     /// A clip this device holds under the record's id is that clip, whatever its text: an edit can give two clips one

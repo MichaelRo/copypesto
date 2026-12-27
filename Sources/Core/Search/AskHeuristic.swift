@@ -10,7 +10,8 @@ public enum AskHeuristic {
         "today", "yesterday", "week", "month", "recent", "recently", "ago", "last", "from",
         "link", "links", "url", "urls", "image", "images", "picture", "pictures", "screenshot", "screenshots",
         "photo", "photos", "code", "snippet", "snippets", "file", "files", "document", "documents", "color", "colors",
-        "sensitive", "secret", "secrets", "remote", "synced"
+        "sensitive", "secret", "secrets", "password", "passwords", "token", "tokens", "remote", "synced",
+        "emails", "meetings", "tracking"
     ]
 
     public static func looksLikeQuestion(_ text: String) -> Bool {

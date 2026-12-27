@@ -148,7 +148,7 @@ extension StorageService {
         try modelContext.fetch(FetchDescriptor<DeletedItemTombstone>(
             predicate: #Predicate { restoredIDs.contains($0.id) }
         )).forEach(modelContext.delete)
-        PreviewTextCache.shared.clear()
+        StorageCachePurge.clearPlaintextMemos()
         try ensureSnippetsCollection()
         try saveOrRollback()
         for snapshot in restored {
@@ -328,7 +328,7 @@ extension StorageService {
             applied.append((item, target))
         }
         guard !applied.isEmpty else { return false }
-        PreviewTextCache.shared.clear()
+        StorageCachePurge.clearPlaintextMemos()
         if kind == .made || applied.contains(where: \.0.isPinned) {
             try ensureSnippetsCollection()
             try pruneEmptySnippetsCollectionIfNeeded()

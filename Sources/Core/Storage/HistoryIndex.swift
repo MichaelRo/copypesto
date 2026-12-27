@@ -137,12 +137,41 @@ public struct HistoryRow: Sendable {
         if isTemplate {
             parts.append("snippets")
         }
+        if !isSecret, !isNSFW {
+            for label in Self.searchableCardLabels(typeRaw: typeRaw, text: item.cardText) {
+                parts.append(SearchMatching.fold(label))
+            }
+        }
         var bytes: [UInt8] = []
         for (position, part) in parts.enumerated() {
             if position > 0 { bytes.append(Self.separator) }
             bytes.append(contentsOf: part.utf8)
         }
         haystack = bytes
+    }
+
+    /// Synthesized display labels rendered on a non-secret card face (symbol name like "Em Dash", tracking carrier
+    /// like "UPS", or smart link provider like "YouTube" / "WhatsApp") so typing any word shown on the card finds it.
+    private static func searchableCardLabels(typeRaw: String, text: String) -> [String] {
+        guard let type = ClipboardType(rawValue: typeRaw) else { return [] }
+        switch type {
+        case .text:
+            let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty, trimmed.utf8.count <= 240 else { return [] }
+            if let glyph = GlyphSpecimen.parse(trimmed), case let .symbol(_, name) = glyph, let name {
+                return [name]
+            }
+            if let entity = EntityCardSpecimen.parseInstant(trimmed), case let .tracking(carrier, _, _) = entity {
+                return [carrier]
+            }
+            return []
+        case .url:
+            guard let display = LinkDisplay.parse(text) else { return [] }
+            let shape = CardSpecimen.linkShape(host: display.host, path: display.rest)
+            return shape.searchableProvider.map { [$0] } ?? []
+        default:
+            return []
+        }
     }
 
     func contains(_ needle: [UInt8]) -> Bool {
@@ -158,16 +187,42 @@ public struct HistoryRow: Sendable {
 public struct HistoryIndex: Sendable {
     public private(set) var rows: [HistoryRow]
     public private(set) var hasSearchText: Bool
+    private var languageCounts: [String: Int] = [:]
 
     public init(items: [ClipboardItem]) {
         rows = items.map { HistoryRow($0) }
         rows.sort { $0.timestamp > $1.timestamp }
         hasSearchText = true
+        rebuildLanguageCounts()
     }
 
     public init(rows: [HistoryRow]) {
         self.rows = rows.sorted { $0.timestamp > $1.timestamp }
         hasSearchText = true
+        rebuildLanguageCounts()
+    }
+
+    private mutating func rebuildLanguageCounts() {
+        languageCounts.removeAll(keepingCapacity: true)
+        for row in rows {
+            if let lang = row.languageLowercased {
+                languageCounts[lang, default: 0] += 1
+            }
+        }
+    }
+
+    private mutating func addLanguage(_ lang: String?) {
+        guard let lang else { return }
+        languageCounts[lang, default: 0] += 1
+    }
+
+    private mutating func removeLanguage(_ lang: String?) {
+        guard let lang, let current = languageCounts[lang] else { return }
+        if current <= 1 {
+            languageCounts.removeValue(forKey: lang)
+        } else {
+            languageCounts[lang] = current - 1
+        }
     }
 
     public var count: Int {
@@ -190,6 +245,8 @@ public struct HistoryIndex: Sendable {
         for item in items {
             let row = HistoryRow(item, includingText: hasSearchText)
             if let existing = rows.firstIndex(where: { $0.modelID == row.modelID }) {
+                removeLanguage(rows[existing].languageLowercased)
+                addLanguage(row.languageLowercased)
                 if rows[existing].timestamp == row.timestamp {
                     if !rows[existing].hasSameFilterScope(as: row) {
                         filterScopeChanged = true
@@ -200,6 +257,7 @@ public struct HistoryIndex: Sendable {
                 filterScopeChanged = true
                 rows.remove(at: existing)
             } else {
+                addLanguage(row.languageLowercased)
                 filterScopeChanged = true
             }
             rows.insert(row, at: insertionIndex(for: row.timestamp))
@@ -233,9 +291,13 @@ public struct HistoryIndex: Sendable {
                 incomingByID[row.modelID] = row
             }
         }
-        guard !incomingByID.isEmpty else { return filterScopeChanged }
+        guard !incomingByID.isEmpty else {
+            rebuildLanguageCounts()
+            return filterScopeChanged
+        }
         let incoming = incomingByID.values.sorted { $0.timestamp > $1.timestamp }
         mergeSorted(incoming: incoming, skippingIndices: movedIndices)
+        rebuildLanguageCounts()
         return filterScopeChanged
     }
 
@@ -265,6 +327,9 @@ public struct HistoryIndex: Sendable {
 
     public mutating func apply(removing identifiers: Set<PersistentIdentifier>) {
         guard !identifiers.isEmpty else { return }
+        for row in rows where identifiers.contains(row.modelID) {
+            removeLanguage(row.languageLowercased)
+        }
         rows.removeAll { identifiers.contains($0.modelID) }
     }
 
@@ -284,18 +349,26 @@ public struct HistoryIndex: Sendable {
     /// The ids of the clips that pass `criteria`, in the history's order. A smart collection is the caller's rule,
     /// because it reads the clip itself; it replaces the plain collection check.
     public func matching(_ criteria: HistoryCriteria, smartCollection: ((UUID) -> Bool)? = nil) -> [UUID] {
-        let text = TextQuery(criteria.query, now: criteria.now ?? Date(), rows: rows)
+        let text = TextQuery(criteria.query, now: criteria.now ?? Date(), knownLanguages: languageCounts)
         if !hasSearchText, !text.isEmpty { return [] }
         if text.cannotMatch { return [] }
         let apps = criteria.searchActive ? criteria.appBundleIDs.union(criteria.sources) : criteria.appBundleIDs
-        let matched = rows.filter { row in
-            Self.inScope(row, criteria, apps: apps, smartCollection) && text.matches(row)
-                && (!criteria.searchActive || Self.passesChips(row, criteria))
-        }
+        let searchActive = criteria.searchActive
         if criteria.collectionID != nil, smartCollection == nil {
+            let matched = rows.filter { row in
+                Self.inScope(row, criteria, apps: apps, smartCollection) && text.matches(row)
+                    && (!searchActive || Self.passesChips(row, criteria))
+            }
             return CollectionOrder.sortedRows(matched).map(\.id)
         }
-        return matched.map(\.id)
+        var result: [UUID] = []
+        result.reserveCapacity(min(rows.count, 256))
+        for row in rows where Self.inScope(row, criteria, apps: apps, smartCollection)
+            && text.matches(row) && (!searchActive || Self.passesChips(row, criteria))
+        {
+            result.append(row.id)
+        }
+        return result
     }
 
     /// Whether Pinned has anything to show, without building its list.
@@ -349,7 +422,7 @@ public struct HistoryIndex: Sendable {
         let needle: [UInt8]
         let cannotMatch: Bool
 
-        init(_ raw: String, now: Date, rows: [HistoryRow]) {
+        init(_ raw: String, now: Date, knownLanguages: [String: Int]) {
             let parsed = SearchTokenParser.parse(raw)
             self.parsed = parsed
             isEmpty = parsed.isEmpty
@@ -367,10 +440,8 @@ public struct HistoryIndex: Sendable {
                 dateBefore = nil
             }
             // A whole language name ("java") means that language alone; only a part of a name ("javas") is a prefix.
-            let knownLanguages: Set<String> = parsed.tagPrefixes.isEmpty
-                ? [] : Set(rows.compactMap(\.languageLowercased))
             tagChecks = parsed.tagPrefixes.map { prefix in
-                let exact = !prefix.isEmpty && knownLanguages.contains(prefix)
+                let exact = !prefix.isEmpty && (knownLanguages[prefix] ?? 0) > 0
                 return (prefix, exact)
             }
             needle = parsed.text.isEmpty ? [] : Array(SearchMatching.fold(parsed.text).utf8)

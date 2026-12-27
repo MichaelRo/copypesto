@@ -496,7 +496,7 @@ public actor StorageService: ModelActor {
         }
         if reason == .retention { try pruneOldTombstones() }
         try pruneEmptySnippetsCollectionIfNeeded()
-        PreviewTextCache.shared.clear()
+        StorageCachePurge.clearPlaintextMemos()
         try saveOrRollback()
         if let undoable { undoHistory.record(UndoEntry(.clipsDeleted(undoable))) }
         let deletedIDs = doomed.map(\.id)

@@ -270,4 +270,137 @@ struct CardSpecimenPass2Tests {
             Issue.record("Expected sanitized bidi curl path")
         }
     }
+
+    @Test("Apple Music, X, Instagram, TikTok, LinkedIn, Telegram, WhatsApp, and Facebook links extract clean anatomy")
+    func whenSocialAndMusicLinksParsed_thenCleanAnatomyAndQueryStrippingHold() {
+        for sample in Self.socialLinkSamples {
+            guard case let .mediaLink(provider, _, detail, hint) = LinkShape.parse(
+                host: sample.host, path: sample.path
+            ) else {
+                Issue.record("Expected .mediaLink for \(sample.host)\(sample.path)")
+                continue
+            }
+            #expect(provider == sample.provider)
+            #expect(detail == sample.detail)
+            #expect(hint == sample.hint)
+        }
+    }
+
+    private struct SocialLinkSample {
+        let host: String
+        let path: String
+        let provider: String
+        let detail: String?
+        let hint: String?
+    }
+
+    private static let socialLinkSamples: [SocialLinkSample] = [
+        .init(
+            host: "music.apple.com",
+            path: "/us/album/in-rainbows/1109714933",
+            provider: "Apple Music",
+            detail: "Album",
+            hint: "in rainbows"
+        ),
+        .init(
+            host: "x.com",
+            path: "/copypesto/status/123456789?s=20",
+            provider: "X",
+            detail: "Post",
+            hint: "@copypesto"
+        ),
+        .init(
+            host: "www.instagram.com",
+            path: "/reel/Cx12345/?igsh=secret",
+            provider: "Instagram",
+            detail: "Reel",
+            hint: nil
+        ),
+        .init(
+            host: "www.tiktok.com",
+            path: "/@basilchef/video/7123456",
+            provider: "TikTok",
+            detail: "Video",
+            hint: "@basilchef"
+        ),
+        .init(
+            host: "www.linkedin.com",
+            path: "/in/jane-doe",
+            provider: "LinkedIn",
+            detail: "Profile",
+            hint: "jane doe"
+        ),
+        .init(host: "t.me", path: "/copypesto/42", provider: "Telegram", detail: "Message", hint: "@copypesto"),
+        .init(
+            host: "wa.me",
+            path: "/15551234567?text=private%20draft",
+            provider: "WhatsApp",
+            detail: "Chat",
+            hint: "+15551234567"
+        ),
+        .init(host: "chat.whatsapp.com", path: "/AbCdEfGhIjK", provider: "WhatsApp", detail: "Group", hint: nil),
+        .init(
+            host: "www.facebook.com",
+            path: "/groups/pesto-lovers",
+            provider: "Facebook",
+            detail: "Group",
+            hint: "pesto lovers"
+        )
+    ]
+
+    @Test("HistoryIndex indexes non-secret synthesized card-face labels (symbol name, carrier, link provider)")
+    func whenSearchingSynthesizedCardLabels_thenNonSecretClipsMatchAndSecretsStayExcluded() {
+        let emDash = ClipboardItem(
+            type: .text, sourceAppName: "Notes", previewText: "\u{2014}",
+            contentHash: "h1", byteSize: 3, deviceID: "d", sequenceNumber: 1
+        )
+        let ups = ClipboardItem(
+            type: .text, sourceAppName: "Mail", previewText: "1Z999AA10123456784",
+            contentHash: "h2", byteSize: 18, deviceID: "d", sequenceNumber: 2
+        )
+        let yt = ClipboardItem(
+            type: .url, sourceAppName: "Safari", previewText: "https://youtu.be/dQw4w9WgXcQ?si=track",
+            contentHash: "h3", byteSize: 38, deviceID: "d", sequenceNumber: 3
+        )
+        let wa = ClipboardItem(
+            type: .url, sourceAppName: "Safari", previewText: "https://wa.me/15551234567?text=hidden",
+            contentHash: "h4", byteSize: 38, deviceID: "d", sequenceNumber: 4
+        )
+        let secret = ClipboardItem(
+            type: .text, sourceAppName: "Terminal", previewText: "1Z999AA10123456784",
+            sensitivity: .apiKey, sensitivityMaskedPreview: "•••• (hidden)",
+            contentHash: "h5", byteSize: 18, deviceID: "d", sequenceNumber: 5
+        )
+        let index = HistoryIndex(items: [emDash, ups, yt, wa, secret])
+
+        #expect(index.matching(HistoryCriteria(query: "em dash")) == [emDash.id])
+        #expect(index.matching(HistoryCriteria(query: "ups")) == [ups.id])
+        #expect(index.matching(HistoryCriteria(query: "youtube")) == [yt.id])
+        #expect(index.matching(HistoryCriteria(query: "whatsapp")) == [wa.id])
+    }
+
+    @Test("CardEntityHintExtractor skips NSDataDetector on plain numbered clips while keeping real dates")
+    func whenNumberedClipHasNoDateCue_thenNoEventHintIsExtracted() {
+        #expect(CardEntityHintExtractor.extract(from: "Clip #0001 — meeting sample text for scroll performance") == nil)
+        #expect(CardEntityHintExtractor.extract(from: "Order #44812 shipped") == nil)
+        let event = CardEntityHintExtractor.extract(from: "Design Review Thu 3:00 PM")
+        if case .eventDate = event {
+            // Expected
+        } else {
+            Issue.record("Expected .eventDate for real calendar cue, got \(String(describing: event))")
+        }
+    }
+
+    @Test("LinkDisplay scrubs query/userinfo before memoization and Ask recognizes new card terms")
+    func whenLinkHasQueryAndUserinfo_thenParsedCleanlyAndAskRecognizesPasswordQueries() {
+        let parsed = LinkDisplay.parse("https://user:pass@example.com/reset?token=supersecret#frag")
+        #expect(parsed == LinkDisplay(host: "example.com", rest: "/reset"))
+        #expect(LinkDisplay.parse("mailto:orders@copypesto.net") == nil)
+
+        let query = RuleBasedQueryInterpreter().interpret("passwords yesterday")
+        #expect(query.sensitiveOnly)
+        #expect(query.range == .yesterday)
+        #expect(AskHeuristic.looksLikeQuestion("tracking numbers"))
+        #expect(AskHeuristic.looksLikeQuestion("emails today"))
+    }
 }

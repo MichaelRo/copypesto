@@ -19,9 +19,34 @@ public enum LinkShape: Equatable, Sendable {
         case .localhost: "terminal"
         case .mapPlace: "map"
         case .meeting: "video"
-        case let .mediaLink(provider, _, _, _): provider == "Spotify" ? "music.note" : "play.rectangle"
+        case let .mediaLink(provider, _, _, _):
+            switch provider {
+            case "Spotify", "Apple Music": "music.note"
+            case "YouTube", "Vimeo", "TikTok": "play.rectangle"
+            case "WhatsApp", "Telegram": "bubble.left.and.bubble.right"
+            case "X", "Instagram", "LinkedIn", "Facebook": "at"
+            default: "play.rectangle"
+            }
         case .workspaceDoc: "doc.text"
         case .breadcrumb: "globe"
+        }
+    }
+
+    /// Provider display label rendered on the card face, indexed into non-secret search haystacks so typing a visible
+    /// label like `"YouTube"`, `"Apple Music"`, `"Zoom"`, `"Jira"`, or `"WhatsApp"` finds the clip.
+    public var searchableProvider: String? {
+        switch self {
+        case let .repository(host, _, _, _):
+            host == "gitlab.com" ? "GitLab" : "GitHub"
+        case .localhost:
+            nil
+        case let .mapPlace(provider, _),
+             let .meeting(provider, _, _),
+             let .mediaLink(provider, _, _, _),
+             let .workspaceDoc(provider, _, _):
+            provider
+        case .breadcrumb:
+            nil
         }
     }
 
@@ -72,9 +97,13 @@ public enum LinkShape: Equatable, Sendable {
             return doc
         }
 
-        // 6. Media links without OG image (YouTube, Spotify, Vimeo) — strictly public media ID only, never tracking.
+        // 6. Media & social/messaging links without OG image (YouTube, Spotify, Apple Music, Vimeo, X, Instagram,
+        //    TikTok, LinkedIn, Telegram, WhatsApp, Facebook) — query/tracking/draft params stay stripped.
         if let media = parseMediaLink(host: bareHost, segments: segments, rawPath: path) {
             return media
+        }
+        if let social = parseSocialOrMessagingLink(host: bareHost, segments: segments) {
+            return social
         }
 
         // 7. Default clean breadcrumb (drop `www.` prefix, keep up to 3 readable segments).
@@ -326,5 +355,128 @@ public enum LinkShape: Equatable, Sendable {
         let cleaned = String(scalars)
         guard cleaned.count > maxCharacters else { return cleaned }
         return String(cleaned.prefix(maxCharacters - 1)) + "\u{2026}"
+    }
+}
+
+private extension LinkShape {
+    static let appleMusicDetails: [String: String] = [
+        "album": "Album", "song": "Song", "playlist": "Playlist", "artist": "Artist", "station": "Station"
+    ]
+    static let xReserved: Set<String> = [
+        "home", "explore", "search", "notifications", "messages", "i", "settings", "compose", "login", "signup"
+    ]
+    static let instagramReserved: Set<String> = [
+        "p", "reel", "reels", "stories", "explore", "accounts", "direct", "tv"
+    ]
+
+    static func parseSocialOrMessagingLink(host: String, segments: [String]) -> LinkShape? {
+        let displayHost = host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
+        switch displayHost {
+        case "music.apple.com": return parseAppleMusicLink(displayHost: displayHost, segments: segments)
+        case "x.com", "twitter.com", "mobile.twitter.com": return parseXLink(
+                displayHost: displayHost,
+                segments: segments
+            )
+        case "instagram.com", "m.instagram.com": return parseInstagramLink(displayHost: displayHost, segments: segments)
+        case "tiktok.com", "m.tiktok.com", "vm.tiktok.com":
+            return parseTikTokLink(displayHost: displayHost, segments: segments)
+        case "linkedin.com", "m.linkedin.com": return parseLinkedInLink(displayHost: displayHost, segments: segments)
+        case "t.me", "telegram.me": return parseTelegramLink(displayHost: displayHost, segments: segments)
+        case "wa.me", "api.whatsapp.com", "chat.whatsapp.com", "whatsapp.com":
+            return parseWhatsAppLink(displayHost: displayHost, segments: segments)
+        case "facebook.com", "m.facebook.com", "fb.com":
+            return parseFacebookLink(displayHost: displayHost, segments: segments)
+        default: return nil
+        }
+    }
+
+    static func parseAppleMusicLink(displayHost: String, segments: [String]) -> LinkShape {
+        let rest = (segments.first?.count == 2 && segments.first?.allSatisfy(\.isLetter) == true)
+            ? Array(segments.dropFirst())
+            : segments
+        let kind = rest.first.flatMap { appleMusicDetails[$0.lowercased()] }
+        let hint = (kind != nil && rest.count >= 2) ? humanizeSlug(rest[1]) : nil
+        return .mediaLink(provider: "Apple Music", host: displayHost, detail: kind, itemHint: hint)
+    }
+
+    static func parseXLink(displayHost: String, segments: [String]) -> LinkShape {
+        guard let first = segments.first, !xReserved.contains(first.lowercased()) else {
+            return .mediaLink(provider: "X", host: displayHost, detail: nil, itemHint: nil)
+        }
+        let detail = segments.count >= 2 && segments[1].lowercased() == "status" ? "Post" : "Profile"
+        return .mediaLink(provider: "X", host: displayHost, detail: detail, itemHint: "@\(first)")
+    }
+
+    static func parseInstagramLink(displayHost: String, segments: [String]) -> LinkShape {
+        guard let first = segments.first else {
+            return .mediaLink(provider: "Instagram", host: displayHost, detail: nil, itemHint: nil)
+        }
+        switch first.lowercased() {
+        case "p": return .mediaLink(provider: "Instagram", host: displayHost, detail: "Post", itemHint: nil)
+        case "reel", "reels": return .mediaLink(provider: "Instagram", host: displayHost, detail: "Reel", itemHint: nil)
+        case "stories" where segments.count >= 2:
+            return .mediaLink(provider: "Instagram", host: displayHost, detail: "Story", itemHint: "@\(segments[1])")
+        default:
+            let hint = instagramReserved.contains(first.lowercased()) ? nil : "@\(first)"
+            return .mediaLink(
+                provider: "Instagram", host: displayHost, detail: hint != nil ? "Profile" : nil, itemHint: hint
+            )
+        }
+    }
+
+    static func parseTikTokLink(displayHost: String, segments: [String]) -> LinkShape {
+        let handle = segments.first { $0.hasPrefix("@") && $0.count >= 2 }
+        let detail = segments.contains("video") ? "Video" : (handle != nil ? "Profile" : nil)
+        return .mediaLink(provider: "TikTok", host: displayHost, detail: detail, itemHint: handle)
+    }
+
+    static func parseLinkedInLink(displayHost: String, segments: [String]) -> LinkShape {
+        if segments.count >= 2, segments[0] == "in" {
+            return .mediaLink(
+                provider: "LinkedIn", host: displayHost, detail: "Profile", itemHint: humanizeSlug(segments[1])
+            )
+        }
+        if segments.count >= 2, segments[0] == "company" {
+            return .mediaLink(
+                provider: "LinkedIn", host: displayHost, detail: "Company", itemHint: humanizeSlug(segments[1])
+            )
+        }
+        let detail = (segments.first == "posts" || segments.first == "feed") ? "Post" : nil
+        return .mediaLink(provider: "LinkedIn", host: displayHost, detail: detail, itemHint: nil)
+    }
+
+    static func parseTelegramLink(displayHost: String, segments: [String]) -> LinkShape {
+        guard let first = segments.first else {
+            return .mediaLink(provider: "Telegram", host: displayHost, detail: nil, itemHint: nil)
+        }
+        if first.hasPrefix("+") || first.lowercased() == "joinchat" {
+            return .mediaLink(provider: "Telegram", host: displayHost, detail: "Invite", itemHint: nil)
+        }
+        let detail = segments.count >= 2 && segments[1].allSatisfy(\.isNumber) ? "Message" : "Channel"
+        return .mediaLink(provider: "Telegram", host: displayHost, detail: detail, itemHint: "@\(first)")
+    }
+
+    static func parseWhatsAppLink(displayHost: String, segments: [String]) -> LinkShape {
+        if displayHost == "chat.whatsapp.com" {
+            return .mediaLink(provider: "WhatsApp", host: displayHost, detail: "Group", itemHint: nil)
+        }
+        if displayHost == "wa.me", let first = segments.first {
+            let digits = first.filter(\.isNumber)
+            let hint = (7...15).contains(digits.count) ? "+\(digits)" : nil
+            return .mediaLink(provider: "WhatsApp", host: displayHost, detail: "Chat", itemHint: hint)
+        }
+        return .mediaLink(provider: "WhatsApp", host: displayHost, detail: "Chat", itemHint: nil)
+    }
+
+    static func parseFacebookLink(displayHost: String, segments: [String]) -> LinkShape {
+        if segments.first == "reel" || segments.first == "watch" {
+            return .mediaLink(provider: "Facebook", host: displayHost, detail: "Video", itemHint: nil)
+        }
+        if segments.first == "groups", segments.count >= 2 {
+            return .mediaLink(
+                provider: "Facebook", host: displayHost, detail: "Group", itemHint: humanizeSlug(segments[1])
+            )
+        }
+        return .mediaLink(provider: "Facebook", host: displayHost, detail: nil, itemHint: nil)
     }
 }

@@ -22,10 +22,45 @@ public enum CardEntityHintExtractor {
         if let rawAddress = EntityDetector.firstAddress(in: trimmed) {
             return splitAddress(rawAddress).boundedForExport()
         }
-        if trimmed.count <= maxEventLength, let details = EntityDetector.firstDate(in: trimmed) {
+        if trimmed.count <= maxEventLength, hasDateOrTimeCue(trimmed),
+           let details = EntityDetector.firstDate(in: trimmed)
+        {
             return formatEventDate(details, calendar: calendar).boundedForExport()
         }
         return nil
+    }
+
+    private static let dateCueWords: Set<String> = [
+        "jan", "january", "feb", "february", "mar", "march", "apr", "april", "may", "jun", "june",
+        "jul", "july", "aug", "august", "sep", "sept", "september", "oct", "october", "nov", "november",
+        "dec", "december",
+        "mon", "monday", "tue", "tues", "tuesday", "wed", "wednesday", "thu", "thur", "thurs", "thursday",
+        "fri", "friday", "sat", "saturday", "sun", "sunday",
+        "today", "tomorrow", "tonight", "noon", "midnight", "am", "pm"
+    ]
+
+    /// Pure-Swift pre-filter so numbered text clips (`"Clip #0001 — ..."`, order IDs, versions) bypass `NSDataDetector`
+    /// and never eagerly load `DataDetectorsCore.framework` (~4–7 MB dirty footprint) on ingest.
+    private static func hasDateOrTimeCue(_ text: String) -> Bool {
+        let bytes = Array(text.utf8)
+        for index in bytes.indices {
+            let byte = bytes[index]
+            if byte == 0x3A || byte == 0x2F || byte == 0x2D, index > 0, index + 1 < bytes.count,
+               isASCIIDigit(bytes[index - 1]), isASCIIDigit(bytes[index + 1])
+            {
+                return true
+            }
+        }
+        for word in text.lowercased().split(whereSeparator: { !$0.isLetter })
+            where dateCueWords.contains(String(word))
+        {
+            return true
+        }
+        return false
+    }
+
+    private static func isASCIIDigit(_ byte: UInt8) -> Bool {
+        byte >= 0x30 && byte <= 0x39
     }
 
     private static func splitAddress(_ raw: String) -> EntityCardSpecimen {

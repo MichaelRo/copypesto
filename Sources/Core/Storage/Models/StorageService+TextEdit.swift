@@ -86,7 +86,7 @@ extension StorageService {
             item.contentHash = contentHash
             if wasLink { forgetLinkPreview(of: item) }
             try beforeSave(item)
-            PreviewTextCache.shared.clear()
+            StorageCachePurge.clearPlaintextMemos()
             try saveOrRollback()
         } catch {
             modelContext.rollback()

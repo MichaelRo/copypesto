@@ -27,7 +27,9 @@ public struct RuleBasedQueryInterpreter: Sendable {
         "color": .color, "colors": .color, "colour": .color, "colours": .color
     ]
 
-    private static let sensitiveWords: Set<String> = ["sensitive", "secret", "secrets", "nsfw"]
+    private static let sensitiveWords: Set<String> = [
+        "sensitive", "secret", "secrets", "nsfw", "password", "passwords", "token", "tokens"
+    ]
 
     private static let remoteWords: Set<String> = ["remote", "synced"]
 

@@ -17,7 +17,7 @@ struct OverlayRootView: View {
 
     private var axPermissionBanner: some View {
         Button {
-            AccessibilityPermission.openSystemSettings()
+            AccessibilityPermission.turnOn()
         } label: {
             HStack(spacing: 6) {
                 Image(systemName: "exclamationmark.triangle.fill")
@@ -100,6 +100,20 @@ struct OverlayRootView: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(AccessibilityID.undoBanner)
+    }
+
+    /// A share can end without a sign the detector sees, so the covered shelf says why and how to get the clips back.
+    private var shareCoverBanner: some View {
+        ShelfBannerCapsule(
+            symbol: "eye.slash",
+            message: String(localized: "Your screen may be shared, so clip contents are hidden."),
+            primary: .init(title: "Show Clip Contents", identifier: AccessibilityID.shareCoverShowButton) {
+                appState.showClipContents()
+            }
+        )
+        .fixedSize()
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier(AccessibilityID.shareCoverBanner)
     }
 
     private var clickHint: some View {
@@ -216,7 +230,7 @@ struct OverlayRootView: View {
                         storageBanner(notice)
                     }
 
-                    if !appState.hasAccessibilityPermission {
+                    if appState.asksForAccessibilityInShelf {
                         axPermissionBanner
                     }
 
@@ -284,6 +298,8 @@ struct OverlayRootView: View {
             isCovered: appState.isContentCovered(
                 screenSharingPrivacy: AppDefaults.store.value(for: Setting.screenSharingPrivacy)
             ),
+            isCoveredByShare: appState.isScreenBeingShared
+                && AppDefaults.store.value(for: Setting.screenSharingPrivacy),
             isSelectionBarVisible: appState.isSelectionBarVisible
         ))
         switch slot {
@@ -295,6 +311,11 @@ struct OverlayRootView: View {
                     .padding(.bottom, inset)
                     .transition(.opacity.combined(with: .offset(y: 8)))
             }
+        case .shareCover:
+            shareCoverBanner
+                .padding(.horizontal, 16)
+                .padding(.bottom, inset)
+                .transition(.opacity)
         case .suggestion:
             if let presentation = appState.shelfSuggestion {
                 SuggestionBanner(presentation: presentation)

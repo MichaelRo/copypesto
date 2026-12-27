@@ -381,7 +381,7 @@ extension ClipboardCard {
         let wasShown = revealedSecret != nil
         revealedSecret = nil
         decodedJWT = nil
-        if item.type == .image, item.sensitivity != nil {
+        if thumbnail != nil, item.type == .image, item.sensitivity != nil {
             releaseOffscreenThumbnail()
         }
         if notify, wasShown {

@@ -8,11 +8,19 @@ public struct LockMethod: Equatable, Sendable {
         self.biometryType = biometryType
     }
 
-    /// `biometryType` is only populated after the policy has been evaluated for availability.
     public static func current() -> LockMethod {
-        let context = LAContext()
+        current(in: LAContext())
+    }
+
+    /// A Mac can name a biometry it cannot use: one with no finger enrolled, a closed lid or a virtual machine. Only
+    /// one that answers now is named, or one locked after too many tries, which the password brings back.
+    /// `biometryType` is only filled in once the policy has been evaluated.
+    static func current(in context: any LAContextEvaluating) -> LockMethod {
         var error: NSError?
-        _ = context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &error)
+        let answers = context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &error)
+        guard answers || error?.code == LAError.biometryLockout.rawValue else {
+            return LockMethod(biometryType: .none)
+        }
         return LockMethod(biometryType: context.biometryType)
     }
 

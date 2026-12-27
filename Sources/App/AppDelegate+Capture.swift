@@ -96,9 +96,15 @@ extension AppDelegate {
 
     func refreshContentCoverSurfaces() {
         stackHUDController.setContentCovered(isContentCoveredNow)
+        if isContentCoveredNow { appState.welcomePractice.startOver() }
         if let keeper = widgetKeeper {
             Task { await keeper.stateMayHaveChanged() }
         }
+    }
+
+    /// The detector looks every 3 seconds; a window about to show clips does not wait for its next look.
+    func lookForScreenShare() {
+        if screenShareDetector.isRunning { screenShareDetector.pollOnce() }
     }
 
     func applyScreenShareSetting() {
@@ -109,6 +115,8 @@ extension AppDelegate {
             screenShareDetector.onStateChange = { [weak self] isSharing in
                 self?.appState.isScreenBeingShared = isSharing
             }
+            appState.onShareEndedByPerson = { [weak self] in self?.screenShareDetector.personEndedShare() }
+            appState.onShelfClosedForShare = { [weak self] in self?.screenShareDetector.shelfClosed() }
             screenShareDetector.start()
         } else if !wanted, screenShareDetector.isRunning {
             screenShareDetector.stop()

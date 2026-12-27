@@ -74,12 +74,19 @@ final class MobileAppState: ClipboardShortcutHandling {
     @ObservationIgnored var quickInsert: QuickInsertTarget? = .current
     @ObservationIgnored var quickInsertRewrite: Task<Void, Never>?
     @ObservationIgnored var quickInsertWrites: Task<Void, Never>?
+    /// Apart from `quickInsertWrites`: the set is usable, and the widget can be written, before the pictures are made.
+    @ObservationIgnored var quickInsertPictures: Task<Void, Never>?
+    /// What the pictures were last brought in line with; nil while they are behind the set.
+    @ObservationIgnored var quickInsertPicturesUse: QuickInsertPicturesUse?
     @ObservationIgnored var quickInsertGeneration: UInt64 = 0
     @ObservationIgnored var quickInsertObserver: (any NSObjectProtocol)?
     @ObservationIgnored var lastQuickInsertSet: QuickInsertSet?
     @ObservationIgnored let quickInsertTextCache = QuickInsertSelection.CleanTextCache()
     @ObservationIgnored var quickInsertThumbSync: (
         @Sendable (QuickInsertSet, ModelContainer, QuickInsertThumbStore, SymmetricKey) async -> Void
+    )?
+    @ObservationIgnored var quickInsertPictureSync: (
+        @Sendable (QuickInsertSet, ModelContainer, QuickInsertPictureStore, SymmetricKey) async -> Void
     )?
     @ObservationIgnored var isProtectedDataAvailable: @MainActor () -> Bool = {
         UIApplication.shared.isProtectedDataAvailable

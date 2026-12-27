@@ -52,6 +52,42 @@ extension HostedGlobals {
             #expect(!state.isContentHiddenManually)
         }
 
+        @Test("Show Clip Contents also lifts a share's cover, and Hide, Shortcuts and a Focus never do")
+        func whenAShareIsCovering_thenOnlyShowClipContentsLiftsIt() {
+            let previousPrivacy = AppDefaults.store.value(for: Setting.screenSharingPrivacy)
+            defer { AppDefaults.store.set(previousPrivacy, for: Setting.screenSharingPrivacy) }
+            AppDefaults.store.set(true, for: Setting.screenSharingPrivacy)
+            let delegate = AppDelegate()
+            let state = delegate.appState
+            var ended = 0
+            state.onShareEndedByPerson = {
+                ended += 1
+                state.isScreenBeingShared = false
+            }
+            state.isScreenBeingShared = true
+            #expect(delegate.isContentCoveredNow)
+
+            state.isContentHiddenManually = true
+            state.isContentHiddenManually = false
+            #expect(delegate.isContentCoveredNow, "an automatic Show leaves the share covered")
+            #expect(ended == 0)
+
+            delegate.statusToggleContentHidden()
+            #expect(!delegate.isContentCoveredNow)
+            #expect(ended == 1)
+
+            delegate.statusToggleContentHidden()
+            #expect(state.isContentHiddenManually, "with nothing covered the same item hides")
+        }
+
+        @Test("recent searches are not offered while clip contents are covered")
+        func whenCovered_thenNoRecentSearches() {
+            let state = AppState()
+            #expect(state.offersRecentSearches(true, history: ["salary"]))
+            state.isContentHiddenManually = true
+            #expect(!state.offersRecentSearches(true, history: ["salary"]))
+        }
+
         @Test("Stack HUD hides preview when screen sharing or manual cover is active and updates live")
         func whenStackIsCovered_thenStackHUDReflectsCoverOnShowAndLive() {
             let previousPrivacy = AppDefaults.store.value(for: Setting.screenSharingPrivacy)

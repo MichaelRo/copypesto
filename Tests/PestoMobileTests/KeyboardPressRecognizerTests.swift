@@ -9,6 +9,7 @@ import UIKit
 @MainActor
 struct KeyboardPressRecognizerTests {
     /// What the recognizer reported, in order, as the card's action sees it.
+    @MainActor
     private final class Recorder: NSObject {
         var outcomes: [KeyboardPress.Outcome] = []
 

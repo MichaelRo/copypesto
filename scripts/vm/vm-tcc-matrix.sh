@@ -5,7 +5,7 @@
 #
 # Covers:
 #   1. kTCCServicePasteboard (auth_value=0 / `tccutil reset Pasteboard` on macOS 15.4+)
-#   2. SIP-disabled TCC.db Accessibility onboarding advance (OnboardingView 1.5s poller)
+#   2. SIP-disabled TCC.db Accessibility grant, noticed by the running welcome with no restart
 #   3. Chrome --use-fake-ui-for-media-stream --auto-select-desktop-capture-source="Entire screen" (< 3.5s cover)
 #   4. Ctrl+Opt+Cmd+V (`log show` status 0 vs -9878)
 #   5. Shift+Cmd+V in TextEdit / Chrome / VS Code
@@ -50,8 +50,8 @@ fi
 REMOTE
 fi
 
-# 1 & 2. Accessibility TCC.db onboarding advance (1.5s poller) + Pasteboard TCC check
-vm_log "1-2. Testing kTCCServicePasteboard and Accessibility OnboardingView 1.5s poller..."
+# 1 & 2. Accessibility grant while the welcome is open + Pasteboard TCC check
+vm_log "1-2. Testing kTCCServicePasteboard and an Accessibility grant while the welcome is open..."
 TCC_RES="$(vm_ssh "$CLONE_NAME" bash <<'REMOTE'
 set -euo pipefail
 pkill -x Pesto >/dev/null 2>&1 || true
@@ -68,18 +68,25 @@ if [[ -f "$user_tcc" ]]; then
     "INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, csreq, policy_id, indirect_object_identifier_type, indirect_object_identifier, indirect_object_code_identity, flags, last_modified) VALUES ('kTCCServicePasteboard', 'net.copypesto.pesto', 0, 0, 4, 1, NULL, NULL, 0, 'UNUSED', NULL, 0, strftime('%s','now'));" 2>/dev/null || true
 fi
 
+defaults delete net.copypesto.pesto hadAccessibility >/dev/null 2>&1 || true
 open /Applications/Pesto.app
-sleep 2
+sleep 4
 
-# Now grant Accessibility in system TCC.db while OnboardingView is open and time the 1.5s poller advance
+# Grant in the system TCC.db while the welcome is open. A running app hears of it only through these two signals, which
+# System Settings sends itself; without the second, AXIsProcessTrusted stays false until the app is restarted.
 t0="$(date +%s)"
 sudo sqlite3 "/Library/Application Support/com.apple.TCC/TCC.db" \
   "INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, csreq, policy_id, indirect_object_identifier_type, indirect_object_identifier, indirect_object_code_identity, flags, last_modified) VALUES ('kTCCServiceAccessibility', 'net.copypesto.pesto', 0, 2, 4, 1, NULL, NULL, 0, 'UNUSED', NULL, 0, strftime('%s','now'));"
+notifyutil -p com.apple.tcc.access.changed
+osascript -l JavaScript >/dev/null <<'JXA'
+ObjC.import('Foundation')
+$.NSDistributedNotificationCenter.defaultCenter.postNotificationNameObjectUserInfoDeliverImmediately(
+  'com.apple.accessibility.api', $(), $(), true)
+JXA
 
 advanced=0
 for _ in $(seq 1 20); do
-  win_title="$(osascript -e 'tell application "System Events" to tell process "Pesto" to get name of window 1' 2>/dev/null || true)"
-  if [[ "$win_title" != *"Welcome"* && "$win_title" != *"Onboarding"* ]]; then
+  if [[ "$(defaults read net.copypesto.pesto hadAccessibility 2>/dev/null || true)" == "1" ]]; then
     advanced=1
     break
   fi
@@ -99,9 +106,9 @@ REMOTE
 )"
 IFS='|' read -r ONBOARDING_ADVANCED ADVANCE_SEC <<<"$TCC_RES"
 if [[ "$ONBOARDING_ADVANCED" == "1" ]]; then
-  vm_pass "OnboardingView advanced after TCC.db Accessibility grant (${ADVANCE_SEC}s)"
+  vm_pass "The running welcome noticed the Accessibility grant (${ADVANCE_SEC}s)"
 else
-  vm_fail "OnboardingView did not advance after TCC.db Accessibility grant"
+  vm_fail "The running welcome did not notice the Accessibility grant"
 fi
 
 # 3. Chrome fake-UI screen share (< 3.5s cover)

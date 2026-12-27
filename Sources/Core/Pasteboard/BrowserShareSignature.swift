@@ -40,18 +40,25 @@ public enum BrowserShareSignature {
     private static let widths = 200.0...1000.0
 
     public static func isSharing(windows: [WindowSnapshot], bundleID: (Int32) -> String?) -> Bool {
-        windows.contains { window in
-            guard window.isOnScreen,
-                  heights.contains(window.height), widths.contains(window.width),
-                  let id = bundleID(window.ownerPID)?.lowercased() else { return false }
-            if window.layer == statusWindowLayer {
-                return chromiumBundleIDPrefixes.contains { id.hasPrefix($0) }
-            }
-            if window.layer == floatingWindowLayer {
-                return firefoxBundleIDPrefixes.contains { id.hasPrefix($0) }
-            }
-            return false
+        !sharingPIDs(windows: windows, bundleID: bundleID).isEmpty
+    }
+
+    /// The browsers whose sharing bar is on screen.
+    static func sharingPIDs(windows: [WindowSnapshot], bundleID: (Int32) -> String?) -> Set<Int32> {
+        Set(windows.filter { isSharingBar($0, bundleID: bundleID) }.map(\.ownerPID))
+    }
+
+    private static func isSharingBar(_ window: WindowSnapshot, bundleID: (Int32) -> String?) -> Bool {
+        guard window.isOnScreen,
+              heights.contains(window.height), widths.contains(window.width),
+              let id = bundleID(window.ownerPID)?.lowercased() else { return false }
+        if window.layer == statusWindowLayer {
+            return chromiumBundleIDPrefixes.contains { id.hasPrefix($0) }
         }
+        if window.layer == floatingWindowLayer {
+            return firefoxBundleIDPrefixes.contains { id.hasPrefix($0) }
+        }
+        return false
     }
 
     /// The windows on screen now. Reading owner, layer and bounds needs no Screen Recording permission.

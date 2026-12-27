@@ -31,7 +31,6 @@ struct TypographyTests {
         // Keyed by path relative to Sources/; the value is how many icon fonts the file may hold. Counts,
         // not line numbers, so editing a file above an icon does not break the test.
         let iconAllowlist: [String: Int] = [
-            "App/Permissions/OnboardingView.swift": 2,
             "Features/Settings/SettingsView.swift": 1,
             "Features/Settings/AppearancePreviews.swift": 1,
             "Features/CommandBar/CommandBarView.swift": 2,

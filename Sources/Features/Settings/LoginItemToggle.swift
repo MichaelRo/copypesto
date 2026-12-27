@@ -4,10 +4,12 @@ import PestoCore
 import ServiceManagement
 import SwiftUI
 
+/// The welcome passes the `change` its one-time default made (`LoginItemSetupDefault`, ADR 0012), so the switch is
+/// drawn
+/// in its final state the first time.
 struct LoginItemToggle: View {
     let title: String
-    /// Setup's last step passes true: the switch opens already on, once (`LoginItemSetupDefault`, ADR 0012).
-    var appliesSetupDefault = false
+    private let caption: String?
     private let service: LoginItemService
     private let bundlePath: String
     @State private var status: LoginItemStatus
@@ -15,15 +17,17 @@ struct LoginItemToggle: View {
 
     init(
         title: String,
-        appliesSetupDefault: Bool = false,
+        caption: String? = nil,
+        change: LoginItemChange? = nil,
         service: LoginItemService = LoginItemService(),
         bundlePath: String = Bundle.main.bundlePath
     ) {
         self.title = title
-        self.appliesSetupDefault = appliesSetupDefault
+        self.caption = caption
         self.service = service
         self.bundlePath = bundlePath
-        _status = State(initialValue: service.status)
+        _status = State(initialValue: change?.status ?? service.status)
+        _failure = State(initialValue: change?.failure)
     }
 
     var body: some View {
@@ -31,12 +35,15 @@ struct LoginItemToggle: View {
             get: { status.isOn },
             set: { apply(service.setEnabled($0)) }
         )) {
-            Text(title).frame(maxWidth: .infinity, alignment: .leading)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title)
+                if let caption { Text(caption).pestoCaption() }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .accessibilityIdentifier(AccessibilityID.launchAtLoginToggle)
         .settingsRow("Launch Pesto at login")
         .onAppear {
-            if appliesSetupDefault, let change = LoginItemSetupDefault.applyOnce(service: service) { apply(change) }
             status = service.status
             service.logStatus()
         }

@@ -8,14 +8,6 @@ import Testing
 @Suite("Batch 3: iOS privacy cover, lock defaults, extensions settings, and Spotlight routing")
 @MainActor
 struct MobileBatch3Tests {
-    @Test("PrivacyCoverHost never covers .inactive Face ID sheets, only .background when unlocked")
-    func whenScenePhaseChanges_thenCoverOnlyShowsInUnlockedBackground() {
-        #expect(!PrivacyCoverHost.covers(in: .active, isLocked: false))
-        #expect(!PrivacyCoverHost.covers(in: .inactive, isLocked: false))
-        #expect(PrivacyCoverHost.covers(in: .background, isLocked: false))
-        #expect(!PrivacyCoverHost.covers(in: .background, isLocked: true))
-    }
-
     @Test("iOS keyboard, AutoFill and widgets default to on; clips outside while locked default to off (ADR 0020)")
     func whenFreshDefaults_thenOutsideSurfacesDefaultOn() {
         #expect(Setting.quickInsertEnabled.defaultValue == true)
@@ -27,11 +19,10 @@ struct MobileBatch3Tests {
 
     @Test("MobileHistoryLock locks immediately on background when timeoutMinutes is zero or unset")
     func whenImmediateTimeout_thenLocksImmediatelyOnBackground() {
-        var enabled = true
         let lock = MobileHistoryLock(
             authenticator: StubUserAuthenticator(available: true, grants: true),
             grace: AuthenticationGrace(),
-            isEnabled: { enabled },
+            isEnabled: { true },
             timeoutMinutes: { 0 },
             showsClipsOutside: { false }
         )
@@ -41,7 +32,6 @@ struct MobileBatch3Tests {
 
         #expect(lock.lockIfAwayTooLong(at: start.addingTimeInterval(1)))
         #expect(lock.isLocked)
-        enabled = false
     }
 
     @Test("SearchPestoIntent opens the app and routes its query into LibraryModel search")

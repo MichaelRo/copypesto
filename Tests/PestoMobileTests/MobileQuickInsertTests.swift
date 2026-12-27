@@ -359,10 +359,10 @@ struct MobileQuickInsertTests {
         let fixture = try fixture(on: true)
         defer { try? FileManager.default.removeItem(at: fixture.file.root) }
         let capture = KeyboardCaptureSettings(mode: .automatic, keepsRemoteCopies: false)
-        var keyboardOn = true
+        let keyboard = Switch(true)
         var target = fixture.target
         target.options = {
-            QuickInsertSelection.Options(returnsAfterInsert: true, keyboardEnabled: keyboardOn, capture: capture)
+            QuickInsertSelection.Options(returnsAfterInsert: true, keyboardEnabled: keyboard.isOn, capture: capture)
         }
         library.state.quickInsert = target
         try await library.add("lunch at noon")
@@ -370,7 +370,7 @@ struct MobileQuickInsertTests {
         await library.state.writeQuickInsertAsync()
         #expect(try fixture.read().capture == capture)
 
-        keyboardOn = false
+        keyboard.isOn = false
         await library.state.writeQuickInsertAsync()
         #expect(try fixture.read().capture == .off)
     }

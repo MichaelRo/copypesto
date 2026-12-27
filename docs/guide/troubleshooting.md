@@ -6,14 +6,14 @@ or privacy problem. Pesto attaches no clipboard contents or diagnostic data.
 
 ## Paste does nothing, or only copies
 Pesto needs the **Accessibility** permission to paste into other apps. In Pesto's own Settings, choose *General* and use
-*Open Accessibility Settings…*, make sure Pesto is on, then quit and reopen Pesto. Without it Pesto puts the clip on the
-clipboard and shows "Press ⌘V to paste". If you opened Pesto from the disk image or the Downloads folder, move it to
+*Open Settings…* beside *Accessibility (auto-paste)*. A small panel beside System Settings has the steps, and says when it
+worked; you don't have to restart Pesto. Without the permission Pesto puts the clip on the clipboard and shows "Press ⌘V to paste". If you opened Pesto from the disk image or the Downloads folder, move it to
 Applications first: the permission and updates need that one installed copy.
 
 ## Pesto is switched on in Accessibility, but paste stopped working after an update
 macOS can keep the old entry for a copy of Pesto it no longer recognizes, so the switch looks on but does nothing. Open
-*System Settings → Privacy & Security → Accessibility*, select Pesto, and remove it with the **−** button. Then quit
-Pesto, open it again from Applications, and turn it on when it asks (or use *General → Open Accessibility Settings…*).
+*System Settings → Privacy & Security → Accessibility*, select Pesto, and remove it with the **−** button. Then add
+it again: in Pesto's Settings, choose *General* and use *Open Settings…* beside *Accessibility (auto-paste)*.
 
 ## macOS asks for Keychain access after an update
 When updating from version 1.0.0 to 1.0.1 or later, macOS asks to confirm access to Pesto's encryption key in your login Keychain. Choose **Always Allow**. The first release was signed with a self-signed identity; releases from 1.0.1 onward are signed with an Apple Developer ID, and macOS preserves access across subsequent updates.

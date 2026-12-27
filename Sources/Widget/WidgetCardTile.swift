@@ -26,9 +26,11 @@ struct WidgetCardTile: View {
     static let scrim = LinearGradient(colors: [.clear, .black.opacity(0.55)], startPoint: .center, endPoint: .bottom)
 
     var body: some View {
-        let ink = clip.colorHex.map(palette.ink(onSwatch:))
+        let ink = isFlattened ? nil : clip.colorHex.map(palette.ink(onSwatch:))
         VStack(alignment: .leading, spacing: 4) {
-            if clip.kind == .image {
+            if clip.kind == .image, isFlattened {
+                picture.clipShape(.rect(cornerRadius: 6, style: .continuous))
+            } else if clip.kind == .image {
                 Spacer(minLength: 0)
             } else {
                 WidgetCardBody(clip: clip, ink: ink, isRoomy: isRoomy || isWholeWidget)
@@ -39,7 +41,8 @@ struct WidgetCardTile: View {
                     .privacySensitive()
             }
             WidgetFootLine(
-                clip: clip, now: now, accent: palette.accent, ink: clip.kind == .image ? .white : ink, copied: copied,
+                clip: clip, now: now, accent: palette.accent,
+                ink: clip.kind == .image && !isFlattened ? .white : ink, copied: copied,
                 appIcon: renderingMode == .fullColor ? appIcon : nil
             )
         }
@@ -50,14 +53,14 @@ struct WidgetCardTile: View {
             ZStack {
                 if !isWholeWidget {
                     ground
-                    if clip.kind == .image { Self.scrim }
+                    if clip.kind == .image, !isFlattened { Self.scrim }
                 }
                 if let glow { WidgetGlow(glow: glow) }
             }
         }
         .clipShape(.rect(cornerRadius: isWholeWidget ? 0 : Self.corner, style: .continuous))
         .overlay {
-            if !isWholeWidget, clip.colorHex == nil, clip.kind != .image {
+            if !isWholeWidget, isFlattened || (clip.colorHex == nil && clip.kind != .image) {
                 RoundedRectangle(cornerRadius: Self.corner, style: .continuous)
                     .strokeBorder(palette.hairline, lineWidth: 0.75)
             }
@@ -77,22 +80,34 @@ struct WidgetCardTile: View {
         )
     }
 
+    /// A Clear or Tinted Home Screen, and the Mac's desktop behind other windows, keep only how opaque a thing is: a
+    /// filled card, swatch or shade would become one solid block with its text lost in it.
+    private var isFlattened: Bool {
+        renderingMode != .fullColor
+    }
+
     private var inset: CGFloat {
         isWholeWidget ? 0 : 10
     }
 
     @ViewBuilder
     private var ground: some View {
-        if let hex = clip.colorHex, let color = WidgetPalette.color(hex) {
+        if isFlattened {
+            Color.primary.opacity(0.12)
+        } else if let hex = clip.colorHex, let color = WidgetPalette.color(hex) {
             color
         } else if clip.kind == .image {
-            WidgetPicture(
-                data: thumbnail ?? clip.thumbnail, sourceBundleID: clip.sourceBundleID, signals: clip.pictureSignals
-            )
-            .privacySensitive()
+            picture
         } else {
             palette.card
         }
+    }
+
+    private var picture: some View {
+        WidgetPicture(
+            data: thumbnail ?? clip.thumbnail, sourceBundleID: clip.sourceBundleID, signals: clip.pictureSignals
+        )
+        .privacySensitive()
     }
 }
 

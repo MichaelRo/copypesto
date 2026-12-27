@@ -33,9 +33,9 @@ copy settings-strict-content.png settings-strict-content.png
 copy about.png about.png
 copy showcase-sensitive.png sensitive-card.png
 copy history-locked.png history-locked.png
-copy onboarding-shelf-step.png onboarding-welcome.png
-copy onboarding-accessibility-denied.png onboarding.png
-copy onboarding-ready.png onboarding-ready.png
+copy onboarding-welcome.png onboarding-welcome.png
+copy companion-waiting.png onboarding.png
+copy onboarding-practice-landed.png onboarding-ready.png
 copy shelf-basil-light.png theme-basil-light.png
 copy shelf-basil-dark.png theme-basil-dark.png
 copy shelf-parmesan-light.png theme-parmesan-light.png

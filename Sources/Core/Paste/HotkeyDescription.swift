@@ -61,6 +61,15 @@ public enum HotkeyDescription {
         return string(keyCode: UInt32(binding.keyCode), modifiers: binding.modifiers)
     }
 
+    /// `overlay` in words, for VoiceOver.
+    public static func spokenOverlay(storedKeyCode: Int, storedModifiers: Int) -> String {
+        guard let binding = GlobalShortcut.openShelf.binding(
+            storedKeyCode: storedKeyCode,
+            storedModifiers: storedModifiers
+        ) else { return "" }
+        return spoken(keyCode: UInt32(binding.keyCode), modifiers: binding.modifiers)
+    }
+
     static func keyName(for keyCode: UInt32) -> String {
         let map: [UInt32: String] = [
             UInt32(kVK_ANSI_A): "A", UInt32(kVK_ANSI_B): "B", UInt32(kVK_ANSI_C): "C",

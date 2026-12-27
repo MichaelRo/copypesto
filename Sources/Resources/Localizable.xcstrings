@@ -6513,6 +6513,17 @@
         }
       }
     },
+    "Small copy. Open Pesto for the original." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Small copy. Open Pesto for the original."
+          }
+        }
+      }
+    },
     "Smart" : {
       "extractionState" : "manual",
       "localizations" : {

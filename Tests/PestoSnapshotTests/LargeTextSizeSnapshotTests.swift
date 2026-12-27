@@ -121,26 +121,29 @@ final class LargeTextSizeSnapshotTests: XCTestCase {
             size: OnboardingView.windowSize,
             appState: appState,
             container: container,
-            named: "shelf"
+            named: "first-page-granted"
         )
         snapshotLargeText(
-            OnboardingView(appState: appState, shelfIntroduced: true),
+            OnboardingView(appState: appState, movedOn: true),
             size: OnboardingView.windowSize,
             appState: appState,
             container: container,
-            named: "pasting"
+            named: "second-page-granted"
         )
+        appState.hasAccessibilityPermission = false
         snapshotLargeText(
-            OnboardingView(
-                appState: appState,
-                shelfIntroduced: true,
-                pastingConfirmed: true,
-                accessibilityGranted: true
-            ),
+            OnboardingView(appState: appState),
             size: OnboardingView.windowSize,
             appState: appState,
             container: container,
-            named: "lock"
+            named: "first-page"
+        )
+        snapshotLargeText(
+            OnboardingView(appState: appState, movedOn: true),
+            size: OnboardingView.windowSize,
+            appState: appState,
+            container: container,
+            named: "second-page"
         )
     }
 }

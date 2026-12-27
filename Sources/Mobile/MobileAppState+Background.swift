@@ -57,7 +57,8 @@ extension MobileAppState {
         let work = Task { await SyncExchange.inBackground(sync) }
         task.expirationHandler = Self.expirationHandler(
             cancel: { work.cancel() },
-            onMainExpire: {
+            onMainExpire: { [weak self] in
+                self?.quickInsertPictures?.cancel()
                 SyncExchange.expire(sync)
                 completion.finish(success: false)
             }

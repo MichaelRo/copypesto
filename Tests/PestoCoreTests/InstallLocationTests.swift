@@ -26,7 +26,15 @@ struct InstallLocationTests {
         "a copy opened from a disk image, the Downloads folder, a translocated path or anywhere else is offered a move"
     )
     func offered() {
-        #expect(InstallLocation.evaluate(bundlePath: "/Volumes/Pesto/Pesto.app", home: home) == .offerMove(.diskImage))
+        #expect(
+            InstallLocation.evaluate(bundlePath: "/Volumes/Pesto/Pesto.app", home: home, isReadOnly: { _ in true })
+                == .offerMove(.diskImage)
+        )
+        #expect(
+            InstallLocation.evaluate(bundlePath: "/Volumes/Work/Pesto.app", home: home, isReadOnly: { _ in false })
+                == .offerMove(.elsewhere),
+            "an external drive is not a disk image"
+        )
         #expect(
             InstallLocation.evaluate(bundlePath: "/Users/sam/Downloads/Pesto.app", home: home)
                 == .offerMove(.downloads)

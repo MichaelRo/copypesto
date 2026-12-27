@@ -322,6 +322,7 @@ struct CardFaceTests {
     }
 
     @Test("masked secret cards show foot glow while non-secret covered cards do not")
+    @MainActor
     func whenCovered_thenOnlySecretsShowFootGlow() {
         #expect(CardGlowLayer.shows(on: .covered(isSecret: true)))
         #expect(!CardGlowLayer.shows(on: .covered(isSecret: false)))

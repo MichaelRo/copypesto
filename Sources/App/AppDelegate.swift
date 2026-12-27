@@ -94,6 +94,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.setActivationPolicy(Self.baseActivationPolicy)
         guard mode.bootsAppServices else { return }
         if mode.usesSystemIntegrations, offerToMoveToApplicationsIfNeeded() { return }
+        startServices(mode: mode)
+    }
+
+    /// Also where a copy goes on that offered to move and whose new copy did not open.
+    func startServices(mode: LaunchMode) {
         refreshBundleRegistrationIfNewVersion()
         QuickLookPreviewController.sweepStaleTempFiles()
         if mode.usesSystemIntegrations {
@@ -333,7 +338,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             await MainActor.run { self?.statusToggleCapture() }
         }
         appState.hotkeyController.onToggleClipContents = { [weak self] in
-            await MainActor.run { self?.statusToggleContentHidden() }
+            await MainActor.run { self?.appState.isContentHiddenManually.toggle() }
         }
         appState.hotkeyController.onPinnedHotkey = { [weak self] slot in
             self?.triggerPinnedHotkey(slot: slot)
@@ -341,10 +346,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Global hotkeys are machine-wide; a UI-test run drives the app through UITestCommand instead.
         if LaunchMode.current.usesSystemIntegrations { appState.hotkeyController.register() }
 
-        appState.onboardingCompleted = { [weak self] in
-            self?.seedFirstRunSamples()
-            self?.appState.refreshImportOffer()
-        }
+        connectWelcome()
         appState.resumeCapturing = { [weak self] in
             guard let self, appState.isCapturingPaused else { return }
             Task { await self.toggleCapture() }
@@ -410,6 +412,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func togglePinnedWindow() {
+        lookForScreenShare()
         pinnedWindowController.toggle()
     }
 
@@ -453,6 +456,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
            let pid = frontmost?.processIdentifier,
            let cursorRect = CursorPositionDetector.cursorRect(for: pid)
         {
+            lookForScreenShare()
             presentQuickMenu(near: cursorRect)
             return
         }
@@ -461,6 +465,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if !appState.isHistoryLocked, appState.historyStore?.catchUpIfNeeded() == true {
             appState.shelfCatchUpGeneration &+= 1
         }
+        lookForScreenShare()
         appState.isOverlayVisible = true
         ensureOverlayController().show()
         appState.checkAndApplyBiometricLock()

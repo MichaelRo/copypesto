@@ -25,13 +25,25 @@ extension StorageService {
     public func applySync(_ records: [SyncRecord], blob: @Sendable (String) -> Data? = { _ in
         nil
     }) async throws -> SyncApplySummary {
+        try await applySync(records, blob: blob, removals: SyncRemovalTally())
+    }
+
+    func applySync(
+        _ records: [SyncRecord], blob: @Sendable (String) -> Data?, removals: SyncRemovalTally
+    ) async throws
+    -> SyncApplySummary {
         var summary = SyncApplySummary()
         let generation = historyWipeGeneration
         var pictureAliases: [UUID: Set<UUID>]?
         applyMayHaveTombstones = ((try? modelContext.fetchCount(FetchDescriptor<DeletedItemTombstone>())) ?? 1) > 0
         let clock = SyncJournal.clock(for: modelContainer)
         try await SyncJournal.$isApplyingRemote.withValue(true) {
-            for record in records.sorted(by: { $0.stamp < $1.stamp }) {
+            for (position, record) in records.sorted(by: { $0.stamp < $1.stamp }).enumerated() {
+                if position % Self.appliedBetweenPauses == Self.appliedBetweenPauses - 1 {
+                    // A long run of deletions never waits by itself, and a new copy must not wait for all of them.
+                    await Task.yield()
+                    pictureAliases = nil
+                }
                 // A segment applied in part is not marked as read, so it is applied again (to the same end) later.
                 try Task.checkCancellation()
                 try checkHistoryWipe(generation)
@@ -45,7 +57,8 @@ extension StorageService {
                     // Applying an item can add a fold and yield the actor to other history changes.
                     pictureAliases = nil
                     try await applyItem(record, blob: blob, summary: &summary)
-                case .tombstone: try applyTombstone(record, pictureAliases: &pictureAliases, summary: &summary)
+                case .tombstone:
+                    try removals.add(applyTombstone(record, pictureAliases: &pictureAliases, summary: &summary))
                 case .collection: try applyCollection(record, summary: &summary)
                 case .curation, .pasteCounts, .enroll, .rekey: summary.ignored += 1
                 }
@@ -53,6 +66,8 @@ extension StorageService {
         }
         return summary
     }
+
+    private static let appliedBetweenPauses = 50
 
     func stamp(_ encoded: String?) -> SyncStamp {
         encoded.flatMap(SyncStamp.init(encoded:)) ?? .origin
@@ -82,6 +97,30 @@ extension StorageService {
         let payload: Data
         let stamp: SyncStamp
         let clearsOwnTombstone: Bool
+
+        var edit: SyncStamp {
+            meta.editStamp(in: stamp)
+        }
+    }
+
+    /// Settles the stamps after a record about a clip this device has: the later edit's stamp stays with the clip, and
+    /// so does the later change's. An edit made here that the record's sender did not have goes out again under a stamp
+    /// later than the record, for the devices that go by the record alone.
+    private func settle(_ item: ClipboardItem, stamp stampR: SyncStamp, edit: SyncStamp) {
+        let held = stamp(item.editClock)
+        if stampR > stamp(item.changeClock) {
+            let clock = SyncJournal.clock(for: modelContainer)
+            let latestEdit = max(held, edit)
+            markApplied(item, stamp: stampR)
+            item.setEditedClock(latestEdit < stampR ? latestEdit.encoded : nil)
+            if let clock, held > edit, held.deviceID == clock.deviceID {
+                item.changeClock = clock.next().encoded
+                item.syncDirty = true
+            }
+        } else if edit > held {
+            item.setEditedClock(edit.encoded)
+        }
+        item.syncFingerprint = item.syncFingerprintValue()
     }
 
     private func markApplied(_ item: ClipboardItem, stamp: SyncStamp) {
@@ -258,13 +297,15 @@ extension StorageService {
         same.adoptFirstCopy(meta.curation.copiedAt ?? meta.timestamp)
         reconcileStaleRemoteCapture(same, with: meta)
         adoptCopiedAgain(meta.curation.copiedAgainAt, on: same)
-        guard stampR > stamp(same.changeClock) else {
+        let edit = meta.editStamp(in: stampR)
+        let isLaterEdit = edit > stamp(same.editClock)
+        guard isLaterEdit || stampR > stamp(same.changeClock) else {
             if modelContext.hasChanges { try saveOrRollback() }
             summary.ignored += 1
             return
         }
-        try apply(meta.curation, to: same)
-        markApplied(same, stamp: stampR)
+        if isLaterEdit { try apply(meta.curation, to: same) }
+        settle(same, stamp: stampR, edit: edit)
         try saveOrRollback()
         summary.updated += 1
     }
@@ -294,7 +335,7 @@ extension StorageService {
         let (meta, payload, stampR) = (remote.meta, remote.payload, remote.stamp)
         guard let lookalikeID = try await remoteLookalikePicture(meta: meta, payload: payload),
               let initialLookalike = try item(id: lookalikeID), !initialLookalike.isDeleted else { return false }
-        let willUpgradeGIF = stampR > stamp(initialLookalike.changeClock)
+        let willUpgradeGIF = remote.edit > stamp(initialLookalike.editClock)
             && initialLookalike.metadata.foldedSyncIDs?.contains(meta.id) == true
             && meta.mimeType == "com.compuserve.gif"
             && Self.canReplaceStill(initialLookalike, with: payload)
@@ -310,14 +351,17 @@ extension StorageService {
             reconcileStaleRemoteCapture(liveLookalike, with: meta)
             adoptCopiedAgain(meta.curation.copiedAgainAt, on: liveLookalike)
             var replacedStill = false
-            if stampR > stamp(liveLookalike.changeClock) {
+            let isLaterEdit = remote.edit > stamp(liveLookalike.editClock)
+            if isLaterEdit {
                 if wasFolded, meta.mimeType == "com.compuserve.gif" {
                     replacedStill = try replaceStillWithGIF(
                         liveLookalike, data: payload, signals: gifSignals, dimensions: gifDimensions
                     )
                 }
                 try apply(meta.curation, to: liveLookalike)
-                markApplied(liveLookalike, stamp: stampR)
+            }
+            if isLaterEdit || stampR > stamp(liveLookalike.changeClock) {
+                settle(liveLookalike, stamp: stampR, edit: remote.edit)
             }
             if modelContext.hasChanges { try saveOrRollback() }
             if replacedStill {
@@ -355,12 +399,16 @@ extension StorageService {
         let (meta, payload, stampR) = (remote.meta, remote.payload, remote.stamp)
         // The same clip with new text (an edit, a snippet edited, text appended): the old text goes, the new text
         // comes, even when another clip here holds it.
-        guard stampR > stamp(known.changeClock) else {
-            if remote.clearsOwnTombstone {
-                try deleteOwnTombstones(id: meta.id)
-                try saveOrRollback()
+        guard remote.edit > stamp(known.editClock) else {
+            if remote.clearsOwnTombstone { try deleteOwnTombstones(id: meta.id) }
+            if stampR > stamp(known.changeClock) {
+                adoptCopiedAgain(meta.curation.copiedAgainAt, on: known)
+                settle(known, stamp: stampR, edit: remote.edit)
+                summary.updated += 1
+            } else {
+                summary.ignored += 1
             }
-            summary.ignored += 1
+            if modelContext.hasChanges { try saveOrRollback() }
             return
         }
         let knownID = known.id
@@ -377,7 +425,7 @@ extension StorageService {
                 liveKnown.adoptFirstCopy(meta.curation.copiedAt ?? meta.timestamp)
                 liveKnown.adoptCopiedAgain(meta.curation.copiedAgainAt)
                 try apply(meta.curation, to: liveKnown)
-                markApplied(liveKnown, stamp: stampR)
+                settle(liveKnown, stamp: stampR, edit: remote.edit)
                 try saveOrRollback()
             } catch {
                 modelContext.rollback()
@@ -396,7 +444,7 @@ extension StorageService {
                     mimeType: meta.mimeType
                 ) { item in
                     try apply(meta.curation, to: item)
-                    markApplied(item, stamp: stampR)
+                    settle(item, stamp: stampR, edit: remote.edit)
                 }
             } catch {
                 modelContext.rollback()
@@ -461,6 +509,9 @@ extension StorageService {
             inserted.adoptCopiedAgain(meta.curation.copiedAgainAt)
             inserted.syncArrived = true
             markApplied(inserted, stamp: stamp)
+            // A clip that comes back over its deletion is the sender's whole word: older edits went with the deletion.
+            let isWhole = remote.clearsOwnTombstone || remote.edit == stamp
+            inserted.setEditedClock(isWhole ? nil : remote.edit.encoded)
             try saveOrRollback()
         } catch {
             modelContext.rollback()

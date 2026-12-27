@@ -37,7 +37,7 @@ extension AppDelegate {
         appState.cancelActiveStack?()
         do {
             let ids = try await service.clearNonPinned(in: .all)
-            AutoBackupSettings().lowerBaseline(by: ids.count)
+            await AutoBackupSettings().lowerBaseline(by: ids.count, remaining: (try? service.clipCount()) ?? 0)
             await forgetClearedClips(.all)
         } catch {
             Self.logger.error("\(context, privacy: .public) failed: \(error.localizedDescription, privacy: .public)")
@@ -67,7 +67,7 @@ extension AppDelegate {
             do {
                 appState.cancelActiveStack?()
                 let ids = try await service.clearNonPinned(in: range, clearsSyncedDevices: true)
-                AutoBackupSettings().lowerBaseline(by: ids.count)
+                await AutoBackupSettings().lowerBaseline(by: ids.count, remaining: (try? service.clipCount()) ?? 0)
                 await forgetClearedClips(range)
             } catch {
                 Self.logger.error("Clear history failed: \(error.localizedDescription, privacy: .public)")

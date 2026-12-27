@@ -45,8 +45,9 @@ public final class SyncFolderService {
     public var onDevicesChange: (@MainActor ([SyncDeviceEntry]) -> Void)?
     /// Whether this sync group is on an earlier epoch/grant and ready for post-quantum key rotation (ADR 0018).
     public var onPostQuantumReadinessChange: (@MainActor (SyncPostQuantumReadiness) -> Void)?
+    /// What other devices' deletions took from this history, reported even when the pass then fails.
+    public var onClipsRemoved: (@MainActor (SyncRemoval) -> Void)?
     /// The apps another device's clips came from (ADR 0017), each time a catalog is read.
-    public var onClipsRemoved: (@MainActor (Int) -> Void)?
     public var onAppCatalog: (@MainActor ([SyncAppCatalog.Entry]) -> Void)?
 
     enum WaterLoadFailure {

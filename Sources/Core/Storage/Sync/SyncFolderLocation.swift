@@ -14,8 +14,4 @@ public enum SyncFolderLocation: Equatable, Sendable {
         guard let iCloudDrive else { return .notChosen }
         return .folder(iCloudDrive.appendingPathComponent(folderName, isDirectory: true))
     }
-
-    public static func isInICloudDrive(_ folder: URL) -> Bool {
-        folder.path.contains("/Library/Mobile Documents/")
-    }
 }

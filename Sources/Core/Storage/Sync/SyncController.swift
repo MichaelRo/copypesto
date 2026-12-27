@@ -70,7 +70,7 @@ public final class SyncController {
         public var folder: URL
         /// No folder was chosen and there is no iCloud Drive to suggest one in: `folder` is a placeholder, never made.
         public var lacksFolder = false
-        public var isInICloudDrive: @Sendable (URL) -> Bool = SyncFolderLocation.isInICloudDrive
+        public var isInICloudDrive: @Sendable (URL) -> Bool = ICloudFolder.holds
         public var keyStore: any SyncKeyStoring
         public var deviceKeys: any SyncDeviceKeyStoring
         public var highWater: any SyncHighWaterStoring
@@ -115,7 +115,7 @@ public final class SyncController {
     /// Whether this sync group is on an earlier epoch/grant and ready for post-quantum key rotation (ADR 0018).
     public internal(set) var postQuantumReadiness: SyncPostQuantumReadiness = .notApplicable
     /// How many clips another device's deletions took from this history, so the next backup is judged against the rest.
-    @ObservationIgnored public var onClipsRemoved: (@MainActor (Int) -> Void)?
+    @ObservationIgnored public var onClipsRemoved: (@MainActor (SyncRemoval) -> Void)?
     /// The apps the other devices' clips came from, each time their catalogs are read (ADR 0017).
     @ObservationIgnored public var onAppCatalog: (@MainActor ([SyncAppCatalog.Entry]) -> Void)?
 
@@ -399,7 +399,7 @@ public final class SyncController {
             deviceKind: env.deviceKind
         )
         created.onStatusChange = { [weak self] new in self?.status = new }
-        created.onClipsRemoved = { [weak self] count in self?.onClipsRemoved?(count) }
+        created.onClipsRemoved = { [weak self] removal in self?.onClipsRemoved?(removal) }
         created.onAppCatalog = { [weak self] entries in self?.onAppCatalog?(entries) }
         created.onDevicesChange = { [weak self] entries in
             guard let self, devices != entries else { return }

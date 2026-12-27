@@ -27,10 +27,12 @@ struct SyncFolderLocationTests {
         #expect(SyncFolderLocation.resolve(savedPath: "", iCloudDrive: nil) == .notChosen)
     }
 
-    @Test("only a folder in iCloud Drive is called iCloud Drive")
+    @Test("only a folder iCloud carries is called iCloud Drive, in every pane")
     func whenTheFolderIsElsewhere_thenItIsNotICloud() {
-        #expect(SyncFolderLocation.isInICloudDrive(drive))
-        #expect(!SyncFolderLocation.isInICloudDrive(URL(fileURLWithPath: "/Volumes/NAS/Pesto Sync")))
+        #expect(ICloudFolder.holds(drive))
+        #expect(!ICloudFolder.holds(URL(fileURLWithPath: "/Volumes/NAS/Pesto Sync")))
+        #expect(PrivacyNetworkFacts.sync(enabled: true, folder: drive).contains("iCloud Drive"))
+        #expect(!PrivacyNetworkFacts.sync(enabled: true, folder: emptyFolder()).contains("iCloud Drive"))
     }
 
     @Test("with no folder, sync does not turn on and writes nothing, until one is chosen")

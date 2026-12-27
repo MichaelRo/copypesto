@@ -23,6 +23,6 @@ public enum PrivacyNetworkFacts {
     }
 
     private static func isInICloudDrive(_ folder: URL?) -> Bool {
-        folder?.path.contains("com~apple~CloudDocs") == true
+        folder.map(ICloudFolder.holds) == true
     }
 }

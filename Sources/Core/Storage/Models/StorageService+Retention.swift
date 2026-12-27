@@ -80,6 +80,10 @@ public extension StorageService {
         return scheduled.lazy.map(\.date).filter { $0 > now }.min()
     }
 
+    func clipCount() throws -> Int {
+        try modelContext.fetchCount(FetchDescriptor<ClipboardItem>())
+    }
+
     func nonPinnedCount(in range: ClearRange, now: Date = .now) throws -> Int {
         try nonPinnedItems(in: range, now: now).count
     }
@@ -96,7 +100,13 @@ public extension StorageService {
         let ids = items.map(\.id)
         cancelBackgroundTasks(for: ids)
         undoHistory.clear()
-        if clearsSyncedDevices { try recordClearedTombstones(for: items) }
+        do {
+            if clearsSyncedDevices { try recordClearedTombstones(for: items) }
+        } catch {
+            // Deletions left pending would go out with the next save, for clips that are still here.
+            modelContext.rollback()
+            throw error
+        }
         items.forEach { modelContext.delete($0) }
         try saveOrRollback()
         for item in ids {

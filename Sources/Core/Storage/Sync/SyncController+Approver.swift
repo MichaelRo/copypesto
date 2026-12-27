@@ -5,12 +5,25 @@ import Foundation
 public struct SyncApprover: Identifiable, Equatable, Sendable {
     public let id: String
     public let name: String
+
+    /// Two devices that call themselves the same are told apart by the end of their ids.
+    static func list(_ devices: [SyncPublicIdentity]) -> [SyncApprover] {
+        let names = Dictionary(grouping: devices) { SyncDeviceName.shown($0.name) }
+        return names.flatMap { name, sharing in
+            sharing.map {
+                SyncApprover(
+                    id: $0.deviceID, name: sharing.count == 1 ? name : "\(name) (\($0.deviceID.suffix(4).uppercased()))"
+                )
+            }
+        }.sorted { ($0.name, $0.id) < ($1.name, $1.id) }
+    }
 }
 
 public extension SyncController {
     /// Asks the one other device in the folder, or lets the person pick when there are several: the request is made for
     /// one device's keys, so only that device can answer it.
     func askAnotherMac() {
+        guard !refusesWhileLocked() else { return }
         do {
             let me = try loadIdentity()
             guard case .needsKey = try openGroup() else { return }
@@ -21,16 +34,14 @@ public extension SyncController {
                 flow = .failed(SyncCopy.noOtherDevice(env.deviceKind))
                 return
             }
-            flow = .chooseApprover(
-                others.map { SyncApprover(id: $0.deviceID, name: SyncDeviceName.shown($0.name)) }
-                    .sorted { ($0.name, $0.id) < ($1.name, $1.id) }
-            )
+            flow = .chooseApprover(SyncApprover.list(others))
         } catch {
             flow = .failed(Self.describe(error, device: env.deviceKind))
         }
     }
 
     func askForKey(from approverDeviceID: String) {
+        guard !refusesWhileLocked() else { return }
         do {
             let me = try loadIdentity()
             let layout = SyncFolderLayout(root: env.folder)

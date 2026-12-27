@@ -158,6 +158,73 @@ struct SyncCopiedAtTests {
         #expect(try await world.publish(from: b).isEmpty)
     }
 
+    @Test("a re-copy made before a peer's edit was read never undoes that edit, on either device")
+    func whenCopiedAgainWithoutTheEdit_thenTheEditWinsOnBoth() async throws {
+        let world = try await clockedWorld()
+        let (a, b) = (world.macs[0], world.macs[1])
+        try await world.copy("note", on: a)
+        try await world.copy("newer", on: a)
+        try await world.apply(world.publish(from: a), on: b)
+        let id = try #require(try world.clip("note", on: a)).id
+        world.tick()
+        _ = try await a.service.togglePinned(id: id)
+        try world.setTitle("Kept", of: "note", on: a)
+        let edit = try await world.publish(from: a)
+
+        try await world.copy("note", on: b)
+        try await world.apply(world.publish(from: b), on: a)
+        try await world.apply(edit, on: b)
+        try await world.apply(world.publish(from: a), on: b)
+        try await world.apply(world.publish(from: b), on: a)
+
+        for mac in [a, b] {
+            let clip = try #require(try world.clip("note", on: mac))
+            #expect(clip.isPinned)
+            #expect(clip.customTitle == "Kept")
+            #expect(try newestText(on: mac, world: world) == "note")
+        }
+        #expect(try await world.publish(from: a).isEmpty)
+        #expect(try await world.publish(from: b).isEmpty)
+    }
+
+    @Test("a re-copy of a text the peer has edited since brings the clip forward and never the old text back")
+    func whenCopiedAgainWithTheOldText_thenTheEditedTextStays() async throws {
+        let world = try await clockedWorld()
+        let (a, b) = (world.macs[0], world.macs[1])
+        try await world.copy("first words", on: a)
+        try await world.apply(world.publish(from: a), on: b)
+        world.tick()
+        let id = try #require(try world.clip("first words", on: a)).id
+        _ = try await a.service.updateText(id: id, text: "better words")
+
+        try await world.copy("first words", on: b)
+        try await world.apply(world.publish(from: b), on: a)
+
+        #expect(try world.clip("better words", on: a) != nil)
+        #expect(try world.clip("first words", on: a) == nil)
+        try await world.apply(world.publish(from: a), on: b)
+        #expect(try world.clip("better words", on: b) != nil)
+        #expect(try world.clip("first words", on: b) == nil)
+    }
+
+    @Test("an edit made after a re-copy counts as the later edit")
+    func whenEditedAfterCopyingAgain_thenThatEditWins() async throws {
+        let world = try await clockedWorld()
+        let (a, b) = (world.macs[0], world.macs[1])
+        try await world.copy("note", on: a)
+        try await world.apply(world.publish(from: a), on: b)
+        try world.setTitle("From A", of: "note", on: a)
+        let earlier = try await world.publish(from: a)
+        try await world.copy("note", on: b)
+        try world.setTitle("From B", of: "note", on: b)
+
+        try await world.apply(world.publish(from: b), on: a)
+        try await world.apply(earlier, on: b)
+
+        #expect(try world.clip("note", on: a)?.customTitle == "From B")
+        #expect(try world.clip("note", on: b)?.customTitle == "From B")
+    }
+
     @Test("a clip copied again after the other device deleted it comes back there")
     func whenCopiedAgainAfterAPeersDelete_thenItReturns() async throws {
         let world = try await clockedWorld()

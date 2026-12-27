@@ -42,7 +42,9 @@ extension AppDelegate {
         let state = appState
         environment.isLocked = { state.refusesHistoryChanges }
         let controller = SyncController(environment)
-        controller.onClipsRemoved = { AutoBackupSettings().lowerBaseline(by: $0) }
+        controller.onClipsRemoved = {
+            AutoBackupSettings().lowerBaseline(by: $0.clips, remaining: $0.remaining)
+        }
         appState.syncController = controller
         controller.resumeIfEnabled()
     }

@@ -231,6 +231,8 @@ To speak from your own numbers ("Pesto skipped 5 copies from your other devices 
 ## Deleting
 - *Clear History* (menu bar) removes the last 5 minutes, the last hour, today, or everything except pinned clips and
   clips in collections, after asking you to confirm. With sync on, it clears them on your synced devices too.
+  A backup made before the clear can bring them back, until newer automatic backups have replaced it. Update Pesto on
+  every synced device: an older version also deletes a cleared clip that you pinned there.
   Use *Clear Everything* in *Settings → Data → Start over* to remove
   pinned clips and collections too.
 - Recent searches are sealed on disk under the history key, skipped for secrets and widget links, and cleared by *Clear

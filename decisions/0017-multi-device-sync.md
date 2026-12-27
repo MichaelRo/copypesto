@@ -61,6 +61,12 @@ exposing an attackable device-management surface.
   rejected: older versions would refuse or silently ignore it, and it would delete clips the clearing device never saw.
 - **A copy made again moves the clip on every device:** `SyncCuration.copiedAgainAt` (optional, newest wins) is written only
   for a local copy of something already in the history. Pasting stays private to the device.
+- **A copy made again is not an edit:** it stamps the clip, so the clip outlives an older deletion, but
+  `SyncItemRecord.edited` (optional, never later than the record) keeps the stamp of the last edit, and a receiver takes
+  the words, pin, title, note, tags and collection only from the later edit. A device whose own edit the re-copying
+  device had not read sends the clip again, so a version that goes by the record's stamp alone gets the edit back. A
+  re-copy that outlives a deletion newer than its edits is stated again whole by the device that made it: the devices
+  that deleted the clip know none of the edits before.
 - **The folder is chosen or in iCloud Drive, never made up:** `SyncFolderLocation` has no folder when neither exists; sync
   then does not turn on, and one that was on says *Folder Missing*. A screen names iCloud Drive only for a folder in it.
 - **Asking for the key names one device:** with several in the folder the person picks one, since the words and the request

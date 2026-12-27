@@ -238,7 +238,9 @@ public extension SyncController {
 
     internal static func publicIdentities(_ layout: SyncFolderLayout) -> [SyncPublicIdentity] {
         layout.deviceIDs().compactMap { id in
+            // An identity copied into another device's folder is nobody's.
             SyncSmallFile.read(layout.identity(id)).flatMap { try? SyncPublicIdentity.parse($0) }
+                .flatMap { $0.deviceID == id ? $0 : nil }
         }
     }
 

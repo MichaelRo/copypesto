@@ -18,8 +18,46 @@ extension ClipboardItem {
         // Only a marked clip, or one copied again, has the part: any other keeps the fingerprint it had before, so an
         // update does not send every clip again.
         if let mark = metadata.mark { parts.append("mark:" + mark.rawValue) }
-        if let again = metadata.copiedAgainAt { parts.append("again:\(again.timeIntervalSince1970)") }
-        return Data(parts.joined(separator: "\u{1E}").utf8).sha256Hex
+        let edits = Data(parts.joined(separator: "\u{1E}").utf8).sha256Hex
+        guard let again = metadata.copiedAgainAt else { return edits }
+        return edits + Self.recopyMark + String(Data("\(again.timeIntervalSince1970)".utf8).sha256Hex.prefix(16))
+    }
+
+    private static let recopyMark = "+"
+
+    /// Whether `other` differs from this clip's last settled fingerprint only by a re-copy.
+    private func differsOnlyByARecopy(_ other: String) -> Bool {
+        syncFingerprint?.prefix(64) == other.prefix(64)
+    }
+
+    /// The stamp of the last edit, which decides whose title, pin, collection and text stay. `changeClock` also counts
+    /// a re-copy, and decides only whether a deletion came later (ADR 0017).
+    var editClock: String? {
+        metadata.editedClock ?? changeClock
+    }
+
+    func setEditedClock(_ clock: String?) {
+        guard metadata.editedClock != clock else { return }
+        updateMetadata { $0.editedClock = clock }
+    }
+
+    /// Stamps a change made on this device, whole: every part of the clip is this device's latest word.
+    func stampEdit(_ stamp: SyncStamp) {
+        setEditedClock(nil)
+        syncFingerprint = syncFingerprintValue()
+        changeClock = stamp.encoded
+        syncDirty = true
+    }
+
+    /// Stamps what a save changed. A re-copy alone leaves the last edit as old as it was, so it never undoes an edit
+    /// another device made meanwhile.
+    func stampIfChanged(_ next: () -> SyncStamp) {
+        let fingerprint = syncFingerprintValue()
+        guard syncFingerprint != fingerprint else { return }
+        setEditedClock(changeClock != nil && differsOnlyByARecopy(fingerprint) ? editClock : nil)
+        syncFingerprint = fingerprint
+        changeClock = next().encoded
+        syncDirty = true
     }
 }
 
@@ -29,6 +67,15 @@ extension ClipboardItem {
     var syncSensitivity: String? {
         guard let raw = sensitivityRaw, raw != SensitivityCategory.credential.rawValue else { return nil }
         return raw
+    }
+}
+
+extension ClipboardItem {
+    /// Whether a deletion may carry the hash of this clip's text. A secret's hash can be guessed from, so it goes only
+    /// when the devices already have exactly this text; a clip not judged yet counts as one.
+    var mayNameItsText: Bool {
+        guard sensitivityRaw != nil || analysisPending else { return true }
+        return syncEmittedClock != nil && syncEmittedClock == changeClock
     }
 }
 

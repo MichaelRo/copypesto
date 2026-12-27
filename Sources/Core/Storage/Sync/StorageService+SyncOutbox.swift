@@ -59,8 +59,7 @@ public extension StorageService {
                 }
             case .sensitive:
                 guard item.sensitivityRaw != nil else { return }
-                item.syncFingerprint = item.syncFingerprintValue()
-                item.changeClock = clock.next().encoded
+                item.stampEdit(clock.next())
             case .unstamped:
                 return
             }
@@ -113,9 +112,7 @@ public extension StorageService {
             predicate: #Predicate { $0.changeClock == nil && $0.syncOrigin == nil }
         )
         try await forEachClip(matching: unstampedClips) { item in
-            item.syncFingerprint = item.syncFingerprintValue()
-            item.changeClock = clock.next().encoded
-            item.syncDirty = true
+            item.stampEdit(clock.next())
             count += 1
         }
         for board in try modelContext
@@ -143,9 +140,7 @@ public extension StorageService {
         var count = 0
         try await forEachClip { item in
             guard isPoisoned(item.changeClock) else { return }
-            item.syncFingerprint = item.syncFingerprintValue()
-            item.changeClock = clock.next().encoded
-            item.syncDirty = true
+            item.stampEdit(clock.next())
             count += 1
         }
         for board in try modelContext.fetch(FetchDescriptor<Pinboard>()) where isPoisoned(board.changeClock) {
@@ -333,6 +328,7 @@ public extension StorageService {
         meta.sourceColorHex = Self.adoptedSourceColor(current: nil, arrived: item.sourceDominantColorHex)
         meta.isRemote = item.isRemote
         let metadata = item.metadata
+        meta.edited = metadata.editedClock.flatMap(SyncStamp.init(encoded:))
         meta.curation.customTitle = metadata.customTitle
         meta.curation.userNote = metadata.userNote
         meta.curation.tags = metadata.tags

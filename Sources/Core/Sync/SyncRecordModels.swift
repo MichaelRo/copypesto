@@ -44,6 +44,14 @@ public struct SyncItemRecord: Codable, Equatable, Sendable {
     public var isRemote = false
     public var blobName: String?
     public var curation = SyncCuration()
+    /// When the clip's words and curation last changed, in a record written because the clip was only copied again
+    /// (ADR 0017). Absent when the record's own stamp says it. A build that predates it goes by the record's stamp.
+    public var edited: SyncStamp?
+
+    /// Never later than the record, whatever it claims.
+    public func editStamp(in record: SyncStamp) -> SyncStamp {
+        edited.map { min($0, record) } ?? record
+    }
 
     public init(id: UUID, plainHash: String, mimeType: String, timestamp: Date) {
         self.id = id

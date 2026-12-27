@@ -166,4 +166,53 @@ struct SyncClearHistoryTests {
         #expect(zip(all, all.dropFirst()).allSatisfy { $0 < $1 })
         #expect(clock.next(0).isEmpty)
     }
+
+    @Test("a clear or a delete names no text that turned secret here after the clip was synced")
+    func whenAReceivedClipBecameASecret_thenItsDeletionCarriesNoHash() async throws {
+        for clears in [true, false] {
+            let world = try SyncWorld()
+            let (a, b) = (world.macs[0], world.macs[1])
+            try await world.copy("plain words", on: a)
+            try await world.apply(world.publish(from: a), on: b)
+            let id = try #require(try world.clip("plain words", on: b)).id
+            world.tick()
+            _ = try await b.service.updateText(id: id, text: "4111 1111 1111 1111")
+            try await world.publish(from: b)
+
+            if clears { try await clear(b, world: world) } else { try await b.service.deleteItem(id: id) }
+
+            let deletions = try await world.publish(from: b).filter { $0.kind == .tombstone }
+            #expect(deletions.count == 1)
+            #expect(try deletions.allSatisfy { try $0.decodeMetadata(SyncTombstoneRecord.self).plainHash == nil })
+        }
+    }
+
+    @Test("a pinned clip this device never sent is kept by a clear elsewhere and still not sent")
+    func whenAPrivatePinMatchesACleared_thenItStaysPrivate() async throws {
+        let world = try SyncWorld()
+        let (a, b) = (world.macs[0], world.macs[1])
+        try await world.copy("same", on: a)
+        try await world.publish(from: a)
+        SyncJournal.disable(for: b.container)
+        try await world.copy("same", on: b)
+        try pin("same", on: b, world: world)
+        SyncJournal.enable(for: b.container, clock: b.clock)
+
+        try await clear(a, world: world)
+        try await world.apply(world.log.filter { $0.kind == .tombstone } + world.publish(from: a), on: b)
+
+        #expect(try texts(on: b, world: world) == ["same"])
+        #expect(try await world.publish(from: b).isEmpty)
+    }
+
+    @Test("clips are read for their hash a few megabytes at a time")
+    func whenClipsAreLarge_thenEachGroupStaysSmall() {
+        let clips = [3, 3, 3, 9, 1, 1].enumerated().map { number, size in
+            ClipboardItem(
+                type: .image, previewText: "", contentHash: "\(number)", byteSize: size, deviceID: "a",
+                sequenceNumber: Int64(number)
+            )
+        }
+        #expect(StorageService.groups(of: clips, upTo: 8).map { $0.map(\.byteSize) } == [[3, 3], [3], [9], [1, 1]])
+    }
 }

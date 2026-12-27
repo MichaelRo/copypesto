@@ -57,6 +57,21 @@ final class SyncApproverTests {
         b.controller.pause()
     }
 
+    @Test("devices that share a name are told apart, and an identity in another device's folder is not listed")
+    func whenNamesRepeat_thenTheListTellsThemApart() async throws {
+        let a = try SyncMac(name: "mac-a", folder: folder, time: time)
+        await a.controller.turnOn()
+        let layout = SyncFolderLayout(root: folder)
+        let mine = try #require(SyncController.publicIdentities(layout).first)
+        try FileManager.default.createDirectory(at: layout.device("planted"), withIntermediateDirectories: true)
+        try FileManager.default.copyItem(at: layout.identity("mac-a"), to: layout.identity("planted"))
+
+        #expect(SyncController.publicIdentities(layout).map(\.deviceID) == ["mac-a"])
+        #expect(SyncApprover.list([mine]).map(\.name) == ["mac-a\u{2019}s Mac"])
+        #expect(SyncApprover.list([mine, mine]).first?.name == "mac-a\u{2019}s Mac (AC-A)")
+        a.controller.pause()
+    }
+
     @Test("a mistyped recovery key says so in words", arguments: ["not a key", "", "AAAA-BBBB-CCCC"])
     func whenTheRecoveryKeyIsMistyped_thenTheSentenceSaysToCheckIt(typed: String) async throws {
         let a = try SyncMac(name: "mac-a", folder: folder, time: time)
@@ -98,8 +113,8 @@ final class SyncApproverTests {
         }
         await a.controller.syncNow()
         let b = try SyncMac(name: "mac-b", folder: folder, time: time)
-        var removed = 0
-        b.controller.onClipsRemoved = { removed += $0 }
+        var removals: [SyncRemoval] = []
+        b.controller.onClipsRemoved = { removals.append($0) }
         await join(b, key: key)
         #expect(try b.clips().count == 3)
 
@@ -109,7 +124,7 @@ final class SyncApproverTests {
         await b.controller.syncNow()
 
         #expect(try b.clips().isEmpty)
-        #expect(removed == 3)
+        #expect(removals.map(\.clips).reduce(0, +) == 3 && removals.last?.remaining == 0)
         a.controller.pause()
         b.controller.pause()
     }

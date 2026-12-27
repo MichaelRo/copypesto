@@ -196,7 +196,8 @@ extension AppDelegate {
         Task {
             do {
                 let removed = try await service.removeKeptConcealedCopies(from: apps)
-                if removed > 0 { AutoBackupSettings().lowerBaseline(by: removed) }
+                guard removed > 0 else { return }
+                await AutoBackupSettings().lowerBaseline(by: removed, remaining: (try? service.clipCount()) ?? 0)
             } catch {
                 Self.logger.error("Removing kept copies failed: \(error.localizedDescription, privacy: .public)")
             }

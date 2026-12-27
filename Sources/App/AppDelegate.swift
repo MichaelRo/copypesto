@@ -195,11 +195,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Removes what retention and a clip's own expiry say should go. Runs at launch, on the six-hour timer and when the
     /// policy changes, never when the shelf opens: the sweep reads every unpinned clip, and doing that on each show
     /// cost 78 ms of the 100 ms budget (P-01). A clip past its expiry is hidden from the shelf in the meantime.
-    nonisolated static func sweepRetention(_ pruner: RetentionPruner) {
+    nonisolated static func sweepRetention(_ pruner: RetentionPruner, of service: StorageService?) {
         Task {
             do {
                 let removed = try await pruner.sweep()
-                AutoBackupSettings().lowerBaseline(by: removed)
+                let remaining = await (try? service?.clipCount()) ?? 0
+                AutoBackupSettings().lowerBaseline(by: removed, remaining: remaining)
             } catch {
                 logger.error("Retention sweep failed: \(error.localizedDescription, privacy: .public)")
             }
@@ -211,7 +212,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let policy = RetentionPolicy.fromDefaults(AppDefaults.store)
         guard policy != lastRetentionPolicy else { return }
         lastRetentionPolicy = policy
-        if let pruner = retentionPruner { Self.sweepRetention(pruner) }
+        if let pruner = retentionPruner { Self.sweepRetention(pruner, of: storageService) }
     }
 
     /// Brings data from older versions up to date, one migration after another off the main actor (`LaunchMigrator`).
@@ -283,12 +284,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let pruner = RetentionPruner(store: store) { RetentionPolicy.fromDefaults(AppDefaults.store) }
             retentionPruner = pruner
             lastRetentionPolicy = RetentionPolicy.fromDefaults(AppDefaults.store)
-            Self.sweepRetention(pruner)
+            Self.sweepRetention(pruner, of: service)
             if LaunchMode.current != .uiTest {
                 scheduleShelfPrewarm()
             }
             retentionTimer = Timer.scheduledTimer(withTimeInterval: 6 * 3600, repeats: true) { _ in
-                Self.sweepRetention(pruner)
+                Self.sweepRetention(pruner, of: service)
             }
         }
     }

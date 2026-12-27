@@ -106,7 +106,9 @@ public enum SyncCopy {
 
     /// Clear History's question while sync is on (ADR 0017).
     public static var clearReachesDevices: String {
-        String(localized: "It also clears them on your synced devices. A backup can still bring them back.")
+        String(localized: """
+        It also clears them on your synced devices. A backup made before this can still bring them back.
+        """)
     }
 
     public static func historyLocked(_: SyncDeviceKind = .mac) -> String {

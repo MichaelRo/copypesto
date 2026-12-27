@@ -29,6 +29,9 @@ public struct ItemMetadata: Codable, Equatable, Sendable {
     /// When the person last copied this clip again on a device of theirs (ADR 0017). Synced, so the clip moves to the
     /// front on the others too; a paste never sets it. Not backed up.
     public var copiedAgainAt: Date?
+    /// The stamp of the clip's last edit, once a re-copy has stamped the clip again (ADR 0017). Absent while the last
+    /// change was an edit. Travels in the clip's record; not backed up.
+    public var editedClock: String?
     /// How the clip was made on this iPhone or iPad (ADR 0002). Never synced or backed up.
     public var captureMethod: CaptureMethod?
     /// What rules a lookalike picture out without decoding it (ADR 0002). Derived from this device's decoder: never
@@ -106,7 +109,8 @@ public struct ItemMetadata: Codable, Equatable, Sendable {
             && collectionOrder == nil && ogTitle == nil && ogSiteName == nil && linkPreviewFetched != true
             && linkPreviewVersion == nil
             && (fieldMemory ?? [:]).isEmpty && signature == nil && (pasteDays ?? []).isEmpty
-            && copiedAt == nil && copiedAgainAt == nil && captureMethod == nil && pictureFingerprint == nil
+            && copiedAt == nil && copiedAgainAt == nil && editedClock == nil && captureMethod == nil &&
+            pictureFingerprint == nil
             && pictureSignals == nil
             && (foldedSyncIDs ?? []).isEmpty && alwaysCovered != true && shownByChoice != true
             && isConcealedCopy != true && concealedSourceBundleID == nil && pendingGIFSourceURL == nil

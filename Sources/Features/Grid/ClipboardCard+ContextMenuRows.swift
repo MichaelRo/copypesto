@@ -358,6 +358,8 @@ extension ClipboardCard {
                 case .hideAgain:
                     Button { performHide() } label: { Label("Hide Again", systemImage: "eye.slash") }
                         .keyboardShortcut(CardMenuModel.hideAgainShortcut(in: facts).map(Self.keyboardShortcut))
+                case .setExpiry:
+                    EmptyView()
                 }
             }
         } label: {

@@ -12,6 +12,7 @@ struct PictureCardFace<Foot: View>: View {
     let fit: PictureFit
     var pixelSize: CGSize?
     var backdrop = PictureBackdrop.blurredCopy
+    var needsAdaptiveMatte = false
     var animation: GIFFrames.Animation?
     var title: String?
     /// The link's page title under a kicker (ADR 0015).
@@ -19,6 +20,7 @@ struct PictureCardFace<Foot: View>: View {
     var subtitle: String?
     @ViewBuilder let foot: () -> Foot
     @Environment(\.pestoSurface) private var surface
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -78,7 +80,7 @@ struct PictureCardFace<Foot: View>: View {
                 let pixels = pixelSize
                 ZStack {
                     switch backdrop {
-                    case .blurredCopy:
+                    case .blurredCopy where !needsAdaptiveMatte:
                         Color.clear
                             .overlay { Image(uiImage: image).resizable().scaledToFill() }
                             .clipped()
@@ -86,8 +88,13 @@ struct PictureCardFace<Foot: View>: View {
                             .blur(radius: 14, opaque: true)
                             .overlay(Color.black.opacity(0.35))
                             .drawingGroup(opaque: true)
-                    case .cardGround:
-                        surface.contentShape(.rect)
+                    case .cardGround, .blurredCopy:
+                        if needsAdaptiveMatte {
+                            let matte = colorScheme == .dark ? Color(white: 0.78) : Color(white: 0.24)
+                            MobileMicroDotGrid(customBase: matte, darkDots: colorScheme == .dark)
+                        } else {
+                            surface.contentShape(.rect)
+                        }
                     }
                     let placement = PictureFrameLayout { size in
                         PictureFrame.fitted(aspectRatio: aspect, in: size, footerBand: band, pixelSize: pixels)

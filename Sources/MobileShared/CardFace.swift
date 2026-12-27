@@ -10,10 +10,13 @@ enum CardFace: Equatable {
     case picture(PictureFit, isAnimated: Bool)
     case linkPicture
     case color(HexColorComponents, ink: CardInk)
-    case glyph
-    case largeText(points: Double)
-    case link(LinkDisplay)
-    case code
+    case glyph(GlyphSpecimen)
+    case shortText(ShortTextSpecimen)
+    case entity(EntityCardSpecimen)
+    case table(TabularSpecimen)
+    case structuredText(StructuredTextPreview)
+    case link(LinkDisplay, LinkShape)
+    case code(CodeCardSpecimen)
     case file
     case text
 
@@ -22,6 +25,9 @@ enum CardFace: Equatable {
         var text: String
         var isConcealed: Bool
         var isSecret = false
+        var isTemplate = false
+        var detectedLanguage: String?
+        var entityHint: EntityCardSpecimen?
         var pictureAspect: Double?
         var isAnimated = false
         var isScreenCapture = false
@@ -29,6 +35,7 @@ enum CardFace: Equatable {
         var pixelSize: CGSize?
         var cardSize: CGSize?
         var hasLinkPicture = false
+        var hasLinkMetadata = false
         var isDark = false
     }
 
@@ -36,30 +43,43 @@ enum CardFace: Equatable {
         if input.isConcealed { return .covered(isSecret: input.isSecret) }
         if input.isSecret { return input.type == .image ? .shownSecretPicture : .shownSecret }
         let colorFill = input.type == .color ? ColorLiteralParser.color(fromWholeString: input.text) : nil
-        let treatment = CardTreatment.decide(CardTreatmentInput(
+        let specimen = CardSpecimen.decide(CardSpecimenInput(
             type: input.type,
             text: input.text,
             isConcealed: false,
+            isTemplate: input.isTemplate,
+            detectedLanguage: input.detectedLanguage,
+            entityHint: input.entityHint,
+            linkPictureShown: input.hasLinkPicture,
+            hasLinkMetadata: input.hasLinkMetadata,
             picture: input.pictureAspect.map {
                 .init(
                     aspectRatio: $0, isAnimated: input.isAnimated, isScreenCapture: input.isScreenCapture,
                     hasTransparency: input.hasTransparency, pixelSize: input.pixelSize, cardSize: input.cardSize
                 )
             },
-            linkPictureShown: input.hasLinkPicture,
-            hasLinkMetadata: false,
             colorFill: colorFill,
             backdropIsDark: input.isDark
         ))
-        switch treatment {
+        switch specimen {
         case let .fullBleedPicture(fit, isAnimated):
             return .picture(fit, isAnimated: isAnimated)
-        case let .fullBleedColor(ink):
-            return colorFill.map { .color($0, ink: ink) } ?? .text
-        case let .largeText(points):
-            return .largeText(points: points)
-        case let .hostFirstLink(link):
-            return .link(link)
+        case let .fullBleedColor(ink, fill):
+            return .color(fill, ink: ink)
+        case let .glyph(glyph):
+            return .glyph(glyph)
+        case let .shortText(short):
+            return .shortText(short)
+        case let .entity(entity):
+            return .entity(entity)
+        case let .table(table):
+            return .table(table)
+        case let .structuredText(structured):
+            return .structuredText(structured)
+        case let .code(code):
+            return .code(code)
+        case let .hostFirstLink(link, shape):
+            return .link(link, shape)
         case .standard:
             return standard(input)
         }
@@ -67,12 +87,20 @@ enum CardFace: Equatable {
 
     private static func standard(_ input: Input) -> CardFace {
         switch input.type {
-        case .image: .picture(.fit, isAnimated: input.isAnimated)
-        case .url: input.hasLinkPicture ? .linkPicture : .text
-        case .code: .code
-        case .file: .file
-        case .text: CardPreviewText.isSingleGlyph(CardPreviewText.display(input.text)) ? .glyph : .text
-        case .color: .text
+        case .image:
+            return .picture(.fit, isAnimated: input.isAnimated)
+        case .url:
+            if input.hasLinkPicture { return .linkPicture }
+            if let link = LinkDisplay.parse(input.text) {
+                return .link(link, CardSpecimen.linkShape(host: link.host, path: link.rest))
+            }
+            return .text
+        case .code:
+            return .code(CardSpecimen.codeSpecimen(for: input.text, language: input.detectedLanguage))
+        case .file:
+            return .file
+        case .text, .color:
+            return .text
         }
     }
 

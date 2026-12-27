@@ -20,6 +20,7 @@ struct WidgetCardTile: View {
 
     @Environment(\.widgetRenderingMode) private var renderingMode
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.layoutDirection) private var environmentDirection
 
     private static let corner: CGFloat = 12
     /// Under the foot line of a picture, so its white text reads on any picture.
@@ -33,16 +34,32 @@ struct WidgetCardTile: View {
             } else if clip.kind == .image {
                 Spacer(minLength: 0)
             } else {
-                WidgetCardBody(clip: clip, ink: ink, isRoomy: isRoomy || isWholeWidget)
-                    .frame(
-                        maxWidth: .infinity, maxHeight: .infinity,
-                        alignment: clip.kind == .color ? .bottomLeading : .topLeading
-                    )
-                    .privacySensitive()
+                let bodyDirection: LayoutDirection = switch TextDirection.forClip(
+                    type: clip.kind,
+                    text: clip.shownText
+                ) {
+                case .leftToRight: .leftToRight
+                case .rightToLeft: .rightToLeft
+                case nil: environmentDirection
+                }
+                WidgetCardBody(
+                    clip: clip,
+                    ink: ink,
+                    accent: palette.accent,
+                    isRoomy: isRoomy || isWholeWidget,
+                    isFlattened: isFlattened
+                )
+                .frame(
+                    maxWidth: .infinity, maxHeight: .infinity,
+                    alignment: clip.kind == .color && !isFlattened ? .bottomLeading : .topLeading
+                )
+                .environment(\.layoutDirection, bodyDirection)
+                .privacySensitive()
             }
             WidgetFootLine(
                 clip: clip, now: now, accent: palette.accent,
                 ink: clip.kind == .image && !isFlattened ? .white : ink, copied: copied,
+                showsGIF: clip.kind == .image && clip.isAnimated,
                 appIcon: renderingMode == .fullColor ? appIcon : nil
             )
         }
@@ -111,55 +128,240 @@ struct WidgetCardTile: View {
     }
 }
 
-/// A card's content for its kind: short text large, longer text in whole lines, a link's host large with its path
-/// small, code in monospace, a color's hex in its ink, a file by its name.
+/// A card's content for its kind at widget scale: glyph/emoji clusters, smart links, Clear/Tinted color swatches,
+/// semantic file badges, code lenses, entities, and calm text.
 struct WidgetCardBody: View {
     let clip: WidgetClip
     let ink: Color?
+    let accent: Color
     let isRoomy: Bool
+    let isFlattened: Bool
 
     var body: some View {
         switch clip.kind {
         case .url where clip.linkHost != nil:
+            urlBody
+        case .color:
+            colorBody
+        case .code:
+            codeBody
+        case .file:
+            fileBody
+        default:
+            textBody
+        }
+    }
+
+    @ViewBuilder
+    private var urlBody: some View {
+        let host = clip.linkHost ?? ""
+        let path = clip.linkPath ?? ""
+        let shape = CardSpecimen.linkShape(host: host, path: path)
+        switch shape {
+        case let .repository(_, owner, repo, detail):
             VStack(alignment: .leading, spacing: 2) {
-                Text(clip.linkHost ?? "")
+                Text("\(owner) /")
+                    .font(.caption2.weight(.medium))
+                    .foregroundStyle(Color.primary.opacity(0.7))
+                    .lineLimit(1)
+                Text(repo)
+                    .font((isRoomy ? Font.title3 : .headline).weight(.semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.65)
+                if let detail {
+                    Text("\(detail) \u{00B7} \(host)")
+                        .font(.caption2.monospaced())
+                        .foregroundStyle(Color.primary.opacity(0.7))
+                        .lineLimit(1)
+                }
+            }
+        case let .meeting(provider, _, roomCode):
+            VStack(alignment: .leading, spacing: 2) {
+                Label(provider, systemImage: "video")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(Color.primary.opacity(0.7))
+                Text(roomCode)
+                    .font(.headline.monospaced().weight(.semibold))
+                    .monospacedDigit()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.65)
+            }
+        default:
+            VStack(alignment: .leading, spacing: 2) {
+                Text(host)
                     .font((isRoomy ? Font.title3 : .headline).weight(.semibold))
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
-                if let path = clip.linkPath {
+                if !path.isEmpty {
                     Text(path).font(.caption2).foregroundStyle(Color.primary.opacity(0.7)).lineLimit(isRoomy ? 3 : 2)
                 }
             }
-        case .color:
-            Text(clip.colorHex.map { "#\($0)" } ?? clip.text)
-                .font((isRoomy ? Font.title2 : .headline).monospaced().weight(.semibold))
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-                .foregroundStyle(ink ?? Color.primary)
-        case .code:
-            Text(words).font(.caption2.monospaced()).lineLimit(8)
-        case .file:
-            VStack(alignment: .leading, spacing: 4) {
-                Image(systemName: "doc").font(.title3).foregroundStyle(Color.primary.opacity(0.7))
+        }
+    }
+
+    @ViewBuilder
+    private var colorBody: some View {
+        let primaryLabel = clip.colorLiteral ?? clip.colorHex.map { "#\($0)" } ?? clip.text
+        if isFlattened {
+            VStack(alignment: .leading, spacing: 6) {
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .strokeBorder(Color.primary.opacity(0.6), lineWidth: 1.5)
+                    .overlay {
+                        Image(systemName: "paintpalette")
+                            .font(.caption)
+                            .foregroundStyle(Color.primary.opacity(0.8))
+                    }
+                    .frame(width: 28, height: 28)
                     .accessibilityHidden(true)
-                Text(clip.text).font(.footnote.weight(.medium)).lineLimit(3)
+                Text(primaryLabel)
+                    .font((isRoomy ? Font.headline : .subheadline).monospaced().weight(.semibold))
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.65)
             }
-        case .text where CardPreviewText.isSingleGlyph(clip.text):
-            Text(clip.text.trimmingCharacters(in: .whitespacesAndNewlines))
-                .font(.system(size: 64))
-                .lineLimit(1)
-                .minimumScaleFactor(0.3)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+            VStack(alignment: .leading, spacing: 2) {
+                if let literal = clip.colorLiteral, literal.contains("("), let hex = clip.colorHex {
+                    Text("#\(hex)")
+                        .font(.caption2.monospaced().weight(.semibold))
+                        .foregroundStyle((ink ?? Color.primary).opacity(0.78))
+                        .lineLimit(1)
+                }
+                Text(primaryLabel)
+                    .font((isRoomy ? Font.title2 : .headline).monospaced().weight(.semibold))
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.6)
+                    .foregroundStyle(ink ?? Color.primary)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var codeBody: some View {
+        switch CardSpecimen.codeSpecimen(for: words, language: clip.detectedLanguage) {
+        case let .jsonObject(pairs, _):
+            VStack(alignment: .leading, spacing: 2) {
+                ForEach(Array(pairs.prefix(isRoomy ? 4 : 3).enumerated()), id: \.offset) { _, pair in
+                    HStack(spacing: 4) {
+                        Text(pair.key).font(.caption2.monospaced().weight(.medium))
+                            .foregroundStyle(isFlattened ? Color.primary : accent)
+                            .lineLimit(1)
+                        Spacer(minLength: 2)
+                        Text(pair.value).font(.caption2.monospaced()).lineLimit(1)
+                    }
+                }
+            }
+        case let .httpRequest(method, host, path, _):
+            VStack(alignment: .leading, spacing: 2) {
+                Text("\(method) \(host)")
+                    .font(.caption.monospaced().weight(.semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+                if let path {
+                    Text(path).font(.caption2.monospaced()).foregroundStyle(Color.primary.opacity(0.7)).lineLimit(2)
+                }
+            }
         default:
+            Text(CardPreviewText.withBreakOpportunities(words)).font(.caption2.monospaced()).lineLimit(8)
+        }
+    }
+
+    private var fileBody: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 6) {
+                Image(systemName: clip.fileSymbol ?? "doc")
+                    .font(.title3)
+                    .foregroundStyle(Color.primary.opacity(0.7))
+                    .accessibilityHidden(true)
+                if let ext = clip.fileExtension, !ext.isEmpty {
+                    Text(ext)
+                        .font(.caption2.monospaced().weight(.bold))
+                        .foregroundStyle(Color.primary.opacity(0.8))
+                        .padding(.horizontal, 4)
+                        .padding(.vertical, 1)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 3, style: .continuous)
+                                .strokeBorder(Color.primary.opacity(0.3), lineWidth: 0.75)
+                        )
+                }
+            }
+            Text(clip.text).font(.footnote.weight(.medium)).lineLimit(3)
+        }
+    }
+
+    @ViewBuilder
+    private var textBody: some View {
+        if let glyph = GlyphSpecimen.parse(clip.text) {
+            switch glyph {
+            case let .emoji(str, _):
+                Text(str)
+                    .font(.system(size: 64))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.3)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            case let .symbol(str, name):
+                VStack(spacing: 2) {
+                    Text(str).font(.largeTitle).lineLimit(1).minimumScaleFactor(0.5)
+                    if let name {
+                        Text(name).font(.caption2).foregroundStyle(Color.primary.opacity(0.7)).lineLimit(1)
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        } else if let entity = clip.entityHint ?? EntityCardSpecimen.parseInstant(words) {
+            entityBody(entity)
+        } else {
+            let shown = CardPreviewText.withBreakOpportunities(words)
             if isShort {
-                Text(words)
+                Text(shown)
                     .font((isRoomy ? Font.title3 : .headline).weight(.semibold))
                     .lineLimit(4)
                     .minimumScaleFactor(0.8)
             } else {
-                Text(words.trimmingCharacters(in: .whitespacesAndNewlines))
+                Text(shown.trimmingCharacters(in: .whitespacesAndNewlines))
                     .font(isRoomy ? .subheadline : .footnote)
                     .lineLimit(8)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func entityBody(_ entity: EntityCardSpecimen) -> some View {
+        switch entity {
+        case let .email(local, domain):
+            VStack(alignment: .leading, spacing: 2) {
+                Text(local).font((isRoomy ? Font.headline : .subheadline).weight(.semibold)).lineLimit(1)
+                Text("@\(domain)").font(.caption2).foregroundStyle(Color.primary.opacity(0.7)).lineLimit(1)
+            }
+        case let .tracking(carrier, _, lastFour):
+            VStack(alignment: .leading, spacing: 2) {
+                Label(carrier, systemImage: "shippingbox").font(.caption2.weight(.semibold))
+                    .foregroundStyle(Color.primary.opacity(0.7))
+                Text("\u{2022}\u{2022}\u{2022}\u{2022} \(lastFour)")
+                    .font(.headline.monospaced().weight(.semibold)).monospacedDigit().lineLimit(1)
+            }
+        case let .eventDate(month, day, _, time, title):
+            VStack(alignment: .leading, spacing: 2) {
+                Text("\(month) \(day)").font(.caption2.weight(.bold))
+                    .foregroundStyle(isFlattened ? Color.primary : accent)
+                Text(title).font(.footnote.weight(.semibold)).lineLimit(2)
+                if let time { Text(time).font(.caption2).foregroundStyle(Color.primary.opacity(0.7)).lineLimit(1) }
+            }
+        case let .phone(prefix, body):
+            Text([prefix, body].compactMap(\.self).joined(separator: " "))
+                .font(.subheadline.monospaced().weight(.semibold)).monospacedDigit().lineLimit(2)
+                .environment(\.layoutDirection, .leftToRight)
+        case let .coordinates(lat, lon):
+            VStack(alignment: .leading, spacing: 1) {
+                Text(lat).font(.caption.monospaced().weight(.semibold)).lineLimit(1)
+                Text(lon).font(.caption.monospaced()).foregroundStyle(Color.primary.opacity(0.7)).lineLimit(1)
+            }
+            .environment(\.layoutDirection, .leftToRight)
+        case let .address(street, locality):
+            VStack(alignment: .leading, spacing: 2) {
+                Text(street).font(.footnote.weight(.semibold)).lineLimit(2)
+                if let locality {
+                    Text(locality).font(.caption2).foregroundStyle(Color.primary.opacity(0.7)).lineLimit(1)
+                }
             }
         }
     }
@@ -170,5 +372,6 @@ struct WidgetCardBody: View {
 
     private var isShort: Bool {
         words.count <= CardTreatment.shortTextLimit && !words.contains(where: \.isNewline)
+            && !ShortTextSpecimen.isLikelyOTPCode(words)
     }
 }

@@ -32,6 +32,10 @@ final class CopyAsAndExpiryUITests: MobileUITestCase {
         XCTAssertTrue(target.waitForExistence(timeout: timeout))
 
         pressForContextMenu(target, in: app)
+        let privacy = app.buttons["Privacy"].firstMatch
+        if privacy.waitForExistence(timeout: 3) {
+            privacy.tap()
+        }
         let expiry = app.buttons["Set Expiry"].firstMatch
         XCTAssertTrue(expiry.waitForExistence(timeout: timeout))
         expiry.tap()

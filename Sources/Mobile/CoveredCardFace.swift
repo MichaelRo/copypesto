@@ -36,7 +36,8 @@ struct CoveredCardFace: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 ItemFootLineView(
                     item: item, showsTitleOnFace: title != nil, hidesTitle: hidesTitle,
-                    trailingMark: isSecret ? item.sensitivity?.badgeLabel : nil, covered: !isSecret
+                    trailingMark: isSecret && item.type == .image ? item.sensitivity?.badgeLabel : nil,
+                    covered: !isSecret
                 )
             }
             .padding(CardMetrics.inset)
@@ -51,29 +52,38 @@ struct CoveredCardFace: View {
     }
 
     private var secretBody: some View {
-        HStack(alignment: .top, spacing: 6) {
-            Image(systemName: "lock.fill").font(.caption).pestoQuiet()
-            VStack(alignment: .leading, spacing: 2) {
-                if item.type == .image {
-                    Label("Picture", systemImage: "photo")
-                        .font(.caption2.weight(.medium))
-                        .pestoQuiet()
-                }
-                SecretMaskText(mask: item.gridPreview, isCardNumber: item.sensitivity == .creditCard)
+        let display = SecretMaskFormatter.parse(category: item.sensitivity, maskedPreview: item.gridPreview)
+        return VStack(alignment: .leading, spacing: 5) {
+            HStack(alignment: .center, spacing: 5) {
+                Image(systemName: display.symbolName)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Color.statusWarning)
+                Text(display.eyebrowLabel)
+                    .font(.caption2.weight(.semibold))
+                    .pestoQuiet()
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                Spacer(minLength: appState.secretReveal.canAuthenticate ? 28 : 4)
             }
-            Spacer(minLength: 4)
+            if item.type == .image {
+                Label("Picture", systemImage: "photo")
+                    .font(.caption2.weight(.medium))
+                    .pestoQuiet()
+            }
+            SecretMaskText(display: display)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .overlay(alignment: .topTrailing) {
             if appState.secretReveal.canAuthenticate {
                 Button("Show", systemImage: "eye") { show() }
                     .labelStyle(.iconOnly)
-                    .font(.body)
+                    .font(.callout)
                     .pestoQuiet()
-                    .frame(minWidth: 44, minHeight: 44, alignment: .topTrailing)
+                    .frame(width: 44, height: 44, alignment: .center)
                     .contentShape(.rect)
-                    .padding(.top, -2)
-                    .padding(.trailing, -4)
+                    .offset(x: 12, y: -12)
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
     private var coveredBody: some View {

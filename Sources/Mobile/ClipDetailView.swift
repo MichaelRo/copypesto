@@ -335,49 +335,57 @@ struct ClipDetailView: View {
             .accessibilityIdentifier(MobileAccessibilityID.copyButton)
             share(item, concealment: concealment)
             Menu("More", systemImage: "ellipsis") {
-                if !concealment.isConcealed, item.type == .url,
-                   case let .openInBrowser(url) = LinkOpenPolicy.action(for: item.displayPreviewText)
-                {
-                    Button("Open Link", systemImage: "safari") { appState.openExternally(url) }
+                moreMenuItems(item, concealment: concealment)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func moreMenuItems(_ item: ClipboardItem, concealment: CardConcealment) -> some View {
+        if !concealment.isConcealed, item.type == .url,
+           case let .openInBrowser(url) = LinkOpenPolicy.action(for: item.displayPreviewText)
+        {
+            Button("Open Link", systemImage: "safari") { appState.openExternally(url) }
+        }
+        Button(item.isPinned ? "Unpin" : "Pin", systemImage: item.isPinned ? "pin.slash" : "pin") {
+            let id = item.id
+            Task { await appState.togglePin(id) }
+        }
+        CopyActionsMenu(item: item)
+        BarcodeActionsMenu(item: item, isConcealed: concealment.isConcealed)
+        AIActionsMenu(item: item)
+        if appState.canSetTimedExpiry(of: item) {
+            ClipExpiryMenu(item: item)
+        }
+        if !concealment.isConcealed, item.sensitivityRaw == nil {
+            let covered = item.isCoveredByContentFilter(in: NSFWMode.current())
+            Button(
+                covered ? "Mark as Not Sensitive" : "Mark as Sensitive",
+                systemImage: covered ? "eye" : "eye.slash"
+            ) {
+                appState.secretReveal.hideNSFW(item.id)
+                appState.toggleSensitive(item)
+            }
+        }
+        if !appState.secretReveal.isCoveredForPrivacy(item.id), let choice = SecretChoice.offered(for: item) {
+            switch choice {
+            case .treatAsSecret:
+                Button("Treat as Secret", systemImage: "lock") {
+                    Task { await appState.treatAsSecret(item) }
                 }
-                Button(item.isPinned ? "Unpin" : "Pin", systemImage: item.isPinned ? "pin.slash" : "pin") {
-                    let id = item.id
-                    Task { await appState.togglePin(id) }
-                }
-                CopyActionsMenu(item: item)
-                BarcodeActionsMenu(item: item, isConcealed: concealment.isConcealed)
-                AIActionsMenu(item: item)
-                if !concealment.isConcealed, item.sensitivityRaw == nil {
-                    let covered = item.isCoveredByContentFilter(in: NSFWMode.current())
-                    Button(
-                        covered ? "Mark as Not Sensitive" : "Mark as Sensitive",
-                        systemImage: covered ? "eye" : "eye.slash"
-                    ) {
-                        appState.secretReveal.hideNSFW(item.id)
-                        appState.toggleSensitive(item)
+            case .notASecret:
+                if appState.secretReveal.canAuthenticate {
+                    Button("Not a Secret", systemImage: "lock.open") {
+                        Task { await appState.showAsNotSecret(item) }
                     }
-                }
-                if !appState.secretReveal.isCoveredForPrivacy(item.id), let choice = SecretChoice.offered(for: item) {
-                    switch choice {
-                    case .treatAsSecret:
-                        Button("Treat as Secret", systemImage: "lock") {
-                            Task { await appState.treatAsSecret(item) }
-                        }
-                    case .notASecret:
-                        if appState.secretReveal.canAuthenticate {
-                            Button("Not a Secret", systemImage: "lock.open") {
-                                Task { await appState.showAsNotSecret(item) }
-                            }
-                        }
-                    }
-                }
-                Divider()
-                Button("Delete", systemImage: "trash", role: .destructive) {
-                    let id = item.id
-                    library.openClipID = nil
-                    Task { await appState.delete([id]) }
                 }
             }
+        }
+        Divider()
+        Button("Delete", systemImage: "trash", role: .destructive) {
+            let id = item.id
+            library.openClipID = nil
+            Task { await appState.delete([id]) }
         }
     }
 }

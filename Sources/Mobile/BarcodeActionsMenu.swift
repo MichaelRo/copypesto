@@ -19,33 +19,29 @@ struct BarcodeActionsMenu: View {
             && !appState.isHistoryLockedNow()
     }
 
+    private var totalActionCount: Int {
+        payloads.reduce(0) { count, payload in
+            count + 1 + (payload.urlToOpen != nil ? 1 : 0) + (payload.secondaryCopyTitle != nil ? 1 : 0)
+        }
+    }
+
+    private var menuTitle: LocalizedStringKey {
+        payloads.allSatisfy { $0.kind == .qr } ? "QR Code" : "Barcode"
+    }
+
     var body: some View {
         Group {
-            if isEligible {
-                ForEach(payloads, id: \.self) { payload in
-                    if let url = payload.urlToOpen {
-                        Button("Open Link from \(payload.kind.label)", systemImage: "safari") {
-                            appState.openExternally(url)
-                        }
+            if isEligible, !payloads.isEmpty {
+                if totalActionCount > 1 {
+                    Menu(menuTitle, systemImage: "qrcode") {
+                        payloadRows
                     }
-                    Button(payload.copyActionTitle, systemImage: payload.kind.symbolName) {
-                        if copyValue(payload.copyableValue, isSecret: payload.copiesAsSecret) {
-                            library.didCopy(item.id)
-                        }
-                    }
-                    if let secondaryTitle = payload.secondaryCopyTitle,
-                       let secondaryValue = payload.secondaryCopyValue
-                    {
-                        Button(secondaryTitle, systemImage: "wifi") {
-                            if copyValue(secondaryValue, isSecret: false) {
-                                library.didCopy(item.id)
-                            }
-                        }
-                    }
+                } else {
+                    payloadRows
                 }
             }
         }
-        .task(id: item.id) {
+        .task(id: "\(item.id.uuidString)-\(isEligible)") {
             guard isEligible else {
                 payloads = []
                 return
@@ -59,11 +55,38 @@ struct BarcodeActionsMenu: View {
                 payloads = []
                 return
             }
-            payloads = await BarcodeDetector.detect(in: imageData)
+            let detected = await BarcodeDetector.detect(in: imageData)
+            payloads = isEligible ? detected : []
+        }
+    }
+
+    private var payloadRows: some View {
+        ForEach(payloads, id: \.self) { payload in
+            if let url = payload.urlToOpen {
+                Button("Open Link from \(payload.kind.label)", systemImage: "safari") {
+                    guard isEligible, appState.canUseBeforeExpiry(item) else { return }
+                    appState.openExternally(url)
+                }
+            }
+            Button(payload.copyActionTitle, systemImage: payload.kind.symbolName) {
+                if copyValue(payload.copyableValue, isSecret: payload.copiesAsSecret) {
+                    library.didCopy(item.id)
+                }
+            }
+            if let secondaryTitle = payload.secondaryCopyTitle,
+               let secondaryValue = payload.secondaryCopyValue
+            {
+                Button(secondaryTitle, systemImage: "wifi") {
+                    if copyValue(secondaryValue, isSecret: false) {
+                        library.didCopy(item.id)
+                    }
+                }
+            }
         }
     }
 
     private func copyValue(_ text: String, isSecret: Bool) -> Bool {
+        guard isEligible, appState.canUseBeforeExpiry(item) else { return false }
         let protected = isSecret || item.sensitivityRaw != nil
         MobileClipboard.write(.text(text), protected: protected)
         appState.tell(String(localized: "Copied"))

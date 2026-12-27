@@ -2,7 +2,9 @@
 import PestoCore
 import SwiftUI
 
-/// The whole card is the color; its text and its line of facts are in black or white, whichever reads on the fill.
+/// C7: Pantone Specimen & Horizontal Split-Alpha Swatch for iOS/iPadOS/Keyboard/AutoFill.
+/// Translucent clips place the alpha preview over a calm micro-dot grid in the top 44% and the 100% opaque hue in the
+/// bottom 56%, guaranteeing ≥ 4.5:1 WCAG contrast for bottom labels and foot lines.
 struct ColorCardFace<Foot: View>: View {
     let text: String
     let fill: HexColorComponents
@@ -10,13 +12,48 @@ struct ColorCardFace<Foot: View>: View {
     let metrics: CardMetrics
     var title: String?
     @ViewBuilder let foot: () -> Foot
+    @Environment(\.colorScheme) private var colorScheme
+
+    static func resolvedInk(for fill: HexColorComponents, fallback: CardInk, isDark: Bool) -> CardInk {
+        guard fill.hasTranslucentAlpha else { return fallback }
+        let opaque = HexColorComponents(red: fill.red, green: fill.green, blue: fill.blue, alpha: 1)
+        return CardInk.forFill(opaque, backdropIsDark: isDark)
+    }
 
     var body: some View {
-        let inkColor: Color = ink == .white ? .white : .black
+        let effectiveInk = Self.resolvedInk(for: fill, fallback: ink, isDark: colorScheme == .dark)
+        let inkColor: Color = effectiveInk == .white ? .white : .black
         let label = CardPreviewText.display(text)
+        let swatch = Color(.sRGB, red: fill.red, green: fill.green, blue: fill.blue, opacity: fill.alpha)
+        let opaque = Color(.sRGB, red: fill.red, green: fill.green, blue: fill.blue, opacity: 1)
+
         ZStack(alignment: .bottomLeading) {
-            Color(.sRGB, red: fill.red, green: fill.green, blue: fill.blue, opacity: fill.alpha)
-            VStack(alignment: .leading, spacing: CardMetrics.footGap) {
+            ZStack(alignment: .topTrailing) {
+                if fill.hasTranslucentAlpha {
+                    GeometryReader { proxy in
+                        VStack(spacing: 0) {
+                            ZStack {
+                                MobileMicroDotGrid()
+                                swatch
+                            }
+                            .frame(height: proxy.size.height * 0.44)
+                            opaque
+                        }
+                    }
+                    Text("\(fill.alphaPercent)%")
+                        .scaledFont(size: 10, weight: .semibold, design: .monospaced, maxScale: 1.1)
+                        .monospacedDigit()
+                        .foregroundStyle(Color.white)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(Color.black.opacity(0.62), in: Capsule())
+                        .overlay(Capsule().strokeBorder(Color.white.opacity(0.22), lineWidth: 0.5))
+                        .padding(8)
+                } else {
+                    swatch
+                }
+            }
+            VStack(alignment: .leading, spacing: metrics.effectiveFootGap) {
                 VStack(alignment: .leading, spacing: 2) {
                     if let title {
                         Text(title)
@@ -25,10 +62,17 @@ struct ColorCardFace<Foot: View>: View {
                             .lineLimit(1)
                             .truncationMode(.tail)
                     }
+                    if label.contains("(") {
+                        Text(fill.opaqueHexString)
+                            .scaledFont(size: 10, weight: .semibold, design: .monospaced, maxScale: 1.1)
+                            .foregroundStyle(inkColor.opacity(0.78))
+                            .lineLimit(1)
+                    }
                     Text(label)
                         .scaledFont(
                             size: metrics.points(CardInk.labelPoints(forLength: label.count)),
                             weight: .semibold,
+                            design: .monospaced,
                             maxScale: CardMetrics.maxTextScale
                         )
                         .lineLimit(2)
@@ -37,8 +81,37 @@ struct ColorCardFace<Foot: View>: View {
                 }
                 foot()
             }
-            .padding(CardMetrics.inset)
+            .padding(metrics.cardInset)
+            .environment(\.colorScheme, effectiveInk == .white ? .dark : .light)
         }
-        .environment(\.colorScheme, ink == .white ? .dark : .light)
+    }
+}
+
+/// Subtle 6pt neutral micro-dot grid drawn behind translucent color swatches (C7) and transparent studio mattes (C6).
+struct MobileMicroDotGrid: View {
+    @Environment(\.colorScheme) private var colorScheme
+    var customBase: Color?
+    var darkDots: Bool?
+
+    var body: some View {
+        Canvas { ctx, size in
+            let bg = customBase ?? (colorScheme == .dark ? Color(white: 0.16) : Color(white: 0.94))
+            ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .color(bg))
+            let usesDarkDots = darkDots ?? (colorScheme != .dark)
+            let dotColor = usesDarkDots ? Color.black.opacity(0.14) : Color.white.opacity(0.16)
+            let step: CGFloat = 6
+            var y: CGFloat = 3
+            while y < size.height {
+                var x: CGFloat = 3
+                while x < size.width {
+                    ctx.fill(
+                        Path(ellipseIn: CGRect(x: x - 0.8, y: y - 0.8, width: 1.6, height: 1.6)),
+                        with: .color(dotColor)
+                    )
+                    x += step
+                }
+                y += step
+            }
+        }
     }
 }

@@ -20,7 +20,6 @@ struct QuickInsertCardFace: View {
 
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var contrast
-    @Environment(\.layoutDirection) private var environmentDirection
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.pestoSurface) private var surface
     @Environment(\.pestoAccent) private var accent
@@ -36,6 +35,9 @@ struct QuickInsertCardFace: View {
             type: entry.kind,
             text: displayBody,
             isConcealed: false,
+            isTemplate: entry.expandsOnInsert,
+            detectedLanguage: entry.detectedLanguage,
+            entityHint: entry.entityHint,
             pictureAspect: aspect,
             isAnimated: entry.isAnimated,
             isScreenCapture: ScreenCaptureApps.isCapture(
@@ -47,11 +49,12 @@ struct QuickInsertCardFace: View {
             isDark: colorScheme == .dark
         ))
         let titles = CardFace.faceTitles(
-            type: entry.kind, isConcealed: false, showsPersonTitle: true,
+            type: entry.kind, isConcealed: false, showsPersonTitle: inCollection,
             customTitle: entry.customTitle, ogTitle: entry.ogTitle
         )
-        let showsTitleOnFace = CardFace.showsCustomTitleOnFace(showsPersonTitle: true, customTitle: entry.customTitle)
-        let cardDirection = Self.layoutDirection(for: entry.label()) ?? environmentDirection
+        let showsTitleOnFace = CardFace.showsCustomTitleOnFace(
+            showsPersonTitle: inCollection, customTitle: entry.customTitle
+        )
 
         cardBody(
             face: face,
@@ -61,7 +64,6 @@ struct QuickInsertCardFace: View {
             metrics: metrics
         )
         .frame(width: size.width, height: size.height)
-        .environment(\.layoutDirection, cardDirection)
         .background {
             ZStack {
                 themeCardFill ?? (colorScheme == .dark ? Color.white.opacity(0.10) : .white)
@@ -122,40 +124,99 @@ struct QuickInsertCardFace: View {
     -> some View {
         let title = titles.kicker
         let pageTitle = titles.pageTitle
+        let contentDirection = CardBodyText.direction(for: entry.kind, text: displayBody)
         switch face {
         case let .picture(fit, _):
             pictureBody(fit: fit, title: title, showsTitleOnFace: showsTitleOnFace)
         case let .color(fill, ink):
-            ColorCardFace(text: displayBody, fill: fill, ink: ink, metrics: metrics, title: title) {
-                footLine(ink: ink == .white ? .white : .black, showsTitleOnFace: showsTitleOnFace)
+            let resolvedInk = ColorCardFace<AnyView>.resolvedInk(for: fill, fallback: ink, isDark: colorScheme == .dark)
+            ColorCardFace(text: displayBody, fill: fill, ink: resolvedInk, metrics: metrics, title: title) {
+                footLine(ink: resolvedInk == .white ? .white : .black, showsTitleOnFace: showsTitleOnFace)
             }
-        case .glyph:
+        case let .glyph(glyph):
             framed(title: title, showsTitleOnFace: showsTitleOnFace, metrics: metrics) {
-                GlyphBody(text: CardPreviewText.display(displayBody), metrics: metrics)
+                MobileGlyphSpecimenView(specimen: glyph, metrics: metrics)
             }
-        case let .largeText(points):
+        case let .shortText(short):
             framed(title: title, showsTitleOnFace: showsTitleOnFace, metrics: metrics) {
-                LargeTextBody(text: bodyText, points: points, metrics: metrics)
+                MobileShortTextSpecimenView(specimen: short, metrics: metrics, hasTitle: title != nil)
             }
-        case let .link(link):
+        case let .entity(entity):
             framed(title: title, showsTitleOnFace: showsTitleOnFace, metrics: metrics) {
-                LinkBody(link: link, metrics: metrics, hasTitle: title != nil, pageTitle: pageTitle)
+                MobileEntitySpecimenView(specimen: entity, metrics: metrics)
             }
-        case .code:
+        case let .table(table):
             framed(title: title, showsTitleOnFace: showsTitleOnFace, metrics: metrics) {
-                PlainTextBody(text: bodyText, isCode: true, metrics: metrics, hasTitle: title != nil)
+                MobileTabularView(table: table, metrics: metrics)
             }
-        case .text, .covered, .shownSecret, .shownSecretPicture, .linkPicture, .file:
+        case let .structuredText(structured):
             framed(title: title, showsTitleOnFace: showsTitleOnFace, metrics: metrics) {
-                PlainTextBody(
-                    text: bodyText,
-                    paragraphs: bodyParagraphs,
-                    isCode: false,
-                    metrics: metrics,
-                    hasTitle: title != nil
+                MobileStructuredTextView(
+                    preview: structured, rawText: displayBody, metrics: metrics, hasTitle: title != nil
                 )
             }
+        case let .link(link, shape):
+            framed(title: title, showsTitleOnFace: showsTitleOnFace, metrics: metrics) {
+                MobileSmartLinkView(
+                    display: link, shape: shape, metrics: metrics, hasTitle: title != nil, pageTitle: pageTitle
+                )
+            }
+        case let .code(code):
+            framed(title: title, showsTitleOnFace: showsTitleOnFace, metrics: metrics) {
+                MobileCodeSpecimenView(specimen: code, metrics: metrics)
+            }
+        case .file:
+            framed(title: title, showsTitleOnFace: showsTitleOnFace, metrics: metrics) {
+                quickInsertFileBody(displayBody, metrics: metrics)
+            }
+        case .text, .covered, .shownSecret, .shownSecretPicture, .linkPicture:
+            framed(title: title, showsTitleOnFace: showsTitleOnFace, metrics: metrics) {
+                plainOrSnippetBody(title: title, metrics: metrics, contentDirection: contentDirection)
+            }
         }
+    }
+
+    @ViewBuilder
+    private func plainOrSnippetBody(
+        title: String?,
+        metrics: CardMetrics,
+        contentDirection: LayoutDirection?
+    )
+    -> some View {
+        if entry.expandsOnInsert, !TemplateExpander.fillsWithoutAsking(entry.text) {
+            MobileSnippetSpecimenView(rawText: entry.text, metrics: metrics, hasTitle: title != nil)
+        } else {
+            PlainTextBody(
+                text: bodyText,
+                paragraphs: bodyParagraphs,
+                isCode: false,
+                metrics: metrics,
+                hasTitle: title != nil,
+                contentDirection: contentDirection
+            )
+        }
+    }
+
+    private func quickInsertFileBody(_ text: String, metrics: CardMetrics) -> some View {
+        let summary = FileClip.summary(of: text)
+        return HStack(alignment: .top, spacing: 8) {
+            Image(systemName: FileClip.symbolName(forText: text))
+                .font(.title3)
+                .foregroundStyle(accent)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(summary.title)
+                    .font(.callout.weight(.semibold))
+                    .lineLimit(metrics.isSearchCompact ? 1 : 2)
+                if !summary.subtitle.isEmpty, !metrics.isSearchCompact {
+                    Text(summary.subtitle)
+                        .font(.caption)
+                        .pestoQuiet()
+                        .lineLimit(1)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .topLeading)
     }
 
     private func framed(
@@ -278,20 +339,12 @@ struct QuickInsertCardFace: View {
     }
 
     /// The direction a card's text reads in: its first strong letter decides, so a Hebrew clip reads right to left on
-    /// an English keyboard.
+    /// an English keyboard and an English clip reads left to right on a Hebrew keyboard.
     static func layoutDirection(for text: String) -> LayoutDirection? {
-        for scalar in text.unicodeScalars {
-            let value = scalar.value
-            if (0x0590...0x08FF).contains(value)
-                || (0xFB1D...0xFDFF).contains(value)
-                || (0xFE70...0xFEFF).contains(value)
-            {
-                return .rightToLeft
-            }
-            if scalar.properties.isAlphabetic {
-                return .leftToRight
-            }
+        switch TextDirection.natural(of: text) {
+        case .leftToRight: .leftToRight
+        case .rightToLeft: .rightToLeft
+        case nil: nil
         }
-        return nil
     }
 }

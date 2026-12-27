@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+#if os(macOS)
 import Foundation
 import SQLite3
 @testable import PestoCore
@@ -43,3 +44,4 @@ func hex(_ data: Data) -> String {
     let digits = Array("0123456789abcdef".utf8)
     return String(bytes: data.flatMap { [digits[Int($0 >> 4)], digits[Int($0 & 15)]] }, encoding: .utf8) ?? ""
 }
+#endif

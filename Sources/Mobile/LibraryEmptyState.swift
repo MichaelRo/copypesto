@@ -22,9 +22,8 @@ struct LibraryEmptyState: View {
                     PasteButton(supportedContentTypes: ItemProviderCapture.acceptedTypes) { providers in
                         let destination = appState.resolvedDefaultPasteCollectionID()
                         Task {
-                            await appState.add(
-                                from: providers, method: .paste, into: destination,
-                                assignCollectionOnlyIfUnfiled: true
+                            await appState.pasteFromToolbar(
+                                providers, into: destination, assignCollectionOnlyIfUnfiled: true
                             )
                         }
                     }

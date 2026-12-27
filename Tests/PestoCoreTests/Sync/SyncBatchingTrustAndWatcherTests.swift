@@ -244,7 +244,7 @@ struct SyncBatchingTrustAndWatcherTests {
         let failed = DeviceIdentity.current(
             configuration: config,
             defaults: defaults,
-            legacyLoader: { throw BlobEncryption.Error.keychainAccessFailed(errSecAuthFailed) }
+            legacyLoader: { throw BlobEncryption.Error.keychainAccessFailed(errSecNotAvailable) }
         )
         #expect(failed == DeviceIdentity.unavailableID)
         #expect((defaults.value(for: Setting.deviceID) as String).isEmpty)

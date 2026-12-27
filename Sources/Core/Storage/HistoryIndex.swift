@@ -298,10 +298,11 @@ public struct HistoryIndex: Sendable {
         return matched.map(\.id)
     }
 
-    /// Zero-allocation check for whether any uncollected, non-template pinned clip is visible.
-    public func hasUncollectedPinned(hidesSensitive: Bool) -> Bool {
+    /// Whether Pinned has anything to show, without building its list.
+    public func hasPinned(hidesSensitive: Bool, collectionLock: CollectionLock) -> Bool {
         rows.contains { row in
-            row.isPinned && row.collectionID == nil && !row.isTemplate && !(hidesSensitive && row.isNSFW)
+            row.isPinned && !row.isTemplate && !(hidesSensitive && row.isNSFW)
+                && collectionLock.admits(collectionID: row.collectionID, in: nil)
         }
     }
 
@@ -314,7 +315,7 @@ public struct HistoryIndex: Sendable {
             return false
         }
         if criteria.hidesSensitive, row.isNSFW { return false }
-        if criteria.pinnedOnly, !row.isPinned || row.collectionID != nil || row.isTemplate { return false }
+        if criteria.pinnedOnly, !row.isPinned || row.isTemplate { return false }
         if !apps.isEmpty, !(row.sourceBundleID.map(apps.contains) ?? false) {
             return false
         }

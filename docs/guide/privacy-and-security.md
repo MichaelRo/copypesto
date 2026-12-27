@@ -243,7 +243,8 @@ To speak from your own numbers ("Pesto skipped 5 copies from your other devices 
   the apps clips came from, their times, sizes and kinds, collection names, the masked previews of secrets and color
   values stay in those freed pages until they are reused. A backup file has its own key and is not touched (Clear
   Everything pauses or removes it as you chose). An old copy of your login Keychain in a Time Machine backup or an APFS
-  snapshot still holds the old key. If the key cannot be replaced, the clips are still removed and the old key stays.
+  snapshot still holds the old key, and so can a Keychain item made by a copy of Pesto with another signature, which macOS
+  opens only with your password and may not let Pesto change. If the key cannot be replaced, the clips are still removed and the old key stays.
 - Pesto never puts clips into Spotlight.
 
 ## Reporting a problem

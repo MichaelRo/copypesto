@@ -233,10 +233,17 @@ extension MobileAppState {
             HangDiagnostics.measure("clipContentSync") { ClipContent.of(item) }
         }
         guard let content else {
-            tell(String(localized: "Couldn\u{2019}t open the clip."), isProblem: true)
+            tell(Self.noContentNotice(for: item), isProblem: true)
             return false
         }
         return await finishCopyAsync(item, content: content)
+    }
+
+    static func noContentNotice(for item: ClipboardItem) -> String {
+        guard item.type == .file else { return String(localized: "Couldn\u{2019}t open the clip.") }
+        return item.isRemote
+            ? String(localized: "The file is on the device you copied it on. Pesto has only its name here.")
+            : String(localized: "Pesto keeps this file\u{2019}s name, not the file.")
     }
 
     @discardableResult
@@ -265,7 +272,7 @@ extension MobileAppState {
     func copy(_ item: ClipboardItem) -> Bool {
         guard canUseBeforeExpiry(item) else { return false }
         guard let content = ClipContent.of(item) else {
-            tell(String(localized: "Couldn\u{2019}t open the clip."), isProblem: true)
+            tell(Self.noContentNotice(for: item), isProblem: true)
             return false
         }
         if let text = content.plainText, let request = SnippetFillRequest.make(for: item, text: text, at: clock()) {

@@ -43,4 +43,27 @@ struct QuietTextScanTests {
 
         #expect(offenders.isEmpty, "use .pestoQuiet() or AdaptiveContrast.quiet: \(offenders.joined(separator: ", "))")
     }
+
+    @Test("an iPhone or iPad card, its details and the banners over it draw no text in the system's faint colors")
+    func noFaintSystemColourOnMobileCards() throws {
+        let pattern =
+            try NSRegularExpression(pattern: #"(foregroundStyle|AnyShapeStyle)\((Color)?\.(secondary|tertiary)\)"#)
+        let cards = ["Clip", "Card", "CoveredCard", "FileBody", "Library", "ItemFoot", "AutoFillTip", "AddCopiesTip"]
+        var offenders: [String] = []
+        for file in try SourceTree.everySwiftFile() {
+            let path = SourceTree.relativePath(file)
+            let isCard = path.hasPrefix("Sources/MobileShared/") || path.hasPrefix("Sources/Widget/")
+                || cards.contains { path.hasPrefix("Sources/Mobile/\($0)") }
+            // The picture symbol that holds a missing thumbnail's place is not text.
+            guard isCard, !path.hasSuffix("/ClipThumbnail.swift") else { continue }
+            for (number, line) in try String(contentsOf: file, encoding: .utf8).components(separatedBy: "\n")
+                .enumerated()
+                where pattern.firstMatch(in: line, range: NSRange(line.startIndex..., in: line)) != nil
+            {
+                offenders.append("\(path):\(number + 1)")
+            }
+        }
+
+        #expect(offenders.isEmpty, "use .pestoQuiet(): \(offenders.joined(separator: ", "))")
+    }
 }

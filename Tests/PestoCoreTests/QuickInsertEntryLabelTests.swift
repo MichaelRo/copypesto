@@ -30,4 +30,10 @@ struct QuickInsertEntryLabelTests {
         #expect(entry(title: "Reply to Ana", expands: true).label(at: noon) == "Reply to Ana")
         #expect(entry(title: "helm {{ .Values }}", expands: false).label(at: noon) == "helm {{ .Values }}")
     }
+
+    @Test("a snippet that asks is read by the names of its questions, never as a gap")
+    func whenASnippetAsks_thenItsLabelNamesTheQuestions() {
+        #expect(entry(title: "{{input:Guest}}, at {{time}}", expands: true).label(at: noon) == "Guest, at time")
+        #expect(entry(title: "{{input:Guest}}", expands: true).label(at: noon) == "Guest")
+    }
 }

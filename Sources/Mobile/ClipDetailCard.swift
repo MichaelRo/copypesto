@@ -92,7 +92,7 @@ struct ClipDetailCard<Content: View>: View {
                 for: item, isShown: isShown, peerDeviceNames: appState.peerDeviceNames, sourceApp: entry
             ))
             .font(.caption)
-            .foregroundStyle(.secondary)
+            .pestoQuiet()
         }
         .accessibilityElement(children: .combine)
     }

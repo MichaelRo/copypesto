@@ -136,7 +136,7 @@ struct ClipDetailFields<Card: View>: View {
         VStack(alignment: .leading, spacing: 4) {
             Text("Note")
                 .font(.caption.weight(.semibold))
-                .foregroundStyle(.secondary)
+                .pestoQuiet()
                 .accessibilityHidden(true)
             TextField("Add a note", text: $draft.note, axis: .vertical)
                 .lineLimit(1...8)

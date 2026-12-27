@@ -12,7 +12,7 @@ extension ClipDetailView {
                     HStack {
                         Text("Similar Clips")
                             .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(.secondary)
+                            .pestoQuiet()
                             .accessibilityAddTraits(.isHeader)
                         Spacer()
                         saveAsSnippetButton
@@ -20,7 +20,7 @@ extension ClipDetailView {
                     VStack(alignment: .leading, spacing: 6) {
                         Text("Similar Clips")
                             .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(.secondary)
+                            .pestoQuiet()
                             .accessibilityAddTraits(.isHeader)
                         saveAsSnippetButton
                     }
@@ -33,7 +33,7 @@ extension ClipDetailView {
                     } label: {
                         HStack(spacing: 10) {
                             Image(systemName: match.type.presentation.symbolName)
-                                .foregroundStyle(.secondary)
+                                .pestoQuiet()
                                 .accessibilityHidden(true)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(summary.title)
@@ -43,14 +43,14 @@ extension ClipDetailView {
                                 if let detail = summary.detail {
                                     Text(detail)
                                         .font(.caption)
-                                        .foregroundStyle(.secondary)
+                                        .pestoQuiet()
                                         .lineLimit(1)
                                 }
                             }
                             Spacer()
                             Image(systemName: "chevron.right")
                                 .font(.caption)
-                                .foregroundStyle(.tertiary)
+                                .pestoQuiet()
                                 .accessibilityHidden(true)
                         }
                         .padding(.vertical, 8)

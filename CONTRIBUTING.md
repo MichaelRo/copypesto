@@ -53,8 +53,9 @@ not need it for `make test-core`, `make lint`, `make test` or the Core tests.
 A build made by `make run` or `make install` uses the same bundle identifier, preferences, store and Keychain key as an
 installed Pesto, and `make run` quits the Pesto that is open. It refuses to quit one that is not a development build
 (`PESTO_REPLACE=1 make run` overrides that). If you also use Pesto for real, back up first or work on another Mac or
-user account. A development build never checks the official update feed. The first run of a changed build can ask for
-your Keychain password again; "Always Allow" lets that build alone read the key.
+user account. A development build never checks the official update feed. The first run of a changed build can show
+Pesto's Keychain page and then macOS's password dialog. "Always Allow" lets that build alone read the key; "Allow" stores
+a copy of the key as an item of that build.
 
 ### The tests
 `make test-core` and `make test` write a few real Keychain items under unique names and remove them again; an unsigned

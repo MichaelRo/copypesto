@@ -44,6 +44,29 @@ struct MergeDriverTests {
         #expect((result.merged["Edited"] as? [String: Int])?["v"] == 2)
     }
 
+    @Test("a merge writes the catalog as Xcode does, so it changes only the lines of the strings it merged")
+    func whenTheRealCatalogIsMerged_thenItsOtherLinesStay() throws {
+        let catalog = root.appendingPathComponent("Sources/Resources/Localizable.xcstrings")
+        let original = try Data(contentsOf: catalog)
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("merge-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let paths = ["base", "ours", "theirs"].map { folder.appendingPathComponent("\($0).xcstrings").path }
+        for path in paths {
+            try original.write(to: URL(fileURLWithPath: path))
+        }
+
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
+        process.arguments = ["python3", root.appendingPathComponent("scripts/merge-xcstrings.py").path] + paths
+        try process.run()
+        process.waitUntilExit()
+
+        #expect(process.terminationStatus == 0)
+        let isUnchanged = try Data(contentsOf: URL(fileURLWithPath: paths[1])) == original
+        #expect(isUnchanged)
+    }
+
     @Test("a string both branches changed differently is a real conflict and is left to a person")
     func whenBothChangeOneKey_thenConflict() throws {
         let result = try run(["Key": ["v": 1]], ["Key": ["v": 2]], ["Key": ["v": 3]])

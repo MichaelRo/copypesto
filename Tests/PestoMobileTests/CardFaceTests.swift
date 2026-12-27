@@ -38,6 +38,16 @@ struct CardFaceTests {
         #expect(face(.image, aspect: 1, concealed: true, secret: true) == .covered(isSecret: true))
     }
 
+    @Test("one emoji or symbol is a glyph card, with spaces around it too", arguments: ["🍝", " 🍝\n", "👩🏽‍🍳", "€"])
+    func whenTheTextIsOneGlyph_thenItFillsTheCard(text: String) {
+        #expect(face(.text, text) == .glyph)
+    }
+
+    @Test("a letter, two emoji or an emoji with a word is not a glyph card", arguments: ["a", "🍝🍝", "🍝 night"])
+    func whenThereIsMore_thenItIsText(text: String) {
+        #expect(face(.text, text) != .glyph)
+    }
+
     @Test("a picture fills the card only near the card's shape (ADR 0015)", arguments: [0.8, 1.0, 1.11, 1.35])
     func whenPictureIsNearTheCardsShape_thenItFills(aspect: Double) {
         #expect(face(.image, aspect: aspect) == .picture(.fill, isAnimated: false))

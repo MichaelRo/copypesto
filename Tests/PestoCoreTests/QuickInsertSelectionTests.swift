@@ -148,17 +148,38 @@ struct QuickInsertSelectionTests {
         #expect(clips.entries().map(\.text) == ["safe snippet"])
     }
 
-    @Test("a pinned clip belonging to a collection stays out of the standalone Pinned section")
-    func whenPinnedInCollection_thenNotInPinnedSection() throws {
+    @Test("a pinned clip in a collection is in Pinned too, unless the collection is locked")
+    func whenPinnedInCollection_thenInPinned() throws {
         let clips = try Clips()
         _ = clips.add("standalone pin", pinned: true)
         let inCollection = clips.add("collection pin", pinned: true)
-        inCollection.collectionID = UUID()
+        let board = UUID()
+        inCollection.collectionID = board
 
-        let set = try QuickInsertSelection.set(in: clips.context, now: .now, text: { clips.texts[$0.id] })
-        let pinnedTexts = set.entries.filter { $0.section == .pinned }.map(\.text)
+        func pinned(locked: Set<UUID>) throws -> [String] {
+            try QuickInsertSelection.set(
+                in: clips.context, now: .now, options: .init(lockedCollectionIDs: locked),
+                text: { clips.texts[$0.id] }
+            ).entries.filter { $0.section == .pinned }.map(\.text)
+        }
+        #expect(try pinned(locked: []) == ["collection pin", "standalone pin"])
+        #expect(try pinned(locked: [board]) == ["standalone pin"])
+    }
 
-        #expect(pinnedTexts == ["standalone pin"])
+    @Test("a hundred newer pins in a collection do not push out an older pin that is in none")
+    func whenACollectionHoldsManyPins_thenAStandalonePinStays() throws {
+        let clips = try Clips()
+        _ = clips.add("standalone pin", pinned: true)
+        let board = UUID()
+        for number in 0..<QuickInsertPolicy.maxPinned {
+            clips.add("filed \(number)", pinned: true).collectionID = board
+        }
+
+        let pinned = clips.entries().filter { $0.section == .pinned }.map(\.text)
+
+        #expect(pinned.count == QuickInsertPolicy.maxPinned)
+        #expect(pinned.first == "filed \(QuickInsertPolicy.maxPinned - 1)")
+        #expect(pinned.last == "standalone pin")
     }
 
     @Test("a clip matched by two collections is carried only once in QuickInsertSet.entries")

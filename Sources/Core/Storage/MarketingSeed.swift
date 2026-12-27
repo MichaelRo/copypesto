@@ -68,12 +68,12 @@ public enum MarketingSeed {
     static let snippetText = "{{input:Guest}}, pesto night is on {{choice:Day options=\"Friday|Saturday\"}}. "
         + "Bring {{input:Ingredient default=\"fresh basil\"}}. Leave the blender at home."
     private static let webLead: [Clip] = [
-        .invitation, .pass, .prLink, .secret, .json, .translucentBasil, .pounding, .recipeFile, .snippet,
+        .invitation, .pass, .prLink, .translucentBasil, .secret, .pounding, .json, .recipeFile, .snippet,
         .pestoTable, .cheese, .launchChecklist, .trackingPackage, .standupZoom, .pestoDiff, .emDashSymbol,
         .leaf, .clay, .guide, .gate, .packing
     ]
     private static let storeLead: [Clip] = [
-        .gate, .pass, .prLink, .secret, .json, .translucentBasil, .pounding, .recipeFile, .snippet,
+        .gate, .pass, .prLink, .translucentBasil, .secret, .pounding, .json, .recipeFile, .snippet,
         .pestoTable, .cheese, .launchChecklist, .trackingPackage, .standupZoom, .pestoDiff, .emDashSymbol,
         .leaf, .clay, .guide, .packing, .swift, .mortar
     ]
@@ -88,7 +88,7 @@ public enum MarketingSeed {
             case .everyday:
                 (
                     [
-                        .hotel, .pass, .prLink, .secret, .json, .translucentBasil, .pounding, .recipeFile,
+                        .hotel, .pass, .prLink, .translucentBasil, .secret, .pounding, .json, .recipeFile,
                         .snippet, .pestoTable, .cheese, .trackingPackage
                     ],
                     [2, 190, 205, 215, 250, 310, 370, 430, 560, 620, 710, 800]

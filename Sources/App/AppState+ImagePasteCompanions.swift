@@ -22,15 +22,16 @@ extension AppState {
 
         guard !companions.isEmpty,
               !Task.isCancelled,
-              !isHistoryLockedNow(),
-              AppPasteboard.withBoardLock({ AppPasteboard.general.changeCount }) == expectedChangeCount else { return }
+              !isHistoryLockedNow() else { return }
 
-        writeToPasteboard { pb in
+        let wrote: Bool = writeToPasteboard { pb in
+            guard pb.changeCount == expectedChangeCount else { return false }
             pb.addTypes(companions.map(\.type), owner: nil)
             for flavor in companions {
                 pb.setData(flavor.data, forType: flavor.type)
             }
+            return true
         }
-        if isProtected { scheduleSecretClear() }
+        if wrote, isProtected { scheduleSecretClear() }
     }
 }

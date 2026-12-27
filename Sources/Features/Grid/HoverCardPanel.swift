@@ -272,6 +272,8 @@ private struct HoverCardEntrance: View {
 /// Zero-backing-store anchor `NSView` mounted ONLY while a card's hover detail is presented (0 `NSView`s at rest,
 /// 1 while hovering), avoiding 576 KB/card transparent `CABackingStore`s across realized shelf cards.
 private final class PassiveHoverAnchorView: NSView {
+    var onWindowAttached: (() -> Void)?
+
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
         wantsLayer = true
@@ -288,6 +290,13 @@ private final class PassiveHoverAnchorView: NSView {
     }
 
     override func updateLayer() {}
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        if window != nil {
+            onWindowAttached?()
+        }
+    }
 }
 
 private struct HoverCardAnchor: NSViewRepresentable {
@@ -312,12 +321,13 @@ private struct HoverCardAnchor: NSViewRepresentable {
         Coordinator(owner: owner)
     }
 
-    func makeNSView(context _: Context) -> NSView {
+    func makeNSView(context _: Context) -> PassiveHoverAnchorView {
         PassiveHoverAnchorView()
     }
 
-    func updateNSView(_ anchor: NSView, context _: Context) {
-        if isPresented, anchor.window != nil {
+    func updateNSView(_ anchor: PassiveHoverAnchorView, context _: Context) {
+        let presentNow: () -> Void = { [weak anchor] in
+            guard let anchor, isPresented, anchor.window != nil else { return }
             HoverCardHost.shared.present(.init(
                 owner: owner, modelID: modelID, container: container, anchor: anchor, takesPointer: takesPointer,
                 content: content,
@@ -325,12 +335,17 @@ private struct HoverCardAnchor: NSViewRepresentable {
                 onReplaced: { [binding = $isPresented] in binding.wrappedValue = false },
                 onEscape: onEscape
             ))
+        }
+        anchor.onWindowAttached = presentNow
+        if isPresented {
+            if anchor.window != nil { presentNow() }
         } else {
             HoverCardHost.shared.dismiss(owner: owner)
         }
     }
 
-    static func dismantleNSView(_: NSView, coordinator: Coordinator) {
+    static func dismantleNSView(_ anchor: PassiveHoverAnchorView, coordinator: Coordinator) {
+        anchor.onWindowAttached = nil
         let owner = coordinator.owner
         Task { @MainActor in HoverCardHost.shared.dismiss(owner: owner) }
     }

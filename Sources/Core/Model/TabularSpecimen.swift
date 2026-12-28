@@ -214,7 +214,7 @@ public struct TabularSpecimen: Equatable, Sendable {
     }
 
     private static func cleanCell(_ raw: String) -> String {
-        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmed = DisplayTextSanitizer.stripBidiOverrides(raw).trimmingCharacters(in: .whitespacesAndNewlines)
         guard trimmed.count > 24 else { return trimmed }
         return String(trimmed.prefix(23)) + "\u{2026}"
     }

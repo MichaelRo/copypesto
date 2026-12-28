@@ -27,6 +27,9 @@ public struct PasteboardCapture: Sendable {
     public let richPayload: RichTextPayload?
     /// How the person handed this to Pesto on iOS; sealed with the clip on this device only (ADR 0002).
     public var captureMethod: CaptureMethod?
+    /// Set when the pasteboard representation exceeded `ClipSizePolicy` and was dropped before retaining its bytes,
+    /// so `StorageService` still reports the exact oversized byte count without holding tens of megabytes in memory.
+    public let oversizedByteCount: Int?
 
     /// The Mac app that made the copy. A Universal Clipboard copy comes from another device, so whichever Mac app is in
     /// front says nothing about it.
@@ -60,12 +63,14 @@ public struct PasteboardCapture: Sendable {
         concealedUntil: Date? = nil,
         concealedSourceBundleID: String? = nil,
         sourceImageURL: URL? = nil,
-        richPayload: RichTextPayload? = nil
+        richPayload: RichTextPayload? = nil,
+        oversizedByteCount: Int? = nil
     ) {
         self.concealedUntil = concealedUntil
         self.concealedSourceBundleID = concealedSourceBundleID
         self.sourceImageURL = sourceImageURL
         self.richPayload = richPayload
+        self.oversizedByteCount = oversizedByteCount
         self.typeIdentifier = typeIdentifier
         self.payload = payload
         self.payloadString = payloadString
@@ -101,7 +106,8 @@ public struct PasteboardCapture: Sendable {
             concealedUntil: concealedUntil,
             concealedSourceBundleID: concealedSourceBundleID,
             sourceImageURL: sourceImageURL,
-            richPayload: richPayload
+            richPayload: richPayload,
+            oversizedByteCount: oversizedByteCount
         )
         copy.captureMethod = captureMethod
         return copy
@@ -120,7 +126,8 @@ public struct PasteboardCapture: Sendable {
             concealedUntil: concealedUntil,
             concealedSourceBundleID: concealedSourceBundleID,
             sourceImageURL: sourceImageURL,
-            richPayload: richPayload
+            richPayload: richPayload,
+            oversizedByteCount: oversizedByteCount
         )
         copy.captureMethod = captureMethod
         return copy

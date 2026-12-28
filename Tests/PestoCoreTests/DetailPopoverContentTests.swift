@@ -121,10 +121,10 @@ struct DetailPopoverContentTests {
         #expect(facts(.url, bytes: 41) == [copied])
     }
 
-    @Test("a picture and a set of files say their size, and the files their count")
+    @Test("a picture says its size, and a set of files says only its count (not the URL-list byte length)")
     func facts_pictureAndFiles() {
         #expect(facts(.image, bytes: 18_432) == [copied, .bytes(18_432)])
-        #expect(facts(.file, bytes: 4_200_000, files: 5) == [copied, .files(5), .bytes(4_200_000)])
+        #expect(facts(.file, bytes: 42, files: 5) == [copied, .files(5)])
     }
 
     @Test("a picture with pixel dimensions shows width, height and bytes")

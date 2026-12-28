@@ -113,7 +113,7 @@ public enum SettingsBackupManager {
         notifying center: NotificationCenter = .default
     ) throws
     -> RestoreResult {
-        guard let payload = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+        guard let payload = try JSONDepthGuard.jsonObject(with: data) as? [String: Any],
               let settings = payload["settings"] as? [String: Any] else
         {
             throw CocoaError(.fileReadCorruptFile)

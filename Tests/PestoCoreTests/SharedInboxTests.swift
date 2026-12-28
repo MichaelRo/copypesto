@@ -287,7 +287,7 @@ struct SharedInboxTests {
         let fileItem = try #require(InboxItem.fileReference(videoURL))
         #expect(try fileItem.validated() == fileItem)
         #expect(FileClip.symbolName(for: videoURL) == "film.fill")
-        #expect(FileClip.symbolName(for: URL(fileURLWithPath: "/tmp/doc.pdf")) == "doc.richtext.fill")
+        #expect(FileClip.symbolName(for: URL(fileURLWithPath: "/tmp/doc.pdf")) == "doc.text.fill")
     }
 
     @Test("a v4 inbox item round-trips its optional collectionID while nil collectionID stays v1 (UX 24)")

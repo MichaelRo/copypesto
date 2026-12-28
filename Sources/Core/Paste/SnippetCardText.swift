@@ -44,7 +44,21 @@ public enum SnippetCardText {
         var cursor = 0
         var optionalDepth = 0
 
-        func append(_ kind: SegmentKind, _ text: String) {
+        var skippedCursor = false
+        let closingPunctuation: Set<Character> = [",", ".", "!", "?", ";", ":", ")", "]", "}"]
+
+        func append(_ kind: SegmentKind, _ rawText: String) {
+            var text = rawText
+            if skippedCursor, kind == .plain || kind == .optionalText, !text.isEmpty {
+                skippedCursor = false
+                if let last = result.last, last.kind == .plain || last.kind == .optionalText, last.text.hasSuffix(" ") {
+                    if let first = text.first, closingPunctuation.contains(first) {
+                        result[result.count - 1] = Segment(kind: last.kind, text: String(last.text.dropLast()))
+                    } else if text.hasPrefix(" ") {
+                        text = String(text.dropFirst())
+                    }
+                }
+            }
             guard !text.isEmpty else { return }
             if let last = result.last, last.kind == kind, kind == .plain || kind == .optionalText {
                 result[result.count - 1] = Segment(kind: kind, text: last.text + text)
@@ -72,7 +86,9 @@ public enum SnippetCardText {
                 case .optional:
                     optionalDepth += 1
                 }
-            } else if body != "cursor" {
+            } else if body == "cursor" {
+                skippedCursor = true
+            } else {
                 append(.autoFill, fillName(body))
             }
         }

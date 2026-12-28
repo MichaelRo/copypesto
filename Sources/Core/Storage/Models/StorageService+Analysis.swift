@@ -303,14 +303,18 @@ extension StorageService {
                 item.previewCiphertext = sealed.envelope?.ciphertext
                 item.previewNonce = sealed.envelope?.nonce
                 item.previewAADBound = sealed.envelope != nil
+                if let sensitivity {
+                    item.sensitivityRaw = sensitivity.category.rawValue
+                    item.legacySensitivityMaskedPreview = sealed.envelope == nil ? sensitivity.maskedPreview : nil
+                }
             } catch {
                 // A preview that cannot be sealed is not stored in the clear: the clip keeps no preview (ADR 0002).
                 Self.analysisLogger
                     .error("Preview not sealed after analysis: \(error.localizedDescription, privacy: .public)")
-            }
-            if let sensitivity {
-                item.sensitivityRaw = sensitivity.category.rawValue
-                item.sensitivityMaskedPreview = sensitivity.maskedPreview
+                if let sensitivity {
+                    item.sensitivityRaw = sensitivity.category.rawValue
+                    item.legacySensitivityMaskedPreview = nil
+                }
             }
         }
         if item.perceptualHash == nil, let computedHash = analysis.perceptualHash {

@@ -59,7 +59,7 @@ public enum SmartCollectionPredicate {
         }
         // Fall back to v1 — wrap the single rule into a single-group AND rule-set. A blob that has groups was meant to
         // be v2, so its own error is the one worth reporting, not the v1 decoder's complaint about missing fields.
-        let looksLikeV2 = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["groups"] != nil
+        let looksLikeV2 = (try? JSONDepthGuard.jsonObject(with: data) as? [String: Any])?["groups"] != nil
         if looksLikeV2, let v2Failure { throw v2Failure }
         let v1Rule = try decoder.decode(PredicateRule.self, from: data)
         return PredicateRuleSet(

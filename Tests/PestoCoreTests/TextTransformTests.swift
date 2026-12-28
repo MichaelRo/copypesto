@@ -168,18 +168,18 @@ struct TextTransformTests {
 
     // MARK: Which entries a kind of clip always offers
 
-    @Test("JSON and Markdown are never in the always-offered lists")
+    @Test("contextual transforms (JSON, Markdown, Clean Command) are never in the always-offered lists")
     func whenListedByKind_thenStructuredEntriesAreAbsent() {
         for type in ClipboardType.allCases {
             let list = TextTransform.available(for: type)
-            #expect(!list.contains(.json) && !list.contains(.markdown), "\(type)")
+            #expect(!list.contains(.json) && !list.contains(.markdown) && !list.contains(.cleanedCommand), "\(type)")
         }
     }
 
     @Test("text, code, link and color keep the lists they had")
     func whenListedByKind_thenTheOldListsHold() {
         let text = TextTransform.available(for: .text)
-        #expect(text.count == TextTransform.allCases.count - 4)
+        #expect(text.count == TextTransform.allCases.count - 5)
         #expect(text.contains(.jsonMinify) && !text.contains(.markdownCodeBlock) && !text.contains(.urlMarkdownLink))
         #expect(TextTransform.available(for: .code).first == .markdownCodeBlock)
         #expect(TextTransform.available(for: .url).first == .urlMarkdownLink)

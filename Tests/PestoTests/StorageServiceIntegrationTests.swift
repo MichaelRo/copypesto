@@ -482,16 +482,18 @@ extension HostedGlobals {
             #expect(item.displayPreviewText == link)
         }
 
-        @Test("a colour keeps its plain preview: it is not sensitive")
+        @Test("a colour seals its preview on disk and decrypts cleanly for display")
         func ingest_color_keepsPlainPreview() async throws {
             try await service.ingest(capture(text: "#2F7A49"))
 
             let item = try #require(try fetchItems().first)
             #expect(item.type == .color)
-            #expect(item.previewText == "#2F7A49")
+            #expect(item.previewText.isEmpty)
+            #expect(item.previewCiphertext != nil)
+            #expect(item.displayPreviewText == "#2F7A49")
         }
 
-        @Test("the migration encrypts plaintext previews from before, once")
+        @Test("the migration encrypts plaintext previews from before, including colors and masks, once")
         func migration_encryptsLegacyPlaintextPreviews() async throws {
             let context = ModelContext(container)
             func legacy(
@@ -511,6 +513,7 @@ extension HostedGlobals {
                     sequenceNumber: 1
                 )
                 item.sensitivityRaw = sensitivity
+                if sensitivity != nil { item.legacySensitivityMaskedPreview = text }
                 return item
             }
             let url = legacy(.url, "https://example.com/a", hash: "h-url")
@@ -519,14 +522,18 @@ extension HostedGlobals {
             [url, color, masked].forEach(context.insert)
             try context.save()
 
-            #expect(try await service.encryptLegacyPreviews() == 1)
+            #expect(try await service.encryptLegacyPreviews() == 3)
 
             let after = try ModelContext(container).fetch(FetchDescriptor<ClipboardItem>())
             let migrated = try #require(after.first { $0.contentHash == "h-url" })
             #expect(migrated.previewText.isEmpty)
             #expect(migrated.displayPreviewText == "https://example.com/a")
-            #expect(after.first { $0.contentHash == "h-color" }?.previewText == "#112233")
-            #expect(after.first { $0.contentHash == "h-masked" }?.previewText == "•••• 4242")
+            let migratedColor = try #require(after.first { $0.contentHash == "h-color" })
+            #expect(migratedColor.previewText.isEmpty && migratedColor.previewCiphertext != nil)
+            #expect(migratedColor.displayPreviewText == "#112233")
+            let migratedMasked = try #require(after.first { $0.contentHash == "h-masked" })
+            #expect(migratedMasked.previewText.isEmpty && migratedMasked.legacySensitivityMaskedPreview == nil)
+            #expect(migratedMasked.previewCiphertext != nil && migratedMasked.sensitivityMaskedPreview == "•••• 4242")
             #expect(try await service.encryptLegacyPreviews() == 0, "running it again must change nothing")
         }
 

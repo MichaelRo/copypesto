@@ -149,13 +149,13 @@ public extension StorageService {
 }
 
 extension StorageService {
-    /// Sets a clip's sensitivity and its stored preview together: a mask in the clear, anything else sealed.
+    /// Sets a clip's sensitivity and seals its preview (masked preview for a secret, normal preview otherwise).
     func applySensitivity(
         _ sensitivity: SensitiveContentDetector.Result?, preview: String, to item: ClipboardItem
     ) throws {
         let sealed = try storedPreview(for: item.id, clipType: item.type, sensitivity: sensitivity, preview: preview)
         item.sensitivityRaw = sensitivity?.category.rawValue
-        item.sensitivityMaskedPreview = sensitivity?.maskedPreview
+        item.legacySensitivityMaskedPreview = sealed.envelope == nil ? sensitivity?.maskedPreview : nil
         item.previewText = sealed.plain
         item.previewCiphertext = sealed.envelope?.ciphertext
         item.previewNonce = sealed.envelope?.nonce

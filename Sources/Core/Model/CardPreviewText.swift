@@ -6,17 +6,21 @@ public enum CardPreviewText {
     /// How much of a clip's text is kept as its preview.
     public static let previewLength = 500
 
-    /// The preview with every Unicode line break as `\n`, no blank lines or indent at the start, no whitespace at the
-    /// end
-    /// and at most one blank line in a row.
+    /// The preview with every Unicode line break as `\n`, bidi overrides stripped, no blank lines or indent at the
+    /// start, no whitespace at the end, at most one blank line in a row, and long horizontal whitespace runs compacted.
     public static func display(_ text: String) -> String {
+        let sanitized = DisplayTextSanitizer.stripBidiOverrides(text)
         var lines: [String] = []
         var current = ""
         func endLine() {
-            lines.append(current.allSatisfy(\.isWhitespace) ? "" : current)
+            lines.append(
+                current.allSatisfy(\.isWhitespace)
+                    ? ""
+                    : DisplayTextSanitizer.compactHorizontalWhitespace(current)
+            )
             current = ""
         }
-        for character in text {
+        for character in sanitized {
             if character.isNewline { endLine() } else { current.append(character) }
         }
         endLine()

@@ -57,8 +57,10 @@ struct SecretChoiceTests {
 
         let hidden = try fresh(clip.id, container)
         #expect(hidden.sensitivity == .markedSecret)
-        #expect(hidden.previewText == "••••")
-        #expect(hidden.previewCiphertext == nil)
+        #expect(hidden.previewText.isEmpty && hidden.legacySensitivityMaskedPreview == nil)
+        #expect(hidden.previewCiphertext != nil)
+        #expect(hidden.displayPreviewText == "••••")
+        #expect(hidden.sensitivityMaskedPreview == "••••")
         #expect(hidden.embeddingData == nil)
         #expect(service.learnedRules.all().contains(.secretValue, clip.contentHash))
     }
@@ -113,7 +115,8 @@ struct SecretChoiceTests {
 
         let edited = try fresh(clip.id, container)
         #expect(edited.sensitivity == .markedSecret)
-        #expect(edited.previewCiphertext == nil)
+        #expect(edited.previewText.isEmpty && edited.legacySensitivityMaskedPreview == nil)
+        #expect(edited.displayPreviewText == "••••")
     }
 
     @Test("Treat as Secret hides every clip that holds the same text, and Undo shows them all again")
@@ -163,7 +166,8 @@ struct SecretChoiceTests {
 
         let restored = try #require(ModelContext(targetContainer).fetch(FetchDescriptor<ClipboardItem>()).first)
         #expect(restored.sensitivity == .markedSecret)
-        #expect(restored.previewCiphertext == nil)
+        #expect(restored.previewText.isEmpty && restored.legacySensitivityMaskedPreview == nil)
+        #expect(restored.displayPreviewText == "••••")
     }
 
     @Test("redo after learning was turned off hides the clip again but teaches nothing")

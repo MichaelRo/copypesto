@@ -10,6 +10,12 @@ public enum CollectionFilePolicy {
     /// Most clips one file holds. An import adds them all as new clips, and the history keeps 500 to 10,000.
     public static let maxClips = 1000
     public static let maxNameLength = 100
+    /// Maximum length for user-created or renamed collection names so menus and chip strips stay legible.
+    public static let maxUserNameLength = 60
+
+    public static func sanitizedUserName(_ name: String) -> String {
+        sanitizedName(name, maxLength: maxUserNameLength)
+    }
 
     /// A file clip is a path, which names folders on this Mac and points at nothing on another: never written, never
     /// made.

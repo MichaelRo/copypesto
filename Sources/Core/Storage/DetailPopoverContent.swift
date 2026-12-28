@@ -39,9 +39,34 @@ public enum DetailPopoverContent {
     }
 
     public static func shown(_ text: String) -> (text: String, wasCut: Bool) {
-        guard let end = text.index(text.startIndex, offsetBy: maxCharacters, limitedBy: text.endIndex),
-              end != text.endIndex else { return (text, false) }
-        return (String(text[..<end]), true)
+        let cleaned = compactForPopover(text)
+        guard let end = cleaned.index(cleaned.startIndex, offsetBy: maxCharacters, limitedBy: cleaned.endIndex),
+              end != cleaned.endIndex else { return (cleaned, false) }
+        return (String(cleaned[..<end]), true)
+    }
+
+    /// Strips bidi overrides, collapses excess blank lines (preventing below-fold padding attacks), and compacts
+    /// extreme horizontal whitespace runs while preserving normal code indentation.
+    private static func compactForPopover(_ text: String) -> String {
+        let sanitized = DisplayTextSanitizer.stripBidiOverrides(text)
+        var lines: [String] = []
+        var current = ""
+        func flush() {
+            if current.allSatisfy(\.isWhitespace) {
+                if !lines.isEmpty, lines.last?.isEmpty == false { lines.append("") }
+            } else {
+                lines.append(DisplayTextSanitizer.compactHorizontalWhitespace(current))
+            }
+            current.removeAll(keepingCapacity: true)
+        }
+        for ch in sanitized {
+            if ch.isNewline { flush() } else { current.append(ch) }
+        }
+        flush()
+        while lines.last?.isEmpty == true {
+            lines.removeLast()
+        }
+        return lines.joined(separator: "\n")
     }
 
     public static func canRead(byteSize: Int) -> Bool {
@@ -189,7 +214,7 @@ public enum DetailPopoverContent {
             facts.append(.bytes(input.byteSize))
             return facts
         case .file:
-            return (input.fileCount > 0 ? [.files(input.fileCount)] : []) + [.bytes(input.byteSize)]
+            return input.fileCount > 0 ? [.files(input.fileCount)] : []
         case .color:
             return input.rgb.map { [.rgb(red: $0.red, green: $0.green, blue: $0.blue)] } ?? []
         }

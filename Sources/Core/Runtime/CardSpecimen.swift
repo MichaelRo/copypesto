@@ -93,6 +93,7 @@ public enum CardSpecimen: Equatable, Sendable {
 
     public static func decide(_ input: CardSpecimenInput) -> CardSpecimen {
         guard !input.isConcealed else { return .standard }
+        if input.isTemplate, input.type == .text || input.type == .code { return .standard }
         switch input.type {
         case .image:
             guard let picture = input.picture else { return .standard }
@@ -130,7 +131,7 @@ public enum CardSpecimen: Equatable, Sendable {
         }
         if let cachedHint = input.entityHint {
             switch pure {
-            case .glyph, .entity:
+            case .glyph, .entity, .table, .structuredText:
                 return pure
             default:
                 return .entity(cachedHint)

@@ -85,7 +85,7 @@ public actor PasteboardWatcher {
         }
     }
 
-    private static let logger = Logger(subsystem: AppIdentity.logSubsystem, category: "PasteboardWatcher")
+    static let logger = Logger(subsystem: AppIdentity.logSubsystem, category: "PasteboardWatcher")
 
     private let pasteboard: any PasteboardReading
     private let frontmostProvider: any FrontmostAppProviding
@@ -97,7 +97,7 @@ public actor PasteboardWatcher {
     private var timer: (any DispatchSourceTimer)?
     private let queue = DispatchQueue(label: "\(AppIdentity.bundleID).PasteboardWatcher", qos: .userInitiated)
 
-    private var captureHandler: (@Sendable (PasteboardCapture) async -> Void)?
+    var captureHandler: (@Sendable (PasteboardCapture) async -> Void)?
     private var blockedHandler: (@Sendable (ExclusionRules.BlockReason) -> Void)?
 
     /// Longer than one poll period plus scheduling slack.
@@ -198,10 +198,10 @@ public actor PasteboardWatcher {
     }
 
     private var runGeneration: UInt64 = 0
-    private var deliveryQueue = PasteboardDeliveryQueue()
-    private var activeDrainID: UUID?
-    private var inFlightDrainID: UUID?
-    private var inFlightDrain: Task<Void, Never>?
+    var deliveryQueue = PasteboardDeliveryQueue()
+    var activeDrainID: UUID?
+    var inFlightDrainID: UUID?
+    var inFlightDrain: Task<Void, Never>?
 
     /// Guards the fast pasteboard read itself (~1 ms) rather than `captureHandler`, so timer ticks never miss rapid
     /// back-to-back copies while an earlier capture is being stored.
@@ -290,24 +290,14 @@ public actor PasteboardWatcher {
         let concealedAllowance = exclusionRules.concealedAllowance(typeIdentifiers: typeIdentifiers, sources: sources)
 
         guard let resolvedSelection = await flattenSelectionIfNeeded(selection) else { return nil }
-        let hash = (
-            resolvedSelection.payload.isEmpty
-                ? Data((resolvedSelection.sourceImageURL?.absoluteString ?? "").utf8)
-                : resolvedSelection.payload
-        ).sha256Hex
+        let hash = Self.captureHash(for: resolvedSelection)
         boardHoldsUnrecordedCopy = false
-        return PasteboardCapture(
-            typeIdentifier: resolvedSelection.type.rawValue,
-            payload: resolvedSelection.payload,
-            payloadString: resolvedSelection.string,
-            frontmostBundleID: concealedAllowance?.bundleID ?? bundleID,
-            contentHash: hash,
+        return Self.makeCapture(
+            from: resolvedSelection,
+            bundleID: bundleID,
+            hash: hash,
             isRemote: isRemote,
-            isConcealed: concealedAllowance != nil,
-            concealedUntil: concealedAllowance?.end,
-            concealedSourceBundleID: concealedAllowance?.bundleID,
-            sourceImageURL: resolvedSelection.sourceImageURL,
-            richPayload: resolvedSelection.richPayload
+            concealedAllowance: concealedAllowance
         )
     }
 
@@ -364,7 +354,7 @@ public actor PasteboardWatcher {
         return selection
     }
 
-    private struct Selection {
+    fileprivate struct Selection {
         let type: NSPasteboard.PasteboardType
         let payload: Data
         let string: String?
@@ -372,6 +362,7 @@ public actor PasteboardWatcher {
         var richText: (type: NSPasteboard.PasteboardType, data: Data)?
         var sourceImageURL: URL?
         var richPayload: RichTextPayload?
+        var oversizedByteCount: Int?
     }
 
     /// Rich text is flattened to its plain string for classification, masking and search, while its formatted
@@ -388,48 +379,60 @@ public actor PasteboardWatcher {
             return fileSelection
         }
         guard detected == .rtf || detected == .rtfd else {
-            guard let payload = pasteboard.data(forType: detected), !payload.isEmpty else {
-                return htmlSelection(for: types, on: pasteboard)
-            }
-            // The system gives no length before a read, so the one read of a flavour is the most a board can cost; what
-            // follows (a decode, the rich flavours) is skipped for a copy the size limit refuses, which ingest does
-            // with its message.
-            if ClipSizePolicy.isTooLarge(byteCount: payload.count, typeIdentifier: detected.rawValue) {
-                return Selection(type: detected, payload: payload, string: nil)
-            }
-            let isText = detected == .string || detected == .URL || detected == .fileURL
-            let rich = detected == .string ? richFlavors(for: types, on: pasteboard) : nil
-            let string: String? = if detected == .string {
-                String(data: payload, encoding: .utf8) ?? pasteboard.string(forType: detected)
-            } else if isText {
-                pasteboard.string(forType: detected)
-            } else {
-                nil
-            }
-            return Selection(
+            return directSelection(for: detected, types: types, on: pasteboard)
+        }
+        return richTextSelection(for: detected, types: types, on: pasteboard)
+    }
+
+    private static func directSelection(
+        for detected: NSPasteboard.PasteboardType, types: [NSPasteboard.PasteboardType], on board: any PasteboardReading
+    )
+    -> Selection? {
+        let maxBytes = ClipSizePolicy.limit(forTypeIdentifier: detected.rawValue)
+        let payload: Data
+        switch board.boundedData(forType: detected, maxBytes: maxBytes) {
+        case .missing: return htmlSelection(for: types, on: board)
+        case let .tooLarge(bytes): return Selection(
                 type: detected,
-                payload: payload,
-                string: string,
-                sourceImageURL: stillPictureTypes.contains(detected) ? gifAddress(on: pasteboard, types: types) : nil,
-                richPayload: rich
+                payload: Data(),
+                string: nil,
+                oversizedByteCount: bytes
             )
+        case let .data(data): payload = data
         }
-        // The plain text is read first and judged before any formatted flavour is, so a huge copy with an RTF or HTML
-        // twin costs one read.
-        let plainData = pasteboard.data(forType: .string)
-        if let plainData,
-           ClipSizePolicy.isTooLarge(
-               byteCount: plainData.count,
-               typeIdentifier: NSPasteboard.PasteboardType.string.rawValue
-           )
-        {
-            return Selection(type: .string, payload: plainData, string: nil)
+        let rich = detected == .string ? richFlavors(for: types, on: board) : nil
+        let string: String? = if detected == .string {
+            String(data: payload, encoding: .utf8) ?? board.string(forType: detected)
+        } else if detected == .URL || detected == .fileURL {
+            board.string(forType: detected)
+        } else { nil }
+        let gifURL = stillPictureTypes.contains(detected) ? gifAddress(on: board, types: types) : nil
+        return Selection(type: detected, payload: payload, string: string, sourceImageURL: gifURL, richPayload: rich)
+    }
+
+    private static func richTextSelection(
+        for detected: NSPasteboard.PasteboardType, types: [NSPasteboard.PasteboardType], on board: any PasteboardReading
+    )
+    -> Selection? {
+        let plainMax = ClipSizePolicy.limit(forTypeIdentifier: NSPasteboard.PasteboardType.string.rawValue)
+        let plainData: Data?
+        switch board.boundedData(forType: .string, maxBytes: plainMax) {
+        case let .tooLarge(bytes): return Selection(
+                type: .string,
+                payload: Data(),
+                string: nil,
+                oversizedByteCount: bytes
+            )
+        case let .data(data): plainData = data
+        case .missing: plainData = nil
         }
-        let rich = richFlavors(for: types, on: pasteboard)
-        if let plain = plainData.flatMap({ String(data: $0, encoding: .utf8) }) ?? pasteboard.string(forType: .string) {
+        let rich = richFlavors(for: types, on: board)
+        if let plain = plainData.flatMap({ String(data: $0, encoding: .utf8) }) ?? board.string(forType: .string) {
             return Selection(type: .string, payload: Data(plain.utf8), string: plain, richPayload: rich)
         }
-        guard let data = pasteboard.data(forType: detected), data.count <= Self.maxRichTextBytes else { return nil }
+        guard case let .data(data) = board.boundedData(forType: detected, maxBytes: Self.maxRichTextBytes) else {
+            return nil
+        }
         return Selection(type: .string, payload: Data(), string: nil, richText: (detected, data), richPayload: rich)
     }
 
@@ -469,12 +472,11 @@ public actor PasteboardWatcher {
     }
 
     private static func boundedRichData(
-        for type: NSPasteboard.PasteboardType, on pasteboard: any PasteboardReading
+        for type: NSPasteboard.PasteboardType,
+        on board: any PasteboardReading
     )
     -> Data? {
-        guard let data = pasteboard.data(forType: type), !data.isEmpty, data.count <= maxRichTextBytes else {
-            return nil
-        }
+        guard case let .data(data) = board.boundedData(forType: type, maxBytes: maxRichTextBytes) else { return nil }
         return data
     }
 
@@ -536,6 +538,31 @@ public actor PasteboardWatcher {
     static let maxRichTextBytes = 1_000_000
 }
 
+private extension PasteboardWatcher {
+    static func captureHash(for selection: Selection) -> String {
+        guard selection.oversizedByteCount == nil else { return "" }
+        let bytes = selection.payload.isEmpty
+            ? Data((selection.sourceImageURL?.absoluteString ?? "").utf8)
+            : selection.payload
+        return bytes.sha256Hex
+    }
+
+    static func makeCapture(
+        from selection: Selection, bundleID: String?, hash: String, isRemote: Bool,
+        concealedAllowance: (bundleID: String, end: Date)?
+    )
+    -> PasteboardCapture {
+        PasteboardCapture(
+            typeIdentifier: selection.type.rawValue, payload: selection.payload, payloadString: selection.string,
+            frontmostBundleID: concealedAllowance?.bundleID ?? bundleID, contentHash: hash,
+            isRemote: isRemote, isConcealed: concealedAllowance != nil,
+            concealedUntil: concealedAllowance?.end, concealedSourceBundleID: concealedAllowance?.bundleID,
+            sourceImageURL: selection.sourceImageURL, richPayload: selection.richPayload,
+            oversizedByteCount: selection.oversizedByteCount
+        )
+    }
+}
+
 /// The period the timer is running at, read and changed only by its own handler.
 private final class PollPeriod: Sendable {
     private let value: Mutex<Duration>
@@ -559,37 +586,6 @@ private extension Duration {
     var timeInterval: TimeInterval {
         let (sec, attoseconds) = components
         return TimeInterval(sec) + TimeInterval(attoseconds) / 1_000_000_000_000_000_000
-    }
-}
-
-extension PasteboardWatcher {
-    func enqueueDelivery(_ capture: PasteboardCapture, completion: CheckedContinuation<Void, Never>?) {
-        if !deliveryQueue.enqueue(capture, completion: completion) {
-            Self.logger.warning("Dropped oldest queued clipboard capture to stay within delivery queue budget")
-        }
-        guard activeDrainID == nil else { return }
-        let drainID = UUID()
-        let previous = inFlightDrain
-        activeDrainID = drainID
-        inFlightDrainID = drainID
-        inFlightDrain = Task { await self.drainDeliveries(id: drainID, after: previous) }
-    }
-
-    func drainDeliveries(id: UUID, after previous: Task<Void, Never>?) async {
-        await previous?.value
-        defer {
-            if activeDrainID == id { activeDrainID = nil }
-            if inFlightDrainID == id {
-                inFlightDrainID = nil
-                inFlightDrain = nil
-            }
-        }
-        while !Task.isCancelled, let next = deliveryQueue.dequeue() {
-            if let handler = captureHandler {
-                await handler(next.capture)
-            }
-            next.completion?.resume()
-        }
     }
 }
 

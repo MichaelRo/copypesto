@@ -74,7 +74,8 @@ struct SyncSecretCategoryTests {
         let arrived = try #require(try world.clip("lunch with the board", on: b))
         #expect(arrived.sensitivity == .markedSecret)
         #expect(arrived.sensitivityMaskedPreview == "••••")
-        #expect(arrived.previewCiphertext == nil)
+        #expect(arrived.previewText.isEmpty && arrived.legacySensitivityMaskedPreview == nil)
+        #expect(arrived.previewCiphertext != nil)
         #expect(!arrived.displayPreviewText.contains("board"))
         #expect(!arrived.analysisPending)
     }

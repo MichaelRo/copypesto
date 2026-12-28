@@ -63,7 +63,6 @@ struct LibraryCardRenderingTests {
         let item: ClipboardItem
         let face: PestoMobile.CardFace
         var media = CardMediaState()
-        var inCollection = false
     }
 
     private func render(_ entry: RenderCase, appState: MobileAppState, dark: Bool) throws -> Data {
@@ -73,8 +72,7 @@ struct LibraryCardRenderingTests {
             face: entry.face,
             media: entry.media,
             width: Self.cardSize.width,
-            revision: ClipCard.Revision(entry.item),
-            inCollection: entry.inCollection
+            revision: ClipCard.Revision(entry.item)
         )
         .frame(width: Self.cardSize.width, height: Self.cardSize.height)
         .background {
@@ -134,8 +132,7 @@ struct LibraryCardRenderingTests {
                     type: .text,
                     text: "12 Basil Lane, Apt 4B",
                     isConcealed: false
-                )),
-                inCollection: true
+                ))
             ),
             RenderCase(
                 name: "link",

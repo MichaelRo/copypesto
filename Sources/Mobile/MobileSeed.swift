@@ -299,8 +299,9 @@ enum MobileSeed {
         }
     }
 
-    /// Populates `SourceAppCatalogStore` with drawn PNG tiles for the seeded Mac apps so marketing screenshots on
-    /// iPhone and iPad show crisp per-app icons and aligned footer glows instead of fallback glyphs.
+    /// Populates `SourceAppCatalogStore` with real host Mac 48×48 PNG app icons when captured on macOS (exported at
+    /// capture time to a gitignored folder via `scripts/export-marketing-app-icons.swift`), falling back to drawn SF
+    /// Symbol tiles only when running without host icon files (e.g. headless CI or physical devices).
     @MainActor
     static func seedMarketingSourceApps(into catalog: SourceAppCatalogStore) {
         let symbols: [String: String] = [
@@ -311,12 +312,14 @@ enum MobileSeed {
             "com.apple.dt.Xcode": "hammer.fill",
             "com.apple.Terminal": "terminal.fill",
             "com.apple.finder": "folder.fill",
-            "com.apple.Preview": "photo.fill"
+            "com.apple.Preview": "photo.fill",
+            "com.apple.mail": "envelope.fill"
         ]
-        let entries = MarketingSeed.sourceApps.map { record -> SyncAppCatalog.Entry in
+        let entries = TeaserDevicesSeed.sourceApps.map { record -> SyncAppCatalog.Entry in
             let colorHex = record.dominantColorHex
             let symbol = symbols[record.bundleID] ?? "app.fill"
-            let icon = renderSourceAppIcon(symbol: symbol, colorHex: colorHex)
+            let icon = loadRealHostAppIcon(bundleID: record.bundleID)
+                ?? renderSourceAppIcon(symbol: symbol, colorHex: colorHex)
             return SyncAppCatalog.Entry(
                 bundleID: record.bundleID,
                 name: record.displayName,
@@ -325,6 +328,27 @@ enum MobileSeed {
             )
         }
         catalog.merge(entries)
+    }
+
+    private static func loadRealHostAppIcon(bundleID: String) -> Data? {
+        var searchDirs: [URL] = []
+        if let envDir = ProcessInfo.processInfo.environment["PESTO_UITEST_SOURCE_ICONS_DIR"], !envDir.isEmpty {
+            searchDirs.append(URL(fileURLWithPath: envDir, isDirectory: true))
+        }
+        let repoRoot = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        searchDirs.append(repoRoot.appendingPathComponent(".build/marketing-source-icons", isDirectory: true))
+        for dir in searchDirs {
+            let fileURL = dir.appendingPathComponent("\(bundleID).png")
+            if let data = BoundedRegularFile.data(at: fileURL, maxBytes: SyncAppCatalog.maxIconBytes),
+               SourceAppIcons.isIcon(data)
+            {
+                return data
+            }
+        }
+        return nil
     }
 
     private static func renderSourceAppIcon(symbol: String, colorHex: String) -> Data {

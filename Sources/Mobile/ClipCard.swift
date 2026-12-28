@@ -13,6 +13,7 @@ struct ClipCard: View {
     let collections: [Pinboard]
     var isFocused = false
     var inCollection = false
+    var collectionBadge: CardCollectionBadge?
     var isSelected = false
     var isFlashed = false
     var nsfwMode: NSFWMode = .blur
@@ -196,7 +197,7 @@ struct ClipCard: View {
                         isMenuPreview: isMenuPreview,
                         isConcealed: concealment.isConcealed, reduceMotion: Motion.reduceMotion
                     ),
-                    inCollection: inCollection,
+                    collectionBadge: collectionBadge,
                     showsPersonTitle: concealment.showsPersonTitle
                 )
                 .environment(\.clipRevision, revision ?? Revision(item))
@@ -431,6 +432,7 @@ extension ClipCard: Equatable {
             && lhs.height == rhs.height
             && lhs.isFocused == rhs.isFocused
             && lhs.inCollection == rhs.inCollection
+            && lhs.collectionBadge == rhs.collectionBadge
             && lhs.isSelected == rhs.isSelected
             && lhs.isFlashed == rhs.isFlashed
             && lhs.nsfwMode == rhs.nsfwMode

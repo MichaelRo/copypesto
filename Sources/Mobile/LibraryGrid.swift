@@ -148,12 +148,30 @@ struct LibraryGrid: View {
         return false
     }
 
+    private var visibleCollectionBadgesByID: [UUID: CardCollectionBadge] {
+        let viewedStaticID: UUID? = if case let .collection(id) = library.filter.scope,
+                                       let board = collections.first(where: { $0.id == id }),
+                                       !board.isSmart
+        {
+            id
+        } else {
+            nil
+        }
+        var badges: [UUID: CardCollectionBadge] = [:]
+        badges.reserveCapacity(collections.count)
+        for board in collections where board.id != viewedStaticID {
+            badges[board.id] = CardCollectionBadge(symbol: board.symbolName, colorHex: board.colorHex)
+        }
+        return badges
+    }
+
     private func grid(_ ids: [UUID], columns count: Int, cardWidth: CGFloat) -> some View {
         let animatesChange = listing.animates
         let columns = Array(repeating: GridItem(.flexible(), spacing: CardGridLayout.spacing), count: count)
         let compactHeight = CardMetrics.compactLibraryHeight(width: cardWidth, typeSize: typeSize)
         let cardHeight = compactHeight ?? CardGridLayout.cardHeight(forWidth: cardWidth)
         let reorderableCollection = reorderableCollectionID
+        let badgesByID = visibleCollectionBadgesByID
         let currentNSFWMode = NSFWMode(rawValue: nsfwModeRaw) ?? .blur
         return LazyVGrid(columns: columns, spacing: CardGridLayout.spacing) {
             ForEach(ids, id: \.self) { id in
@@ -163,6 +181,7 @@ struct LibraryGrid: View {
                         collections: collections,
                         isFocused: focusedClip == id,
                         inCollection: inCollection,
+                        collectionBadge: item.collectionID.flatMap { badgesByID[$0] },
                         isFlashed: library.flashedClipID == id,
                         nsfwMode: currentNSFWMode,
                         revision: ClipCard.Revision(item)
@@ -505,6 +524,7 @@ private struct SelectionAwareCard: View {
     let collections: [Pinboard]
     let isFocused: Bool
     let inCollection: Bool
+    let collectionBadge: CardCollectionBadge?
     let isFlashed: Bool
     let nsfwMode: NSFWMode
     let revision: ClipCard.Revision
@@ -518,6 +538,7 @@ private struct SelectionAwareCard: View {
             collections: collections,
             isFocused: isFocused,
             inCollection: inCollection,
+            collectionBadge: collectionBadge,
             isSelected: library.isSelecting && library.selectedClipIDs.contains(item.id),
             isFlashed: isFlashed,
             nsfwMode: nsfwMode,

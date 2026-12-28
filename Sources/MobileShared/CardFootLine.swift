@@ -2,6 +2,12 @@
 import Foundation
 import PestoCore
 
+/// Lightweight value snapshot of a clip's collection glyph for O(1) grid footers without SwiftData identity traps.
+struct CardCollectionBadge: Equatable {
+    let symbol: String
+    let colorHex: String?
+}
+
 struct CardFootLine: Equatable {
     struct Device: Equatable {
         let name: String

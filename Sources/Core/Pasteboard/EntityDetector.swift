@@ -102,15 +102,8 @@ public struct EntityDetector: Sendable {
     static let maxDateScanLength = 400
 
     public static func detect(in text: String) -> [Entity] {
-        var results: [Entity] = []
-        // Phones before emails so a number embedded in an address-like string scores first.
-        results += matchPhones(in: text)
-        results += matchEmails(in: text)
-        results += matchAddresses(in: text)
-        results += matchCoordinates(in: text)
-        results += matchDates(in: text)
-        results += matchTrackingNumbers(in: text)
-        results += matchLinks(in: text)
+        guard !text.isEmpty else { return [] }
+        var results = rawMatches(in: text)
         // A ten-digit tracking number is also a dialable shape; with a carrier's page on offer it is not a phone.
         let trackedDigits = Set(results.compactMap { entity -> String? in
             if case let .trackingNumber(_, number) = entity { number } else { nil }
@@ -120,17 +113,34 @@ public struct EntityDetector: Sendable {
         }
         // Dedupe by value — same string appearing multiple times is only one action.
         var seen = Set<String>()
-        return results.filter { entity in
-            let key = switch entity {
-            case let .phoneNumber(s): "phone:\(s)"
-            case let .email(s): "email:\(s)"
-            case let .address(s): "addr:\(s)"
-            case let .coordinates(lat, lon): "coord:\(lat),\(lon)"
-            case let .date(details): "date:\(details.start.timeIntervalSince1970)"
-            case let .trackingNumber(_, number): "track:\(number)"
-            case let .link(url): "link:\(url.absoluteString)"
-            }
-            return seen.insert(key).inserted
+        return results.filter { seen.insert(dedupeKey(for: $0)).inserted }
+    }
+
+    private static func rawMatches(in text: String) -> [Entity] {
+        let hasDigit = text.contains(where: \.isNumber)
+        var results: [Entity] = []
+        // Phones before emails so a number embedded in an address-like string scores first.
+        if hasDigit {
+            results += matchPhones(in: text)
+            results += matchAddresses(in: text)
+            results += matchCoordinates(in: text)
+            results += matchTrackingNumbers(in: text)
+        }
+        if text.contains("@") { results += matchEmails(in: text) }
+        if text.count <= maxDateScanLength, hasDateCue(in: text) { results += matchDates(in: text) }
+        if text.contains(".") { results += matchLinks(in: text) }
+        return results
+    }
+
+    private static func dedupeKey(for entity: Entity) -> String {
+        switch entity {
+        case let .phoneNumber(s): "phone:\(s)"
+        case let .email(s): "email:\(s)"
+        case let .address(s): "addr:\(s)"
+        case let .coordinates(lat, lon): "coord:\(lat),\(lon)"
+        case let .date(details): "date:\(details.start.timeIntervalSince1970)"
+        case let .trackingNumber(_, number): "track:\(number)"
+        case let .link(url): "link:\(url.absoluteString)"
         }
     }
 
@@ -185,6 +195,37 @@ public struct EntityDetector: Sendable {
         CoordinateMatcher.pairs(in: text, regex: compiledRegex).map {
             .coordinates(latitude: $0.latitude, longitude: $0.longitude)
         }
+    }
+
+    private static let dateCueWords: Set<String> = [
+        "jan", "january", "feb", "february", "mar", "march", "apr", "april", "may", "jun", "june",
+        "jul", "july", "aug", "august", "sep", "sept", "september", "oct", "october", "nov", "november",
+        "dec", "december",
+        "mon", "monday", "tue", "tues", "tuesday", "wed", "wednesday", "thu", "thur", "thurs", "thursday",
+        "fri", "friday", "sat", "saturday", "sun", "sunday",
+        "today", "tomorrow", "yesterday", "tonight", "noon", "midnight", "next", "last", "am", "pm"
+    ]
+
+    /// Pure-Swift pre-filter so plain ASCII clips without date/time cues skip `NSDataDetector(.date)`. Non-ASCII text
+    /// always falls through so localized month/weekday phrases keep full `NSDataDetector` coverage.
+    private static func hasDateCue(in text: String) -> Bool {
+        let bytes = Array(text.utf8)
+        for index in bytes.indices {
+            let byte = bytes[index]
+            if byte >= 0x80 { return true }
+            if byte == 0x3A || byte == 0x2F || byte == 0x2D, index > 0, index + 1 < bytes.count,
+               bytes[index - 1] >= 0x30, bytes[index - 1] <= 0x39,
+               bytes[index + 1] >= 0x30, bytes[index + 1] <= 0x39
+            {
+                return true
+            }
+        }
+        for word in text.lowercased().split(whereSeparator: { !$0.isLetter })
+            where dateCueWords.contains(String(word))
+        {
+            return true
+        }
+        return false
     }
 
     private static func matchDates(in text: String) -> [Entity] {

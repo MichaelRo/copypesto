@@ -345,7 +345,7 @@ struct ClipDetailView: View {
         if !concealment.isConcealed, item.type == .url,
            case let .openInBrowser(url) = LinkOpenPolicy.action(for: item.displayPreviewText)
         {
-            Button("Open Link", systemImage: "safari") { appState.openExternally(url) }
+            Button("Open Link", systemImage: "safari") { openExternallyIfAllowed(url, for: item) }
         }
         entityActionsMenu(for: item, concealment: concealment)
         Button(item.isPinned ? "Unpin" : "Pin", systemImage: item.isPinned ? "pin.slash" : "pin") {
@@ -397,16 +397,25 @@ struct ClipDetailView: View {
         {
             let entities = Array(EntityDetector.detect(in: item.gridPreview).filter { $0.actionURL != nil }.prefix(4))
             if entities.count == 1, let entity = entities.first, let url = entity.actionURL {
-                Button(entity.actionLabel, systemImage: entity.symbolName) { appState.openExternally(url) }
+                Button(entity.actionLabel, systemImage: entity.symbolName) {
+                    openExternallyIfAllowed(url, for: item)
+                }
             } else if entities.count > 1 {
                 Menu("Open With", systemImage: "arrow.up.forward.app") {
                     ForEach(Array(entities.enumerated()), id: \.offset) { _, entity in
                         if let url = entity.actionURL {
-                            Button(entity.actionLabel, systemImage: entity.symbolName) { appState.openExternally(url) }
+                            Button(entity.actionLabel, systemImage: entity.symbolName) {
+                                openExternallyIfAllowed(url, for: item)
+                            }
                         }
                     }
                 }
             }
         }
+    }
+
+    private func openExternallyIfAllowed(_ url: URL, for item: ClipboardItem) {
+        guard !appState.isHistoryLockedNow(), appState.canUseBeforeExpiry(item) else { return }
+        appState.openExternally(url)
     }
 }

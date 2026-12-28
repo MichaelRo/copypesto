@@ -136,7 +136,9 @@ struct CardMenu: View {
         case .openLink:
             if case let .openInBrowser(url) = LinkOpenPolicy.action(for: item.displayPreviewText) {
                 Button("Open Link", systemImage: "safari") {
-                    if card.appState.canUseBeforeExpiry(item) { card.appState.openExternally(url) }
+                    if !card.appState.isHistoryLockedNow(), card.appState.canUseBeforeExpiry(item) {
+                        card.appState.openExternally(url)
+                    }
                 }
             }
         case .openWith:
@@ -247,14 +249,18 @@ struct CardMenu: View {
         let entities = actionableEntities
         if entities.count == 1, let entity = entities.first, let url = entity.actionURL {
             Button(entity.actionLabel, systemImage: entity.symbolName) {
-                if card.appState.canUseBeforeExpiry(item) { card.appState.openExternally(url) }
+                if !card.appState.isHistoryLockedNow(), card.appState.canUseBeforeExpiry(item) {
+                    card.appState.openExternally(url)
+                }
             }
         } else if entities.count > 1 {
             Menu("Open With", systemImage: "arrow.up.forward.app") {
                 ForEach(Array(entities.enumerated()), id: \.offset) { _, entity in
                     if let url = entity.actionURL {
                         Button(entity.actionLabel, systemImage: entity.symbolName) {
-                            if card.appState.canUseBeforeExpiry(item) { card.appState.openExternally(url) }
+                            if !card.appState.isHistoryLockedNow(), card.appState.canUseBeforeExpiry(item) {
+                                card.appState.openExternally(url)
+                            }
                         }
                     }
                 }

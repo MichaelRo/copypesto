@@ -77,8 +77,8 @@ struct V114MobileRemediationTests {
         #expect(safari?.icon.starts(with: [0x89, 0x50, 0x4E, 0x47]) == true)
     }
 
-    @Test("Brain #7: presentAfterMenu yields once before running sheet presentation mutation")
-    func whenPresentAfterMenuCalled_thenMutationRunsOnNextMainActorTurn() async {
+    @Test("Brain #7: presentAfterMenu yields once and cancels if closeEverything runs before the next turn")
+    func whenPresentAfterMenuCalled_thenMutationRunsOnNextMainActorTurnUnlessClosed() async {
         let model = LibraryModel()
         var ran = false
         model.presentAfterMenu { ran = true }
@@ -87,5 +87,25 @@ struct V114MobileRemediationTests {
             await Task.yield()
         }
         #expect(ran)
+
+        var suppressedRan = false
+        model.presentAfterMenu { suppressedRan = true }
+        model.closeEverything()
+        for _ in 0..<5 {
+            await Task.yield()
+        }
+        #expect(!suppressedRan, "History Lock closeEverything must cancel queued post-menu sheet presentation")
+    }
+
+    @Test("CardFace keeps code-typed templates on the plain text face so placeholder pills stay visible")
+    func whenCodeClipIsTemplate_thenCardFaceStaysText() {
+        let face = CardFace.decide(.init(
+            type: .code,
+            text: "SELECT * FROM {{table}} WHERE id = {{id}}",
+            isConcealed: false,
+            isTemplate: true,
+            detectedLanguage: "sql"
+        ))
+        #expect(face == .text)
     }
 }

@@ -238,7 +238,7 @@ struct KeyboardMenuTests {
                 text: "Hi {{input:Name}}, thanks for trying Pesto on {{date}}! Ref #\(idx).",
                 expandsOnInsert: true,
                 date: baseDate.addingTimeInterval(Double(-idx * 90)),
-                source: "Pesto", fieldMemory: ["Name": "Michael"],
+                source: "Pesto", fieldMemory: ["Name": "Alex"],
                 sourceBundleID: bundleIDs[idx % 12], sourceColorHex: "#2F8B4C"
             ))
         }
@@ -276,7 +276,7 @@ struct KeyboardMenuTests {
                 text: isImage
                     ? ""
                     : (idx.isMultiple(of: 5)
-                        ? "https://github.com/MichaelRo/copypesto/pull/\(idx)"
+                        ? "https://example.com/pull/\(idx)"
                         : "\(idx): \(sampleText)"),
                 expandsOnInsert: false,
                 fromAnotherDevice: idx.isMultiple(of: 3),

@@ -4657,6 +4657,26 @@
         }
       }
     },
+    "Loading clips" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loading clips"
+          }
+        }
+      }
+    },
+    "Loading clips…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loading clips…"
+          }
+        }
+      }
+    },
     "Lock Screen Clips" : {
       "extractionState" : "stale",
       "localizations" : {

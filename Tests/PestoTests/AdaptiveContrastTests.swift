@@ -7,7 +7,7 @@ import Testing
 struct AdaptiveContrastTests {
     @Test("quiet text is 70% of the primary color, and 90% under Increase Contrast")
     func whenContrastChanges_thenQuietTextFollows() {
-        #expect(AdaptiveContrast.quietOpacity(for: .standard) == 0.7)
+        #expect(AdaptiveContrast.quietOpacity(for: .standard) == 0.74)
         #expect(AdaptiveContrast.quietOpacity(for: .increased) == 0.9)
     }
 

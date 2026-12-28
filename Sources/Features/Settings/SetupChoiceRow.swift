@@ -32,7 +32,7 @@ struct SetupChoiceRow: View {
 
     var body: some View {
         control
-            .toggleStyle(.switch)
+            .pestoSwitchToggleStyle()
             .controlSize(style == .listed ? .regular : .small)
     }
 

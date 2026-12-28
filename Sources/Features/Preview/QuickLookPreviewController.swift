@@ -47,10 +47,12 @@ final class QuickLookPreviewController: NSObject, QLPreviewPanelDataSource, QLPr
         let visibleLevels = NSApp.windows
             .filter { $0.isVisible && !($0 is QLPreviewPanel) && $0.level.rawValue <= maxManagedLevel }
             .map(\.level)
-        if let panel {
-            panel.level = Self.previewLevel(hostLevel: host?.level, visibleWindowLevels: visibleLevels)
-        }
+        let targetLevel = Self.previewLevel(hostLevel: host?.level, visibleWindowLevels: visibleLevels)
+        panel?.level = targetLevel
         panel?.orderFrontRegardless()
+        // AppKit's `QLPreviewPanel` resets its window level during `orderFrontRegardless()` on macOS 15–27;
+        // re-assert `targetLevel` after ordering front so Quick Look stays above Clip Window.
+        panel?.level = targetLevel
         host?.makeKey()
         fitToDisplay(panel)
     }

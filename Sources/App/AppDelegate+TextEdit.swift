@@ -106,7 +106,9 @@ extension AppDelegate {
     }
 
     func presentTextEditor(_ window: NSWindow) {
-        window.level = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 1)
+        // One step above the shelf and Floating Window (`.floating`) so Clip Details stays legible above them,
+        // while staying well below `QLPreviewPanel` (`previewLevel` = max visible + 1).
+        window.level = NSWindow.Level(rawValue: NSWindow.Level.floating.rawValue + 1)
         if !appState.isOverlayVisible {
             NSApp.setActivationPolicy(.regular)
         }

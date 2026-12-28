@@ -14,13 +14,18 @@ extension DataSettings {
     /// A file of clips from an app Pesto has no reader for: Touch ID, a file panel, a bounded read off the main thread,
     /// then the sheet that maps its columns (ADR 0011).
     func importOtherFile() {
+        guard !appState.isHistoryLockedNow() else {
+            return flash(.importPaste, "Unlock your history first.")
+        }
         guard let epoch = beginChoosing() else { return }
         Task {
             defer { appState.libraryImport.endPreparation() }
-            guard await ProtectedAction.permitted(reason: "Import clips from a file") else {
+            guard !appState.isHistoryLockedNow(),
+                  await ProtectedAction.permitted(reason: "Import clips from a file") else
+            {
                 return flash(.importPaste, "Not imported.")
             }
-            guard appState.libraryImport.epoch == epoch else { return }
+            guard !appState.isHistoryLockedNow(), appState.libraryImport.epoch == epoch else { return }
             let name: String
             let file: GenericFile
             do {
@@ -37,6 +42,7 @@ extension DataSettings {
                     panel.message = "Choose a CSV, JSON or text file of clips. Pesto reads a copy and never changes it."
                     panel.allowsMultipleSelection = false
                     guard panel.runModal() == .OK, let url = panel.url else { return }
+                    guard !appState.isHistoryLockedNow(), appState.libraryImport.epoch == epoch else { return }
                     name = url.lastPathComponent
                     file = try await Task.detached(priority: .userInitiated) {
                         try GenericFileReader.read(contentsOf: url)

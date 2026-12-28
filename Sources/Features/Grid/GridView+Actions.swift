@@ -354,44 +354,42 @@ extension GridView {
     }
 
     func selectItemWithTransform(_ item: ClipboardItem, transform: TextTransform) {
-        guard !appState.isHistoryLockedNow() else { return }
+        guard !appState.isHistoryLockedNow(), item.sensitivityRaw == nil else { return }
         guard let transformed = transformedText(of: item, by: transform) else {
-            if transform != .json, transform != .markdown {
+            if !transform.isStructuredOnly {
                 appState.showUserMessage(
                     String(localized: "Couldn\u{2019}t paste this clip. Its saved data will not open.")
                 )
             }
             return
         }
-        shelfActions.writeText(transformed, item.sensitivityRaw != nil)
+        shelfActions.writeText(transformed, false)
         appState.notePastedInBackground(item, in: modelContext, plainText: transform == .stripFormatting)
         selection.clear()
         appState.close(.paste(item, .text(transformed)))
     }
 
     func copyItemWithTransform(_ item: ClipboardItem, transform: TextTransform) {
-        guard !appState.isHistoryLockedNow() else { return }
+        guard !appState.isHistoryLockedNow(), item.sensitivityRaw == nil else { return }
         guard let transformed = transformedText(of: item, by: transform) else {
-            if transform != .json, transform != .markdown {
+            if !transform.isStructuredOnly {
                 appState.showUserMessage(
                     String(localized: "Couldn\u{2019}t copy this clip. Its saved data will not open.")
                 )
             }
             return
         }
-        shelfActions.writeText(transformed, item.sensitivityRaw != nil)
+        shelfActions.writeText(transformed, false)
         appState.noteCopied(item, in: modelContext)
     }
 
-    /// JSON and Markdown are made from the stored clip by `StructuredPaste`, which refuses what it may not read;
-    /// nil writes nothing and says nothing.
+    /// Structured transforms (JSON, Markdown, Cleaned Command) are made from the stored clip by `StructuredPaste`,
+    /// which refuses what it may not read; nil writes nothing and says nothing.
     private func transformedText(of item: ClipboardItem, by transform: TextTransform) -> String? {
-        switch transform {
-        case .json, .markdown:
-            StructuredPaste.result(of: transform, for: item)
-        default:
-            extractText(from: item).map { transform.apply(to: $0, language: item.detectedLanguage) }
+        if transform.isStructuredOnly {
+            return StructuredPaste.result(of: transform, for: item)
         }
+        return extractText(from: item).map { transform.apply(to: $0, language: item.detectedLanguage) }
     }
 
     /// Copies the clip as it is and moves it to the front, unless nothing was written (locked, or a blob that will not

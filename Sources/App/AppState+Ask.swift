@@ -7,6 +7,11 @@ extension AppState {
         lastAsk = query
         searchFilters.apply(query)
         isSearchActive = true
+        if query.hasFilters {
+            clearAskFeedback()
+        } else {
+            showAskFeedback(String(localized: "No filters matched"))
+        }
         Announcer.announce(query.hasFilters || !query.keywords.isEmpty
             ? "Filters applied: \(query.summary)"
             : "No filters found in that. Showing everything.")
@@ -17,7 +22,24 @@ extension AppState {
         askGeneration &+= 1
         askTask?.cancel()
         askTask = nil
+        clearAskFeedback()
         if isAsking { isAsking = false }
+    }
+
+    private func showAskFeedback(_ text: String) {
+        askFeedbackTask?.cancel()
+        askFeedback = text
+        askFeedbackTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(2.5))
+            guard !Task.isCancelled else { return }
+            self?.askFeedback = nil
+        }
+    }
+
+    private func clearAskFeedback() {
+        askFeedbackTask?.cancel()
+        askFeedbackTask = nil
+        if askFeedback != nil { askFeedback = nil }
     }
 
     var offersAsk: Bool {

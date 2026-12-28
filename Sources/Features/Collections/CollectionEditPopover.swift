@@ -44,6 +44,11 @@ struct CollectionEditPopover: View {
                     .textFieldStyle(.plain)
                     .scaledFont(size: 12, weight: .medium)
                     .focused($nameFocused)
+                    .onChange(of: name) { _, updated in
+                        if updated.count > CollectionFilePolicy.maxUserNameLength {
+                            name = String(updated.prefix(CollectionFilePolicy.maxUserNameLength))
+                        }
+                    }
                     .onSubmit { dismiss() }
                     .onKeyPress(.escape) {
                         dismiss()
@@ -99,9 +104,9 @@ struct CollectionEditPopover: View {
             appState.isEditingCollection = false
             colorSave?.cancel()
             // Saved once, when the popover closes: saving on every keystroke refreshed both grids for each letter.
-            let trimmed = name.trimmingCharacters(in: .whitespaces)
-            let changed = trimmed != existing.name || !CollectionPalette.isSame(colorHex, existing.colorHex)
-            if !confirmingDelete, !trimmed.isEmpty, changed { onSave(trimmed, symbol, colorHex) }
+            let sanitized = CollectionFilePolicy.sanitizedUserName(name)
+            let changed = sanitized != existing.name || !CollectionPalette.isSame(colorHex, existing.colorHex)
+            if !confirmingDelete, !sanitized.isEmpty, changed { onSave(sanitized, symbol, colorHex) }
         }
     }
 
@@ -111,8 +116,8 @@ struct CollectionEditPopover: View {
         colorSave = Task {
             try? await Task.sleep(for: .milliseconds(300))
             guard !Task.isCancelled else { return }
-            let trimmed = name.trimmingCharacters(in: .whitespaces)
-            if !trimmed.isEmpty { onSave(trimmed, symbol, colorHex) }
+            let sanitized = CollectionFilePolicy.sanitizedUserName(name)
+            if !sanitized.isEmpty { onSave(sanitized, symbol, colorHex) }
         }
     }
 
@@ -126,8 +131,8 @@ struct CollectionEditPopover: View {
             onSelect: { emoji in
                 symbol = emoji
                 showSymbolPicker = false
-                let trimmed = name.trimmingCharacters(in: .whitespaces)
-                if !trimmed.isEmpty { onSave(trimmed, emoji, colorHex) }
+                let sanitized = CollectionFilePolicy.sanitizedUserName(name)
+                if !sanitized.isEmpty { onSave(sanitized, emoji, colorHex) }
             },
             onOpenSystem: {
                 showSymbolPicker = false

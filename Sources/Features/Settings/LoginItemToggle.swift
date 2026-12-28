@@ -12,6 +12,7 @@ struct LoginItemToggle: View {
     private let caption: String?
     private let service: LoginItemService
     private let bundlePath: String
+    private let deferredDefault: Binding<Bool>?
     @State private var status: LoginItemStatus
     @State private var failure: String?
 
@@ -19,11 +20,13 @@ struct LoginItemToggle: View {
         title: String,
         caption: String? = nil,
         change: LoginItemChange? = nil,
+        deferredDefault: Binding<Bool>? = nil,
         service: LoginItemService = LoginItemService(),
         bundlePath: String = Bundle.main.bundlePath
     ) {
         self.title = title
         self.caption = caption
+        self.deferredDefault = deferredDefault
         self.service = service
         self.bundlePath = bundlePath
         _status = State(initialValue: change?.status ?? service.status)
@@ -32,8 +35,16 @@ struct LoginItemToggle: View {
 
     var body: some View {
         Toggle(isOn: Binding(
-            get: { status.isOn },
-            set: { apply(service.setEnabled($0)) }
+            get: { status.isOn || deferredDefault?.wrappedValue == true },
+            set: { newValue in
+                if let deferredDefault, deferredDefault.wrappedValue, !newValue {
+                    deferredDefault.wrappedValue = false
+                    failure = nil
+                    return
+                }
+                deferredDefault?.wrappedValue = false
+                apply(service.setEnabled(newValue))
+            }
         )) {
             VStack(alignment: .leading, spacing: 1) {
                 Text(title)

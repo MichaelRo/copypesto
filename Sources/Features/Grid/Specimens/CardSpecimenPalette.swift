@@ -108,7 +108,7 @@ enum CardSpecimenPalette {
         "jsx": "JSX", "tsx": "TSX", "cpp": "C++", "c++": "C++",
         "objc": "Obj-C", "objective-c": "Obj-C",
         "bash": "Shell", "sh": "Shell", "zsh": "Shell", "shell": "Shell",
-        "graphql": "GraphQL"
+        "graphql": "GraphQL", "dockerfile": "Dockerfile"
     ]
 
     /// Proper casing for detected code language names shown in the card foot line (C4).

@@ -51,7 +51,7 @@ extension AppDelegate {
                         await SoundEffects.play(.copy)
                         await state.clipWasStored()
                     },
-                    didRefuse: { await state.showUserMessage($0, lasting: .seconds(120)) }
+                    didRefuse: { await state.showUserMessage($0) }
                 )
                 await watcher.onCapture { await pipeline.handle($0) }
             }
@@ -100,8 +100,15 @@ extension AppDelegate {
     }
 
     func refreshContentCoverSurfaces() {
-        stackHUDController.setContentCovered(isContentCoveredNow)
-        if isContentCoveredNow { appState.welcomePractice.startOver() }
+        let covered = isContentCoveredNow
+        stackHUDController.setContentCovered(covered)
+        if covered {
+            appState.welcomePractice.startOver()
+            LastItemStore.clear()
+        }
+        if let service = storageService {
+            Task { await service.setContentCovered(covered) }
+        }
         if let keeper = widgetKeeper {
             Task { await keeper.stateMayHaveChanged() }
         }

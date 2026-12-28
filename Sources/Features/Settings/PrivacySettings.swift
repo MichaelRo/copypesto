@@ -132,7 +132,7 @@ struct PrivacySettings: View {
                 Text(title).font(.callout.weight(.medium))
                 Text(detail)
                     .pestoCaption()
-                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
         }

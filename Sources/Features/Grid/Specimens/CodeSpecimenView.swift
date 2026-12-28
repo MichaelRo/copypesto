@@ -47,8 +47,9 @@ struct CodeSpecimenView: View {
         let size = max(10, scaled(11.5))
         let needsSummary = totalKeys > maxRows
         let limit = needsSummary ? max(1, maxRows - 1) : maxRows
+        let badge = specimen.formatBadge
         return VStack(alignment: .leading, spacing: 3) {
-            ForEach(Array(pairs.prefix(limit).enumerated()), id: \.offset) { _, pair in
+            ForEach(Array(pairs.prefix(limit).enumerated()), id: \.offset) { idx, pair in
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text(pair.key)
                         .scaledFont(size: size, weight: .medium, design: .monospaced, maxScale: 1.15)
@@ -61,6 +62,9 @@ struct CodeSpecimenView: View {
                         .foregroundStyle(.primary.opacity(0.90))
                         .lineLimit(1)
                         .truncationMode(.tail)
+                    if idx == 0, let badge {
+                        jsonFormatBadge(badge)
+                    }
                 }
             }
             if totalKeys > limit {
@@ -75,6 +79,7 @@ struct CodeSpecimenView: View {
         let size = max(10, scaled(11.5))
         let needsSummary = totalCount > maxRows
         let limit = needsSummary ? max(1, maxRows - 1) : maxRows
+        let badge = specimen.formatBadge
         return VStack(alignment: .leading, spacing: 3) {
             ForEach(Array(items.prefix(limit).enumerated()), id: \.offset) { idx, item in
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
@@ -87,6 +92,10 @@ struct CodeSpecimenView: View {
                         .foregroundStyle(.primary.opacity(0.90))
                         .lineLimit(1)
                         .truncationMode(.tail)
+                    if idx == 0, let badge {
+                        Spacer(minLength: 4)
+                        jsonFormatBadge(badge)
+                    }
                 }
             }
             if totalCount > limit {
@@ -95,6 +104,17 @@ struct CodeSpecimenView: View {
                     .foregroundStyle(AdaptiveContrast.quiet(contrast))
             }
         }
+    }
+
+    private func jsonFormatBadge(_ badge: String) -> some View {
+        Text(badge)
+            .scaledFont(size: 10, weight: .semibold, design: .monospaced, maxScale: 1.1)
+            .foregroundStyle(AdaptiveContrast.quiet(contrast))
+            .padding(.horizontal, 4)
+            .padding(.vertical, 1)
+            .background(.primary.opacity(0.07), in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+            .fixedSize()
+            .accessibilityHidden(true)
     }
 
     private func httpRequestBody(method: String, host: String, path: String?, metaSummary: String?) -> some View {

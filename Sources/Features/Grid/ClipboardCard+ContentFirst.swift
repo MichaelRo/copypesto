@@ -37,25 +37,27 @@ extension ClipboardCard {
 
     /// Whether the card's foot glows: only a card drawn on its fill, never a picture, a color, a covered or a pending
     /// one. `GlassCardModifier` decides the color (the app's, or for an app with none, the theme's, muted).
-    var showsFootGlow: Bool {
+    func showsFootGlow(for current: CardSpecimen) -> Bool {
         guard concealment.allowsFootGlow, !item.analysisPending, item.type != .image else {
             return false
         }
-        switch treatment {
+        switch current {
         case .fullBleedPicture, .fullBleedColor: return false
         default: return true
         }
     }
 
     var footGlowColorHex: String? {
-        item.isRemote ? nil : item.sourceDominantColorHex
+        item.sourceDominantColorHex
     }
 
-    // MARK: - Which treatment
+    // MARK: - Which specimen
 
-    var treatment: CardTreatment {
+    var specimen: CardSpecimen {
+        let concealed = concealment.isConcealed || hidesItsContent || item.sensitivityRaw != nil || item.analysisPending
+        guard !concealed else { return .standard }
         let text = switch item.type {
-        case .text, .url: item.cardText
+        case .text, .code, .url: item.cardText
         default: ""
         }
         var picture: CardTreatmentInput.Picture?
@@ -67,37 +69,62 @@ extension ClipboardCard {
                 hasTransparency: signals?.hasTransparency == true, pixelSize: item.pixelSize, cardSize: cardDimensions
             )
         }
-        return CardTreatment.decide(CardTreatmentInput(
+        return CardSpecimen.decide(CardSpecimenInput(
             type: item.type,
             text: text,
-            isConcealed: concealment.isConcealed || hidesItsContent,
-            picture: picture,
+            isConcealed: false,
+            isTemplate: item.isTemplate,
+            detectedLanguage: detectedLanguage ?? item.detectedLanguage,
+            entityHint: item.type == .text ? item.metadata.entityHint : nil,
             linkPictureShown: urlOGImage != nil,
             hasLinkMetadata: trimmedOgTitle != nil || item.ogSiteName != nil || urlFavicon != nil,
+            picture: picture,
             colorFill: item.type == .color ? ColorStringDetector.wholeComponents(in: item.gridPreview) : nil,
             backdropIsDark: colorScheme == .dark
         ))
+    }
+
+    var treatment: CardTreatment {
+        switch specimen {
+        case let .fullBleedPicture(fit, isAnimated): .fullBleedPicture(fit, isAnimated: isAnimated)
+        case let .fullBleedColor(ink, _): .fullBleedColor(ink)
+        case let .shortText(.headline(_, points, _, _)): .largeText(points: points)
+        case let .hostFirstLink(link, _): .hostFirstLink(link)
+        default: .standard
+        }
     }
 
     // MARK: - Picture and color cards
 
     func fullBleedPictureCard(fit: PictureFit, isAnimated: Bool) -> some View {
         let over = pictureOverlay
+        let signals = item.metadata.pictureSignals
+        let needsMatte = fit == .fit && signals?.needsAdaptiveMatte(onDarkCard: colorScheme == .dark) == true
         return ZStack(alignment: .top) {
-            surface
-            if fit == .fit, let shown = shownThumbnail,
-               PictureBackdrop.decide(hasTransparency: item.metadata.pictureSignals?.hasTransparency == true)
+            if needsMatte {
+                adaptiveStudioMatte
+            } else {
+                surface
+            }
+            if fit == .fit, !needsMatte, let shown = shownThumbnail,
+               PictureBackdrop.decide(hasTransparency: signals?.hasTransparency == true)
                == .blurredCopy
             {
                 pictureBackdrop(shown.image)
             }
-            pictureLayer(fit: fit)
+            pictureLayer(fit: fit, hasMatte: needsMatte)
             contentFirstChrome(
                 MetaLineStyle(over: over, onPicture: true, showsGIF: isAnimated),
                 title: trimmedCustomTitle,
-                label: nil
+                label: nil,
+                colorFill: nil
             )
         }
+    }
+
+    private var adaptiveStudioMatte: some View {
+        let matte = colorScheme == .dark ? Color(white: 0.78) : Color(white: 0.24)
+        return MicroDotAlphaGrid(customBase: matte, darkDots: colorScheme == .dark)
     }
 
     /// A link's picture card draws the person's title and the page title together on its gradient (`urlImageBody`), so
@@ -114,18 +141,39 @@ extension ClipboardCard {
             contentFirstChrome(
                 MetaLineStyle(over: over, onPicture: true, showsGIF: urlOGImageIsAnimated),
                 title: fullBleedLinkChromeTitle,
-                label: nil
+                label: nil,
+                colorFill: nil
             )
         }
     }
 
-    func fullBleedColorCard(ink: CardInk) -> some View {
-        let over = CardInkOverlay(ink)
+    /// Computes WCAG-compliant ink for a full-bleed color card. Translucent horizontal-split swatches place all text
+    /// on the 100% opaque bottom half, so ink is chosen against the opaque RGB channels.
+    static func colorCardInk(for fill: HexColorComponents, backdropIsDark: Bool) -> CardInk {
+        let target = fill.hasTranslucentAlpha
+            ? HexColorComponents(red: fill.red, green: fill.green, blue: fill.blue, alpha: 1)
+            : fill
+        return CardInk.forFill(target, backdropIsDark: backdropIsDark)
+    }
+
+    func fullBleedColorCard(ink: CardInk, fill: HexColorComponents) -> some View {
+        let resolvedInk = fill.hasTranslucentAlpha
+            ? Self.colorCardInk(for: fill, backdropIsDark: colorScheme == .dark)
+            : ink
+        let over = CardInkOverlay(resolvedInk)
         let label = CardPreviewText.display(item.gridPreview)
         return ZStack(alignment: .top) {
-            RoundedRectangle(cornerRadius: 8)
-                .fill(detectedColor ?? Color.purple.opacity(0.5))
-            contentFirstChrome(MetaLineStyle(over: over), title: trimmedCustomTitle, label: label)
+            ColorSwatchBackdrop(
+                fill: fill,
+                swatchColor: detectedColor ?? Color.purple.opacity(0.5),
+                cornerRadius: 12
+            )
+            contentFirstChrome(
+                MetaLineStyle(over: over),
+                title: trimmedCustomTitle,
+                label: label,
+                colorFill: fill
+            )
         }
     }
 
@@ -141,7 +189,7 @@ extension ClipboardCard {
     }
 
     @ViewBuilder
-    private func pictureLayer(fit: PictureFit) -> some View {
+    private func pictureLayer(fit: PictureFit, hasMatte: Bool) -> some View {
         if let shown = shownThumbnail {
             let aspect = pictureAspect(shown.image) ?? 1
             switch fit {
@@ -157,8 +205,23 @@ extension ClipboardCard {
                 let placement = PictureFrameLayout { size in
                     PictureFrame.fitted(aspectRatio: aspect, in: size, footerBand: band, pixelSize: pixels)
                 }
+                let isTransparent = item.metadata.pictureSignals?.hasTransparency == true
                 placement {
                     pictureImage(shown, aspect: aspect, contentMode: .fill)
+                        .clipShape(RoundedRectangle(cornerRadius: isTransparent ? 0 : 6, style: .continuous))
+                        .background {
+                            if !isTransparent {
+                                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                    .fill(surface)
+                                    .shadow(color: .black.opacity(0.14), radius: 4, y: 1.5)
+                            }
+                        }
+                        .overlay {
+                            if !isTransparent, !hasMatte {
+                                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                    .strokeBorder(Color.primary.opacity(0.14), lineWidth: 0.5)
+                            }
+                        }
                 }
             }
         }
@@ -197,14 +260,17 @@ extension ClipboardCard {
             .clipped()
     }
 
-    private func contentFirstChrome(_ style: MetaLineStyle, title: String?, label: String?) -> some View {
+    private func contentFirstChrome(
+        _ style: MetaLineStyle, title: String?, label: String?, colorFill: HexColorComponents?
+    )
+    -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Spacer(minLength: 0)
             if style.onPicture, let over = style.over {
                 pictureTitlePill(title: title, over: over)
             }
             if let label, let over = style.over {
-                colorLabel(label, title: title, over: over)
+                colorLabel(label, title: title, fill: colorFill, over: over)
             }
             metaLine(style)
                 .padding(.horizontal, 10)
@@ -252,7 +318,10 @@ extension ClipboardCard {
     }
 
     @ViewBuilder
-    private func colorLabel(_ label: String, title: String?, over: CardInkOverlay) -> some View {
+    private func colorLabel(
+        _ label: String, title: String?, fill: HexColorComponents?, over: CardInkOverlay
+    )
+    -> some View {
         if isRenamingTitle {
             renameOverlay
                 .foregroundStyle(over.ink)
@@ -270,10 +339,24 @@ extension ClipboardCard {
             .padding(.horizontal, 12)
             .padding(.bottom, 2)
         }
+        if let fill, label.contains("(") {
+            Text(fill.opaqueHexString)
+                .scaledFont(size: 10, weight: .semibold, design: .monospaced, maxScale: 1.1)
+                .foregroundStyle(over.ink.opacity(0.78))
+                .lineLimit(1)
+                .padding(.horizontal, 12)
+                .padding(.bottom, 1)
+        }
         Text(label)
-            .scaledFont(size: CardInk.labelPoints(forLength: label.count), weight: .semibold, maxScale: 1.15)
+            .scaledFont(
+                size: bodySize(CGFloat(CardInk.labelPoints(forLength: label.count))),
+                weight: .semibold,
+                design: .monospaced,
+                maxScale: 1.15
+            )
             .foregroundStyle(over.ink)
             .lineLimit(2)
+            .minimumScaleFactor(0.75)
             .padding(.horizontal, 12)
             .padding(.bottom, 4)
     }

@@ -5,9 +5,14 @@ import Synchronization
 
 /// The first colour literal in a card's text (or whole-string color value for `.color` clips), as a SwiftUI colour.
 enum ColorStringDetector {
-    private static let capacity = 4000
+    private static let capacity = 256
     private static let remembered = Mutex<[String: HexColorComponents?]>([:])
     private static let rememberedWhole = Mutex<[String: HexColorComponents?]>([:])
+
+    static func clearCache() {
+        remembered.withLock { $0.removeAll(keepingCapacity: false) }
+        rememberedWhole.withLock { $0.removeAll(keepingCapacity: false) }
+    }
 
     /// A card asks on every redraw, and each ask runs pattern matches, so the answer is kept per text.
     static func components(in text: String) -> HexColorComponents? {

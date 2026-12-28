@@ -122,7 +122,8 @@ extension GridView {
             inCollection: appState.selectedCollectionID != nil,
             isPinned: item.isPinned,
             analysisPending: item.analysisPending,
-            byteSize: item.byteSize
+            byteSize: item.byteSize,
+            detectedLanguage: item.detectedLanguage
         )
         .equatable()
         .overlay(alignment: cardInsertionBar?.target == item.id && cardInsertionBar?

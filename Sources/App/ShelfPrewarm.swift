@@ -49,8 +49,13 @@ enum ShelfPrewarm {
             _ = item.metadata
             _ = SourceIconCache.shared.image(forBundleID: item.sourceBundleID)
             if prewarmsPicture(item), ThumbnailCache.shared.entry(for: item.id, byteSize: item.byteSize) == nil {
+                let dims = CardSize.dimensions(
+                    sizeRaw: AppDefaults.store.value(for: Setting.cardSize),
+                    customWidth: AppDefaults.store.value(for: Setting.cardWidth)
+                )
+                let targetPixel = min(480, max(320, Int((dims.width * 2).rounded())))
                 let service = await ThumbnailServices.shared.service(for: container)
-                if let result = await service.thumbnail(for: item.id, maxPixel: 480),
+                if let result = await service.thumbnail(for: item.id, maxPixel: targetPixel),
                    let image = await PreparedImage.image(from: result.data, animated: result.isAnimated)
                 {
                     guard !Task.isCancelled, !appState.isHistoryLockedNow() else { return }

@@ -444,11 +444,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             settingsWindow, onboardingWindow, aboutWindow, textEditController.window,
             newClipController.window, appState.keyRecoveryWindow?.0, keychainPage?.window
         ]
-        if !regularWindows.contains(where: { $0?.isVisible == true }) {
+        if !regularWindows.contains(where: { $0?.isVisible == true }),
+           NSApp.activationPolicy() != Self.baseActivationPolicy
+        {
             NSApp.setActivationPolicy(Self.baseActivationPolicy)
         }
-        refreshWidgetPresence()
-        if let kind = source.evidenceKind { UsageEvidenceStore().record(kind) }
         // Capture the frontmost app NOW, before the overlay steals focus.
         appState.pasteCoordinator.focusRestoration.capture()
         let frontmost = NSWorkspace.shared.frontmostApplication
@@ -465,6 +465,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         {
             lookForScreenShare()
             presentQuickMenu(near: cursorRect)
+            if let kind = source.evidenceKind { UsageEvidenceStore().record(kind) }
+            refreshWidgetPresence()
             return
         }
 
@@ -475,7 +477,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         lookForScreenShare()
         appState.isOverlayVisible = true
         ensureOverlayController().show()
-        appState.checkAndApplyBiometricLock()
+        if let kind = source.evidenceKind { UsageEvidenceStore().record(kind) }
+        refreshWidgetPresence()
         appState.shelfDidOpen()
     }
 

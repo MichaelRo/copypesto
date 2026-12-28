@@ -47,16 +47,7 @@ extension ClipboardCard {
         guard CollectionSymbol.isEmoji(symbolName) else {
             return CardMenuSession.symbolImage(symbolName)
         }
-        let image = NSImage(size: NSSize(width: 14, height: 14), flipped: false) { rect in
-            let attributes: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 12)]
-            let text = NSAttributedString(string: symbolName, attributes: attributes)
-            let size = text.size()
-            let origin = NSPoint(x: (rect.width - size.width) / 2, y: (rect.height - size.height) / 2)
-            text.draw(at: origin)
-            return true
-        }
-        image.isTemplate = false
-        return image
+        return CardMenuSession.cachedEmojiImage(symbolName)
     }
 
     /// Finder-style inline dot palette (M6) by default; accessible `Color` submenu under VoiceOver or Differentiate

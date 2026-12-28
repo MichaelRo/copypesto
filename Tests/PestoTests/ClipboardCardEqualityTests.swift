@@ -53,7 +53,8 @@ struct ClipboardCardEqualityTests {
             ("inCollection", { $0.inCollection = true }),
             ("isPinned", { $0.isPinned = true }),
             ("analysisPending", { $0.analysisPending = true }),
-            ("byteSize", { $0.byteSize = 20_480 })
+            ("byteSize", { $0.byteSize = 20_480 }),
+            ("detectedLanguage", { $0.detectedLanguage = "swift" })
         ]
         for (name, change) in changes {
             #expect(card() != card(change), "\(name) must make two cards differ")

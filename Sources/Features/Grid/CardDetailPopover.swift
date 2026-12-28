@@ -84,21 +84,27 @@ struct CardDetailPopover: View {
         case .text:
             let direction = resolvedDirection(for: shownText.text)
             if clip.isTemplate {
-                scrolling(direction: direction) { Text(snippetAttributedText).scaledFont(size: 12).lineSpacing(2) }
+                scrolling(text: shownText.text, direction: direction) {
+                    Text(snippetAttributedText).scaledFont(size: 12).lineSpacing(2)
+                }
             } else {
-                scrolling(direction: direction) { Text(shownText.text).scaledFont(size: 12) }
+                scrolling(text: shownText.text, direction: direction) { Text(shownText.text).scaledFont(size: 12) }
             }
         case .markdown:
             let direction = resolvedDirection(for: shownText.text)
             if clip.isTemplate {
-                scrolling(direction: direction) { Text(snippetAttributedText).scaledFont(size: 12).lineSpacing(2) }
+                scrolling(text: shownText.text, direction: direction) {
+                    Text(snippetAttributedText).scaledFont(size: 12).lineSpacing(2)
+                }
             } else if let attributed = renderedMarkdown {
-                scrolling(direction: direction) { Text(attributed).scaledFont(size: 12).lineSpacing(3) }
+                scrolling(text: shownText.text, direction: direction) {
+                    Text(attributed).scaledFont(size: 12).lineSpacing(3)
+                }
             } else {
-                scrolling(direction: direction) { Text(shownText.text).scaledFont(size: 12) }
+                scrolling(text: shownText.text, direction: direction) { Text(shownText.text).scaledFont(size: 12) }
             }
         case .code:
-            scrolling(wraps: false, direction: .leftToRight) {
+            scrolling(text: shownText.text, wraps: false, direction: .leftToRight) {
                 Text(highlighted ?? AttributedString(shownText.text))
             }
         case .link:
@@ -123,49 +129,60 @@ struct CardDetailPopover: View {
         }
     }
 
+    /// Short wrapped text fits well below `previewMaxHeight`, so skip `NSScrollView`, double geometry passes, and
+    /// CoreAnimation mask compositing altogether.
+    private static func fitsWithoutScroll(_ text: String, wraps: Bool) -> Bool {
+        guard wraps, text.utf8.count <= 140 else { return false }
+        var newlines = 0
+        for byte in text.utf8 where byte == 10 {
+            newlines += 1
+            if newlines > 3 { return false }
+        }
+        return true
+    }
+
     /// The card is as tall as the text up to the cap, then the text scrolls inside it, fading at each edge it continues
     /// past. Code does not wrap, so it can scroll sideways too. A scroll view on its own takes the whole cap, so the
     /// text reports its size and the scroll view is given the smaller of that and the cap.
+    @ViewBuilder
     private func scrolling(
-        wraps: Bool = true, direction: LayoutDirection = .leftToRight, @ViewBuilder _ text: @escaping () -> some View
+        text rawText: String,
+        wraps: Bool = true,
+        direction: LayoutDirection = .leftToRight,
+        @ViewBuilder _ text: @escaping () -> some View
     )
     -> some View {
-        func natural() -> some View {
+        if Self.fitsWithoutScroll(rawText, wraps: wraps) {
             text()
                 .multilineTextAlignment(.leading)
-                .fixedSize(horizontal: !wraps, vertical: true)
-        }
-        let size = textSize ?? CGSize(width: 0, height: Self.previewMaxHeight)
-        let scrollsDown = size.height > Self.previewMaxHeight + 0.5
-        let scrollsAcross = !wraps && size.width > Self.contentWidth + 0.5
-        return ScrollView(wraps ? [.vertical] : [.horizontal, .vertical]) {
-            natural()
+                .fixedSize(horizontal: false, vertical: true)
                 .frame(minWidth: Self.contentWidth, alignment: .leading)
                 .environment(\.layoutDirection, direction)
-                .onGeometryChange(for: CGSize.self, of: { $0.size }, action: { measured in
-                    textSize = measured
-                    onScrollsChange?(
-                        measured.height > Self.previewMaxHeight + 0.5
-                            || (!wraps && measured.width > Self.contentWidth + 0.5)
-                    )
-                })
-        }
-        .scrollBounceBehavior(.basedOnSize)
-        .onScrollGeometryChange(for: ScrollEnds.self, of: { ScrollEnds($0) }, action: { _, ends in scrollEnds = ends })
-        .frame(height: min(size.height, Self.previewMaxHeight))
-        .mask(alignment: .bottom) { fade(.vertical, active: scrollsDown && !scrollEnds.atBottom) }
-        .mask(alignment: .trailing) { fade(.horizontal, active: scrollsAcross && !scrollEnds.atTrailing) }
-    }
-
-    @ViewBuilder
-    private func fade(_ axis: Axis, active: Bool) -> some View {
-        if active {
-            LinearGradient(
-                stops: [.init(color: .black, location: 0.88), .init(color: .clear, location: 1)],
-                startPoint: axis == .vertical ? .top : .leading, endPoint: axis == .vertical ? .bottom : .trailing
-            )
         } else {
-            Color.black
+            let size = textSize ?? CGSize(width: 0, height: Self.previewMaxHeight)
+            let scrollsDown = size.height > Self.previewMaxHeight + 0.5
+            let scrollsAcross = !wraps && size.width > Self.contentWidth + 0.5
+            ScrollView(wraps ? [.vertical] : [.horizontal, .vertical]) {
+                text()
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: !wraps, vertical: true)
+                    .frame(minWidth: Self.contentWidth, alignment: .leading)
+                    .environment(\.layoutDirection, direction)
+                    .onGeometryChange(for: CGSize.self, of: { $0.size }, action: { measured in
+                        textSize = measured
+                        onScrollsChange?(
+                            measured.height > Self.previewMaxHeight + 0.5
+                                || (!wraps && measured.width > Self.contentWidth + 0.5)
+                        )
+                    })
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .onScrollGeometryChange(
+                for: ScrollEnds.self, of: { ScrollEnds($0) }, action: { _, ends in scrollEnds = ends }
+            )
+            .frame(height: min(size.height, Self.previewMaxHeight))
+            .modifier(ConditionalEdgeFade(axis: .vertical, active: scrollsDown && !scrollEnds.atBottom))
+            .modifier(ConditionalEdgeFade(axis: .horizontal, active: scrollsAcross && !scrollEnds.atTrailing))
         }
     }
 
@@ -270,7 +287,7 @@ struct CardDetailPopover: View {
                         for: ScrollEnds.self, of: { ScrollEnds($0) }, action: { _, ends in ocrScrollEnds = ends }
                     )
                     .frame(height: min(measured.height, Self.recognizedTextMaxHeight))
-                    .mask(alignment: .bottom) { fade(.vertical, active: scrollsDown && !ocrScrollEnds.atBottom) }
+                    .modifier(ConditionalEdgeFade(axis: .vertical, active: scrollsDown && !ocrScrollEnds.atBottom))
                 }
                 .padding(.horizontal, 10)
                 .padding(.vertical, 8)
@@ -424,5 +441,24 @@ struct ScrollEnds: Equatable {
     init(_ geometry: ScrollGeometry) {
         atBottom = geometry.contentOffset.y + geometry.containerSize.height >= geometry.contentSize.height - 1
         atTrailing = geometry.contentOffset.x + geometry.containerSize.width >= geometry.contentSize.width - 1
+    }
+}
+
+private struct ConditionalEdgeFade: ViewModifier {
+    let axis: Axis
+    let active: Bool
+
+    func body(content: Content) -> some View {
+        if active {
+            content.mask(alignment: axis == .vertical ? .bottom : .trailing) {
+                LinearGradient(
+                    stops: [.init(color: .black, location: 0.88), .init(color: .clear, location: 1)],
+                    startPoint: axis == .vertical ? .top : .leading,
+                    endPoint: axis == .vertical ? .bottom : .trailing
+                )
+            }
+        } else {
+            content
+        }
     }
 }

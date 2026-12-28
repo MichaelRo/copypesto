@@ -50,7 +50,8 @@ extension ClipboardCard {
         }
     }
 
-    func menuFacts(using menuActions: CardActions) -> CardMenuFacts {
+    func menuFacts(using menuActions: CardActions, revealableFiles: [URL]? = nil) -> CardMenuFacts {
+        let files = revealableFiles ?? (item.type == .file ? computeRevealableFiles() : [])
         var facts = CardMenuFacts(platform: .mac, type: item.type)
         facts.isCovered = isCoveredForPrivacy
         facts.isConcealed = concealment.isConcealed
@@ -67,9 +68,9 @@ extension ClipboardCard {
         facts.hasOpenableLink = item.type == .url && LinkOpener.title(for: LinkOpenPolicy.action(
             for: item.displayPreviewText
         )) != nil
-        facts.hasRevealableFile = item.type == .file && concealment.allowsQuickLook && !revealableFiles.isEmpty
+        facts.hasRevealableFile = item.type == .file && concealment.allowsQuickLook && !files.isEmpty
         facts.hasEntityActions = menuActions.entityAction != nil
-        facts.unavailable = unavailableMenuEntries(using: menuActions)
+        facts.unavailable = unavailableMenuEntries(using: menuActions, revealableFiles: files)
         let targets = menuTargets(using: menuActions)
         if targets.count > 1 {
             facts.selectionCount = targets.count
@@ -88,12 +89,16 @@ extension ClipboardCard {
         (item.ogTitle.map { !$0.isEmpty } ?? false) || urlOGImage != nil || (item.ogImageThumbnail?.isEmpty == false)
     }
 
-    private var revealableFiles: [URL] {
+    func computeRevealableFiles() -> [URL] {
         FileClip.revealable(inText: item.displayPreviewText) { FileManager.default.fileExists(atPath: $0.path) }
     }
 
     /// What this host cannot do (a copy-only floating window has no paste; a preview has no actions at all).
-    private func unavailableMenuEntries(using menuActions: CardActions) -> Set<CardMenuEntry> {
+    private func unavailableMenuEntries(
+        using menuActions: CardActions,
+        revealableFiles: [URL]
+    )
+    -> Set<CardMenuEntry> {
         var gone: Set<CardMenuEntry> = []
         func drop(_ entry: CardMenuEntry, if missing: Bool) {
             if missing { gone.insert(entry) }
@@ -291,8 +296,7 @@ extension ClipboardCard {
         return session.item(title: title, symbol: LinkOpener.symbol(for: link)) { LinkOpener.perform(link) }
     }
 
-    func buildShowInFinderItem(session: CardMenuSession) -> NSMenuItem? {
-        let files = revealableFiles
+    func buildShowInFinderItem(files: [URL], session: CardMenuSession) -> NSMenuItem? {
         guard !files.isEmpty else { return nil }
         return session.item(title: String(localized: "Show in Finder"), symbol: CardMenuSymbols.showInFinder) {
             NSWorkspace.shared.activateFileViewerSelecting(files)

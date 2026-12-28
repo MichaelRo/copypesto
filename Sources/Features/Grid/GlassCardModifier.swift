@@ -70,8 +70,21 @@ struct GlassCardModifier: ViewModifier {
                 }
             }
             .overlay {
-                RoundedRectangle(cornerRadius: cornerRadius)
-                    .strokeBorder(borderColor, lineWidth: lineWidth)
+                ZStack {
+                    if colorScheme == .dark, !(isSelected || isFocused || isSuggested) {
+                        RoundedRectangle(cornerRadius: cornerRadius)
+                            .strokeBorder(
+                                LinearGradient(
+                                    colors: [Color.white.opacity(0.10), Color.white.opacity(0)],
+                                    startPoint: .top,
+                                    endPoint: .center
+                                ),
+                                lineWidth: 0.5
+                            )
+                    }
+                    RoundedRectangle(cornerRadius: cornerRadius)
+                        .strokeBorder(borderColor, lineWidth: lineWidth)
+                }
             }
     }
 }

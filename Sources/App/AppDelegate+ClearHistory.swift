@@ -48,10 +48,12 @@ extension AppDelegate {
 
     /// What was kept of the cleared clips outside the store.
     private func forgetClearedClips(_ range: ClearRange) async {
+        appState.pendingImageCompanion = nil
         appState.historyStore?.dropSearchText()
         appState.dismissUndoOffer()
         if range == .all { appState.clearShelfSuggestions() }
         QuickLookPreviewController.sweepStaleTempFiles()
+        ColorStringDetector.clearCache()
         URLMetadataFetcher.shared.purgeMemoryCache()
         await rewriteWidgetAfterClear()
     }

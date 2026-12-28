@@ -34,6 +34,7 @@ extension ClipboardCard {
         let anchorView: NSView
         let accessibleColor: Bool
         let session: CardMenuSession
+        let revealableFiles: [URL]
     }
 
     /// A card covered for a screen share offers only `CardMenuItem.coveredAllowed` (ADR 0003).
@@ -56,7 +57,8 @@ extension ClipboardCard {
         let session = CardMenuSession()
         session.attach(to: menu)
 
-        let facts = menuFacts(using: resolvedActions)
+        let files = item.type == .file ? computeRevealableFiles() : []
+        let facts = menuFacts(using: resolvedActions, revealableFiles: files)
         let layout = CardMenuModel.layout(for: facts)
         let ctx = MenuBuildContext(
             facts: facts,
@@ -64,7 +66,8 @@ extension ClipboardCard {
             menu: menu,
             anchorView: anchorView,
             accessibleColor: useAccessibleColorSubmenu ?? prefersAccessibleColorSubmenu,
-            session: session
+            session: session,
+            revealableFiles: files
         )
 
         if facts.selectionCount > 1 {
@@ -226,7 +229,7 @@ extension ClipboardCard {
         case .openLink:
             buildOpenLinkItem(session: ctx.session).map { [$0] } ?? []
         case .showInFinder:
-            buildShowInFinderItem(session: ctx.session).map { [$0] } ?? []
+            buildShowInFinderItem(files: ctx.revealableFiles, session: ctx.session).map { [$0] } ?? []
         case .openWith:
             buildEntityItems(actions: ctx.actions, session: ctx.session)
         default:

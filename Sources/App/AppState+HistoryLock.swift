@@ -112,6 +112,7 @@ extension AppState {
         if closesTextEditor { closeTextEditor?() }
         if closesNewClip { closeNewClip?() }
         clipboardBeforeLastItemWrite = ""
+        pendingImageCompanion = nil
         welcomePractice.startOver()
         aiResult = nil
         aiIsLoading = false
@@ -155,6 +156,7 @@ extension AppState {
         historyStore?.setVisible(false)
         historyStore?.dropSearchText()
         LockCachePurge.clearAll()
+        ColorStringDetector.clearCache()
         URLMetadataFetcher.shared.purgeMemoryCache()
         QuickLookPreviewController.sweepStaleTempFiles()
     }

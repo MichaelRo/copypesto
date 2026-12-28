@@ -572,4 +572,29 @@ extension VerifyReceiptTests {
         #expect(nonVersion.status != 0)
         #expect(nonVersion.output.contains("code or build configuration changed"))
     }
+
+    @Test("a Pesto.yml version edit containing a build macro after the receipt is rejected")
+    func whenPestoYmlVersionUsesBuildMacro_thenCheckRejectsIt() throws {
+        let repo = try makeTempGitRepo()
+        defer { try? FileManager.default.removeItem(at: repo.dir) }
+        try Data(".build/\n".utf8).write(to: repo.dir.appendingPathComponent(".gitignore"))
+        let pestoYml = repo.dir.appendingPathComponent("Pesto.yml")
+        try Data("MARKETING_VERSION: \"1.13.0\"\n".utf8).write(to: pestoYml)
+        _ = try run("/usr/bin/git", ["add", ".gitignore", "Pesto.yml"], in: repo.dir)
+        _ = try run("/usr/bin/git", ["commit", "-q", "-m", "add Pesto.yml"], in: repo.dir)
+        let tree = try run("/usr/bin/git", ["rev-parse", "HEAD^{tree}"], in: repo.dir).output
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let commit = try run("/usr/bin/git", ["rev-parse", "HEAD"], in: repo.dir).output
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let receipt = try writeReceipt(in: repo.dir, tree: tree, commit: commit)
+
+        try Data("MARKETING_VERSION: \"$(INJECTED_MACRO)\"\n".utf8).write(to: pestoYml)
+        _ = try run("/usr/bin/git", ["add", "Pesto.yml"], in: repo.dir)
+        _ = try run("/usr/bin/git", ["commit", "-q", "-m", "chore: macro version"], in: repo.dir)
+        let checked = try run(
+            Self.scriptURL.path, ["--repo", repo.dir.path, "--receipt", receipt.path], in: repo.dir
+        )
+        #expect(checked.status != 0)
+        #expect(checked.output.contains("code or build configuration changed"))
+    }
 }

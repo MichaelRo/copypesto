@@ -10,6 +10,7 @@ struct MobileCodeSpecimenView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     let specimen: CodeCardSpecimen
     let metrics: CardMetrics
+    var hasTitle = false
 
     var body: some View {
         Group {
@@ -38,32 +39,31 @@ struct MobileCodeSpecimenView: View {
         let size = max(10, metrics.points(11.5))
         let spacing: CGFloat = metrics.isShortCard ? 1.5 : 3
         let rowHeight = MobileCardSpecimenPalette.dynamicPoints(size, for: typeSize, maxScale: 1.4) * 1.35 + spacing
-        let reserve: CGFloat = !metrics.isShortCard && totalKeys > 1 ? 15 : 0
-        let maxPairs = min(8, metrics.rowBudget(rowHeight: rowHeight, reserve: reserve))
-        let badge = specimen.formatBadge
-        return VStack(alignment: .leading, spacing: spacing) {
-            ForEach(Array(pairs.prefix(maxPairs).enumerated()), id: \.offset) { idx, pair in
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text(pair.key)
-                        .scaledFont(size: size, weight: .medium, design: .monospaced, maxScale: 1.4)
-                        .foregroundStyle(accent)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                    Spacer(minLength: 4)
-                    Text(pair.value)
-                        .scaledFont(size: size, weight: .regular, design: .monospaced, maxScale: 1.4)
-                        .foregroundStyle(.primary.opacity(0.90))
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                    if idx == 0, !metrics.isShortCard, let badge {
-                        jsonFormatBadge(badge)
+        let eyebrowReserve: CGFloat = metrics.isShortCard ? 0 : 17
+        let maxPairs = min(8, metrics.rowBudget(rowHeight: rowHeight, reserve: eyebrowReserve, hasTitle: hasTitle))
+        let visible = Array(pairs.prefix(maxPairs))
+        let overflowLabel = totalKeys > visible.count ? "JSON \u{00B7} \(totalKeys) keys" : "JSON"
+        return VStack(alignment: .leading, spacing: metrics.isShortCard ? 1.5 : 4) {
+            if !metrics.isShortCard {
+                jsonEyebrow(sigil: "{}", label: overflowLabel)
+            }
+            VStack(alignment: .leading, spacing: spacing) {
+                ForEach(Array(visible.enumerated()), id: \.offset) { _, pair in
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text(pair.key)
+                            .scaledFont(size: size, weight: .medium, design: .monospaced, maxScale: 1.4)
+                            .foregroundStyle(accent)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                        Spacer(minLength: 8)
+                        Text(pair.value)
+                            .scaledFont(size: size, weight: .regular, design: .monospaced, maxScale: 1.4)
+                            .monospacedDigit()
+                            .foregroundStyle(.primary.opacity(0.90))
+                            .lineLimit(1)
+                            .truncationMode(.tail)
                     }
                 }
-            }
-            if totalKeys > maxPairs, !metrics.isShortCard {
-                Text("{ \(totalKeys) keys }")
-                    .scaledFont(size: 10, weight: .medium, design: .monospaced, maxScale: 1.2)
-                    .foregroundStyle(AdaptiveContrast.quiet(contrast))
             }
         }
         .clipped()
@@ -73,45 +73,49 @@ struct MobileCodeSpecimenView: View {
         let size = max(10, metrics.points(11.5))
         let spacing: CGFloat = metrics.isShortCard ? 1.5 : 3
         let rowHeight = MobileCardSpecimenPalette.dynamicPoints(size, for: typeSize, maxScale: 1.4) * 1.35 + spacing
-        let reserve: CGFloat = !metrics.isShortCard && totalCount > 1 ? 15 : 0
-        let maxItems = min(8, metrics.rowBudget(rowHeight: rowHeight, reserve: reserve))
-        let badge = specimen.formatBadge
-        return VStack(alignment: .leading, spacing: spacing) {
-            ForEach(Array(items.prefix(maxItems).enumerated()), id: \.offset) { idx, item in
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text("\(idx)")
-                        .scaledFont(size: 10, weight: .medium, design: .monospaced, maxScale: 1.2)
-                        .foregroundStyle(AdaptiveContrast.quiet(contrast))
-                        .frame(minWidth: 12, alignment: .trailing)
-                    Text(item)
-                        .scaledFont(size: size, weight: .regular, design: .monospaced, maxScale: 1.4)
-                        .foregroundStyle(.primary.opacity(0.90))
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                    if idx == 0, !metrics.isShortCard, let badge {
-                        Spacer(minLength: 4)
-                        jsonFormatBadge(badge)
+        let eyebrowReserve: CGFloat = metrics.isShortCard ? 0 : 17
+        let maxItems = min(8, metrics.rowBudget(rowHeight: rowHeight, reserve: eyebrowReserve, hasTitle: hasTitle))
+        let visible = Array(items.prefix(maxItems))
+        let overflowLabel = totalCount > visible.count ? "JSON \u{00B7} \(totalCount) items" : "JSON"
+        return VStack(alignment: .leading, spacing: metrics.isShortCard ? 1.5 : 4) {
+            if !metrics.isShortCard {
+                jsonEyebrow(sigil: "[]", label: overflowLabel)
+            }
+            VStack(alignment: .leading, spacing: spacing) {
+                ForEach(Array(visible.enumerated()), id: \.offset) { idx, item in
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text("\(idx)")
+                            .scaledFont(size: 10, weight: .medium, design: .monospaced, maxScale: 1.2)
+                            .monospacedDigit()
+                            .foregroundStyle(AdaptiveContrast.quiet(contrast))
+                            .frame(minWidth: 12, alignment: .trailing)
+                        Text(item)
+                            .scaledFont(size: size, weight: .regular, design: .monospaced, maxScale: 1.4)
+                            .monospacedDigit()
+                            .foregroundStyle(.primary.opacity(0.90))
+                            .lineLimit(1)
+                            .truncationMode(.tail)
                     }
                 }
-            }
-            if totalCount > maxItems, !metrics.isShortCard {
-                Text("[ \(totalCount) ]")
-                    .scaledFont(size: 10, weight: .medium, design: .monospaced, maxScale: 1.2)
-                    .foregroundStyle(AdaptiveContrast.quiet(contrast))
             }
         }
         .clipped()
     }
 
-    private func jsonFormatBadge(_ badge: String) -> some View {
-        Text(badge)
-            .scaledFont(size: 10, weight: .semibold, design: .monospaced, maxScale: 1.15)
-            .foregroundStyle(AdaptiveContrast.quiet(contrast))
-            .padding(.horizontal, 4)
-            .padding(.vertical, 1)
-            .background(.primary.opacity(0.07), in: RoundedRectangle(cornerRadius: 4, style: .continuous))
-            .fixedSize()
-            .accessibilityHidden(true)
+    private func jsonEyebrow(sigil: String, label: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
+            Text(sigil)
+                .scaledFont(size: 10, weight: .bold, design: .monospaced, maxScale: 1.2)
+                .foregroundStyle(accent)
+                .fixedSize()
+                .accessibilityHidden(true)
+            Text(label)
+                .scaledFont(size: 10, weight: .semibold, maxScale: 1.2)
+                .monospacedDigit()
+                .foregroundStyle(AdaptiveContrast.quiet(contrast))
+                .lineLimit(1)
+                .truncationMode(.tail)
+        }
     }
 
     private func httpRequestBody(method: String, host: String, path: String?, summary: String?) -> some View {

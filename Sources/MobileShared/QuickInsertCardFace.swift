@@ -163,7 +163,7 @@ struct QuickInsertCardFace: View {
             }
         case let .code(code):
             framed(title: title, showsTitleOnFace: showsTitleOnFace, metrics: metrics) {
-                MobileCodeSpecimenView(specimen: code, metrics: metrics)
+                MobileCodeSpecimenView(specimen: code, metrics: metrics, hasTitle: title != nil)
             }
         case .file:
             framed(title: title, showsTitleOnFace: showsTitleOnFace, metrics: metrics) {
@@ -200,10 +200,10 @@ struct QuickInsertCardFace: View {
     private func quickInsertFileBody(_ text: String, metrics: CardMetrics) -> some View {
         let summary = FileClip.summary(of: text)
         return HStack(alignment: .top, spacing: 8) {
-            Image(systemName: FileClip.symbolName(forText: text))
-                .font(.title3)
-                .foregroundStyle(accent)
-                .accessibilityHidden(true)
+            FileSpecimenIcon(
+                kind: Self.specimenIconKind(from: FileClip.visualKind(forText: text)),
+                size: metrics.isShortCard ? .widget : .compact
+            )
             VStack(alignment: .leading, spacing: 2) {
                 Text(summary.title)
                     .font(.callout.weight(.semibold))
@@ -217,6 +217,19 @@ struct QuickInsertCardFace: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)
+    }
+
+    static func specimenIconKind(from visual: FileVisualKind) -> FileSpecimenIcon.Kind {
+        switch visual {
+        case .folder:
+            return .folder
+        case let .stack(count):
+            return .stack(count: count)
+        case let .single(family, label, variant):
+            let mappedFamily = FileSpecimenIcon.Family(rawValue: family.rawValue) ?? .generic
+            let mappedVariant = FileSpecimenIcon.MotifVariant(rawValue: variant.rawValue) ?? .standard
+            return .single(family: mappedFamily, extensionLabel: label, variant: mappedVariant)
+        }
     }
 
     private func framed(

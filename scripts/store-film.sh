@@ -12,6 +12,7 @@ mkdir -p "$output" .build
 output="$(cd "$output" && pwd)"
 source scripts/store-simulator.sh
 make generate >"$work/generate.log"
+swift scripts/export-marketing-app-icons.swift "$work/source-icons" >"$work/icons.log" 2>&1 || true
 only=()
 for name in "${@:-}"; do only+=("-only-testing:PestoMobileUITests/StoreFilmTests${name:+/$name}"); done
 touch "$work/test.log"
@@ -24,7 +25,7 @@ if [[ "$kind" == iphone ]]; then
     printf '%s' "$copied" | LC_ALL=en_US.UTF-8 xcrun simctl pbcopy "$device"
 fi
 status=0
-TEST_RUNNER_PESTO_STORE_SET_SIM="$device" xcodebuild -project Pesto.xcodeproj -scheme PestoMobile -configuration Debug \
+TEST_RUNNER_PESTO_STORE_SET_SIM="$device" TEST_RUNNER_PESTO_SOURCE_ICONS_DIR="$work/source-icons" xcodebuild -project Pesto.xcodeproj -scheme PestoMobile -configuration Debug \
     -derivedDataPath .build/xcode-ios-app -destination "platform=iOS Simulator,id=$device" \
     -parallel-testing-enabled NO -resultBundlePath "$work/result.xcresult" "${only[@]}" test >>"$work/test.log" 2>&1 || status=$?
 grep -E "error:|Test Case .*(passed|failed|skipped)" "$work/test.log" | cut -c1-300 | sort -u || true

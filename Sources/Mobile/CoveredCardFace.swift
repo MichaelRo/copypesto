@@ -11,6 +11,7 @@ struct CoveredCardFace: View {
     /// Nil under the screen-share cover and Hide Clip Contents, which set `hidesTitle` so the foot line names none.
     var title: String?
     var hidesTitle = false
+    var collectionBadge: CardCollectionBadge?
     @Environment(MobileAppState.self) private var appState
 
     var body: some View {
@@ -18,7 +19,7 @@ struct CoveredCardFace: View {
             PictureCardFace(image: nil, fit: .fill, title: title) {
                 ItemFootLineView(
                     item: item, onPicture: true, showsTitleOnFace: title != nil, hidesTitle: hidesTitle,
-                    covered: !isSecret
+                    collectionBadge: collectionBadge, covered: !isSecret
                 )
             }
         } else {
@@ -37,7 +38,7 @@ struct CoveredCardFace: View {
                 ItemFootLineView(
                     item: item, showsTitleOnFace: title != nil, hidesTitle: hidesTitle,
                     trailingMark: isSecret && item.type == .image ? item.sensitivity?.badgeLabel : nil,
-                    covered: !isSecret
+                    collectionBadge: collectionBadge, covered: !isSecret
                 )
             }
             .padding(CardMetrics.inset)

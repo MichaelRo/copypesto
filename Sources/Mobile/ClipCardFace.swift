@@ -12,7 +12,7 @@ struct ClipCardFace: View {
     var height: CGFloat?
     let revision: ClipCard.Revision
     var playsAnimation = false
-    var inCollection = false
+    var collectionBadge: CardCollectionBadge?
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.pestoAccent) private var accent
     @Environment(\.colorScheme) private var colorScheme
@@ -56,7 +56,13 @@ struct ClipCardFace: View {
         let contentDirection = CardBodyText.direction(for: item.type, text: directionText)
         switch face {
         case let .covered(isSecret):
-            CoveredCardFace(item: item, isSecret: isSecret, title: title, hidesTitle: !showsPersonTitle)
+            CoveredCardFace(
+                item: item,
+                isSecret: isSecret,
+                title: title,
+                hidesTitle: !showsPersonTitle,
+                collectionBadge: collectionBadge
+            )
         case .shownSecret:
             framed(title: title) {
                 SecretShownBody(item: item, text: media.revealedText, metrics: metrics, hasTitle: showsTitleInBody)
@@ -71,7 +77,12 @@ struct ClipCardFace: View {
                     animation: nil,
                     title: title
                 ) {
-                    ItemFootLineView(item: item, onPicture: true, trailingMark: item.sensitivity?.badgeLabel)
+                    ItemFootLineView(
+                        item: item,
+                        onPicture: true,
+                        trailingMark: item.sensitivity?.badgeLabel,
+                        collectionBadge: collectionBadge
+                    )
                 }
                 HidePictureButton(id: item.id)
             }
@@ -86,7 +97,11 @@ struct ClipCardFace: View {
                 title: title
             ) {
                 ItemFootLineView(
-                    item: item, onPicture: true, showsGIF: isAnimated, showsTitleOnFace: showsCustomTitleOnFace
+                    item: item,
+                    onPicture: true,
+                    showsGIF: isAnimated,
+                    showsTitleOnFace: showsCustomTitleOnFace,
+                    collectionBadge: collectionBadge
                 )
             }
         case .linkPicture:
@@ -106,7 +121,8 @@ struct ClipCardFace: View {
                     item: item,
                     onPicture: true,
                     showsGIF: media.isLinkAnimated,
-                    showsTitleOnFace: showsCustomTitleOnFace
+                    showsTitleOnFace: showsCustomTitleOnFace,
+                    collectionBadge: collectionBadge
                 )
             }
         case let .color(fill, ink):
@@ -117,7 +133,8 @@ struct ClipCardFace: View {
                 ItemFootLineView(
                     item: item,
                     ink: resolvedInk == .white ? .white : .black,
-                    showsTitleOnFace: showsCustomTitleOnFace
+                    showsTitleOnFace: showsCustomTitleOnFace,
+                    collectionBadge: collectionBadge
                 )
             }
         case let .glyph(glyph):
@@ -150,7 +167,7 @@ struct ClipCardFace: View {
             }
         case let .code(code):
             framed(title: title) {
-                MobileCodeSpecimenView(specimen: code, metrics: metrics)
+                MobileCodeSpecimenView(specimen: code, metrics: metrics, hasTitle: showsTitleInBody)
             }
         case .file:
             framed(title: title) {
@@ -192,7 +209,7 @@ struct ClipCardFace: View {
                 content()
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            ItemFootLineView(item: item, showsTitleOnFace: showsCustomTitleOnFace)
+            ItemFootLineView(item: item, showsTitleOnFace: showsCustomTitleOnFace, collectionBadge: collectionBadge)
         }
         .padding(CardMetrics.inset)
     }

@@ -238,24 +238,39 @@ struct WidgetCardBody: View {
     @ViewBuilder
     private var codeBody: some View {
         switch CardSpecimen.codeSpecimen(for: words, language: clip.detectedLanguage) {
-        case let .jsonObject(pairs, _):
+        case let .jsonObject(pairs, totalKeys):
+            let maxRows = isRoomy ? 4 : 3
+            let visible = Array(pairs.prefix(maxRows))
+            let overflowLabel = totalKeys > visible.count ? "JSON \u{00B7} \(totalKeys)" : "JSON"
             VStack(alignment: .leading, spacing: 2) {
-                ForEach(Array(pairs.prefix(isRoomy ? 4 : 3).enumerated()), id: \.offset) { idx, pair in
+                if isRoomy {
+                    widgetJSONEyebrow(sigil: "{}", label: overflowLabel)
+                }
+                ForEach(Array(visible.enumerated()), id: \.offset) { _, pair in
                     HStack(spacing: 4) {
                         Text(pair.key).font(.caption2.monospaced().weight(.medium))
                             .foregroundStyle(isFlattened ? Color.primary : accent)
                             .lineLimit(1)
-                        Spacer(minLength: 2)
-                        Text(pair.value).font(.caption2.monospaced()).lineLimit(1)
-                        if idx == 0 {
-                            Text("{}")
-                                .font(.caption2.monospaced().weight(.semibold))
-                                .foregroundStyle(Color.primary.opacity(0.65))
-                                .padding(.horizontal, 3)
-                                .background(.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 3))
-                                .fixedSize()
-                                .accessibilityHidden(true)
-                        }
+                        Spacer(minLength: 4)
+                        Text(pair.value).font(.caption2.monospaced()).monospacedDigit().lineLimit(1)
+                    }
+                }
+            }
+        case let .jsonArray(items, totalCount):
+            let maxRows = isRoomy ? 4 : 3
+            let visible = Array(items.prefix(maxRows))
+            let overflowLabel = totalCount > visible.count ? "JSON \u{00B7} \(totalCount)" : "JSON"
+            VStack(alignment: .leading, spacing: 2) {
+                if isRoomy {
+                    widgetJSONEyebrow(sigil: "[]", label: overflowLabel)
+                }
+                ForEach(Array(visible.enumerated()), id: \.offset) { idx, item in
+                    HStack(spacing: 4) {
+                        Text("\(idx)").font(.caption2.monospaced().weight(.medium))
+                            .foregroundStyle(Color.primary.opacity(0.65))
+                            .monospacedDigit()
+                            .frame(minWidth: 10, alignment: .trailing)
+                        Text(item).font(.caption2.monospaced()).monospacedDigit().lineLimit(1)
                     }
                 }
             }
@@ -274,27 +289,49 @@ struct WidgetCardBody: View {
         }
     }
 
+    private func widgetJSONEyebrow(sigil: String, label: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 3) {
+            Text(sigil)
+                .font(.caption2.monospaced().weight(.bold))
+                .foregroundStyle(isFlattened ? Color.primary : accent)
+                .fixedSize()
+                .accessibilityHidden(true)
+            Text(label)
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(Color.primary.opacity(0.7))
+                .lineLimit(1)
+        }
+    }
+
     private var fileBody: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 6) {
-                Image(systemName: clip.fileSymbol ?? "doc")
-                    .font(.title3)
-                    .foregroundStyle(Color.primary.opacity(0.7))
-                    .accessibilityHidden(true)
-                if let ext = clip.fileExtension, !ext.isEmpty {
-                    Text(ext)
-                        .font(.caption2.monospaced().weight(.bold))
-                        .foregroundStyle(Color.primary.opacity(0.8))
-                        .padding(.horizontal, 4)
-                        .padding(.vertical, 1)
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 3, style: .continuous)
-                                .strokeBorder(Color.primary.opacity(0.3), lineWidth: 0.75)
-                        )
-                }
-            }
+        HStack(alignment: .top, spacing: isRoomy ? 8 : 6) {
+            FileSpecimenIcon(
+                kind: widgetFileIconKind,
+                size: isRoomy ? .compact : .widget,
+                isFlattened: isFlattened
+            )
             Text(clip.text).font(.footnote.weight(.medium)).lineLimit(3)
         }
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+    }
+
+    private var widgetFileIconKind: FileSpecimenIcon.Kind {
+        if clip.fileSymbol == "folder.fill" { return .folder }
+        if clip.fileSymbol == "doc.on.doc.fill" { return .stack(count: 2) }
+        let ext = clip.fileExtension ?? ""
+        let lower = ext.lowercased()
+        let family = FileSpecimenIcon.Family(rawValue: FileClip.visualFamily(forExtension: ext).rawValue) ?? .generic
+        let label = FileClip.canonicalExtensionLabel(for: ext)
+        let variant: FileSpecimenIcon.MotifVariant = if ["json", "yaml", "yml", "toml", "plist", "ini", "env"]
+            .contains(lower)
+        {
+            .braces
+        } else if ["svg", "fig", "sketch", "psd", "ai", "xd", "eps"].contains(lower) {
+            .vector
+        } else {
+            .standard
+        }
+        return .single(family: family, extensionLabel: label, variant: variant)
     }
 
     @ViewBuilder

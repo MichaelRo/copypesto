@@ -70,11 +70,12 @@ struct V114MobileRemediationTests {
 
         let catalog = SourceAppCatalogStore(directory: tempDir)
         MobileSeed.seedMarketingSourceApps(into: catalog)
-        #expect(catalog.count == MarketingSeed.sourceApps.count)
+        #expect(catalog.count == TeaserDevicesSeed.sourceApps.count)
         let safari = catalog.entry(for: "com.apple.Safari")
         #expect(safari?.name == "Safari")
         #expect(safari?.colorHex == "#367DB2")
         #expect(safari?.icon.starts(with: [0x89, 0x50, 0x4E, 0x47]) == true)
+        #expect(catalog.entry(for: "com.apple.mail")?.name == "Mail")
     }
 
     @Test("Brain #7: presentAfterMenu yields once and cancels if closeEverything runs before the next turn")
@@ -107,5 +108,24 @@ struct V114MobileRemediationTests {
             detectedLanguage: "sql"
         ))
         #expect(face == .text)
+    }
+
+    @Test("ADR 0003 & Equatable: covered cards drop collection symbol and badge edits trigger redraw")
+    func whenCardCoveredOrCollectionSymbolEdited_thenPrivacyAndRedrawHold() {
+        let badge = PestoMobile.CardCollectionBadge(symbol: "airplane", colorHex: "#2F7A49")
+        #expect(ItemFootLineView.visibleCollectionBadge(badge, covered: true) == nil)
+        #expect(ItemFootLineView.visibleCollectionBadge(badge, covered: false) == badge)
+
+        let item = ClipboardItem(
+            type: .text, previewText: "Gate B7", contentHash: "h1", byteSize: 7, deviceID: "d", sequenceNumber: 1
+        )
+        let cardA = ClipCard(item: item, width: 180, collections: [], collectionBadge: badge)
+        let cardB = ClipCard(
+            item: item,
+            width: 180,
+            collections: [],
+            collectionBadge: PestoMobile.CardCollectionBadge(symbol: "🍝", colorHex: "#2F7A49")
+        )
+        #expect(cardA != cardB, "changing a collection's symbol/emoji must invalidate ClipCard.equatable")
     }
 }

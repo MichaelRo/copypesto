@@ -8,7 +8,7 @@ import UIKit
 struct CardFootLineView: View {
     let line: CardFootLine
     var isPinned = false
-    var inCollection = false
+    var collectionBadge: CardCollectionBadge?
     var onPicture = false
     var ink: Color?
     var showsGIF = false
@@ -20,6 +20,8 @@ struct CardFootLineView: View {
     /// The person's mark (ADR 0015), drawn before the pin.
     var mark: CardMarkDisplay?
     @Environment(\.pestoSurface) private var surface
+    @Environment(\.pestoCardFill) private var cardFill
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
@@ -60,7 +62,7 @@ struct CardFootLineView: View {
     }
 
     private var hasMarks: Bool {
-        isPinned || inCollection || trailingMark != nil || trailingSymbol != nil
+        isPinned || collectionBadge != nil || trailingMark != nil || trailingSymbol != nil
     }
 
     @ViewBuilder
@@ -82,10 +84,43 @@ struct CardFootLineView: View {
                         Image(systemName: trailingSymbol).imageScale(.small)
                     }
                 }
-                if inCollection { Image(systemName: "folder.fill").imageScale(.small) }
                 if isPinned { Image(systemName: "pin.fill").imageScale(.small) }
+                if let badge = collectionBadge {
+                    collectionGlyph(badge)
+                }
             }
         }
+    }
+
+    @ViewBuilder
+    private func collectionGlyph(_ badge: CardCollectionBadge) -> some View {
+        if CollectionSymbol.isEmoji(badge.symbol) {
+            CollectionIcon(symbol: badge.symbol)
+                .scaledFont(size: 12, maxScale: 1.2)
+                .frame(height: 13)
+        } else if let tint = resolvedCollectionTint(badge) {
+            CollectionIcon(symbol: badge.symbol)
+                .scaledFont(size: 11, weight: .semibold, maxScale: 1.2)
+                .foregroundStyle(tint)
+        } else {
+            CollectionIcon(symbol: badge.symbol)
+                .scaledFont(size: 11, weight: .semibold, maxScale: 1.2)
+        }
+    }
+
+    /// Quiet monochrome by default (matching macOS card footers and never competing with per-app glows or color
+    /// marks). An optional debug switch enables readable contrast-clamped tinting for visual A/B comparisons.
+    private func resolvedCollectionTint(_ badge: CardCollectionBadge) -> Color? {
+        #if DEBUG
+        guard ProcessInfo.processInfo.environment["PESTO_UITEST_TINT_COLLECTION_ICON"] == "1" else { return nil }
+        guard !onPicture, ink == nil, let hex = badge.colorHex else { return nil }
+        let isDark = colorScheme == .dark
+        let groundHex = isDark ? "262A27" : "FFFFFF"
+        let readable = ContrastRatio.readable(hex, on: groundHex, minimum: 4.5, darkGround: isDark)
+        return Color(hex: readable)
+        #else
+        return nil
+        #endif
     }
 
     static let device: CardFootLine.Device = UIDevice.current.userInterfaceIdiom == .pad

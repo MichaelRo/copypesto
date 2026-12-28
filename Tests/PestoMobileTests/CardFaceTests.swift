@@ -211,8 +211,7 @@ struct CardFaceTests {
     private func renderFace(
         _ item: ClipboardItem,
         face: PestoMobile.CardFace,
-        media: CardMediaState,
-        inCollection: Bool
+        media: CardMediaState
     )
     -> Data {
         let cardSize = CGSize(width: 179, height: CardGridLayout.cardHeight(forWidth: 179))
@@ -221,8 +220,7 @@ struct CardFaceTests {
             face: face,
             media: media,
             width: cardSize.width,
-            revision: ClipCard.Revision(item),
-            inCollection: inCollection
+            revision: ClipCard.Revision(item)
         )
         .frame(width: cardSize.width, height: cardSize.height)
         .background(Color.white)
@@ -262,7 +260,7 @@ struct CardFaceTests {
         let size = CGSize(width: 179, height: CardGridLayout.cardHeight(forWidth: 179))
         let view = ClipCardFace(
             item: item, face: .text, media: CardMediaState(), width: size.width,
-            revision: ClipCard.Revision(item), inCollection: false
+            revision: ClipCard.Revision(item)
         )
         .frame(width: size.width, height: size.height)
         .background(Color.white)
@@ -298,11 +296,9 @@ struct CardFaceTests {
         )
         textItem.customTitle = "Release notes"
         context.insert(textItem)
-        let titledTextInAll = renderFace(textItem, face: .text, media: CardMediaState(), inCollection: false)
-        let titledTextInCollection = renderFace(textItem, face: .text, media: CardMediaState(), inCollection: true)
-        #expect(titledTextInAll == titledTextInCollection)
+        let titledText = renderFace(textItem, face: .text, media: CardMediaState())
         textItem.customTitle = nil
-        #expect(titledTextInAll != renderFace(textItem, face: .text, media: CardMediaState(), inCollection: false))
+        #expect(titledText != renderFace(textItem, face: .text, media: CardMediaState()))
 
         let linkItem = ClipboardItem(
             type: .url, sourceAppName: "Safari", previewText: "https://developer.apple.com/documentation/swiftui",
@@ -313,27 +309,20 @@ struct CardFaceTests {
         let linkFace = PestoMobile.CardFace.decide(.init(
             type: .url, text: linkItem.previewText, isConcealed: false, hasLinkPicture: false
         ))
-        #expect(
-            renderFace(linkItem, face: linkFace, media: CardMediaState(), inCollection: false)
-                == renderFace(linkItem, face: linkFace, media: CardMediaState(), inCollection: true)
-        )
+        #expect(!renderFace(linkItem, face: linkFace, media: CardMediaState()).isEmpty)
 
         let samplePicture = UIGraphicsImageRenderer(size: CGSize(width: 240, height: 160)).image { ctx in
             UIColor.systemTeal.setFill()
             ctx.fill(CGRect(x: 0, y: 0, width: 240, height: 160))
         }
         let linkMedia = CardMediaState(linkPicture: samplePicture)
-        #expect(
-            renderFace(linkItem, face: .linkPicture, media: linkMedia, inCollection: false)
-                == renderFace(linkItem, face: .linkPicture, media: linkMedia, inCollection: true)
-        )
         let untitledItem = ClipboardItem(
             type: .url, sourceAppName: "Safari", previewText: "https://developer.apple.com/documentation/swiftui",
             contentHash: "h2b", byteSize: 50, deviceID: "d", sequenceNumber: 4
         )
         context.insert(untitledItem)
-        let untitledLink = renderFace(untitledItem, face: .linkPicture, media: linkMedia, inCollection: false)
-        #expect(renderFace(linkItem, face: .linkPicture, media: linkMedia, inCollection: false) != untitledLink)
+        let untitledLink = renderFace(untitledItem, face: .linkPicture, media: linkMedia)
+        #expect(renderFace(linkItem, face: .linkPicture, media: linkMedia) != untitledLink)
 
         let colorItem = ClipboardItem(
             type: .color, sourceAppName: "Photos", previewText: "#2F7A49",
@@ -342,15 +331,9 @@ struct CardFaceTests {
         colorItem.customTitle = "Basil accent"
         context.insert(colorItem)
         let colorFace = PestoMobile.CardFace.decide(.init(type: .color, text: "#2F7A49", isConcealed: false))
-        let titledColorInAll = renderFace(colorItem, face: colorFace, media: CardMediaState(), inCollection: false)
-        #expect(titledColorInAll == renderFace(colorItem, face: colorFace, media: CardMediaState(), inCollection: true))
+        let titledColor = renderFace(colorItem, face: colorFace, media: CardMediaState())
         colorItem.customTitle = nil
-        #expect(titledColorInAll != renderFace(
-            colorItem,
-            face: colorFace,
-            media: CardMediaState(),
-            inCollection: false
-        ))
+        #expect(titledColor != renderFace(colorItem, face: colorFace, media: CardMediaState()))
     }
 
     @Test("masked secret cards show foot glow while non-secret covered cards do not")

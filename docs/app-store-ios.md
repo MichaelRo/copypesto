@@ -57,14 +57,14 @@ Check each line against the build being submitted: a feature that is not in it c
 
 **What's New (4000):**
 
-> A tighter lid on the jar and a smoother ride on iPhone and iPad.
+> Every clip now looks like what it actually is, and Pesto runs lighter and faster on iPhone and iPad.
 >
-> • Faster launch and smoother scrolling
-> • One-tap .pesto collection import straight from the Share sheet, plus clearer icons for .pesto files
-> • Hide pictures with Treat as Secret, and if Pesto masks a clip by mistake, Not a Secret can show it after Face ID, Touch ID, or your passcode. Card numbers and known key formats ask you to confirm first, and later copies stay covered
-> • Ask Pesto understands more languages (including Hebrew), AutoFill’s All list shows newest first, and the Paste button hides once a copy is added
-> • Larger animated GIFs (up to 16 MB) and better reading of raised card numbers in pictures
-> • Stronger security: AutoFill and the keyboard now lock if the device clock is set back to before their list was last updated, and cached previews are removed as soon as you lock. Reset Sync recovers more cleanly
+> • Tailored clip cards across the library, keyboard, and widgets: smart link cards (GitHub, YouTube, Spotify, Apple Music, Zoom, Meet, Teams, Figma, Maps, and more), JSON key-value tables, unified diffs, error traces, CLI and curl commands, Markdown checklists, TSV/CSV tables, calendar event tiles, street addresses, tracking numbers, translucent color swatches, and emoji glyphs
+> • Pick a collection right inside the Share sheet when saving a clip from another app
+> • Sidebar navigation in iPad Settings, expanded iPad hardware keyboard shortcuts, and every pinned clip shown under Pinned
+> • Faster PestoKeyboard launch and scrolling, full-size keyboard pictures in light and dark mode, clearer tinted widgets, and newly added widgets that load your clips automatically
+> • Concurrent text edits synced between devices are kept as conflict copies instead of overwriting each other, and Clear History and re-copies stay in sync across devices
+> • Stronger privacy and lock hygiene: Pesto covers its screen before the app switcher captures a snapshot, clears decrypted preview caches immediately when History Lock turns on or history is cleared, and lets you Show or Hide multiple sensitive clips at once
 
 Going forward, write What's New following the "Release notes" section of `docs/copy-guide.md`: one subtle Pesto opener or closer, plain scannable bullets, no em dashes, and plain wording for security or privacy changes.
 

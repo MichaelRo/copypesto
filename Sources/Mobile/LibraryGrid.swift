@@ -14,6 +14,7 @@ struct LibraryGrid: View {
     @Environment(MobileAppState.self) private var appState
     @Environment(LibraryModel.self) private var library
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.layoutDirection) private var layoutDirection
     @Environment(\.pestoSurface) private var ground
     @Query(sort: \Pinboard.sortOrder) private var collections: [Pinboard]
@@ -144,9 +145,11 @@ struct LibraryGrid: View {
 
     private func openSettingsClosure() -> (() -> Void)? {
         guard !appState.isHistoryLocked, appState.keyRecoveryState == nil,
+              !(library.openClipID != nil && horizontalSizeClass == .compact),
               !LibraryQuickCopy.hasModalPresentation(library: library, appState: appState) else { return nil }
         return {
             guard !appState.isHistoryLockedNow(), appState.keyRecoveryState == nil,
+                  !(library.openClipID != nil && horizontalSizeClass == .compact),
                   !LibraryQuickCopy.hasModalPresentation(library: library, appState: appState) else { return }
             library.openSettings()
         }

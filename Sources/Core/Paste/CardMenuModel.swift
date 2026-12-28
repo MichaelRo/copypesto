@@ -101,7 +101,7 @@ public enum CardMenuModel {
         if facts.type == .url, facts.hasOpenableLink, readable { open.append(.openLink) }
         if facts.type == .file, facts.hasRevealableFile, readable { open.append(.showInFinder) }
         if facts.hasEntityActions, facts.type == .text || facts.type == .code, readable { open.append(.openWith) }
-        if facts.type == .image, readable { open.append(.saveImage) }
+        if facts.type == .image, readable, !facts.isHiddenSecret, !facts.isPending { open.append(.saveImage) }
         if facts.type == .image, readable, !facts.isHiddenSecret, !facts.isPending { open.append(.barcode) }
         if facts.isHiddenSecret { open.append(.decodeJWT) }
         if readable { open.append(.aiActions) }
@@ -119,7 +119,7 @@ public enum CardMenuModel {
         var top: [CardMenuEntry] = [.copy]
         if facts.reveal == .canShow {
             top.append(.show)
-        } else if !facts.isConcealed {
+        } else if !facts.isConcealed, !facts.isHiddenSecret, !facts.isPending {
             top.append(.share)
         }
         if !facts.isCovered { top.append(.pin) }

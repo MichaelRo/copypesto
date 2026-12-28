@@ -320,6 +320,7 @@ struct GridView: View {
         .onChange(of: copyOnly) { _, _ in selection.clear() }
         .onChange(of: selection.count) { _, count in SelectionAnnouncement.announce(count: count) }
         .onChange(of: appState.isOverlayVisible) { _, visible in
+            guard !isPinnedHost else { return }
             if !visible {
                 if let openID = appState.openTextEditClipID, appState.revealedCoverIDs.contains(openID) {
                     appState.revealedCoverIDs = [openID]
@@ -377,6 +378,9 @@ struct GridView: View {
             if !visible {
                 pendingDelete = nil
                 hideSecretsGeneration += 1
+                quickLookController.close()
+                appState.isEditingCollection = false
+                appState.isCreatingCollection = false
                 if let openID = appState.openTextEditClipID, appState.revealedSecretIDs.contains(openID) {
                     appState.revealedSecretIDs = [openID]
                 } else {

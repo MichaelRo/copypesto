@@ -361,10 +361,20 @@ struct ClipCard: View {
 
     func share() {
         guard library.sharing == nil,
-              !appState.isHistoryLockedNow(), appState.canUseBeforeExpiry(item), !concealment.isConcealed,
+              appState.canCopy(item),
+              !concealment.isConcealed,
+              item.sensitivityRaw == nil,
+              !item.analysisPending,
               let content = ClipContent.of(item) else { return }
         Task {
-            library.sharing = await ClipShare.prepare(content)
+            let prepared = await ClipShare.prepare(content)
+            guard !item.isDeleted, appState.canCopy(item), item.sensitivityRaw == nil, !item.analysisPending else {
+                for url in prepared.files {
+                    try? FileManager.default.removeItem(at: url)
+                }
+                return
+            }
+            library.sharing = prepared
         }
     }
 

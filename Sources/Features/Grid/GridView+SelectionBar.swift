@@ -81,6 +81,7 @@ extension GridView {
 
     func deleteSelected(_ ids: [UUID]) {
         guard !appState.isHistoryLockedNow() else { return }
+        quickLookController.close()
         let mark = appState.undoHistory?.recordedCount ?? 0
         Task {
             await appState.attempt("Couldn’t delete the selected clips") {

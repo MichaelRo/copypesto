@@ -143,10 +143,16 @@ final class KeyboardViewController: UIInputViewController {
         preloadWatchdog?.cancel()
     }
 
+    private func purgeDecryptedCaches(clearKey: Bool = false) {
+        KeyboardThumbnails.shared.removeAll()
+        if clearKey { KeyboardThumbnails.shared.setKey = nil }
+        AppIconImages.removeAll()
+        CardSpecimen.clearCache()
+    }
+
     override func didReceiveMemoryWarning() {
         super.didReceiveMemoryWarning()
-        KeyboardThumbnails.shared.removeAll()
-        AppIconImages.removeAll()
+        purgeDecryptedCaches()
         model.menu.clearSearchIndex()
     }
 
@@ -161,13 +167,11 @@ final class KeyboardViewController: UIInputViewController {
         savedSelection = nil
         cachedSizeRecord = nil
         model.closeSearch()
-        KeyboardThumbnails.shared.removeAll()
-        AppIconImages.removeAll()
+        purgeDecryptedCaches(clearKey: true)
         openedStamp = nil
         openedSet = nil
         additions = KeyboardAdditions()
         setKey = nil
-        KeyboardThumbnails.shared.setKey = nil
         noticeTask?.cancel()
         model.captureNotice = nil
         appearance.reset()
@@ -230,8 +234,7 @@ final class KeyboardViewController: UIInputViewController {
             model.loadingTheme = .brand
             model.selection = nil
             cachedSizeRecord = nil
-            KeyboardThumbnails.shared.removeAll()
-            AppIconImages.removeAll()
+            purgeDecryptedCaches()
             openedStamp = nil
             updateHeightIfNeeded()
             return
@@ -339,8 +342,7 @@ final class KeyboardViewController: UIInputViewController {
         lockExpiryTask = nil
         additions = KeyboardAdditions()
         setKey = nil
-        KeyboardThumbnails.shared.removeAll()
-        KeyboardThumbnails.shared.setKey = nil
+        purgeDecryptedCaches(clearKey: true)
         showSet()
         model.closeSearch()
         model.isFillingSnippet = false

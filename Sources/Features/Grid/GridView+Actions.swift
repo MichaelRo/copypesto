@@ -480,6 +480,7 @@ extension GridView {
     }
 
     func saveImage(_ item: ClipboardItem) {
+        guard canExportOrShare(item) else { return }
         guard let blob = item.blob, let data = blob.decryptedData() else {
             Announcer.announce("Couldn’t save the picture")
             return

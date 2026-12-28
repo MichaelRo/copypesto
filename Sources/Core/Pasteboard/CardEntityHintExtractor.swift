@@ -45,7 +45,8 @@ public enum CardEntityHintExtractor {
         let bytes = Array(text.utf8)
         for index in bytes.indices {
             let byte = bytes[index]
-            if byte == 0x3A || byte == 0x2F || byte == 0x2D, index > 0, index + 1 < bytes.count,
+            if byte >= 0x80 { return true }
+            if byte == 0x3A || byte == 0x2F || byte == 0x2D || byte == 0x2E, index > 0, index + 1 < bytes.count,
                isASCIIDigit(bytes[index - 1]), isASCIIDigit(bytes[index + 1])
             {
                 return true

@@ -134,6 +134,20 @@ final class KeyboardThumbnails {
         cachedPicture(for: id)?.image ?? smallCache.object(forKey: id as NSUUID)
     }
 
+    func loadSmallImage(for entry: QuickInsertEntry) async -> UIImage? {
+        if let cached = cachedSmallImage(for: entry.id) { return cached }
+        let generation = self.generation
+        let key = setKey
+        let store = QuickInsertThumbStore.current
+        let decoded = await Task.detached(priority: .userInitiated) {
+            guard let data = store?.thumbnail(for: entry, key: key) ?? entry.thumbnail else { return nil as UIImage? }
+            return Self.downsampled(data: data, longestSide: Self.pillPixels)
+        }.value
+        guard let decoded, !Task.isCancelled, generation == self.generation else { return nil }
+        smallCache.setObject(decoded, forKey: entry.id as NSUUID, cost: Self.cost(of: decoded))
+        return decoded
+    }
+
     func loadSmallImage(for id: UUID, data: Data) async -> UIImage? {
         if let cached = cachedSmallImage(for: id) { return cached }
         let generation = self.generation

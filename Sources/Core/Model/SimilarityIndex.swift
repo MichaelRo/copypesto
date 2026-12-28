@@ -103,6 +103,7 @@ public struct SimilarityIndex: Sendable {
     private var tables: [BandTable] = Array(repeating: BandTable(), count: bands)
     private var slots: [UUID: UInt32] = [:]
     private var ids: [UUID?] = []
+    private var freeSlots: [UInt32] = []
 
     public init() {}
 
@@ -120,10 +121,18 @@ public struct SimilarityIndex: Sendable {
 
     public mutating func insert(_ signature: TextSignature, for id: UUID) {
         if slots[id] != nil { remove(id) }
-        let slot = UInt32(ids.count)
-        ids.append(id)
+        let slot: UInt32
+        if let reused = freeSlots.popLast() {
+            slot = reused
+            ids[Int(slot)] = id
+            let base = Int(slot) * TextSignature.width
+            signatureSlab.replaceSubrange(base..<(base + TextSignature.width), with: signature.values)
+        } else {
+            slot = UInt32(ids.count)
+            ids.append(id)
+            signatureSlab.append(contentsOf: signature.values)
+        }
         slots[id] = slot
-        signatureSlab.append(contentsOf: signature.values)
         for band in 0..<Self.bands {
             tables[band].insert(hash: Self.hash(of: signature.values, band: band), slot: slot)
         }
@@ -151,6 +160,7 @@ public struct SimilarityIndex: Sendable {
             tables[band].remove(hash: hash, slot: slot)
         }
         ids[Int(slot)] = nil
+        freeSlots.append(slot)
     }
 
     public mutating func removeAll() {

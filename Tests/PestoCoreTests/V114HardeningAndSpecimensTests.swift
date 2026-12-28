@@ -356,6 +356,63 @@ struct V114HardeningAndSpecimensTests {
             .visualKind(forText: "file:///tmp/a.pdf\nfile:///tmp/b.png\nfile:///tmp/c.zip") == .stack(count: 3))
     }
 
+    @Test("FileVisualFamily blocks Unicode case-folding extension spoofs and bounds huge file lists")
+    func whenAdversarialExtensionsOrHugeFileListsPassed_thenSpoofsStayGenericAndScanCaps() {
+        #expect(
+            FileClip.visualKind(forExtension: "markdown")
+                == .single(family: .document, extensionLabel: "MD", variant: .standard)
+        )
+        #expect(
+            FileClip.visualKind(forExtension: "GQL")
+                == .single(family: .code, extensionLabel: "GQL", variant: .standard)
+        )
+        for spoof in ["cß", "jſ", "ıni", "pKg", "пдф"] {
+            #expect(FileClip.canonicalExtensionLabel(for: spoof) == nil, "spoof \(spoof) must not produce a ribbon")
+            #expect(FileClip.visualFamily(forExtension: spoof) == .generic, "spoof \(spoof) must stay generic")
+        }
+        let huge = String(repeating: "file:///tmp/a.pdf\n", count: 50_000)
+        #expect(FileClip.visualKind(forText: huge) == .stack(count: 100))
+    }
+
+    @Test("WidgetSnapshotSelection preserves canonical short extensions (>5 chars) and multi-file stack titles")
+    func whenBuildingWidgetSnapshotForFiles_thenCanonicalExtensionsAndStackTitlesPreserved() throws {
+        let container = try ModelContainer(
+            for: ClipboardItem.self, ClipboardBlob.self, DeletedItemTombstone.self, Pinboard.self,
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none)
+        )
+        let context = ModelContext(container)
+        let md = ClipboardItem(
+            type: .file, previewText: "file:///tmp/README.markdown",
+            contentHash: "wmd", byteSize: 27, deviceID: "d", sequenceNumber: 1
+        )
+        let multi = ClipboardItem(
+            type: .file,
+            previewText: "file:///tmp/a.pdf\nfile:///tmp/b.pdf\nfile:///tmp/c.pdf\nfile:///tmp/d.pdf\nfile:///tmp/e.pdf",
+            contentHash: "wmulti", byteSize: 90, deviceID: "d", sequenceNumber: 2
+        )
+        let spoof = ClipboardItem(
+            type: .file, previewText: "file:///tmp/evil.cß",
+            contentHash: "wspoof", byteSize: 19, deviceID: "d", sequenceNumber: 3
+        )
+        context.insert(md)
+        context.insert(multi)
+        context.insert(spoof)
+        try context.save()
+
+        let clips = WidgetSnapshotSelection.clips(from: [spoof, multi, md], reader: .init(source: { _ in nil }))
+        let mdClip = try #require(clips.first { $0.id == md.id })
+        #expect(mdClip.fileExtension == "MD")
+        #expect(mdClip.text == "README.markdown")
+
+        let multiClip = try #require(clips.first { $0.id == multi.id })
+        #expect(multiClip.fileSymbol == "doc.on.doc.fill")
+        #expect(multiClip.fileExtension == nil)
+        #expect(multiClip.text == "5 files")
+
+        let spoofClip = try #require(clips.first { $0.id == spoof.id })
+        #expect(spoofClip.fileExtension == nil)
+    }
+
     // MARK: Security Obs #3 — last-item.json suppressed while content covered
 
     @Test("Security Obs #3: StorageService clears and suppresses last-item.json while content cover is active")

@@ -459,12 +459,19 @@ private extension WidgetSnapshotSelection {
         }
         let preview = item.displayPreviewText
         let link = item.type == .url ? LinkDisplay.parse(preview) : nil
-        let shown = item.type == .file ? URL(fileURLWithPath: preview).lastPathComponent : preview
+        let fileURLs = item.type == .file ? FileClip.urls(from: preview) : []
+        let shown: String = if item.type == .file {
+            if !fileURLs.isEmpty {
+                FileClip.summary(of: preview).title
+            } else {
+                DisplayTextSanitizer.stripBidiOverrides(URL(fileURLWithPath: preview).lastPathComponent)
+            }
+        } else {
+            preview
+        }
         let fileExt: String? = item.type == .file ? {
-            let urls = FileClip.urls(from: preview)
-            guard urls.count == 1, let first = urls.first, !first.hasDirectoryPath else { return nil }
-            let ext = first.pathExtension.uppercased()
-            return ext.isEmpty || ext.count > 5 ? nil : ext
+            guard fileURLs.count == 1, let first = fileURLs.first, !first.hasDirectoryPath else { return nil }
+            return FileClip.canonicalExtensionLabel(for: first.pathExtension)
         }() : nil
         let colorHexValue = colorHex(of: item, preview: preview)
         let colorLitValue: String? = colorHexValue != nil

@@ -137,7 +137,7 @@ extension GridView {
                     appState: appState,
                     targetID: item.id,
                     cardWidth: cardDimensions.width,
-                    canReorder: showsFirstCopyTime,
+                    canReorder: context.showsFirstCopyTime,
                     insertionBar: $cardInsertionBar,
                     onReorder: { sourceID, side in
                         reorderItem(from: sourceID, relativeTo: item.id, side: side)

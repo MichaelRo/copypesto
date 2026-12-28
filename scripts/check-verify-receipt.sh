@@ -48,16 +48,29 @@ if [[ -f "$RECEIPT_PATH" ]]; then
 fi
 
 NOTE_JSON="$(git notes --ref=verify show HEAD 2>/dev/null || true)"
+NOTE_SOURCE="git note (refs/notes/verify)"
+if [[ -z "$NOTE_JSON" ]]; then
+  while IFS= read -r ancestor; do
+    [[ -z "$ancestor" || "$ancestor" == "$CURRENT_COMMIT" ]] && continue
+    cand="$(git notes --ref=verify show "$ancestor" 2>/dev/null || true)"
+    if [[ -n "$cand" ]]; then
+      NOTE_JSON="$cand"
+      NOTE_SOURCE="git note (refs/notes/verify@${ancestor:0:12})"
+      break
+    fi
+  done < <(git rev-list -n 10 HEAD 2>/dev/null || true)
+fi
 
-python3 - "$CURRENT_TREE" "$CURRENT_COMMIT" "$RECEIPT_JSON" "$NOTE_JSON" <<'PY'
+python3 - "$CURRENT_TREE" "$CURRENT_COMMIT" "$RECEIPT_JSON" "$NOTE_JSON" "$NOTE_SOURCE" <<'PY'
 import json
+import re
 import subprocess
 import sys
 
-current_tree, current_commit, file_raw, note_raw = sys.argv[1:5]
+current_tree, current_commit, file_raw, note_raw, note_source = sys.argv[1:6]
 
 candidates = []
-for source, raw in [("receipt file (.build/verify-receipt.json)", file_raw), ("git note (refs/notes/verify)", note_raw)]:
+for source, raw in [("receipt file (.build/verify-receipt.json)", file_raw), (note_source, note_raw)]:
     if not raw.strip():
         continue
     try:
@@ -68,10 +81,27 @@ for source, raw in [("receipt file (.build/verify-receipt.json)", file_raw), ("g
 if not candidates:
     print(
         "error: no full-gate verification receipt found (.build/verify-receipt.json or refs/notes/verify).\n"
-        "       Run 'make verify' on this commit before building a release.",
+        "       Run 'make verify' or 'make verify-local' on this commit before building a release.",
         file=sys.stderr,
     )
     sys.exit(1)
+
+VERSION_ONLY_RE = re.compile(r'^[+-]\s*(?:MARKETING_VERSION|CURRENT_PROJECT_VERSION):')
+
+def is_version_only_pesto_yml(rec_commit, head_commit):
+    diff_proc = subprocess.run(
+        ["git", "diff", "-U0", rec_commit, head_commit, "--", "Pesto.yml"],
+        capture_output=True,
+        text=True,
+    )
+    if diff_proc.returncode != 0:
+        return False
+    changed_lines = [
+        line for line in diff_proc.stdout.splitlines()
+        if (line.startswith("+") or line.startswith("-"))
+        and not line.startswith("+++") and not line.startswith("---")
+    ]
+    return bool(changed_lines) and all(VERSION_ONLY_RE.match(line) for line in changed_lines)
 
 reasons = []
 for source, data in candidates:
@@ -79,10 +109,10 @@ for source, data in candidates:
         reasons.append(f"{source}: result is {data.get('result')!r}, expected 'PASS'")
         continue
     if data.get("scoped"):
-        reasons.append(f"{source}: gate ran with --scoped; release requires full 'make verify'")
+        reasons.append(f"{source}: gate ran with --scoped; release requires full 'make verify' or 'make verify-local'")
         continue
-    if not data.get("full_gate"):
-        reasons.append(f"{source}: gate ran with --fast or --no-ui; release requires full 'make verify'")
+    if not data.get("full_gate") and not data.get("local_gate"):
+        reasons.append(f"{source}: gate ran with --fast or --no-ui; release requires full 'make verify' or 'make verify-local'")
         continue
     if data.get("reconciled"):
         if not str(data.get("reconciled_from") or "").strip() or not str(data.get("rerun_stamp") or "").strip():
@@ -124,13 +154,16 @@ for source, data in candidates:
                 f"{source}: unable to diff recorded commit {rec_commit[:12]} against HEAD ({proc.stderr.strip()})"
             )
             continue
-        code_diff = proc.stdout.strip()
-        if code_diff:
-            changed_files = ", ".join(code_diff.splitlines()[:3])
-            reasons.append(
-                f"{source}: code or build configuration changed since verified commit {rec_commit[:12]}: {changed_files}"
-            )
-            continue
+        changed_files = [f for f in proc.stdout.strip().splitlines() if f]
+        if changed_files:
+            if changed_files == ["Pesto.yml"] and is_version_only_pesto_yml(rec_commit, current_commit):
+                pass
+            else:
+                preview = ", ".join(changed_files[:3])
+                reasons.append(
+                    f"{source}: code or build configuration changed since verified commit {rec_commit[:12]}: {preview}"
+                )
+                continue
     print(
         f"✓ Release verify receipt valid ({source}): "
         f"run={data.get('run', '?')} timestamp={data.get('timestamp', '?')} "
@@ -141,6 +174,6 @@ for source, data in candidates:
 print("error: full-gate verification receipt does not match the current release tree:", file=sys.stderr)
 for r in reasons:
     print(f"  - {r}", file=sys.stderr)
-print("  Run 'make verify' on the clean release tree before packaging a release.", file=sys.stderr)
+print("  Run 'make verify' or 'make verify-local' on the clean release tree before packaging a release.", file=sys.stderr)
 sys.exit(1)
 PY

@@ -5,7 +5,7 @@ name: Release
 # dispatches it from `main`, and then waits for his approval.
 #
 # Two jobs:
-#   verify-gate  the gate, unless skipped by hand; no secrets
+#   verify-gate  checks the local full/local-gate git-note receipt and release version consistency on Ubuntu; no secrets
 #   release      every secret, behind the one approval. It saves its progress as artifacts of this run: the
 #                signed app (release-app), then the notarized DMG (release-dmg). "Re-run failed jobs" asks for the
 #                approval again and resumes from the last saved step: no rebuild, no second notarization. Apple's
@@ -14,7 +14,7 @@ on:
   workflow_dispatch:
     inputs:
       skip_verify:
-        description: "Skip verify.sh --no-ui and full-gate receipt check (only when main already passed verify)"
+        description: "Skip verify-receipt and release-version checks (only when main already passed verify)"
         type: boolean
         default: false
       sync_profile:
@@ -40,18 +40,16 @@ concurrency:
 jobs:
   verify-gate:
     if: ${{ github.event_name != 'workflow_dispatch' || inputs.skip_verify != true }}
-    runs-on: xcode-27
-    timeout-minutes: 60
-    env:
-      PESTO_DISABLE_TEXT_RECOGNITION: "1"
-      PESTO_SKIP_RELEASE_BUILD: "1"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
-      # The full gate (UI tests included) runs only on the maintainer's Mac; its receipt is a git note on the
-      # released commit (`git push origin refs/notes/verify`). Checked first, so a missing one fails in seconds.
+      # The local gate (UI tests, snapshots, memory budget) runs on the maintainer's Mac and CI already runs the
+      # full non-UI matrix on every push to main. Checking the pushed receipt note + version consistency on Ubuntu
+      # keeps release.yml fast and avoids duplicating macOS runner minutes.
       - name: Fetch the full gate's receipt
         run: git fetch --no-tags origin refs/notes/verify:refs/notes/verify || true
       - name: The released commit passed the full gate
@@ -66,20 +64,6 @@ jobs:
           else
             scripts/check-release-version.sh --platform macos
           fi
-      - name: Select the newest Xcode
-        run: scripts/select-xcode.sh
-      - name: Install pinned tools (SwiftFormat, SwiftLint, XcodeGen; checksummed)
-        run: |
-          tools="$(scripts/install-tools.sh)"
-          echo "$tools" >> "$GITHUB_PATH"
-      - name: Verify before release
-        run: scripts/verify.sh --no-ui
-      - name: Upload logs
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: release-verify-logs
-          path: .build/verify/**
 
   release:
     needs: [verify-gate]

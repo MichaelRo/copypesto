@@ -17,7 +17,8 @@ Your clips are cards in one grid. On iPad, a sidebar lists your collections on w
   filters, with Apple's on-device model where it is available and with built-in rules otherwise. See
   [Search](using-pesto.md#search) and [Ask Pesto](using-pesto.md#ask-pesto).
 - **A clip's menu.** Touch and hold a card for a top row of actions (**Copy**, **Share** or **Show**, **Pin**, and
-  **Delete**), followed by **Copy As**, **Details** (title, note, tags, and in-place text editing), **Color**,
+  **Delete**), followed by **Copy As**, **Open With** (for phone numbers, emails, addresses, dates, tracking numbers,
+  coordinates and links inside text), **Details** (title, note, tags, and in-place text editing), **Color**,
   **Add to Collection**, and the **Privacy** actions.
 - **A clip's details.** Tap **Details** to open the clip: its title at the top, the clip as a card with where it
   came from, when and how long at its foot, then its collection, its tags and a note. Tap any of them and type. A text
@@ -88,7 +89,7 @@ built-in rules answer. It makes no network requests.
 
 ## Widgets
 Add the **Recent Clips** widget to your Home Screen or Lock Screen. Edit it to show recent clips, pinned clips or one
-collection. While *Clips in widgets* is on and history is unlocked, a newly added widget shows your clips right away without needing to reopen Pesto first. The Lock Screen widget follows iOS privacy settings and shows a placeholder when iOS hides its contents.
+collection. While *Clips in widgets* is on and history is unlocked, a newly added widget shows your clips right away without needing to reopen Pesto first. Tapping a widget clip opens `pesto://clip/<id>` so Pesto copies it back safely. The Lock Screen widget follows iOS privacy settings and shows a placeholder when iOS hides its contents.
 Secrets and explicit clips never appear in a widget. *Clips in widgets* turns them off: under
 *Extensions* in Pesto's settings on iPhone, on the *Privacy* page on iPad.
 
@@ -117,7 +118,8 @@ With a hardware keyboard on iPad, hold **⌘** to see Pesto's shortcuts:
 
 ## Sync and backup
 - **Sync.** Open *Sync* in Pesto's settings, turn it on and choose a folder, such as one in iCloud Drive. Each device
-  writes encrypted files there and merges the others'. There is no server and no account. Deleting a clip deletes it on
+  writes encrypted files there and merges the others'. If two devices edit the same clip offline, Pesto keeps the
+  concurrent edit as a sync conflict copy so neither edit is silently lost. There is no server and no account. Deleting a clip deletes it on
   every device, so sync is not a backup.
 - **Adding a device with a pairing code.** If this iPhone needs the sync key, tap *Scan Pairing Code…* and point the
   camera at the code your Mac shows (Settings → Data → Sync → *Show Pairing Code…*); the Camera app can't read it.

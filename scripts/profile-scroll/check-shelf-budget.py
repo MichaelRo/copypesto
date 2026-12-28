@@ -49,22 +49,31 @@ def value(summary, kind, name, field):
     return 0.0 if row is None else row[field]  # a view that never ran is a count of zero
 
 
-def check(drive, summary):
-    """Returns (rows, failures): rows are (name, field, measured, limit) for the report."""
-    rows, failures = [], []
+def check_classified(drive, summary):
+    """Returns (rows, render_failures, timing_failures)."""
+    rows, render_failures, timing_failures = [], [], []
     for kind, name, field, limit in BUDGETS.get(drive, []):
         measured = value(summary, kind, name, field)
         if measured is None:
-            failures.append(f"{drive}: {name} was not recorded")
+            render_failures.append(f"{drive}: {name} was not recorded")
             continue
         rows.append((name, field, measured, limit))
         if measured > limit:
-            failures.append(f"{drive}: {name} {field} {measured} is over {limit}")
-    return rows, failures
+            msg = f"{drive}: {name} {field} {measured} is over {limit}"
+            if kind == "interval":
+                timing_failures.append(msg)
+            else:
+                render_failures.append(msg)
+    return rows, render_failures, timing_failures
+
+
+def check(drive, summary):
+    rows, render_failures, timing_failures = check_classified(drive, summary)
+    return rows, render_failures + timing_failures
 
 
 def main(paths):
-    failures = []
+    render_failures, timing_failures = [], []
     under_ci = os.environ.get("CI") == "true"
     for path in paths:
         match = re.search(r"-(?P<seed>[a-z]+)-(?P<drive>bench[A-Za-z]+)\.json$", os.path.basename(path))
@@ -72,19 +81,24 @@ def main(paths):
             continue
         seed, drive = match.group("seed"), match.group("drive")
         with open(path) as handle:
-            rows, problems = check(drive, json.load(handle))
+            rows, r_problems, t_problems = check_classified(drive, json.load(handle))
         judged = seed == JUDGED_SEED
         for name, field, measured, limit in rows:
             flag = "" if measured <= limit else "  OVER" if judged else "  (over; not judged)"
             print(f"budget {seed}/{drive}: {name} {field} {measured} (limit {limit}){flag}")
         if judged:
-            failures += problems
-    if failures and under_ci:
-        print("budget: over budget on a CI runner, which is not judged:\n  " + "\n  ".join(failures))
+            render_failures += r_problems
+            timing_failures += t_problems
+    all_failures = render_failures + timing_failures
+    if all_failures and under_ci:
+        print("budget: over budget on a CI runner, which is not judged:\n  " + "\n  ".join(all_failures))
         return 0
-    if failures:
-        print("budget: FAILED\n  " + "\n  ".join(failures))
+    if render_failures:
+        print("budget: FAILED (deterministic render regression)\n  " + "\n  ".join(all_failures))
         return 1
+    if timing_failures:
+        print("budget: FAILED (timing jitter)\n  " + "\n  ".join(timing_failures))
+        return 2
     print("budget: ok")
     return 0
 

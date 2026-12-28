@@ -47,6 +47,21 @@ class BudgetTests(unittest.TestCase):
         failures = budget.check("benchArrowSteps", {"intervals": {}, "renders": {}})[1]
         self.assertTrue(any("not recorded" in f for f in failures))
 
+    def test_whenOnlyTimingOverruns_thenMainExits2AndRenderOverrunExits1(self):
+        import json
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            timing_path = os.path.join(tmp, "run-imported-benchArrowSteps.json")
+            with open(timing_path, "w") as handle:
+                json.dump(summary(p95=80), handle)
+            self.assertEqual(budget.main([timing_path]), 2)
+
+            render_path = os.path.join(tmp, "run-imported-benchArrowSteps.json")
+            with open(render_path, "w") as handle:
+                json.dump(summary(cards=30), handle)
+            self.assertEqual(budget.main([render_path]), 1)
+
 
 def entry(value, machine="M", key="switch.p50"):
     return {"date": "2026-11-12T00:00Z", "machine": machine, "values": {key: value}}

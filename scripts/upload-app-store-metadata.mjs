@@ -117,6 +117,19 @@ export function validateAll(en, localized, onFail = fail) {
   if (emDashFields.length > 0) {
     onFail(`en-US fields contain em-dash (—): ${emDashFields.join(", ")}`);
   }
+  if (en.whatsNew) {
+    const strippedWhatsNew = en.whatsNew.replace(/`[^`]*`/g, "");
+    if (strippedWhatsNew.includes("!")) {
+      onFail("en-US whatsNew contains exclamation mark (!); keep Pesto's calm voice");
+    }
+    const firstLine = en.whatsNew
+      .split("\n")
+      .map(line => line.trim())
+      .find(Boolean);
+    if (firstLine && /^[•*-]\s/.test(firstLine)) {
+      onFail("en-US whatsNew must open with a short prose sentence before bullets");
+    }
+  }
   const titleWords = new Set(
     `${en.name} ${en.subtitle}`.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean)
   );

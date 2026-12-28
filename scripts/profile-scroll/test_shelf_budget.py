@@ -50,17 +50,22 @@ class BudgetTests(unittest.TestCase):
     def test_whenOnlyTimingOverruns_thenMainExits2AndRenderOverrunExits1(self):
         import json
         import tempfile
+        from unittest import mock
 
         with tempfile.TemporaryDirectory() as tmp:
             timing_path = os.path.join(tmp, "run-imported-benchArrowSteps.json")
             with open(timing_path, "w") as handle:
                 json.dump(summary(p95=80), handle)
-            self.assertEqual(budget.main([timing_path]), 2)
+            with mock.patch.dict(os.environ, {"CI": "false"}):
+                self.assertEqual(budget.main([timing_path]), 2)
+            with mock.patch.dict(os.environ, {"CI": "true"}):
+                self.assertEqual(budget.main([timing_path]), 0)
 
             render_path = os.path.join(tmp, "run-imported-benchArrowSteps.json")
             with open(render_path, "w") as handle:
                 json.dump(summary(cards=30), handle)
-            self.assertEqual(budget.main([render_path]), 1)
+            with mock.patch.dict(os.environ, {"CI": "false"}):
+                self.assertEqual(budget.main([render_path]), 1)
 
 
 def entry(value, machine="M", key="switch.p50"):

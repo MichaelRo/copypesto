@@ -281,6 +281,26 @@ struct V114HardeningAndSpecimensTests {
         #expect(secretAfter.gridPreview == "ghp_•••• (GitHub PAT)")
     }
 
+    @Test("ReDoS guard: adversarial dotted TOML header and repeated FROM Dockerfile lines stay linear time")
+    func whenAdversarialTomlHeaderAndDockerfilePassed_thenClassifiesFastInLinearTime() {
+        let clock = ContinuousClock()
+        let badToml = "[a" + String(repeating: ".a", count: 250) + "!\nk = 1"
+        let tomlElapsed = clock.measure {
+            let result = ContentClassifier.classify(text: badToml)
+            #expect(result.type == .text)
+            #expect(result.detectedLanguage == nil)
+        }
+        #expect(tomlElapsed < .seconds(1))
+
+        let badDockerfile = String(repeating: "FROM x\n", count: 7000)
+        let dockerElapsed = clock.measure {
+            let result = ContentClassifier.classify(text: badDockerfile)
+            #expect(result.type == .text)
+            #expect(result.detectedLanguage == nil)
+        }
+        #expect(dockerElapsed < .seconds(1))
+    }
+
     // MARK: Security Obs #3 — last-item.json suppressed while content covered
 
     @Test("Security Obs #3: StorageService clears and suppresses last-item.json while content cover is active")

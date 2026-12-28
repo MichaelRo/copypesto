@@ -43,10 +43,10 @@ final class HideContentsTests: PestoUITestCase {
 
         card.rightClick()
         XCTAssertTrue(
-            app.menuItems["Privacy"].waitUntilExists(timeout: 5),
+            app.menuItems["Hide Again"].waitUntilExists(timeout: 5),
             "a card shown by hand can be hidden again"
         )
-        chooseMenuItem("Privacy", "Hide Again")
+        app.menuItems["Hide Again"].click()
         XCTAssertTrue(
             cards.matching(NSPredicate(format: "label CONTAINS 'hidden'")).firstMatch.waitUntilExists(timeout: 5)
         )

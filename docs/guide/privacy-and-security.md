@@ -62,9 +62,9 @@ A clip's fingerprint, used to spot duplicates, is a keyed hash under that key, s
 
 What is not encrypted, so you know: the names of the apps clips came from, when they were copied and how big they are (for a picture, its width and height in pixels); what kind each clip is (text, picture, link and so on), whether it is pinned, how often it was pasted and which collection it is in; which clips are secrets, their category and the masked preview the shelf shows (for a card its last four digits; for a key with a known prefix, such as `ghp_`, that prefix and how many characters it hides; for a JWT, a long random key or a password hash, how many characters it hides; other secrets show only dots or a label); its length in characters, the language of a code clip, its expiry and shortcut, and whether it is marked sensitive, flagged adult or came from another device (with the device's identifier and the number that orders it among that device's clips); the names, icons and rules of your collections; colors you copied; and a coarse fingerprint of each picture, used to spot near duplicates.
 While the history lock is off, the preview of your latest clip that holds no secret is also kept in a small file only
-your user account can read, so the `pesto` command and AppleScript can show it; turning the lock on removes it. Pesto
+your user account can read, so the `pesto` command and AppleScript can show it; turning the lock on removes it. If Pesto crashes, a short diagnostic line (up to 160 characters, never clip content) may be written to `last-exception.txt`, and Quick Look or dragging a clip out of the shelf writes a temporary file that is removed after use. Pesto
 puts nothing into Spotlight: a version that offered it left an index, and the first launch of this one removes it.
-In a release that includes the Recent Clips desktop widget, while you have one on your desktop, Pesto keeps a small
+When you add the Recent Clips desktop widget on macOS, Pesto keeps a small
 encrypted copy of your newest clips that are not secrets (short previews, small pictures, short texts whole, and the
 color and icon of the app each came from), and of
 your first 24 collections (their names, icons and colors, and up to eight such clips each, never their rules) so a
@@ -73,14 +73,13 @@ with the history lock on it holds none, and removing the widget removes it.
 
 On iPhone and iPad your history is encrypted the same way, under a key in that device's Keychain that never leaves it.
 Pesto's extensions never open your history or hold its key. Each gets only a small encrypted file:
-- **The Share sheet** encrypts what you share for the Pesto app alone, and Pesto takes it in when it next opens. It uses quantum-resistant hybrid key exchange (X-Wing) on iOS and iPadOS 26 or later, and X25519 on iOS and iPadOS 18.
+- **The Share sheet** encrypts what you share for the Pesto app alone, and Pesto takes it in when it next opens. It uses quantum-resistant hybrid key exchange (X-Wing) on iOS and iPadOS 26 or later, and X25519 on iOS and iPadOS 18. To let you pick a collection while sharing, Pesto also keeps a tiny encrypted list of your unlocked manual collection names and icons (never any clips or locked collections) under a Share-only Keychain key; History Lock and Clear History wipe it.
+- **Widgets** keep the same encrypted snapshot on iPhone and iPad (your newest and pinned clips that are not secrets, as short previews and small pictures, under a key only Pesto and its widget hold) whenever Widgets are enabled in Pesto's Settings (even before you add the first widget, so a newly placed widget shows your clips immediately); Clear History empties it, and turning Widgets off removes both the file and its key.
 - **AutoFill and the keyboard** share one file of pinned clips, snippets and recent text, with the color and icon of the
   app each came from; small thumbnails of pictures, and, while you use Pesto's keyboard, up to 24 pictures (24 MB in all) at full size, and up to 8 GIFs, sit beside it as encrypted files of their own. Only Pesto, its AutoFill and its keyboard hold its key. The file exists only while AutoFill or the
   keyboard is on, and never holds a secret, a clip still being checked, a flagged clip or one that expires.
 - **What the keyboard saved** waits in a file of its own until Pesto takes it in (see [What is never
   captured](#what-is-never-captured)).
-- **A Recent Clips widget** gets your newest and pinned clips that are not secrets, as short previews and small
-  pictures, under a key only Pesto and its widget hold. Clear History empties it.
 
 While the history lock is on, the widgets and the keyboard show no clips unless you turn on *Allow in Widgets and
 Keyboard while locked*.

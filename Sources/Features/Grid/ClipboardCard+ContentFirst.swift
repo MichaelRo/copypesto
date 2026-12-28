@@ -376,6 +376,12 @@ extension ClipboardCard {
         let text = CardPreviewText.display(item.gridPreview)
         let shownText = item.isTemplate ? text : CardPreviewText.withBreakOpportunities(text)
         let isSingleDelimitedToken = !text.contains(where: \.isWhitespace) && shownText != text
+        let directionSource = item.isTemplate ? SnippetCardText.plain(text) : text
+        let direction: LayoutDirection? = switch TextDirection.forClip(type: item.type, text: directionSource) {
+        case .leftToRight: .leftToRight
+        case .rightToLeft: .rightToLeft
+        case nil: nil
+        }
         return Text(item.isTemplate ? SnippetCardText.tinted(shownText, accent) : AttributedString(shownText))
             .scaledFont(size: shown, weight: .semibold, maxScale: Self.largeTextHeadroom)
             .foregroundStyle(.primary.opacity(0.92))
@@ -384,6 +390,7 @@ extension ClipboardCard {
             .multilineTextAlignment(.leading)
             .frame(maxWidth: .infinity, alignment: .topLeading)
             .padding(.top, extra)
+            .environment(\.layoutDirection, direction ?? layoutDirection)
     }
 
     func hostFirstBody(_ link: LinkDisplay) -> some View {
@@ -416,6 +423,7 @@ extension ClipboardCard {
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)
         .padding(.top, extra)
+        .environment(\.layoutDirection, .leftToRight)
     }
 
     /// The gap between the top of a first line's box and the top of its capital letters, from the font itself.

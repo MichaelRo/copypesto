@@ -36,4 +36,30 @@ final class PadKeyboardShortcutsUITests: MobileUITestCase {
         undo.tap()
         XCTAssertTrue(created.waitForExistence(timeout: timeout))
     }
+
+    func test_onIPadLandscape_tabAndRightArrowsKeepGridAlignedWithoutHorizontalShift() {
+        XCUIDevice.shared.orientation = .landscapeLeft
+        let app = launch()
+        waitForSeededClips(in: app)
+
+        let grid = element(MobileAccessibilityID.clipGrid, in: app)
+        XCTAssertTrue(grid.waitForExistence(timeout: timeout))
+        let firstCard = app.descendants(matching: .any)
+            .matching(identifier: MobileAccessibilityID.clipCard)
+            .firstMatch
+        XCTAssertTrue(firstCard.waitForExistence(timeout: timeout))
+        let initialMinX = firstCard.frame.minX
+
+        app.typeKey(.tab, modifierFlags: [])
+        app.typeKey(.rightArrow, modifierFlags: [])
+        app.typeKey(.rightArrow, modifierFlags: [])
+        app.typeKey(.rightArrow, modifierFlags: [])
+
+        _ = waitForSettledFrame(firstCard)
+        let afterMinX = firstCard.frame.minX
+        XCTAssertLessThan(
+            abs(afterMinX - initialMinX), 24,
+            "Tab + right arrows shifted the iPad clip grid horizontally (before=\(initialMinX), after=\(afterMinX))"
+        )
+    }
 }

@@ -20,7 +20,6 @@ struct QuickInsertCardFace: View {
 
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var contrast
-    @Environment(\.layoutDirection) private var environmentDirection
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.pestoSurface) private var surface
     @Environment(\.pestoAccent) private var accent
@@ -51,7 +50,6 @@ struct QuickInsertCardFace: View {
             customTitle: entry.customTitle, ogTitle: entry.ogTitle
         )
         let showsTitleOnFace = CardFace.showsCustomTitleOnFace(showsPersonTitle: true, customTitle: entry.customTitle)
-        let cardDirection = Self.layoutDirection(for: entry.label()) ?? environmentDirection
 
         cardBody(
             face: face,
@@ -61,7 +59,6 @@ struct QuickInsertCardFace: View {
             metrics: metrics
         )
         .frame(width: size.width, height: size.height)
-        .environment(\.layoutDirection, cardDirection)
         .background {
             ZStack {
                 themeCardFill ?? (colorScheme == .dark ? Color.white.opacity(0.10) : .white)
@@ -122,6 +119,7 @@ struct QuickInsertCardFace: View {
     -> some View {
         let title = titles.kicker
         let pageTitle = titles.pageTitle
+        let contentDirection = CardBodyText.direction(for: entry.kind, text: displayBody)
         switch face {
         case let .picture(fit, _):
             pictureBody(fit: fit, title: title, showsTitleOnFace: showsTitleOnFace)
@@ -135,7 +133,7 @@ struct QuickInsertCardFace: View {
             }
         case let .largeText(points):
             framed(title: title, showsTitleOnFace: showsTitleOnFace, metrics: metrics) {
-                LargeTextBody(text: bodyText, points: points, metrics: metrics)
+                LargeTextBody(text: bodyText, points: points, metrics: metrics, contentDirection: contentDirection)
             }
         case let .link(link):
             framed(title: title, showsTitleOnFace: showsTitleOnFace, metrics: metrics) {
@@ -143,7 +141,10 @@ struct QuickInsertCardFace: View {
             }
         case .code:
             framed(title: title, showsTitleOnFace: showsTitleOnFace, metrics: metrics) {
-                PlainTextBody(text: bodyText, isCode: true, metrics: metrics, hasTitle: title != nil)
+                PlainTextBody(
+                    text: bodyText, isCode: true, metrics: metrics, hasTitle: title != nil,
+                    contentDirection: .leftToRight
+                )
             }
         case .text, .covered, .shownSecret, .shownSecretPicture, .linkPicture, .file:
             framed(title: title, showsTitleOnFace: showsTitleOnFace, metrics: metrics) {
@@ -152,7 +153,8 @@ struct QuickInsertCardFace: View {
                     paragraphs: bodyParagraphs,
                     isCode: false,
                     metrics: metrics,
-                    hasTitle: title != nil
+                    hasTitle: title != nil,
+                    contentDirection: contentDirection
                 )
             }
         }
@@ -278,20 +280,12 @@ struct QuickInsertCardFace: View {
     }
 
     /// The direction a card's text reads in: its first strong letter decides, so a Hebrew clip reads right to left on
-    /// an English keyboard.
+    /// an English keyboard and an English clip reads left to right on a Hebrew keyboard.
     static func layoutDirection(for text: String) -> LayoutDirection? {
-        for scalar in text.unicodeScalars {
-            let value = scalar.value
-            if (0x0590...0x08FF).contains(value)
-                || (0xFB1D...0xFDFF).contains(value)
-                || (0xFE70...0xFEFF).contains(value)
-            {
-                return .rightToLeft
-            }
-            if scalar.properties.isAlphabetic {
-                return .leftToRight
-            }
+        switch TextDirection.natural(of: text) {
+        case .leftToRight: .leftToRight
+        case .rightToLeft: .rightToLeft
+        case nil: nil
         }
-        return nil
     }
 }

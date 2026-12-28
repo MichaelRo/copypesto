@@ -42,31 +42,6 @@ extension ClipboardCard {
             CardMarkTab(display: markDisplay, separator: item.type == .image || item.type == .color ? surface : nil)
         }
     }
-
-    /// Ten colors with their own dots, a check on the clip's own, and Remove Mark when it has one. A color is sent as
-    /// chosen; `setMark` decides with the clips it is for whether that marks them or takes the mark off.
-    func markMenu(_ setMark: @escaping @MainActor (ClipboardItem, ClipMark?) -> Void) -> some View {
-        Menu {
-            ForEach(ClipMark.allCases, id: \.rawValue) { mark in
-                Toggle(isOn: Binding(
-                    get: { item.mark == mark },
-                    set: { _ in setMark(item, mark) }
-                )) {
-                    Label {
-                        Text(mark.name ?? mark.rawValue)
-                    } icon: {
-                        Image(nsImage: MarkMenuImage.make(mark))
-                    }
-                }
-            }
-            if item.mark != nil {
-                Divider()
-                Button("Remove Color") { setMark(item, nil) }
-            }
-        } label: {
-            Label("Color", systemImage: "circle.fill")
-        }
-    }
 }
 
 /// A mark's dot for a menu item. Not a template, so the menu keeps its color; drawn when the menu draws, so it takes

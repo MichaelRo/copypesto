@@ -68,8 +68,8 @@ On iPhone and iPad, Pesto offers **Open Pesto** and **Add Clipboard to Pesto** c
 
 
 ## Recent Clips widget
-In a release that includes it, Pesto offers a **Recent Clips** widget for the desktop and Notification Center, in three
-sizes. Edit the widget to choose what it shows: **Recent**, **Pinned** or **Collection**, and with Collection, which
+Pesto offers a **Recent Clips** widget for the desktop and Notification Center, in three
+sizes (available in signed releases with the widget extension). Edit the widget to choose what it shows: **Recent**, **Pinned** or **Collection**, and with Collection, which
 collection (your first 24, in the order Pesto lists them). A plain collection shows its clips in the order you gave
 them, a smart one the newest clips its rules match. Clips with secrets, clips still being checked, adult clips and clips
 set to expire never appear. If the collection is deleted, the widget says "Choose a collection"; renaming it changes the

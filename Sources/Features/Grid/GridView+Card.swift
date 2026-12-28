@@ -6,6 +6,18 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 extension GridView {
+    var shelfMenuOverlay: some View {
+        ShelfMenuOverlayView(
+            anchor: focusAnchor,
+            scrollTrigger: scrollTrigger,
+            cardSize: cardDimensions,
+            isRTL: layoutDirection == .rightToLeft,
+            itemCount: { displayedItems.count },
+            itemIDAt: { displayedItems.indices.contains($0) ? displayedItems[$0].id : nil },
+            indexOfItem: { displayedIndexByID[$0] }
+        )
+    }
+
     private static let hoverLogger = Logger(subsystem: AppIdentity.logSubsystem, category: "HoverCard")
 
     private func loadHoverClip(
@@ -244,12 +256,16 @@ extension GridView {
             copyImageData: { copyImageData($1, from: $0) },
             copyImage: { copyImage($1, from: $0) },
             saveImage: { saveImage($0) },
+            saveImageAs: { saveImageAs($0) },
+            share: { shareItem($0, from: $1) },
             barcodesAllowed: { item in
-                !appState.isHistoryLockedNow() && item.sensitivity == nil && !item.isNSFW && !item.analysisPending
+                !appState.isHistoryLockedNow() && !appState.isWithheldByCollectionLock(item)
+                    && item.sensitivityRaw == nil && !item.isNSFW && !item.analysisPending
             },
             imageBytesForBarcodes: { item in
                 guard !appState.isHistoryLockedNow(),
-                      item.sensitivity == nil,
+                      !appState.isWithheldByCollectionLock(item),
+                      item.sensitivityRaw == nil,
                       !item.isNSFW,
                       !item.analysisPending else { return nil }
                 return item.blob?.decryptedData()

@@ -9,8 +9,12 @@ struct CardParagraphText: View {
     let fontSize: CGFloat
     let design: Font.Design
     let budget: CGFloat
+    var contentDirection: LayoutDirection?
+
+    @Environment(\.layoutDirection) private var environmentDirection
 
     var body: some View {
+        let resolved = contentDirection ?? environmentDirection
         ParagraphColumn(budget: budget, gap: CardLayout.paragraphGap) {
             ForEach(paragraphs.indices, id: \.self) { index in
                 if index > 0 { ParagraphColumn.gap(CardLayout.paragraphGap) }
@@ -19,8 +23,11 @@ struct CardParagraphText: View {
                         .scaledFont(size: fontSize, design: design, maxScale: 1.3)
                         .lineSpacing(2)
                         .foregroundStyle(.primary.opacity(0.92))
+                        .multilineTextAlignment(.leading)
+                        .frame(maxWidth: .infinity, alignment: .topLeading)
             }
         }
+        .environment(\.layoutDirection, resolved)
         // No `.clipped()`: on a Layout it renders the text white in a light appearance (`CardParagraphTextTests`). What
         // the layout leaves unplaced is outside the card, whose own clip shape cuts it.
     }

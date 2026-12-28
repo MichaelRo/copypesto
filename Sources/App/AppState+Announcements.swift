@@ -6,6 +6,9 @@ extension AppState {
     func activeAnnouncement(dismissedRaw: String) -> AppAnnouncement? {
         let armed = AppDefaults.store.value(for: Setting.shelfSuggestionsArmedAt)
         let installDate = armed > 0 ? Date(timeIntervalSince1970: Double(armed)) : nil
+        let hasSyncedCompanion = syncController?.devices.contains {
+            !$0.isThisDevice && ($0.kind == .iPhone || $0.kind == .iPad)
+        } == true
         return AnnouncementPolicy.activeAnnouncement(
             dismissedRaw: dismissedRaw,
             installDate: installDate,
@@ -13,7 +16,8 @@ extension AppState {
             platform: .macOS,
             isLocked: isHistoryLocked,
             hasOnboarded: AppDefaults.store.value(for: Setting.hasOnboarded),
-            isUITest: LaunchMode.current == .uiTest
+            isUITest: LaunchMode.current == .uiTest,
+            hasSyncedCompanion: hasSyncedCompanion
         )
     }
 

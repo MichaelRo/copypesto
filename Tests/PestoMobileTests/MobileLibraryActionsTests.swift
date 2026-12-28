@@ -248,14 +248,13 @@ extension MobilePasteboardGlobals {
             let lockedBoard = try #require(library.state.addCollection(named: "Vault", existing: []))
             let lockedItem = try await library.add("vault secret")
             library.state.moveToCollection(lockedItem, collectionID: lockedBoard.id)
-            let previousLocked = AppDefaults.store.value(for: Setting.lockedCollections)
-            defer { AppDefaults.store.set(previousLocked, for: Setting.lockedCollections) }
-            AppDefaults.store.set(lockedBoard.id.uuidString, for: Setting.lockedCollections)
-
-            await library.state.pinDraggedClip(lockedItem.id)
-            try await library.refreshed()
-            let reloaded = try #require(library.store.item(for: lockedItem.id))
-            #expect(!reloaded.isPinned)
+            try await AppDefaults.withIsolatedStore {
+                AppDefaults.store.set(lockedBoard.id.uuidString, for: Setting.lockedCollections)
+                await library.state.pinDraggedClip(lockedItem.id)
+                try await library.refreshed()
+                let reloaded = try #require(library.store.item(for: lockedItem.id))
+                #expect(!reloaded.isPinned)
+            }
         }
 
         @Test("reordering a collection chip by drop fetches fresh collections and updates sortOrder with Undo")

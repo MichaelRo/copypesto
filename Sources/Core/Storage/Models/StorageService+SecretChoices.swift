@@ -210,8 +210,8 @@ extension StorageService {
     /// 0003). Marks matching clips as `isNSFW = true` and `alwaysCovered = true`, returning how many clips were newly
     /// covered.
     @discardableResult
-    public func coverExistingClips(matchingSite typed: String) throws -> Int {
-        guard let siteKey = LearnedSensitivityJudge.siteKey(from: typed) else { return 0 }
+    public func coverExistingClips(matchingSite typed: String) throws -> [UUID] {
+        guard let siteKey = LearnedSensitivityJudge.siteKey(from: typed) else { return [] }
         let urlRaw = ClipboardType.url.rawValue
         let imageRaw = ClipboardType.image.rawValue
         let descriptor = FetchDescriptor<ClipboardItem>(predicate: #Predicate {
@@ -219,31 +219,30 @@ extension StorageService {
         })
         let items = try modelContext.fetch(descriptor)
         var covered: [ClipboardItem] = []
-        for item in items where !item.isDeleted && !item.metadataIsUnreadable {
-            let matches: Bool
+        for item in items where !item.isDeleted {
             if item.type == .url {
                 guard LearnedSensitivityJudge.host(of: item.displayPreviewText) == siteKey else { continue }
-                matches = item.metadata.alwaysCovered != true
+                guard !item.metadataIsUnreadable, item.metadata.alwaysCovered != true else { continue }
             } else if item.type == .image {
+                guard !item.metadataIsUnreadable else { continue }
                 let meta = item.metadata
-                guard meta.alwaysCovered != true, let pending = meta.pendingGIFSourceURL else { continue }
-                matches = LearnedSensitivityJudge.host(of: pending) == siteKey
+                guard meta.alwaysCovered != true, let pending = meta.pendingGIFSourceURL,
+                      LearnedSensitivityJudge.host(of: pending) == siteKey else { continue }
             } else {
-                matches = false
+                continue
             }
-            guard matches else { continue }
             item.isNSFW = true
             item.updateMetadata { $0.alwaysCovered = true }
             covered.append(item)
         }
-        guard !covered.isEmpty else { return 0 }
+        guard !covered.isEmpty else { return [] }
         try saveOrRollback()
         StorageCachePurge.clearPlaintextMemos()
         for item in covered {
             ThumbnailService.invalidate(id: item.id)
             lastItemStore.clear(ifItemID: item.id)
         }
-        return covered.count
+        return covered.map(\.id)
     }
 
     private func choosableClip(id: UUID) throws -> ClipboardItem? {

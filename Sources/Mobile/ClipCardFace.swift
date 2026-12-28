@@ -51,6 +51,8 @@ struct ClipCardFace: View {
         let page = titles.pageTitle
         let title = titles.kicker
         let showsTitleInBody = title != nil
+        let directionText = item.isTemplate ? SnippetCardText.plain(item.gridPreview) : item.gridPreview
+        let contentDirection = CardBodyText.direction(for: item.type, text: directionText)
         switch face {
         case let .covered(isSecret):
             CoveredCardFace(item: item, isSecret: isSecret, title: title, hidesTitle: !showsPersonTitle)
@@ -119,7 +121,12 @@ struct ClipCardFace: View {
             }
         case let .largeText(points):
             framed(title: title) {
-                LargeTextBody(text: bodyText, points: points, metrics: metrics)
+                LargeTextBody(
+                    text: bodyText,
+                    points: points,
+                    metrics: metrics,
+                    contentDirection: contentDirection
+                )
             }
         case let .link(link):
             framed(title: title) {
@@ -127,7 +134,10 @@ struct ClipCardFace: View {
             }
         case .code:
             framed(title: title) {
-                PlainTextBody(text: bodyText, isCode: true, metrics: metrics, hasTitle: showsTitleInBody)
+                PlainTextBody(
+                    text: bodyText, isCode: true, metrics: metrics, hasTitle: showsTitleInBody,
+                    contentDirection: .leftToRight
+                )
             }
         case .file:
             framed(title: title) {
@@ -144,7 +154,8 @@ struct ClipCardFace: View {
                     paragraphs: bodyParagraphs,
                     isCode: false,
                     metrics: metrics,
-                    hasTitle: showsTitleInBody
+                    hasTitle: showsTitleInBody,
+                    contentDirection: contentDirection
                 )
             }
         }

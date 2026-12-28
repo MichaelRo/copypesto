@@ -1,5 +1,10 @@
 // SPDX-License-Identifier: MIT
 
+/// The Option-key (`⌥`) alternate command paired with a primary Mac menu entry.
+public enum CardMenuAlternate: Hashable, Sendable {
+    case pasteAsFile, copyPlain, saveImageAs, editText
+}
+
 /// What the menu needs to know about one clip, as plain values: the type, whether it is covered, hidden or shown, and
 /// what it carries. A fact that depends on a closure only the host has (a copy-only floating window cannot paste) is
 /// passed in `unavailable`.

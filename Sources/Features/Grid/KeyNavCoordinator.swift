@@ -141,13 +141,19 @@ final class KeyNavCoordinator {
 
     @discardableResult
     private func consumeCommandShortcut(_ event: NSEvent) -> Bool {
-        if event.keyCode == 13, let onDismissShelf {
+        let characters = event.charactersIgnoringModifiers
+        if ShortcutKeyMatch.matches("w", keyCode: 13, characters: characters, eventKeyCode: event.keyCode),
+           let onDismissShelf
+        {
             onDismissShelf()
             return true
         }
         // ⌘H hides an app; Pesto is not the active app and has nothing to hide, so the key is taken without a beep.
-        if event.keyCode == 4, onDismissShelf != nil { return true }
-        let characters = event.charactersIgnoringModifiers
+        if ShortcutKeyMatch.matches("h", keyCode: 4, characters: characters, eventKeyCode: event.keyCode),
+           onDismissShelf != nil
+        {
+            return true
+        }
         guard let command = ShelfCommand.resolve(
             characters: characters, keyCode: event.keyCode, shift: event.modifierFlags.contains(.shift),
             option: event.modifierFlags.contains(.option), typedCharacters: event.characters

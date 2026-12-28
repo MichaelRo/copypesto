@@ -226,7 +226,9 @@ struct OverlayRootView: View {
                 // past the lower edge.
                 VStack(spacing: 0) {
                     if let notice = StorageNotice.message(
-                        hasStorage: appState.historyContainer != nil, isOnDisk: appState.storeIsOnDisk
+                        hasStorage: appState.historyContainer != nil,
+                        isOnDisk: appState.storeIsOnDisk,
+                        isOutOfSpace: appState.storeFailedOutOfSpace
                     ) {
                         storageBanner(notice)
                     }

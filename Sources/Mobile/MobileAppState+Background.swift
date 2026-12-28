@@ -66,6 +66,7 @@ extension MobileAppState {
         Task {
             let exchanged = await work.value
             await refreshQuickInsertAfterBackgroundSync(exchanged: exchanged)
+            if exchanged { await writeWidget() }
             completion.finish(success: exchanged)
         }
     }

@@ -51,7 +51,10 @@ struct LearnedRuleAddSheet: View {
                             .keyboardType(.URL)
                             .accessibilityIdentifier(MobileAccessibilityID.learnedRuleSite)
                     } footer: {
-                        Text("Links and pictures from this site are covered. Pesto still keeps them.")
+                        Text("""
+                        Links from this site — including ones already in your history — \
+                        and new pictures from it are covered. Pesto still keeps them.
+                        """)
                     }
                 case .app:
                     Section {
@@ -85,7 +88,10 @@ struct LearnedRuleAddSheet: View {
 
     private func add() {
         switch kind {
-        case .site: store.coverSite(site)
+        case .site:
+            store.coverSite(site)
+            let addedSite = site
+            Task { await appState.coverExistingClips(matchingSite: addedSite) }
         case .app:
             let id = resolvedBundleID
             store.coverApp(bundleID: id, name: knownApps.first { $0.bundleID == id }?.name)

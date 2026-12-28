@@ -22,39 +22,33 @@ struct FileSpecimenIcon: View {
         case widget, compact, regular, large
 
         var dimensions: CGSize {
-            switch self {
-            case .widget: CGSize(width: 28, height: 32)
-            case .compact: CGSize(width: 32, height: 38)
-            case .regular: CGSize(width: 40, height: 46)
-            case .large: CGSize(width: 48, height: 55)
-            }
+            metrics.dimensions
         }
 
-        var cornerRadius: CGFloat {
+        var metrics: SizeMetrics {
             switch self {
-            case .widget: 3.5
-            case .compact: 4.0
-            case .regular: 5.0
-            case .large: 6.0
+            case .widget: SizeMetrics(28, 32, 3.5, 7.5, 11.5, .xSmall)
+            case .compact: SizeMetrics(32, 38, 4.0, 8.5, 13.0, .small)
+            case .regular: SizeMetrics(40, 46, 5.0, 10.5, 15.5, .medium)
+            case .large: SizeMetrics(48, 55, 6.0, 12.5, 18.0, .medium)
             }
         }
+    }
 
-        var foldSize: CGFloat {
-            switch self {
-            case .widget: 7.5
-            case .compact: 8.5
-            case .regular: 10.5
-            case .large: 12.5
-            }
-        }
+    struct SizeMetrics {
+        let dimensions: CGSize
+        let cornerRadius, foldSize, ribbonHeight: CGFloat
+        let dynamicType: DynamicTypeSize
 
-        var ribbonHeight: CGFloat {
-            switch self {
-            case .widget: 11.5
-            case .compact: 13.0
-            case .regular: 15.5
-            case .large: 18.0
-            }
+        init(
+            _ width: CGFloat, _ height: CGFloat, _ cornerRadius: CGFloat, _ foldSize: CGFloat, _ ribbonHeight: CGFloat,
+            _ dynamicType: DynamicTypeSize
+        ) {
+            dimensions = CGSize(width: width, height: height)
+            self.cornerRadius = cornerRadius
+            self.foldSize = foldSize
+            self.ribbonHeight = ribbonHeight
+            self.dynamicType = dynamicType
         }
     }
 
@@ -88,6 +82,7 @@ struct FileSpecimenIcon: View {
         }
         .frame(width: dims.width, height: dims.height)
         .opacity(isDimmed ? 0.45 : 1.0)
+        .dynamicTypeSize(size.metrics.dynamicType)
         .accessibilityHidden(true)
     }
 }
@@ -134,32 +129,40 @@ private extension FileSpecimenIcon {
         if isFlattened { return Color.primary.opacity(isHighContrast ? 0.72 : 0.45) }
         return isDark
             ? Self.rgb(0.965, 0.937, 0.851).opacity(isHighContrast ? 0.48 : 0.18)
-            : Self.rgb(0.169, 0.184, 0.165).opacity(isHighContrast ? 0.45 : 0.18)
+            : Self.rgb(0.169, 0.184, 0.165).opacity(isHighContrast ? 0.55 : 0.18)
     }
 
     func singleSheet(family: Family, extensionLabel: String?, variant: MotifVariant, dims: CGSize) -> some View {
-        let shape = DogEaredPageShape(cornerRadius: size.cornerRadius, foldSize: size.foldSize)
+        let spec = size.metrics
+        let shape = DogEaredPageShape(cornerRadius: spec.cornerRadius, foldSize: spec.foldSize)
         let ribbonColor = Self.ribbonColor(for: family, dark: isDark)
         let ribbonInk = isFlattened ? Color.primary : (isDark ? Self.rgb(0.122, 0.137, 0.125) : .white)
         let hasRibbon = extensionLabel?.isEmpty == false
-        let ribbonHeight = hasRibbon ? size.ribbonHeight : 0
+        let ribbonHeight = hasRibbon ? spec.ribbonHeight : 0
+        let motifSize = CGSize(width: dims.width, height: dims.height - ribbonHeight)
 
         return ZStack(alignment: .topLeading) {
             if isFlattened {
                 shape.fill(Color.primary.opacity(0.08))
+            } else if isDark {
+                shape.fill(paperGradient)
             } else {
                 shape.fill(paperGradient)
+                    .shadow(color: Color.black.opacity(0.06), radius: 1.5, y: 1)
             }
             VStack(spacing: 0) {
-                motifCanvas(family: family, variant: variant, accentColor: isFlattened ? .primary : ribbonColor)
-                    .frame(width: dims.width, height: dims.height - ribbonHeight)
-                    .padding(.top, hasRibbon ? 1 : 0)
+                motifCanvas(
+                    family: family, variant: variant, accentColor: isFlattened ? .primary : ribbonColor,
+                    area: motifSize, hasRibbon: hasRibbon
+                )
+                .frame(width: motifSize.width, height: motifSize.height)
                 if let label = extensionLabel, !label.isEmpty {
                     ribbonStrip(
                         label: label,
                         color: ribbonColor,
                         ink: ribbonInk,
-                        size: CGSize(width: dims.width, height: ribbonHeight)
+                        width: dims.width,
+                        height: ribbonHeight
                     )
                 }
             }
@@ -167,10 +170,9 @@ private extension FileSpecimenIcon {
             dogEarFold(familyColor: ribbonColor, dims: dims)
             shape.strokeBorder(borderColor, lineWidth: isHighContrast ? 1.25 : 0.75)
         }
-        .shadow(color: isFlattened || isDark ? .clear : Color.black.opacity(0.06), radius: 1.5, y: 1)
     }
 
-    func ribbonStrip(label: String, color: Color, ink: Color, size ribbonSize: CGSize) -> some View {
+    func ribbonStrip(label: String, color: Color, ink: Color, width: CGFloat, height: CGFloat) -> some View {
         ZStack {
             Rectangle().fill(isFlattened ? Color.primary.opacity(0.14) : color)
             Text(label)
@@ -181,16 +183,14 @@ private extension FileSpecimenIcon {
                 .minimumScaleFactor(0.55)
                 .padding(.horizontal, 2.5)
         }
-        .frame(width: ribbonSize.width, height: ribbonSize.height)
+        .frame(width: width, height: height)
         .overlay(alignment: .top) {
-            Rectangle()
-                .fill(isFlattened ? Color.primary.opacity(0.25) : color.opacity(0.28))
-                .frame(height: 0.5)
+            Rectangle().fill(isFlattened ? Color.primary.opacity(0.25) : color.opacity(0.28)).frame(height: 0.5)
         }
     }
 
     func dogEarFold(familyColor: Color, dims: CGSize) -> some View {
-        let fold = size.foldSize
+        let fold = size.metrics.foldSize
         let flap = Path { path in
             let startX = dims.width - fold
             path.move(to: CGPoint(x: startX, y: 0))
@@ -206,31 +206,36 @@ private extension FileSpecimenIcon {
         } else {
             Self.rgb(0.918, 0.890, 0.824)
         }
-        return flap
-            .fill(flapFill)
-            .overlay { if !isFlattened { flap.fill(familyColor.opacity(isDark ? 0.18 : 0.13)) } }
-            .shadow(
-                color: isFlattened ? .clear : Color.black.opacity(isDark ? 0.22 : 0.08),
-                radius: 0.8,
-                x: -0.5,
-                y: 0.8
-            )
+        return ZStack {
+            if !isFlattened {
+                flap.fill(Color.black.opacity(isDark ? 0.24 : 0.08))
+                    .offset(x: -0.75, y: 1.0)
+            }
+            flap.fill(flapFill)
+            if !isFlattened {
+                flap.fill(familyColor.opacity(isDark ? 0.18 : 0.13))
+            }
+        }
     }
 
-    func motifCanvas(family: Family, variant: MotifVariant, accentColor: Color) -> some View {
+    func motifCanvas(
+        family: Family, variant: MotifVariant, accentColor: Color, area: CGSize, hasRibbon: Bool
+    )
+    -> some View {
         let strokeColor = accentColor.opacity(isHighContrast ? 1.0 : (isDark ? 0.90 : 0.84))
         let mutedLine = Color.primary.opacity(isHighContrast ? 0.45 : (isDark ? 0.28 : 0.24))
         let lineStroke: CGFloat = size == .large ? 1.5 : 1.25
-        return GeometryReader { geo in
-            let box = MotifBox(
-                width: geo.size.width,
-                height: geo.size.height,
-                contentWidth: max(8, geo.size.width - max(5, geo.size.width * 0.16) * 2),
-                centerY: geo.size.height * 0.54,
-                strokeColor: strokeColor,
-                mutedLine: mutedLine,
-                lineStroke: lineStroke
-            )
+        let box = MotifBox(
+            width: area.width,
+            height: area.height,
+            contentWidth: max(8, area.width - max(5, area.width * 0.16) * 2),
+            centerY: area.height * (hasRibbon ? 0.56 : 0.54),
+            strokeColor: strokeColor,
+            mutedLine: mutedLine,
+            lineStroke: lineStroke
+        )
+        return ZStack(alignment: .topLeading) {
+            Color.clear
             motifContent(family: family, variant: variant, box: box)
         }
     }
@@ -245,22 +250,15 @@ private extension FileSpecimenIcon {
                 headHeight: size == .large ? 2.8 : 2.2,
                 box: box
             )
-        case .code:
-            codeMotif(braces: variant == .braces, box: box)
+        case .code: codeMotif(braces: variant == .braces, box: box)
         case .document:
             ruledMotif(headColor: box.strokeColor.opacity(0.85), fracs: [0.68, 0.92, 0.58], headHeight: 1.8, box: box)
-        case .spreadsheet:
-            spreadsheetMotif(box: box)
-        case .presentation:
-            presentationMotif(box: box)
-        case .imageDesign:
-            imageMotif(isVector: variant == .vector, box: box)
-        case .video:
-            videoMotif(box: box)
-        case .audio:
-            audioMotif(box: box)
-        case .archive:
-            archiveMotif(box: box)
+        case .spreadsheet: spreadsheetMotif(box: box)
+        case .presentation: presentationMotif(box: box)
+        case .imageDesign: imageMotif(isVector: variant == .vector, box: box)
+        case .video: videoMotif(box: box)
+        case .audio: audioMotif(box: box)
+        case .archive: archiveMotif(box: box)
         case .generic:
             VStack(alignment: .leading, spacing: 2.5) {
                 Capsule().fill(box.mutedLine).frame(width: box.contentWidth * 0.78, height: 1.6)
@@ -396,12 +394,9 @@ private extension FileSpecimenIcon {
         let frameH = min(box.height * 0.52, frameW * 0.72)
         return Group {
             if isVector {
-                let diag = min(frameW, frameH) * 0.46
+                let d = min(frameW, frameH) * 0.46
                 Path { path in
-                    path.move(to: CGPoint(x: 0, y: -diag))
-                    path.addLine(to: CGPoint(x: diag, y: 0))
-                    path.addLine(to: CGPoint(x: 0, y: diag))
-                    path.addLine(to: CGPoint(x: -diag, y: 0))
+                    path.addLines([.init(x: 0, y: -d), .init(x: d, y: 0), .init(x: 0, y: d), .init(x: -d, y: 0)])
                     path.closeSubpath()
                 }
                 .stroke(box.strokeColor, style: StrokeStyle(lineWidth: box.lineStroke, lineJoin: .round))
@@ -410,18 +405,16 @@ private extension FileSpecimenIcon {
                 ZStack {
                     RoundedRectangle(cornerRadius: 2, style: .continuous).stroke(box.strokeColor, lineWidth: 1.0)
                     Path { path in
-                        path.move(to: CGPoint(x: 1.5, y: frameH - 1.5))
-                        path.addLine(to: CGPoint(x: frameW * 0.36, y: frameH * 0.45))
-                        path.addLine(to: CGPoint(x: frameW * 0.56, y: frameH * 0.72))
-                        path.addLine(to: CGPoint(x: frameW * 0.74, y: frameH * 0.52))
-                        path.addLine(to: CGPoint(x: frameW - 1.5, y: frameH - 1.5))
+                        path.addLines([
+                            .init(x: 1.5, y: frameH - 1.5), .init(x: frameW * 0.36, y: frameH * 0.45),
+                            .init(x: frameW * 0.56, y: frameH * 0.72), .init(x: frameW * 0.74, y: frameH * 0.52),
+                            .init(x: frameW - 1.5, y: frameH - 1.5)
+                        ])
                         path.closeSubpath()
                     }
                     .fill(box.strokeColor.opacity(0.65))
-                    Circle().fill(box.strokeColor).frame(width: 2.5, height: 2.5).position(
-                        x: frameW * 0.72,
-                        y: frameH * 0.28
-                    )
+                    Circle().fill(box.strokeColor).frame(width: 2.5, height: 2.5)
+                        .position(x: frameW * 0.72, y: frameH * 0.28)
                 }
                 .frame(width: frameW, height: frameH)
                 .position(x: box.width * 0.47, y: box.centerY)
@@ -433,7 +426,7 @@ private extension FileSpecimenIcon {
         let folderW = dims.width
         let folderH = dims.height * 0.74
         let tabH = max(4.0, folderH * 0.16)
-        let rad = size.cornerRadius
+        let rad = size.metrics.cornerRadius
         let backFill: Color = isFlattened
             ? Color.primary.opacity(0.10)
             : (isDark ? Self.rgb(0.302, 0.271, 0.220) : Self.rgb(0.871, 0.792, 0.635))
@@ -447,8 +440,18 @@ private extension FileSpecimenIcon {
         } else {
             Self.rgb(0.420, 0.333, 0.157).opacity(isHighContrast ? 0.58 : 0.32)
         }
+        let backPath = folderBackPath(width: folderW, height: folderH, tabHeight: tabH, radius: rad)
+        let strokeWidth: CGFloat = isHighContrast ? 1.25 : 0.75
         return ZStack(alignment: .bottom) {
-            folderBackPath(width: folderW, height: folderH, tabHeight: tabH, radius: rad).fill(backFill)
+            Group {
+                if !isFlattened, !isDark {
+                    backPath.fill(backFill)
+                        .shadow(color: Color.black.opacity(0.06), radius: 1.5, y: 1)
+                } else {
+                    backPath.fill(backFill)
+                }
+            }
+            .overlay { backPath.stroke(strokeColor, lineWidth: strokeWidth) }
             if !isFlattened {
                 RoundedRectangle(cornerRadius: 2, style: .continuous)
                     .fill(isDark ? Self.rgb(0.847, 0.824, 0.753).opacity(0.35) : Self.rgb(0.980, 0.969, 0.933))
@@ -470,12 +473,11 @@ private extension FileSpecimenIcon {
                 }
                 .overlay {
                     RoundedRectangle(cornerRadius: rad * 0.9, style: .continuous)
-                        .strokeBorder(strokeColor, lineWidth: isHighContrast ? 1.25 : 0.75)
+                        .strokeBorder(strokeColor, lineWidth: strokeWidth)
                 }
                 .frame(width: folderW, height: folderH - tabH - 2.5)
         }
         .frame(width: folderW, height: folderH)
-        .shadow(color: isFlattened || isDark ? .clear : Color.black.opacity(0.06), radius: 1.5, y: 1)
     }
 
     func folderBackPath(width: CGFloat, height: CGFloat, tabHeight: CGFloat, radius: CGFloat) -> Path {
@@ -496,18 +498,16 @@ private extension FileSpecimenIcon {
     }
 
     func stackView(count: Int, dims: CGSize) -> some View {
+        let spec = size.metrics
         let sheetW = dims.width * 0.76
         let sheetH = dims.height * 0.78
         let sheetShape = DogEaredPageShape(
-            cornerRadius: max(3, size.cornerRadius * 0.8),
-            foldSize: size.foldSize * 0.72
+            cornerRadius: max(3, spec.cornerRadius * 0.8),
+            foldSize: spec.foldSize * 0.72
         )
         let backPaper: Color = isFlattened
             ? Color.primary.opacity(0.06)
             : (isDark ? Self.rgb(0.173, 0.192, 0.176) : Self.rgb(0.937, 0.918, 0.851))
-        let countText = count > 99 ? "99+" : "\(count)"
-        let badgeFill = isFlattened ? Color.primary.opacity(0.18) : Self.ribbonColor(for: .code, dark: isDark)
-        let badgeInk = isFlattened ? Color.primary : (isDark ? Self.rgb(0.122, 0.137, 0.125) : .white)
 
         return ZStack(alignment: .bottomTrailing) {
             ZStack {
@@ -517,44 +517,53 @@ private extension FileSpecimenIcon {
                     .frame(width: sheetW, height: sheetH)
                     .rotationEffect(.degrees(-7))
                     .offset(x: -dims.width * 0.09, y: dims.height * 0.03)
-                ZStack {
-                    sheetShape
-                        .fill(isFlattened ? AnyShapeStyle(Color.primary.opacity(0.10)) : AnyShapeStyle(paperGradient))
-                    VStack(alignment: .leading, spacing: 2.5) {
-                        Capsule().fill(Color.primary.opacity(isDark ? 0.28 : 0.22)).frame(
-                            width: sheetW * 0.56,
-                            height: 1.6
-                        )
-                        Capsule().fill(Color.primary.opacity(isDark ? 0.22 : 0.16)).frame(
-                            width: sheetW * 0.42,
-                            height: 1.6
-                        )
-                    }
-                    .offset(x: -1, y: -1)
-                    sheetShape.strokeBorder(borderColor, lineWidth: isHighContrast ? 1.2 : 0.75)
-                }
-                .frame(width: sheetW, height: sheetH)
-                .rotationEffect(.degrees(4))
-                .offset(x: dims.width * 0.06, y: -dims.height * 0.02)
-                .shadow(color: isFlattened || isDark ? .clear : Color.black.opacity(0.08), radius: 1.5, y: 1)
+                frontStackSheet(shape: sheetShape, width: sheetW, height: sheetH)
+                    .rotationEffect(.degrees(4))
+                    .offset(x: dims.width * 0.06, y: -dims.height * 0.02)
             }
             .frame(width: dims.width, height: dims.height)
-
-            if count > 1 {
-                Text(countText)
-                    .font(.caption2.monospaced().weight(.bold))
-                    .foregroundStyle(badgeInk)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
-                    .padding(.horizontal, 4.5)
-                    .padding(.vertical, 1)
-                    .background(badgeFill, in: Capsule())
-                    .overlay {
-                        Capsule().strokeBorder(isDark ? Self.rgb(0.15, 0.17, 0.15) : .white, lineWidth: 1)
-                    }
-                    .offset(x: 2, y: 1)
-            }
+            if count > 1 { stackCountPill(count: count) }
         }
+    }
+
+    func frontStackSheet(shape: DogEaredPageShape, width: CGFloat, height: CGFloat) -> some View {
+        ZStack {
+            if isFlattened {
+                shape.fill(Color.primary.opacity(0.10))
+            } else if isDark {
+                shape.fill(paperGradient)
+            } else {
+                shape.fill(paperGradient).shadow(color: Color.black.opacity(0.08), radius: 1.5, y: 1)
+            }
+            VStack(alignment: .leading, spacing: 2.5) {
+                Capsule().fill(Color.primary.opacity(isHighContrast ? 0.45 : (isDark ? 0.28 : 0.22)))
+                    .frame(width: width * 0.56, height: 1.6)
+                Capsule().fill(Color.primary.opacity(isHighContrast ? 0.36 : (isDark ? 0.22 : 0.16)))
+                    .frame(width: width * 0.42, height: 1.6)
+            }
+            .offset(x: -1, y: -1)
+            shape.strokeBorder(borderColor, lineWidth: isHighContrast ? 1.2 : 0.75)
+        }
+        .frame(width: width, height: height)
+    }
+
+    func stackCountPill(count: Int) -> some View {
+        let badgeFill = isFlattened ? Color.primary.opacity(0.18) : Self.ribbonColor(for: .code, dark: isDark)
+        let badgeInk = isFlattened ? Color.primary : (isDark ? Self.rgb(0.122, 0.137, 0.125) : .white)
+        return Text(count > 99 ? "99+" : "\(count)")
+            .font(.caption2.monospaced().weight(.bold))
+            .foregroundStyle(badgeInk)
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
+            .padding(.horizontal, 4.5)
+            .padding(.vertical, 1)
+            .background(badgeFill, in: Capsule())
+            .overlay {
+                if !isFlattened {
+                    Capsule().strokeBorder(isDark ? Self.rgb(0.15, 0.17, 0.15) : .white, lineWidth: 1)
+                }
+            }
+            .offset(x: 2, y: 1)
     }
 }
 
@@ -570,28 +579,19 @@ private struct DogEaredPageShape: InsettableShape {
     }
 
     func path(in rect: CGRect) -> Path {
-        let insetRect = rect.insetBy(dx: insetAmount, dy: insetAmount)
+        let r = rect.insetBy(dx: insetAmount, dy: insetAmount)
         let rad = max(1, cornerRadius - insetAmount * 0.5)
         let fold = max(2, foldSize - insetAmount * 0.5)
         var path = Path()
-        path.move(to: CGPoint(x: insetRect.minX + rad, y: insetRect.minY))
-        path.addLine(to: CGPoint(x: insetRect.maxX - fold, y: insetRect.minY))
-        path.addLine(to: CGPoint(x: insetRect.maxX, y: insetRect.minY + fold))
-        path.addLine(to: CGPoint(x: insetRect.maxX, y: insetRect.maxY - rad))
-        path.addQuadCurve(
-            to: CGPoint(x: insetRect.maxX - rad, y: insetRect.maxY),
-            control: CGPoint(x: insetRect.maxX, y: insetRect.maxY)
-        )
-        path.addLine(to: CGPoint(x: insetRect.minX + rad, y: insetRect.maxY))
-        path.addQuadCurve(
-            to: CGPoint(x: insetRect.minX, y: insetRect.maxY - rad),
-            control: CGPoint(x: insetRect.minX, y: insetRect.maxY)
-        )
-        path.addLine(to: CGPoint(x: insetRect.minX, y: insetRect.minY + rad))
-        path.addQuadCurve(
-            to: CGPoint(x: insetRect.minX + rad, y: insetRect.minY),
-            control: CGPoint(x: insetRect.minX, y: insetRect.minY)
-        )
+        path.move(to: CGPoint(x: r.minX + rad, y: r.minY))
+        path.addLine(to: CGPoint(x: r.maxX - fold, y: r.minY))
+        path.addLine(to: CGPoint(x: r.maxX, y: r.minY + fold))
+        path.addLine(to: CGPoint(x: r.maxX, y: r.maxY - rad))
+        path.addQuadCurve(to: CGPoint(x: r.maxX - rad, y: r.maxY), control: CGPoint(x: r.maxX, y: r.maxY))
+        path.addLine(to: CGPoint(x: r.minX + rad, y: r.maxY))
+        path.addQuadCurve(to: CGPoint(x: r.minX, y: r.maxY - rad), control: CGPoint(x: r.minX, y: r.maxY))
+        path.addLine(to: CGPoint(x: r.minX, y: r.minY + rad))
+        path.addQuadCurve(to: CGPoint(x: r.minX + rad, y: r.minY), control: CGPoint(x: r.minX, y: r.minY))
         path.closeSubpath()
         return path
     }

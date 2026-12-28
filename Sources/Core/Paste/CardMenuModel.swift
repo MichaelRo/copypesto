@@ -8,8 +8,8 @@ public enum CardMenuEntry: String, CaseIterable, Hashable, Sendable {
     /// Use, on a selection of several
     case pasteAll, pasteOneByOne
     // Open
-    case show, quickLook, preview, openLink, showInFinder, openWith, saveImage, saveToPhotos, decodeJWT, barcode
-    case aiActions, share
+    case show, hideAgain, quickLook, preview, openLink, showInFinder, openWith, saveImage, saveToPhotos, decodeJWT
+    case barcode, aiActions, share
     // Organize
     case pin, moveToCollection, mark, rename, editText, showDetails, pasteShortcut
     case setExpiry, selectClips
@@ -24,7 +24,7 @@ public enum CardPrivacyEntry: Hashable, Sendable {
 
 /// The key equivalents a Mac menu item shows. One case triggers one item.
 public enum CardMenuShortcut: Hashable, Sendable {
-    case shiftReturn, commandC, commandE, commandY, commandS, commandDelete
+    case shiftReturn, commandC, commandE, commandY, commandS, commandI, commandP, shiftCommandP, commandDelete
 }
 
 /// The one order of a clip's menu on the Mac and on iOS (owner, 2026-12-03): use it, open it, organize it, privacy,
@@ -52,17 +52,20 @@ public enum CardMenuModel {
 
     private static func macLayout(_ facts: CardMenuFacts) -> Layout {
         let hasPrivacy = !privacyEntries(facts).isEmpty
-        var groups: [[CardMenuEntry]]
-        if facts.selectionCount > 1 {
-            groups = [
-                macUseSelection(facts), facts.reveal == .canShow ? [.show] : [],
+        let revealGroup: [CardMenuEntry] = switch facts.reveal {
+        case .canShow: [.show]
+        case .canHide: [.hideAgain]
+        case .none: []
+        }
+        var groups: [[CardMenuEntry]] = if facts.selectionCount > 1 {
+            [
+                macUseSelection(facts), revealGroup,
                 [.pin, .moveToCollection, .mark, .setExpiry], hasPrivacy ? [.privacy] : []
             ]
         } else if facts.isCovered {
-            let privacy: [CardMenuEntry] = privacyEntries(facts).contains(.hideAgain) ? [.privacy] : []
-            groups = [macUse(facts, covered: true), facts.reveal == .canShow ? [.show] : [], [], privacy]
+            [macUse(facts, covered: true), revealGroup, [], []]
         } else {
-            groups = [
+            [
                 macUse(facts, covered: false), macOpen(facts), macOrganize(facts), hasPrivacy ? [.privacy] : []
             ]
         }
@@ -89,7 +92,11 @@ public enum CardMenuModel {
     private static func macOpen(_ facts: CardMenuFacts) -> [CardMenuEntry] {
         var open: [CardMenuEntry] = []
         let readable = !facts.isConcealed
-        if facts.reveal == .canShow { open.append(.show) }
+        switch facts.reveal {
+        case .canShow: open.append(.show)
+        case .canHide: open.append(.hideAgain)
+        case .none: break
+        }
         if readable, !facts.isHiddenSecret, !facts.isPending { open.append(.quickLook) }
         if facts.type == .url, facts.hasOpenableLink, readable { open.append(.openLink) }
         if facts.type == .file, facts.hasRevealableFile, readable { open.append(.showInFinder) }
@@ -98,13 +105,12 @@ public enum CardMenuModel {
         if facts.type == .image, readable, !facts.isHiddenSecret, !facts.isPending { open.append(.barcode) }
         if facts.isHiddenSecret { open.append(.decodeJWT) }
         if readable { open.append(.aiActions) }
+        if readable, !facts.isHiddenSecret, !facts.isPending, !facts.isCovered { open.append(.share) }
         return open
     }
 
-    private static func macOrganize(_ facts: CardMenuFacts) -> [CardMenuEntry] {
-        var organize: [CardMenuEntry] = [.pin, .moveToCollection, .mark, .rename]
-        if textEditable(facts) { organize.append(.editText) }
-        return organize + [.showDetails, .pasteShortcut, .setExpiry]
+    private static func macOrganize(_: CardMenuFacts) -> [CardMenuEntry] {
+        [.pin, .moveToCollection, .mark, .rename, .showDetails, .pasteShortcut, .setExpiry]
     }
 
     // MARK: iOS
@@ -190,7 +196,7 @@ public enum CardMenuModel {
         if facts.platform == .iOS, !facts.isCovered, !facts.unavailable.contains(.setExpiry) {
             entries.append(.setExpiry)
         }
-        if facts.reveal == .canHide { entries.append(.hideAgain) }
+        if facts.platform == .iOS, facts.reveal == .canHide { entries.append(.hideAgain) }
         return entries
     }
 
@@ -199,12 +205,13 @@ public enum CardMenuModel {
         var entries: [CardPrivacyEntry] = []
         if facts.selectionCanBeMarked { entries.append(.markSensitive) }
         if facts.selectionCanBeSecret { entries.append(.secretChoice) }
-        if facts.reveal == .canHide { entries.append(.hideAgain) }
+        if facts.platform == .iOS, facts.reveal == .canHide { entries.append(.hideAgain) }
         return entries
     }
 
     private static func hasPasteAs(_ facts: CardMenuFacts) -> Bool {
-        !TextTransform.available(for: facts.type).isEmpty || facts.hasPasteSplit || canUseAsFile(facts)
+        !TextTransform.available(for: facts.type).isEmpty || facts.hasPasteSplit
+            || (facts.type != .color && canUseAsFile(facts))
     }
 
     private static func hasCopyAs(_ facts: CardMenuFacts) -> Bool {
@@ -227,15 +234,41 @@ public enum CardMenuModel {
         switch entry {
         case .pastePlain: return .shiftReturn
         case .copy: return .commandC
-        case .show: return .commandE
+        case .pasteAll: return .commandP
+        case .pasteOneByOne: return .shiftCommandP
+        case .show, .hideAgain: return .commandE
         case .quickLook: return .commandY
         case .saveImage: return .commandS
+        case .showDetails: return .commandI
         case .delete: return .commandDelete
         default: return nil
         }
     }
 
-    /// ⌘E on Hide Again, inside the Privacy submenu, while a clip is shown.
+    /// The Option-key (`⌥`) alternate command for a primary Mac menu row, if any. Never offered on covered clips,
+    /// multi-selections, or where the underlying command is gated off.
+    public static func alternate(of entry: CardMenuEntry, in facts: CardMenuFacts) -> CardMenuAlternate? {
+        guard facts.platform == .mac, !facts.isCovered, facts.selectionCount == 1 else { return nil }
+        switch entry {
+        case .paste:
+            let keptOutOfTopLevel = !TextTransform.available(for: facts.type).isEmpty || facts.hasPasteSplit
+                || facts.type == .color
+            return canUseAsFile(facts) && keptOutOfTopLevel && !facts.unavailable.contains(.pasteAs)
+                ? .pasteAsFile : nil
+        case .copy:
+            return ShelfKeyGate.plainPasteAllowed(for: facts.type) && !facts.isConcealed
+                && !facts.unavailable.contains(.copyAs) ? .copyPlain : nil
+        case .saveImage:
+            return facts.type == .image && !facts.isConcealed && !facts.isHiddenSecret && !facts.isPending
+                && !facts.unavailable.contains(.saveImage) ? .saveImageAs : nil
+        case .showDetails:
+            return textEditable(facts) && !facts.unavailable.contains(.editText) ? .editText : nil
+        default:
+            return nil
+        }
+    }
+
+    /// ⌘E on Hide Again (kept for callers checking the shortcut of Hide Again directly).
     public static func hideAgainShortcut(in facts: CardMenuFacts) -> CardMenuShortcut? {
         facts.platform == .mac ? .commandE : nil
     }

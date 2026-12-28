@@ -112,7 +112,7 @@ final class WebFilmTests: PestoUITestCase {
             Thread.sleep(forTimeInterval: 0.6)
             say("click", notes.frame)
             notes.rightClick()
-            click(app.menuItems["Paste As…"].firstMatch)
+            click(app.menuItems["Paste As"].firstMatch)
             click(app.menuItems["Title Case"].firstMatch)
             XCTAssertEqual(waitForPaste(count: 1), ["Field Notes"])
         }

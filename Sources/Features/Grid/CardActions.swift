@@ -83,6 +83,10 @@ struct CardActions: Equatable {
     var copyImage: (@MainActor (ClipboardItem, NSImage) -> Void)?
     /// Save Image on a picture: writes it to the Downloads folder.
     var saveImage: (@MainActor (ClipboardItem) -> Void)?
+    /// Save Image As… (`⌥` alternate): asks where to save the picture via `NSSavePanel`.
+    var saveImageAs: (@MainActor (ClipboardItem) -> Void)?
+    /// Native macOS Share sheet (`NSSharingServicePicker`), strictly gated off on secrets/covered/pending clips.
+    var share: (@MainActor (ClipboardItem, NSView) -> Void)?
     /// Whether QR/barcode menu actions may be read and shown for a clip.
     var barcodesAllowed: (@MainActor (ClipboardItem) -> Bool)?
     /// Decrypted image bytes for on-demand QR/barcode menu detection (nil while locked, concealed, or pending).

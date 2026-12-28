@@ -84,8 +84,8 @@ public enum TextTransform: String, CaseIterable, Sendable {
             case .plainText: String(localized: "Plain")
             case .caseAndNaming: String(localized: "Case")
             case .lines: String(localized: "Lines")
-            case .encoding: String(localized: "Encode and convert")
-            case .escaping: String(localized: "Escape and unescape")
+            case .encoding: String(localized: "Encode and Convert")
+            case .escaping: String(localized: "Escape and Unescape")
             case .hashing: String(localized: "Hash")
             }
         }
@@ -137,7 +137,7 @@ public enum TextTransform: String, CaseIterable, Sendable {
         case .jsonMinify: "curlybraces.square"
         case .stripHTML: "chevron.left.forwardslash.chevron.right"
         case .base64Encode: "lock.doc"
-        case .base64Decode: "lock.open.doc"
+        case .base64Decode: "lock.open"
         case .urlEncode: "link"
         case .urlDecode: "link.badge.plus"
         case .htmlEncode, .htmlDecode: "chevron.left.forwardslash.chevron.right"

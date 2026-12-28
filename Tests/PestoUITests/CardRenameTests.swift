@@ -10,7 +10,7 @@ final class CardRenameTests: PestoUITestCase {
         let target = cards.firstMatch
         XCTAssertTrue(target.waitUntilExists(timeout: 10))
         target.rightClick()
-        let addTitle = app.menuItems["Add Title\u{2026}"]
+        let addTitle = app.menuItems["Add Title"]
         XCTAssertTrue(addTitle.waitUntilExists(timeout: 5))
         addTitle.click()
         XCTAssertTrue(overlay.textFields.firstMatch.waitUntilExists(timeout: 5), "rename field missing from AX tree")
@@ -29,7 +29,7 @@ final class CardRenameTests: PestoUITestCase {
         XCTAssertTrue(renamed.waitUntilExists(timeout: 5), "no new title")
         capture("card-renamed")
         renamed.rightClick()
-        XCTAssertTrue(app.menuItems["Rename\u{2026}"].waitUntilExists(timeout: 3), "titled card should offer Rename…")
+        XCTAssertTrue(app.menuItems["Rename"].waitUntilExists(timeout: 3), "titled card should offer Rename")
     }
 
     func test_escapeLeavesTheTitleAlone() {
@@ -49,7 +49,7 @@ final class CardRenameTests: PestoUITestCase {
         XCTAssertTrue(cards.firstMatch.waitUntilExists(timeout: 10))
 
         app.typeKey("k", modifierFlags: .command)
-        let rename = app.menuItems["Add Title\u{2026}"]
+        let rename = app.menuItems["Add Title"]
         XCTAssertTrue(rename.waitUntilExists(timeout: 5), "⌘K did not open the card's menu")
         capture("card-actions-from-keyboard")
         rename.click()

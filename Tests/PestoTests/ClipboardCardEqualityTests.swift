@@ -31,7 +31,7 @@ struct ClipboardCardEqualityTests {
         let changes: [(String, (inout ClipboardCard) -> Void)] = [
             ("item", { $0 = ClipboardCard(item: other) }),
             ("isFocused", { $0.isFocused = true }),
-            ("focusAnchor", { $0.focusAnchor = FocusedCardAnchor() }),
+            ("focusAnchor", { $0.focusAnchor = CardMenuAnchor() }),
             ("shortcutNumber", { $0.shortcutNumber = 3 }),
             ("revealsDetail", { $0.revealsDetail = true }),
             ("detailSuppressed", { $0.detailSuppressed = true }),

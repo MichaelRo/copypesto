@@ -45,7 +45,6 @@ public enum ContentClassifier {
         ("html", #"<(html|body|head|script|style)\b[^>]{0,200}>"#),
         ("xml", #"^\s*<\?xml\b"#),
         ("xml", #"<!DOCTYPE\s+plist\b"#),
-        ("dockerfile", #"^FROM\s+\S+[\s\S]*^(?:RUN|CMD|ENTRYPOINT|COPY|ADD|WORKDIR|ENV|EXPOSE)\s+"#),
         (
             "graphql",
             #"^\s*(?:query|mutation|subscription|fragment)\s+[A-Za-z_]\w*"#
@@ -161,6 +160,10 @@ public enum ContentClassifier {
             return Result(type: .code, detectedLanguage: JSONText.language)
         }
 
+        if isDockerfileDocument(trimmed) {
+            return Result(type: .code, detectedLanguage: "dockerfile")
+        }
+
         // Code (heuristic): at least two distinct language groups OR an unambiguous shebang.
         if let language = detectCodeLanguage(in: String(text.prefix(maxAnalysedCharacters))) {
             return Result(type: .code, detectedLanguage: language)
@@ -186,7 +189,7 @@ public enum ContentClassifier {
 
         // Tier 1: a single strong anchor is enough. Markdown fences declare their
         // own language; fall through to weak-keyword matching to pick a label.
-        for (language, regex) in compiledStrongAnchors where regex.numberOfMatches(in: text, range: range) > 0 {
+        for (language, regex) in compiledStrongAnchors where regex.firstMatch(in: text, range: range) != nil {
             if language == "markdown-fence" {
                 // Fence opens; pick the dominant weak language inside or default to "text".
                 return dominantWeakLanguage(in: text, range: range) ?? "text"
@@ -201,6 +204,38 @@ public enum ContentClassifier {
         guard let regex = structuralCharRegex,
               regex.numberOfMatches(in: text, range: range) > 0 else { return nil }
         return hits.max { $0.value < $1.value }?.key
+    }
+
+    /// Linear-time Dockerfile check (first 64 lines): requires a `FROM <image>` directive before or after
+    /// optional `ARG` / `#` comment lines, plus at least one concrete build instruction (`RUN`, `CMD`, `COPY`, etc.).
+    private static func isDockerfileDocument(_ text: String) -> Bool {
+        let lines = text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).prefix(64)
+        var sawFrom = false
+        var sawInstruction = false
+        let instructions: Set = [
+            "RUN", "CMD", "ENTRYPOINT", "COPY", "ADD", "WORKDIR",
+            "ENV", "EXPOSE", "LABEL", "USER", "VOLUME", "HEALTHCHECK", "SHELL", "STOPSIGNAL"
+        ]
+        for raw in lines {
+            let line = raw.trimmingCharacters(in: .whitespaces)
+            if line.isEmpty || line.hasPrefix("#") { continue }
+            let parts = line.split(maxSplits: 2, omittingEmptySubsequences: true, whereSeparator: \.isWhitespace)
+            guard parts.count >= 2 else { continue }
+            let keyword = parts[0].uppercased()
+            if !sawFrom {
+                if keyword == "ARG" { continue }
+                if keyword == "FROM" {
+                    sawFrom = true
+                    continue
+                }
+                return false
+            }
+            if instructions.contains(keyword) {
+                sawInstruction = true
+                break
+            }
+        }
+        return sawFrom && sawInstruction
     }
 
     private static func weakLanguageHits(in text: String, range: NSRange) -> [String: Int] {
@@ -219,7 +254,7 @@ public enum ContentClassifier {
     }
 
     private static let tomlTableHeaderRegex = try? NSRegularExpression(
-        pattern: #"^\s*\[\[?[A-Za-z_][A-Za-z0-9_.-]*(?:\.[A-Za-z0-9_.-]+)*\]\]?\s*$"#
+        pattern: #"^\s*\[\[?[A-Za-z_][A-Za-z0-9_-]*(?:\.[A-Za-z0-9_-]+)*\]\]?\s*$"#
     )
     private static let tomlKeyValueRegex = try? NSRegularExpression(
         pattern: #"^\s*[A-Za-z_][A-Za-z0-9_.-]{0,40}\s*=\s*"#

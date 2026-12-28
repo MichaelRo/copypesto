@@ -281,6 +281,81 @@ struct V114HardeningAndSpecimensTests {
         #expect(secretAfter.gridPreview == "ghp_•••• (GitHub PAT)")
     }
 
+    @Test("ReDoS guard: adversarial dotted TOML header and repeated FROM Dockerfile lines stay linear time")
+    func whenAdversarialTomlHeaderAndDockerfilePassed_thenClassifiesFastInLinearTime() {
+        let clock = ContinuousClock()
+        let badToml = "[a" + String(repeating: ".a", count: 250) + "!\nk = 1"
+        let tomlElapsed = clock.measure {
+            let result = ContentClassifier.classify(text: badToml)
+            #expect(result.type == .text)
+            #expect(result.detectedLanguage == nil)
+        }
+        #expect(tomlElapsed < .seconds(1))
+
+        let badDockerfile = String(repeating: "FROM x\n", count: 7000)
+        let dockerElapsed = clock.measure {
+            let result = ContentClassifier.classify(text: badDockerfile)
+            #expect(result.type == .text)
+            #expect(result.detectedLanguage == nil)
+        }
+        #expect(dockerElapsed < .seconds(1))
+    }
+
+    @Test("FileVisualFamily maps all 10 file families, canonical labels, folders, and stacks cleanly")
+    func whenClassifyingFileVisualKinds_thenAllTenFamiliesFoldersAndStacksMatch() {
+        #expect(
+            FileClip.visualKind(forText: "file:///tmp/recipe.pdf")
+                == .single(family: .pdf, extensionLabel: "PDF", variant: .standard)
+        )
+        #expect(
+            FileClip.visualKind(forText: "file:///tmp/tokens.json")
+                == .single(family: .code, extensionLabel: "JSON", variant: .braces)
+        )
+        #expect(
+            FileClip.visualKind(forText: "file:///tmp/App.swift")
+                == .single(family: .code, extensionLabel: "SWIFT", variant: .standard)
+        )
+        #expect(
+            FileClip.visualKind(forText: "file:///tmp/README.markdown")
+                == .single(family: .document, extensionLabel: "MD", variant: .standard)
+        )
+        #expect(
+            FileClip.visualKind(forText: "file:///tmp/budget.numbers")
+                == .single(family: .spreadsheet, extensionLabel: "NUM", variant: .standard)
+        )
+        #expect(
+            FileClip.visualKind(forText: "file:///tmp/pitch.keynote")
+                == .single(family: .presentation, extensionLabel: "KEY", variant: .standard)
+        )
+        #expect(
+            FileClip.visualKind(forText: "file:///tmp/shot.png")
+                == .single(family: .imageDesign, extensionLabel: "PNG", variant: .standard)
+        )
+        #expect(
+            FileClip.visualKind(forText: "file:///tmp/logo.fig")
+                == .single(family: .imageDesign, extensionLabel: "FIG", variant: .vector)
+        )
+        #expect(
+            FileClip.visualKind(forText: "file:///tmp/demo.mov")
+                == .single(family: .video, extensionLabel: "MOV", variant: .standard)
+        )
+        #expect(
+            FileClip.visualKind(forText: "file:///tmp/theme.flac")
+                == .single(family: .audio, extensionLabel: "FLAC", variant: .standard)
+        )
+        #expect(
+            FileClip.visualKind(forText: "file:///tmp/Pesto.dmg")
+                == .single(family: .archive, extensionLabel: "DMG", variant: .standard)
+        )
+        #expect(
+            FileClip.visualKind(forText: "file:///tmp/Makefile")
+                == .single(family: .generic, extensionLabel: nil, variant: .standard)
+        )
+        #expect(FileClip.visualKind(forText: "file:///tmp/Projects/") == .folder)
+        #expect(FileClip
+            .visualKind(forText: "file:///tmp/a.pdf\nfile:///tmp/b.png\nfile:///tmp/c.zip") == .stack(count: 3))
+    }
+
     // MARK: Security Obs #3 — last-item.json suppressed while content covered
 
     @Test("Security Obs #3: StorageService clears and suppresses last-item.json while content cover is active")

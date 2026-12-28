@@ -97,7 +97,8 @@ extension ClipboardCard {
     }
 
     func loadURLMetadataIfNeeded() async {
-        guard item.type == .url, LinkPreviewPolicy.isEnabled(), previewsAllowed, item.sensitivityRaw == nil,
+        guard item.type == .url, LinkPreviewPolicy.isEnabled(), previewsAllowed, mayFetchPreview(),
+              item.sensitivityRaw == nil,
               let url = URL(string: item.displayPreviewText), LinkPreviewEligibility.isEligible(url),
               allowsLinkPreview(for: url) else { return }
         // Decode the stored OG image (persisted from a previous fetch). Rows saved before the image store

@@ -212,10 +212,15 @@ public enum MarketingSeed {
 
 private extension MarketingSeed.Clip {
     func entry(at date: Date) -> MarketingSeed.Entry {
+        #if os(iOS)
+        let isMacFile = type == UTType.fileURL.identifier
+        #else
+        let isMacFile = false
+        #endif
         let capture = PasteboardCapture(
             typeIdentifier: type, payload: payload, payloadString: text,
             frontmostBundleID: Self.knowsSourceApp ? app.bundleID : nil, timestamp: date,
-            contentHash: payload.sha256Hex
+            contentHash: payload.sha256Hex, isRemote: isMacFile
         ).with(captureMethod: captureMethod)
         return MarketingSeed.Entry(id: id, collectionID: collectionID, capture: capture)
     }

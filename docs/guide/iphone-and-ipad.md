@@ -8,8 +8,7 @@ Pesto does not watch the clipboard in the background on iPhone or iPad, so you a
 Shortcuts or the Pesto keyboard. You put them back with AutoFill, the keyboard or a widget.
 
 ## Your library
-Your clips are cards in one grid. On iPad, a sidebar lists your collections on wider windows, and drag and drop and
-keyboard shortcuts work as you expect.
+Your clips are cards in one grid. On iPad, a sidebar lists your collections on wider, taller windows (in compact or short freeform windows under 500 pt tall it automatically switches to the chip row to keep the grid roomy), and drag and drop and keyboard shortcuts work as you expect.
 
 ![The Pesto library on iPad: collections in the sidebar, clips as cards beside it.](../images/ipad-light.png)
 
@@ -18,11 +17,11 @@ keyboard shortcuts work as you expect.
   filters, with Apple's on-device model where it is available and with built-in rules otherwise. See
   [Search](using-pesto.md#search) and [Ask Pesto](using-pesto.md#ask-pesto).
 - **A clip's menu.** Touch and hold a card for a top row of actions (**Copy**, **Share** or **Show**, **Pin**, and
-  **Delete**), followed by **Copy As**, **Details** (title, note, tags), **Edit Text…**, **Color**,
+  **Delete**), followed by **Copy As**, **Details** (title, note, tags, and in-place text editing), **Color**,
   **Add to Collection**, and the **Privacy** actions.
 - **A clip's details.** Tap **Details** to open the clip: its title at the top, the clip as a card with where it
   came from, when and how long at its foot, then its collection, its tags and a note. Tap any of them and type. A text
-  clip's card is its text: tap it to put the cursor there (**Edit Text…** in the menu does the same). There is no Save
+  clip's card is its text: tap it to put the cursor there (or tap **Edit Text** for very long text). There is no Save
   button: a change is kept when you move to another field, tap **Done** or open another clip, and **Undo** in the
   banner brings the old text back. Tap **+ Tag** to add a tag, and tap a tag for **Remove Tag**. Tap **Color** to
   pick a color or **Remove Color**. The card shows the color as it does in the library. Once a clip has an expiry, or
@@ -52,7 +51,7 @@ keyboard shortcuts work as you expect.
   *Paste from Other Apps* to **Allow** for Pesto. *Open iOS Paste Settings* takes you there. If you add copies
   with Paste on a few days, the library offers to turn it on once.
 - **A file you copied on your Mac** shows its name here, not the file. Open it on the Mac.
-- **The Share sheet.** Share text, links, pictures, PDFs (up to 10 MB, sealed), `.pesto` collection files (opened straight in the collection importer), and videos or other files (saved as lightweight file cards with video poster thumbnails) from Safari, Photos, Files or any other app to Pesto.
+- **The Share sheet.** Share text, links, pictures, PDFs (up to 10 MB, sealed), `.pesto` collection files (opened straight in the collection importer), and videos or other files (saved as lightweight file cards with video poster thumbnails) from Safari, Photos, Files or any other app to Pesto. Pick any unlocked manual collection right in the Share sheet (or keep *All History*) to file the clip on arrival.
 - **Shortcuts, the Action Button and Control Center.** **Add Clipboard to Pesto** works from Shortcuts, the Action
   Button, Back Tap and Control Center ([Automation](automation.md)).
 - **The Pesto keyboard.** With Full Access on, it can save what you copy while it is open, and *Save Selection* saves
@@ -89,7 +88,7 @@ built-in rules answer. It makes no network requests.
 
 ## Widgets
 Add the **Recent Clips** widget to your Home Screen or Lock Screen. Edit it to show recent clips, pinned clips or one
-collection. The Lock Screen widget follows iOS privacy settings and shows a placeholder when iOS hides its contents.
+collection. While *Clips in widgets* is on and history is unlocked, a newly added widget shows your clips right away without needing to reopen Pesto first. The Lock Screen widget follows iOS privacy settings and shows a placeholder when iOS hides its contents.
 Secrets and explicit clips never appear in a widget. *Clips in widgets* turns them off: under
 *Extensions* in Pesto's settings on iPhone, on the *Privacy* page on iPad.
 
@@ -104,11 +103,14 @@ With a hardware keyboard on iPad, hold **⌘** to see Pesto's shortcuts:
 
 | Shortcut | What it does |
 |---|---|
+| **⌘1** to **⌘9** | Copy the first nine clips directly |
 | **Return** | Copy the focused clip (or toggle selection while selecting) |
 | **Space** | Open details for the focused clip |
+| **Esc** | Exit search |
 | **⌘N** | Create a new note |
 | **⌘F** | Focus search |
 | **⌘I** | Show or hide clip details |
+| **⌘,** | Open Settings |
 | **⇧⌘C** | Copy the focused clip (or all selected clips) |
 | **⇧⌘P** | Pin or unpin the focused clip |
 | **⌘⌫** | Delete the focused clip |

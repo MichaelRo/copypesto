@@ -171,7 +171,7 @@ Learned from your choices* lists it (a site or an app by its name; a text as "A 
 date), and lets you forget one item or everything, or stop learning. *Show* on a text lets you see what it is about
 after Touch ID or your password: Pesto looks the text up in your history, up to 500 characters, and shows it until you
 choose *Hide* or leave the pane. The rule never holds the text, so once the clip is gone it says "Not in your history
-now." *Add Rule…* adds a site or an app by hand. *Clear Everything* forgets it too. To keep Pesto from
+now." *Add Rule…* adds a site or an app by hand; adding a site rule immediately covers matching links (and pending browser GIF stills) already in your history as well as future copies. *Clear Everything* forgets it too. To keep Pesto from
 saving anything copied in an app, use *App exclusions* instead.
 
 **Decode JWT.** A masked JWT (a login token) also has *Decode JWT* in its menu, under *Show*. It asks for Touch ID or your password the same way, then opens a popover on the card with the token's header and payload as readable JSON, its issue and expiry times as dates and whether it has expired. It never shows the signature and never checks it: the popover says *Not verified*. *Copy Payload* (or Return) copies the payload as a concealed copy, and Escape, hiding, closing the shelf, locking the history or covering the clips closes it. Nothing decoded is stored or sent anywhere, and the AI never sees it.

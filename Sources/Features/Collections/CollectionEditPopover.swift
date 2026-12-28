@@ -64,8 +64,11 @@ struct CollectionEditPopover: View {
                     HStack(spacing: 12) {
                         Button("Cancel") { confirmingDelete = false }
                         Button("Delete", role: .destructive) {
-                            onDelete()
+                            let host = NSApp.keyWindow?.parent
+                            appState.isEditingCollection = false
                             dismiss()
+                            host?.makeKey()
+                            onDelete()
                         }
                         .foregroundStyle(Color.statusBad)
                     }

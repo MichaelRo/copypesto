@@ -134,7 +134,7 @@ final class CardMenuOrderUITests: MobileUITestCase {
 
     func test_whenLongPressingACard_thenTheMenuAndThePreviewOpenItsDetails() {
         let app = launch()
-        let target = card(containing: "Packing list", in: app)
+        let target = card(containing: "Pesto night at Dana", in: app)
         XCTAssertTrue(target.waitForExistence(timeout: timeout))
         pressForContextMenu(target, in: app)
 

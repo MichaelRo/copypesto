@@ -188,15 +188,9 @@ extension GridView {
                 }
             },
             quickLook: { item in
-                if item.sensitivityRaw == nil {
-                    quickLookController.toggle(item: item)
-                    return
-                }
-                Task {
-                    let permitted = await appState
-                        .authenticateInShelf(reason: "Show a clip that is hidden on the shelf")
-                    if permitted { quickLookController.toggle(item: item) }
-                }
+                guard canExportOrShare(item) else { return }
+                keyboardRevealedID = nil
+                quickLookController.toggle(item: item)
             },
             authenticate: { reason in await appState.authenticateInShelf(reason: reason) },
             decodeJWT: { item in

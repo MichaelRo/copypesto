@@ -136,6 +136,7 @@ struct OnboardingDemo: View {
         .shadow(color: .black.opacity(0.18), radius: 10, y: 4)
         .padding(.top, height * 0.09)
         .accessibilityElement(children: .ignore)
+        .accessibilityAddTraits(.isImage)
         .accessibilityLabel("Demo document")
         .accessibilityValue(demo.frame == .landed ? Self.kinds[demo.landed].sample : "")
     }

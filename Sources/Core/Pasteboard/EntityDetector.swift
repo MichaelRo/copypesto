@@ -213,7 +213,7 @@ public struct EntityDetector: Sendable {
         for index in bytes.indices {
             let byte = bytes[index]
             if byte >= 0x80 { return true }
-            if byte == 0x3A || byte == 0x2F || byte == 0x2D, index > 0, index + 1 < bytes.count,
+            if byte == 0x3A || byte == 0x2F || byte == 0x2D || byte == 0x2E, index > 0, index + 1 < bytes.count,
                bytes[index - 1] >= 0x30, bytes[index - 1] <= 0x39,
                bytes[index + 1] >= 0x30, bytes[index + 1] <= 0x39
             {

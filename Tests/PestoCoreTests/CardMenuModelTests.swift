@@ -227,6 +227,29 @@ struct CardMenuModelTests {
         #expect(CardMenuModel.layout(for: state).topRow == [.copy, .show, .pin, .delete])
     }
 
+    @Test("a revealed secret or pending clip omits Share on iOS and Save Image on Mac")
+    func whenRevealedSecretOrPending_thenShareAndSaveImageAreOmitted() {
+        var revealedSecret = facts(.iOS)
+        revealedSecret.isHiddenSecret = true
+        revealedSecret.isConcealed = false
+        revealedSecret.reveal = .canHide
+        #expect(!CardMenuModel.layout(for: revealedSecret).topRow.contains(.share))
+
+        var pending = facts(.iOS)
+        pending.isPending = true
+        #expect(!CardMenuModel.layout(for: pending).topRow.contains(.share))
+
+        var revealedSecretImage = facts(.mac, .image)
+        revealedSecretImage.isHiddenSecret = true
+        revealedSecretImage.isConcealed = false
+        revealedSecretImage.reveal = .canHide
+        #expect(!CardMenuModel.layout(for: revealedSecretImage).all.contains(.saveImage))
+
+        var pendingImage = facts(.mac, .image)
+        pendingImage.isPending = true
+        #expect(!CardMenuModel.layout(for: pendingImage).all.contains(.saveImage))
+    }
+
     @Test("iOS long-press menus stay compact (<= 8 rows on text/URL, <= 9 on images) so iPhone menus avoid scrolling")
     func whenTextURLOrImageOniOS_thenRowCountStaysWithinZeroScrollCeiling() {
         var text = facts(.iOS, .text)

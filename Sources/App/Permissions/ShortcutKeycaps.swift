@@ -8,13 +8,17 @@ struct ShortcutKeycaps: View {
     let spoken: String
 
     var body: some View {
+        let symbols = Array(label.enumerated())
         HStack(spacing: 4) {
-            ForEach(Array(label.enumerated()), id: \.offset) { _, symbol in
-                Keycap(symbol: String(symbol))
+            ForEach(symbols, id: \.offset) { index, symbol in
+                if index == 0 {
+                    Keycap(symbol: String(symbol))
+                        .accessibilityLabel(spoken)
+                } else {
+                    Keycap(symbol: String(symbol))
+                        .accessibilityHidden(true)
+                }
             }
         }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(spoken)
-        .accessibilityAddTraits(.isStaticText)
     }
 }

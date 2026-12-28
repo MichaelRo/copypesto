@@ -534,6 +534,7 @@ step_hosted_and_ui() {
     -skip-testing:PestoUITests/DocScreenshotTests
     -skip-testing:PestoUITests/TeaserFramesTests
     -skip-testing:PestoUITests/ChapterFramesTests
+    -skip-testing:PestoUITests/WebFilmTests
     -skip-testing:PestoUITests/SearchMovieTests
     -skip-testing:PestoUITests/SyncMovieTests
     -skip-testing:PestoUITests/CrossPlatformSyncUITests

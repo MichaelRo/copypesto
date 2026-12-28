@@ -46,6 +46,7 @@ struct KeyboardNavigationWrapper<Content: View>: View {
     var onSearch: (() -> Void)?
     var onSaveImage: (() -> Bool)?
     var onQuickLook: (() -> Void)?
+    var onQuickLookKey: ((NSEvent) -> Bool)?
     var onReturnPlain: (() -> Void)?
     @ViewBuilder let content: () -> Content
 
@@ -153,6 +154,7 @@ struct KeyboardNavigationWrapper<Content: View>: View {
         coordinator.onSearch = onSearch
         coordinator.onSaveImage = onSaveImage
         coordinator.onQuickLook = onQuickLook
+        coordinator.onQuickLookKey = onQuickLookKey
         coordinator.onReturnPlain = onReturnPlain
         bindFilterChips()
     }

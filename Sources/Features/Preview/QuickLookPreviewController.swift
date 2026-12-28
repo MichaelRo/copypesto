@@ -67,6 +67,15 @@ final class QuickLookPreviewController: NSObject, QLPreviewPanelDataSource, QLPr
         return NSWindow.Level(rawValue: max(base, highest) + 1)
     }
 
+    /// Closes the preview when a close key (`Esc`, `Space`, `⌘Y`) arrives on the Quick Look panel itself, even if
+    /// `QLPreviewPanel` swallowed `⌘Y` as a key equivalent instead of forwarding it to `previewPanel(_:handle:)`.
+    func handlePanelKey(_ event: NSEvent) -> Bool {
+        reconcileWithPanel()
+        guard isOpen, event.window === panel, Self.closesPreview(event) else { return false }
+        close()
+        return true
+    }
+
     /// The panel can leave without the will-close notification reaching this controller (its own Esc, or macOS
     /// handing the panel to another responder). A flag left on would reopen a preview at every arrow key, so the
     /// shelf asks before it relies on it.

@@ -89,4 +89,22 @@ struct SimilarityIndexTests {
         #expect(index.count == 1)
         #expect(index.approximateBytes < bytesPeak)
     }
+
+    @Test("repeatedly replacing and removing clips reuses slab slots so memory stays bounded")
+    func whenRepeatedlyInsertingAndRemoving_thenSlabMemoryStaysBounded() {
+        var index = SimilarityIndex()
+        let sig = signature("Hi team, our weekly release checklist is ready for review before Friday afternoon")
+        let initial = (0..<50).map { _ in UUID() }
+        for id in initial {
+            index.insert(sig, for: id)
+        }
+        let baselineBytes = index.approximateBytes
+        for _ in 0..<2000 {
+            let ephemeral = UUID()
+            index.insert(sig, for: ephemeral)
+            index.remove(ephemeral)
+        }
+        #expect(index.count == 50)
+        #expect(index.approximateBytes <= baselineBytes * 2)
+    }
 }

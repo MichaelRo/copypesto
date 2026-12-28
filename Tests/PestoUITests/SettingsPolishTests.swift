@@ -72,6 +72,10 @@ final class SettingsPolishTests: PestoUITestCase {
         let strict = element(AccessibilityID.settingsChoice("nsfwMode", "strict"))
         XCTAssertTrue(strict.waitUntilExists(timeout: 5))
         XCTAssertTrue(strict.isSelected)
+        let hittableDeadline = Date().addingTimeInterval(3)
+        while !strict.isHittable, Date() < hittableDeadline {
+            RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+        }
         XCTAssertTrue(strict.isHittable)
         capture("settings-strict-content", of: settingsWindow)
         let show = element(AccessibilityID.settingsChoice("nsfwMode", "show"))

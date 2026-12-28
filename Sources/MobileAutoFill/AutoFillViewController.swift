@@ -46,6 +46,16 @@ final class AutoFillViewController: ASCredentialProviderViewController {
         host.didMove(toParent: self)
     }
 
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        CardSpecimen.clearCache()
+    }
+
+    override func didReceiveMemoryWarning() {
+        super.didReceiveMemoryWarning()
+        CardSpecimen.clearCache()
+    }
+
     override func prepareCredentialList(for _: [ASCredentialServiceIdentifier]) {
         cancel(.failed)
     }

@@ -441,6 +441,7 @@ extension GridView {
 
     /// ⌘Y: Quick Look on the focused clip; nothing opens for a clip that is covered.
     func quickLookFocused() {
+        keyboardRevealedID = nil
         quickLookController.reconcileWithPanel()
         if quickLookController.isOpen { return quickLookController.close() }
         guard displayedItems.indices.contains(focusedIndex) else { return }
@@ -479,6 +480,7 @@ extension GridView {
     }
 
     func saveImage(_ item: ClipboardItem) {
+        guard canExportOrShare(item) else { return }
         guard let blob = item.blob, let data = blob.decryptedData() else {
             Announcer.announce("Couldn’t save the picture")
             return

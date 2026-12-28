@@ -72,6 +72,7 @@ final class CardMenuSession: NSObject, NSMenuDelegate {
         if let cached = symbolCache[name] { return cached }
         guard let image = NSImage(systemSymbolName: name, accessibilityDescription: nil)?
             .withSymbolConfiguration(symbolConfiguration) else { return nil }
+        if symbolCache.count >= 128 { symbolCache.removeAll(keepingCapacity: true) }
         symbolCache[name] = image
         return image
     }

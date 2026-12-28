@@ -76,7 +76,7 @@ final class FillInPromptUITests: PestoUITestCase {
 
         showOverlay()
         let beforeCount = cards.count
-        let intro = card(containing: "Hi {{input:")
+        let intro = card(containing: "Hi Name from City")
         XCTAssertTrue(intro.waitUntilExists(timeout: 5))
         intro.click()
         overlay.typeKey(.return, modifierFlags: [])

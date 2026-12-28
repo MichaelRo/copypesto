@@ -36,9 +36,9 @@ struct KeyboardMatchPill: View {
         .background { cardBackground(shape: shape, dark: dark) }
         .contentShape(shape)
         .task(id: entry.id) {
-            guard entry.kind == .image, let data = entry.thumbnail,
+            guard entry.kind == .image,
                   KeyboardThumbnails.shared.cachedSmallImage(for: entry.id) == nil else { return }
-            loadedImage = await KeyboardThumbnails.shared.loadSmallImage(for: entry.id, data: data)
+            loadedImage = await KeyboardThumbnails.shared.loadSmallImage(for: entry)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: CardPreviewText.spokenExcerpt(title)))

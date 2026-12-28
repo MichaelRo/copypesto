@@ -213,7 +213,8 @@ struct KeyboardMenuTests {
         menu.clearSearchIndex()
         #expect(!menu.entries(matching: "pesto").isEmpty)
 
-        if ProcessInfo.processInfo.environment["CI"] == nil {
+        let env = ProcessInfo.processInfo.environment
+        if env["PESTO_CI"] == nil, env["CI"] == nil {
             #expect(openMs < 25, "700-clip keyboard open \(openMs) ms exceeded 25 ms budget")
             #expect(entriesAllMs < 0.05, "O(1) entries(for: .all) \(entriesAllMs) ms exceeded 0.05 ms budget")
             #expect(warmSearchMs < 5, "warm keyboard search \(warmSearchMs) ms exceeded 5 ms budget")

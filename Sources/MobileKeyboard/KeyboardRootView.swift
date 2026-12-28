@@ -105,7 +105,6 @@ struct KeyboardRootView: View {
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                         bottomRow
                     }
-                    .animation(Motion.animation(.pestoQuick), value: model.isLoadingClips)
                 }
             }
             .blur(radius: isScreenCaptured ? 16 : 0)

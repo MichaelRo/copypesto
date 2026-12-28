@@ -69,9 +69,9 @@ press **⌘V** yourself.
 
 - **Paste All** (**⌘P**) joins the selected text clips with a blank line and pastes them at once.
 - **Paste One by One** (**⇧⌘P**) pastes the first clip, then the next on each plain ⌘V. A clip's own lines or spreadsheet cells can be pasted one by one too, with Tab or Return pressed after each.
-- **Show Details…** (**⌘I**) opens any clip in a window of its own, drawn as its card, to rename it, color it, pin it,
-  tag it, note it or file it, and **Edit Text…** fixes a typo or trims a link there, saved as you leave it; the clip
-  keeps its place, and **⌘Z** takes a change back.
+- **Show Details** (**⌘I**) opens any clip in a window of its own, drawn as its card, to rename it, color it, pin it,
+  tag it, note it or file it, and **Edit Text** (hold **⌥** on *Show Details*, or **⌥⌘I** in the menu) fixes a typo or
+  trims a link there, saved as you leave it; the clip keeps its place, and **⌘Z** takes a change back.
   A title shows above the clip's content (a link keeps its page title beneath it), and a hidden secret keeps its title.
 - **Color** a clip with one of ten colors (Red, Orange, Yellow, Green, Blue, Purple, Pink, Teal, Brown, Graphite) from its menu.
   A colored card carries a short tab of the color on its top edge. A text card also gets a light wash of the color. Any card
@@ -140,7 +140,7 @@ On iPhone and iPad, Lock Screen widgets respect iOS privacy settings for clip pr
   words, Pesto offers one snippet with a fill-in for what changes, and *Make Snippet…* in any text clip's window turns
   that clip into one. All of it runs on your Mac.
   On iPhone and iPad, review each answer before inserting. The Pesto keyboard can place the cursor inside the snippet.
-- **One glyph, drawn big.** A clip that is a single emoji or symbol fills its card, centered.
+- **Cards that fit the clip.** One to three emojis fill the card, and a single symbol shows its Unicode name (such as *Em Dash*). Tables, Markdown checklists and quotes, code diffs, terminal commands, stack traces, JSON, emails, phone numbers, tracking numbers, dates, IPv4 addresses, UUIDs, Git SHAs and links from recognized sites (GitHub, YouTube, Spotify, Zoom, WhatsApp, Maps and more, all parsed locally with zero network requests) each get a tailored card face — and visible card labels like *YouTube*, *UPS* or *Em Dash* are searchable too.
 - **GIFs move.** A GIF copied from Safari, Finder or a chat plays on its card; one copied from Chrome, Arc or Edge plays too,
   because Pesto fetches the GIF the browser pointed to (with Link Previews on; the browser only hands over the first frame).
 - **Files stay together.** Copy five files in Finder and you get one clip that pastes all five back, with icons,

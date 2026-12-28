@@ -76,7 +76,7 @@ theme; when **Match App Icon** is on, the app icon follows the theme you picked 
   Cover Clips from* an app taught Pesto on this Mac: a site or an app by its name, a text as "A copied text" with the
   app it came from and the date. *Show* on a text rule asks for Touch ID or your password and then shows up to 500
   characters of that text from your history, until you choose *Hide* or leave the pane; once the clip is gone it says
-  "Not in your history now." *Add Rule…* adds a site or an app by hand. *Forget* removes one, *Forget All…* removes
+  "Not in your history now." *Add Rule…* adds a site or an app by hand — adding a site rule covers matching links (and browser GIF stills) already in your history right away too, and says how many were covered. *Forget* removes one, *Forget All…* removes
   everything, and *Learn from my choices* turns learning off (what was learned stays listed but is not used).
 - **Other devices:** whether copies from your iPhone, iPad or another Mac signed in to the same Apple Account (they reach
   your Mac through Universal Clipboard) are kept in your history. On from setup on a new install; a Mac that finished setup earlier keeps it off until you turn it on. On, those clips get a phone icon and

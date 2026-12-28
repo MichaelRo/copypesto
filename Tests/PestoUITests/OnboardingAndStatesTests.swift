@@ -61,8 +61,11 @@ final class OnboardingAndStatesTests: PestoUITestCase {
         XCTAssertFalse(
             element(AccessibilityID.accessibilityBanner).exists, "the welcome already asks: the shelf must not warn too"
         )
-        app.typeKey(.escape, modifierFlags: [])
-        element(AccessibilityID.onboardingDoneButton).click()
+        overlay.typeKey(.escape, modifierFlags: [])
+        waitForNonExistence(overlay, timeout: 5, "Esc should close the shelf")
+        let done = element(AccessibilityID.onboardingDoneButton)
+        XCTAssertTrue(done.waitUntilExists(timeout: 5), "Done button should be visible on welcome")
+        done.click()
         waitForNonExistence(onboardingWindow, timeout: 5, "Done should close the welcome")
 
         showOverlay(expectingCards: false)

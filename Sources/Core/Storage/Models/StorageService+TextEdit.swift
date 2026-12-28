@@ -164,12 +164,12 @@ extension StorageService {
             || (classified.type == .url && LearnedSensitivityJudge.isExplicitLink(text, rules: learned))
         if keepsHidden { return }
         let sensitivity = LearnedSensitivityJudge.secret(in: text, contentHash: contentHash, rules: learned)
-        item.sensitivityRaw = sensitivity?.category.rawValue
-        item.sensitivityMaskedPreview = sensitivity?.maskedPreview
         let preview = sensitivity?.maskedPreview ?? String(text.prefix(500))
         let sealed = try storedPreview(
             for: item.id, clipType: classified.type, sensitivity: sensitivity, preview: preview
         )
+        item.sensitivityRaw = sensitivity?.category.rawValue
+        item.legacySensitivityMaskedPreview = sealed.envelope == nil ? sensitivity?.maskedPreview : nil
         item.previewText = sealed.plain
         item.previewCiphertext = sealed.envelope?.ciphertext
         item.previewNonce = sealed.envelope?.nonce

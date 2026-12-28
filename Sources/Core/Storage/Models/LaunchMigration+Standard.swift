@@ -10,7 +10,7 @@ public extension LaunchMigration {
             LaunchMigration(name: "Classifier migration", version: Setting.classifierVersion, currentVersion: 4) {
                 try await .done("reclassified \(service.reclassifyContentTypes()) items")
             },
-            LaunchMigration(name: "Preview encryption", version: Setting.previewEncryptionVersion, currentVersion: 2) {
+            LaunchMigration(name: "Preview encryption", version: Setting.previewEncryptionVersion, currentVersion: 3) {
                 let migrated = try await service.giveSnippetsABlob() + service.encryptLegacyPreviews()
                 return .done("\(migrated) items")
             },

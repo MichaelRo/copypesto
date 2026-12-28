@@ -15,7 +15,7 @@ public enum JSONDocument {
         guard let first = trimmed.utf8.first, first == UInt8(ascii: "{") || first == UInt8(ascii: "["),
               trimmed.utf8.count <= maxInputBytes, trimmed.utf8.count > 2 else { return nil }
         let bytes = Array(trimmed.utf8)
-        guard (try? JSONSerialization.jsonObject(with: Data(bytes))) != nil,
+        guard (try? JSONDepthGuard.jsonObject(with: Data(bytes))) != nil,
               let laidOut = layout(bytes, maxBytes: maxOutputBytes) else { return nil }
         let result = String(validating: laidOut, as: UTF8.self) ?? ""
         return result == trimmed ? nil : result

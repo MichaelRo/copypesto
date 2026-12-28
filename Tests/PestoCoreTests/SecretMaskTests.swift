@@ -131,7 +131,9 @@ struct SecretMaskMigrationTests {
             try #require(fresh.fetch(FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.id == id })).first)
         }
         #expect(try item(old).sensitivityMaskedPreview == "•••• (45 characters hidden)")
-        #expect(try item(old).previewText == "•••• (45 characters hidden)")
+        #expect(try item(old).previewText.isEmpty && item(old).legacySensitivityMaskedPreview == nil)
+        #expect(try item(old).previewCiphertext != nil)
+        #expect(try item(old).displayPreviewText == "•••• (45 characters hidden)")
         #expect(try item(current).sensitivityMaskedPreview == "•••• (45 characters hidden)")
         #expect(try item(vendor).sensitivityMaskedPreview == "ghp_•••• (GitHub PAT, 36 characters hidden)")
         #expect(try item(plain.id).sensitivityMaskedPreview == nil)

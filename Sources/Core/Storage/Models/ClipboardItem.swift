@@ -20,14 +20,12 @@ public final class ClipboardItem {
 
     /// First 500 chars (or masked rendering if sensitive). Never the full payload.
     ///
-    /// Every preview is stored encrypted in `previewCiphertext` + `previewNonce` and this field is `""`, except a
-    /// parsed color and the masked preview of a secret (ADR 0002, `ColorPreviewPolicy`), which stay readable by design.
-    /// Readers use `displayPreviewText` to get the plaintext.
+    /// Every non-empty preview — including colors and masked secret previews (ADR 0002) — is stored encrypted in
+    /// `previewCiphertext` + `previewNonce` and this column stays `""`. Readers use `displayPreviewText` /
+    /// `gridPreview`.
     public var previewText: String
 
-    /// AES-GCM ciphertext of the text/code preview. nil for non-text items and for
-    /// items captured before this field existed (those fall back to `previewText`).
-    /// See ADR 0002 for the encryption boundary.
+    /// AES-GCM ciphertext of the preview (or masked preview when `sensitivityRaw != nil`), bound to `item.id`.
     public var previewCiphertext: Data?
     /// 12-byte nonce paired with `previewCiphertext`. nil iff `previewCiphertext` is nil.
     public var previewNonce: Data?
@@ -35,8 +33,9 @@ public final class ClipboardItem {
     public var previewAADBound: Bool = false
 
     public var sensitivityRaw: String?
-    /// Render this instead of `previewText` when `sensitivityRaw != nil`. See ADR 0003.
-    public var sensitivityMaskedPreview: String?
+    /// Plaintext masked preview column from before masked previews were sealed into `previewCiphertext` (ADR 0002).
+    /// Read only until `StorageService.encryptLegacyPreviews()` clears it; callers use `sensitivityMaskedPreview`.
+    @Attribute(originalName: "sensitivityMaskedPreview") public var legacySensitivityMaskedPreview: String?
 
     public var contentHash: String
     public var perceptualHash: String?
@@ -160,7 +159,7 @@ public final class ClipboardItem {
         self.sourceDominantColorHex = sourceDominantColorHex
         self.previewText = previewText
         self.sensitivityRaw = sensitivity?.rawValue
-        self.sensitivityMaskedPreview = sensitivityMaskedPreview
+        self.legacySensitivityMaskedPreview = sensitivityMaskedPreview
         self.contentHash = contentHash
         self.perceptualHash = perceptualHash
         self.byteSize = byteSize
@@ -182,6 +181,20 @@ public extension ClipboardItem {
         sensitivityRaw.flatMap(SensitivityCategory.init(rawValue:))
     }
 
+    /// Masked preview for a sensitive clip: stored encrypted in `previewCiphertext` on v1.14.0+ stores (falling back
+    /// to `legacySensitivityMaskedPreview` for pre-migration rows and in-memory test fixtures).
+    var sensitivityMaskedPreview: String? {
+        get {
+            if let legacy = legacySensitivityMaskedPreview { return legacy }
+            guard sensitivityRaw != nil, previewCiphertext != nil else { return nil }
+            let decrypted = displayPreviewText
+            return decrypted.isEmpty ? nil : decrypted
+        }
+        set {
+            legacySensitivityMaskedPreview = newValue
+        }
+    }
+
     /// What a sensitive card shows. The stored mask keeps what the generic one cannot (the card's last four digits, a
     /// key's label and prefix, the app that hid a credential); the generic mask is for an item with none stored.
     var localizedMaskedPreview: String? {
@@ -195,7 +208,8 @@ public extension ClipboardItem {
 
     /// `gridPreview` folded for search, cached for encrypted previews so filtering thousands of items stays fast.
     var searchableGridPreview: String {
-        if sensitivityMaskedPreview == nil, let ciphertext = previewCiphertext, let nonce = previewNonce,
+        if sensitivityRaw == nil, legacySensitivityMaskedPreview == nil,
+           let ciphertext = previewCiphertext, let nonce = previewNonce,
            let folded = PreviewTextCache.shared.folded(id: id, nonce: nonce, decrypt: {
                let envelope = BlobEncryption.EncryptedEnvelope(ciphertext: ciphertext, nonce: nonce)
                return (try? BlobEncryption().decrypt(envelope, associatedData: previewAssociatedData))

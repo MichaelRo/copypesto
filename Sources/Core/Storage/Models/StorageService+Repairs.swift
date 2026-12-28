@@ -30,13 +30,17 @@ public extension StorageService {
     func modernizeSecretMasks() async throws -> Int {
         var changed = 0
         try await forEachClip(matching: FetchDescriptor<ClipboardItem>(
-            predicate: #Predicate { $0.sensitivityMaskedPreview != nil }
+            predicate: #Predicate { $0.sensitivityRaw != nil || $0.legacySensitivityMaskedPreview != nil }
         )) { item in
             guard let stored = item.sensitivityMaskedPreview else { return }
             let modern = SensitiveContentDetector.modernisedMask(stored)
             guard modern != stored else { return }
-            item.sensitivityMaskedPreview = modern
-            if item.previewText == stored { item.previewText = modern }
+            let envelope = try sealPreview(Data(modern.utf8), itemID: item.id)
+            item.previewCiphertext = envelope.ciphertext
+            item.previewNonce = envelope.nonce
+            item.previewAADBound = true
+            item.previewText = ""
+            item.legacySensitivityMaskedPreview = nil
             changed += 1
         }
         return changed
@@ -56,12 +60,15 @@ public extension StorageService {
                 : item.displayPreviewText
             guard let text, !text.isEmpty,
                   let sensitivity = SensitiveContentDetector.detectAnywhere(in: text) else { return }
+            let sealed = try storedPreview(
+                for: item.id, clipType: .image, sensitivity: sensitivity, preview: sensitivity.maskedPreview
+            )
             item.sensitivityRaw = sensitivity.category.rawValue
-            item.sensitivityMaskedPreview = sensitivity.maskedPreview
-            item.previewText = sensitivity.maskedPreview
-            item.previewCiphertext = nil
-            item.previewNonce = nil
-            item.previewAADBound = false
+            item.legacySensitivityMaskedPreview = sealed.envelope == nil ? sensitivity.maskedPreview : nil
+            item.previewText = sealed.plain
+            item.previewCiphertext = sealed.envelope?.ciphertext
+            item.previewNonce = sealed.envelope?.nonce
+            item.previewAADBound = sealed.envelope != nil
             idsToDelete.append(item.id)
             masked += 1
         }
@@ -97,23 +104,24 @@ public extension StorageService {
         let colorRaw = ClipboardType.color.rawValue
         var changed = 0
         try await forEachClip(matching: FetchDescriptor<ClipboardItem>(
-            predicate: #Predicate { $0.typeRaw == colorRaw && $0.previewCiphertext == nil }
+            predicate: #Predicate { $0.typeRaw == colorRaw }
         )) { item in
-            let text = item.previewText.trimmingCharacters(in: .whitespacesAndNewlines)
+            let rawText = item.displayPreviewText
+            let text = rawText.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !text.isEmpty else { return }
             let reading = ContentClassifier.classify(text: text)
             guard reading.type != .color || !ColorPreviewPolicy.mayStoreInTheClear(text) else { return }
-            if let sensitivity = SensitiveContentDetector.detect(in: text) {
-                item.sensitivityRaw = sensitivity.category.rawValue
-                item.sensitivityMaskedPreview = sensitivity.maskedPreview
-                item.previewText = sensitivity.maskedPreview
-            } else {
-                let envelope = try sealPreview(Data(item.previewText.prefix(500).utf8), itemID: item.id)
-                item.previewCiphertext = envelope.ciphertext
-                item.previewNonce = envelope.nonce
-                item.previewAADBound = true
-                item.previewText = ""
-            }
+            let sensitivity = SensitiveContentDetector.detect(in: text)
+            let preview = sensitivity?.maskedPreview ?? String(rawText.prefix(500))
+            let sealed = try storedPreview(
+                for: item.id, clipType: reading.type, sensitivity: sensitivity, preview: preview
+            )
+            item.sensitivityRaw = sensitivity?.category.rawValue
+            item.legacySensitivityMaskedPreview = sealed.envelope == nil ? sensitivity?.maskedPreview : nil
+            item.previewText = sealed.plain
+            item.previewCiphertext = sealed.envelope?.ciphertext
+            item.previewNonce = sealed.envelope?.nonce
+            item.previewAADBound = sealed.envelope != nil
             item.typeRaw = reading.type.rawValue
             item.detectedLanguage = reading.type == .code || reading.type == .text ? reading.detectedLanguage : nil
             item.textLength = text.count
@@ -162,7 +170,9 @@ public extension StorageService {
         let classified = ContentClassifier.classify(text: text)
         let sensitivity = SensitiveContentDetector.detect(in: text)
         let preview = sensitivity?.maskedPreview ?? String(text.prefix(500))
-        let sealsPreview = sensitivity == nil && ColorPreviewPolicy.sealsPreview(of: classified.type, preview: preview)
+        let sealed = try storedPreview(
+            for: item.id, clipType: classified.type, sensitivity: sensitivity, preview: preview
+        )
 
         blob.encryptedData = blobEnvelope.ciphertext
         blob.nonceData = blobEnvelope.nonce
@@ -175,16 +185,11 @@ public extension StorageService {
         let digest = payload.sha256Hex
         item.contentHash = ContentHash.stored(digest, key: try? encryption.loadOrCreateKey())
         item.sensitivityRaw = sensitivity?.category.rawValue
-        item.sensitivityMaskedPreview = sensitivity?.maskedPreview
-        if sealsPreview {
-            let envelope = try sealPreview(Data(preview.utf8), itemID: item.id)
-            item.previewCiphertext = envelope.ciphertext
-            item.previewNonce = envelope.nonce
-            item.previewAADBound = true
-            item.previewText = ""
-        } else {
-            item.previewText = preview
-        }
+        item.legacySensitivityMaskedPreview = sealed.envelope == nil ? sensitivity?.maskedPreview : nil
+        item.previewText = sealed.plain
+        item.previewCiphertext = sealed.envelope?.ciphertext
+        item.previewNonce = sealed.envelope?.nonce
+        item.previewAADBound = sealed.envelope != nil
         return true
     }
 

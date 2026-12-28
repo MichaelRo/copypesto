@@ -10,7 +10,7 @@ public struct ClipSnapshot: Sendable {
     static let coveredColumns: Set<String> = [
         "id", "timestamp", "typeRaw", "sourceBundleID", "sourceAppName", "sourceIconData", "sourceDominantColorHex",
         "previewText", "previewCiphertext", "previewNonce", "previewAADBound", "sensitivityRaw",
-        "sensitivityMaskedPreview", "contentHash", "perceptualHash", "byteSize", "textLength", "pixelWidth",
+        "legacySensitivityMaskedPreview", "contentHash", "perceptualHash", "byteSize", "textLength", "pixelWidth",
         "pixelHeight", "deviceID", "sequenceNumber", "collectionID", "isPinned", "expiresAt", "pinnedHotkeyIndex",
         "shortcutLastUsedAt", "legacyEmbeddingData", "embeddingCiphertext", "embeddingNonce", "blob", "legacyOgTitle",
         "ogImageThumbnail", "legacyOgSiteName", "detectedLanguage", "pasteCount", "legacyCustomTitle", "legacyUserNote",
@@ -45,7 +45,7 @@ public struct ClipSnapshot: Sendable {
     let previewNonce: Data?
     let previewAADBound: Bool
     let sensitivityRaw: String?
-    let sensitivityMaskedPreview: String?
+    let legacySensitivityMaskedPreview: String?
     public let contentHash: String
     let perceptualHash: String?
     let byteSize: Int
@@ -114,7 +114,7 @@ public struct ClipSnapshot: Sendable {
         previewNonce = item.previewNonce
         previewAADBound = item.previewAADBound
         sensitivityRaw = item.sensitivityRaw
-        sensitivityMaskedPreview = item.sensitivityMaskedPreview
+        legacySensitivityMaskedPreview = item.legacySensitivityMaskedPreview
         contentHash = item.contentHash
         perceptualHash = item.perceptualHash
         byteSize = item.byteSize
@@ -160,7 +160,7 @@ public struct ClipSnapshot: Sendable {
             id: id, timestamp: timestamp, type: ClipboardType(rawValue: typeRaw) ?? .text,
             sourceBundleID: sourceBundleID, sourceAppName: sourceAppName,
             sourceDominantColorHex: sourceDominantColorHex, previewText: previewText,
-            sensitivity: nil, sensitivityMaskedPreview: sensitivityMaskedPreview, contentHash: contentHash,
+            sensitivity: nil, sensitivityMaskedPreview: legacySensitivityMaskedPreview, contentHash: contentHash,
             perceptualHash: perceptualHash, byteSize: byteSize, pixelWidth: pixelWidth, pixelHeight: pixelHeight,
             deviceID: deviceID, sequenceNumber: sequenceNumber, collectionID: collectionID, isPinned: isPinned
         )
@@ -210,7 +210,7 @@ public struct ClipSnapshot: Sendable {
         item.textLength = textLength
         item.contentHash = contentHash
         item.sensitivityRaw = sensitivityRaw
-        item.sensitivityMaskedPreview = sensitivityMaskedPreview
+        item.legacySensitivityMaskedPreview = legacySensitivityMaskedPreview
         item.previewText = previewText
         item.previewCiphertext = previewCiphertext
         item.previewNonce = previewNonce

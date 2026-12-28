@@ -146,13 +146,15 @@ struct OnDiskEncryptionTests {
         #expect(!contains(marker, in: files), "a large clip is on disk in plaintext")
     }
 
-    @Test("text wrapped as rgb(...) or hsl(...) is not a colour and never lands in the store in the clear (R-01)")
+    @Test("colors and masked secret previews are sealed on disk too, leaving zero plaintext previews in SQLite")
     func store_wrappedSecretIsNotKeptAsAColour() async throws {
         let first = "password=hunter2-\(UUID().uuidString)"
         let second = "AKIAIOSFODNN7EXAMPLE secret \(UUID().uuidString)"
         let third = "token-oklch-\(UUID().uuidString)"
         let fourth = "secret-p3-\(UUID().uuidString)"
         let colour = "rgb(12, 34, 56)"
+        let hexColour = "#529D6E"
+        let githubToken = "ghp_1234567890abcdefghijklmnopqrstuvwxyz"
 
         let files = try await scanStoreBytes(prefix: "pesto-ondisk-colour") { _, service in
             try await service.ingest(textCapture("rgb(\(first))"))
@@ -161,9 +163,14 @@ struct OnDiskEncryptionTests {
             try await service.ingest(textCapture("color(display-p3 \(fourth))"))
             try await service.ingest(textCapture("cmyk(1, 2, 3, 4) \(first)"))
             try await service.ingest(textCapture(colour))
+            try await service.ingest(textCapture(hexColour))
+            try await service.ingest(textCapture(githubToken))
         }
 
-        #expect(contains(colour, in: files), "control: a real colour is the one preview kept in the clear")
+        #expect(!contains(colour, in: files), "color preview must be sealed on disk")
+        #expect(!contains(hexColour, in: files), "hex color preview must be sealed on disk")
+        #expect(!contains("ghp_", in: files), "masked secret preview prefix must be sealed on disk")
+        #expect(!contains("GitHub PAT", in: files), "masked secret preview label must be sealed on disk")
         #expect(!contains(first, in: files), "a wrapped password is on disk in plaintext")
         #expect(!contains(second, in: files), "a wrapped key is on disk in plaintext")
         #expect(!contains(third, in: files), "an oklch-wrapped token is on disk in plaintext")

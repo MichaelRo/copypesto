@@ -28,7 +28,7 @@ enum TextEscaping {
             text
         }
         let data = Data("\"\(body)\"".utf8)
-        let object = try? JSONSerialization.jsonObject(with: data, options: .fragmentsAllowed)
+        let object = try? JSONDepthGuard.jsonObject(with: data, options: .fragmentsAllowed)
         guard let value = object as? String else { return nil }
         return value
     }

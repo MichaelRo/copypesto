@@ -64,7 +64,8 @@ struct LearnedRulesIngestTests {
         let clip = try onlyClip(in: container)
         #expect(clip.sensitivity == .markedSecret)
         #expect(clip.sensitivityMaskedPreview == "••••")
-        #expect(clip.previewCiphertext == nil)
+        #expect(clip.previewText.isEmpty && clip.legacySensitivityMaskedPreview == nil)
+        #expect(clip.previewCiphertext != nil)
         #expect(!clip.displayPreviewText.contains("board"))
     }
 

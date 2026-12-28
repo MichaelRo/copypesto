@@ -45,7 +45,7 @@ public enum SnippetPackReader {
 
     public static func read(_ data: Data) throws -> SnippetPack {
         guard data.count <= maxBytes else { throw ReadError.tooLarge }
-        guard let object = try? JSONSerialization.jsonObject(with: data) else { throw ReadError.notASnippetFile }
+        guard let object = try? JSONDepthGuard.jsonObject(with: data) else { throw ReadError.notASnippetFile }
         let entries: [[String: Any]]
         if let array = object as? [[String: Any]] {
             entries = array

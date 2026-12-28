@@ -3,24 +3,30 @@ import Foundation
 import SwiftData
 
 public extension StorageService {
-    /// Encrypts previews stored in plaintext before every type was encrypted (URLs, images, files, and text from
-    /// before ADR 0002). Idempotent; sensitive items keep their masked preview and colours stay plain.
+    /// Encrypts previews stored in plaintext (pre-ADR 0002 rows, legacy plaintext colors, and legacy plaintext
+    /// `legacySensitivityMaskedPreview` columns). Idempotent; after running, zero previews remain in the clear on disk.
     @discardableResult
     func encryptLegacyPreviews() async throws -> Int {
-        let colorRaw = ClipboardType.color.rawValue
         var changed = 0
         try await forEachClip(matching: FetchDescriptor<ClipboardItem>(
-            predicate: #Predicate { $0.previewCiphertext == nil && !$0.previewText.isEmpty && $0.typeRaw != colorRaw }
+            predicate: #Predicate {
+                ($0.previewCiphertext == nil && !$0.previewText.isEmpty) || $0.legacySensitivityMaskedPreview != nil
+            }
         )) { item in
-            guard item.sensitivityRaw == nil else { return }
+            let sourceText = item.legacySensitivityMaskedPreview ?? item.previewText
+            guard !sourceText.isEmpty else {
+                item.legacySensitivityMaskedPreview = nil
+                return
+            }
             let envelope = try encryption.encrypt(
-                Data(item.previewText.utf8),
+                Data(sourceText.utf8),
                 associatedData: BlobEncryption.associatedData(itemID: item.id, field: .preview)
             )
             item.previewCiphertext = envelope.ciphertext
             item.previewNonce = envelope.nonce
             item.previewAADBound = true
             item.previewText = ""
+            item.legacySensitivityMaskedPreview = nil
             changed += 1
         }
         return changed

@@ -41,17 +41,37 @@ public final class SystemPasteboard: PasteboardReading, @unchecked Sendable {
     }
 
     public func data(forType type: NSPasteboard.PasteboardType) -> Data? {
-        withBoardLock { board.data(forType: type) }
+        withBoardLock {
+            autoreleasepool { board.data(forType: type) }
+        }
+    }
+
+    public func boundedData(forType type: NSPasteboard.PasteboardType, maxBytes: Int) -> BoundedPasteboardData {
+        withBoardLock {
+            autoreleasepool {
+                guard let raw = board.data(forType: type), !raw.isEmpty else { return .missing }
+                if raw.count > maxBytes {
+                    return .tooLarge(byteCount: raw.count)
+                }
+                return .data(raw)
+            }
+        }
     }
 
     public func string(forType type: NSPasteboard.PasteboardType) -> String? {
-        withBoardLock { board.string(forType: type) }
+        withBoardLock {
+            autoreleasepool { board.string(forType: type) }
+        }
     }
 
     public func fileURLs() -> [URL] {
         withBoardLock {
-            let urls = board.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL]
-            return urls ?? []
+            autoreleasepool {
+                let urls = board.readObjects(
+                    forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]
+                ) as? [URL]
+                return urls ?? []
+            }
         }
     }
 

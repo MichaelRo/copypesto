@@ -67,10 +67,12 @@ struct FileCardBody: View {
         let isLarge = cardDimensions.width >= 230
         let dims = iconSize.dimensions
         let maxListedFiles = isLarge ? 3 : 2
-        return HStack(alignment: .center, spacing: isNarrow ? 7 : (isLarge ? 12 : 10)) {
-            iconSpecimen(dims: dims)
+        let resolvedURLs = urls
+        let resolvedSummary = summary
+        return HStack(alignment: .top, spacing: isNarrow ? 7 : (isLarge ? 12 : 10)) {
+            iconSpecimen(dims: dims, urls: resolvedURLs)
             VStack(alignment: .leading, spacing: 3) {
-                Text(summary.title)
+                Text(resolvedSummary.title)
                     // Text size capped: fills a fixed-size card.
                         .scaledFont(
                             size: CardTextScale.size(12.5, cardWidth: cardDimensions.width),
@@ -79,17 +81,17 @@ struct FileCardBody: View {
                         )
                         .lineLimit(2)
                         .truncationMode(.middle)
-                if urls.count > 1 {
+                if resolvedURLs.count > 1 {
                     VStack(alignment: .leading, spacing: 1.5) {
-                        ForEach(Array(urls.prefix(maxListedFiles).enumerated()), id: \.offset) { _, url in
-                            Text(url.lastPathComponent)
+                        ForEach(Array(resolvedURLs.prefix(maxListedFiles).enumerated()), id: \.offset) { _, url in
+                            Text(DisplayTextSanitizer.stripBidiOverrides(url.lastPathComponent))
                                 .font(.caption2)
                                 .pestoQuiet()
                                 .lineLimit(1)
                                 .truncationMode(.middle)
                         }
-                        if urls.count > maxListedFiles {
-                            Text("+\(urls.count - maxListedFiles) more")
+                        if resolvedURLs.count > maxListedFiles {
+                            Text("+\(resolvedURLs.count - maxListedFiles) more")
                                 .font(.caption2.weight(.medium))
                                 .pestoQuiet()
                         }
@@ -100,14 +102,14 @@ struct FileCardBody: View {
                         .pestoQuiet()
                         .lineLimit(1)
                 } else {
-                    Text(summary.subtitle)
+                    Text(resolvedSummary.subtitle)
                         .font(.caption2)
                         .pestoQuiet()
                         .lineLimit(1)
                         .truncationMode(.tail)
                 }
                 if !isRemote, !missing.isEmpty {
-                    Label(missingLabel, systemImage: "exclamationmark.triangle")
+                    Label(missingLabel(urlCount: resolvedURLs.count), systemImage: "exclamationmark.triangle")
                         .font(.caption2)
                         .foregroundStyle(Color.statusWarning)
                 }
@@ -116,13 +118,13 @@ struct FileCardBody: View {
         }
     }
 
-    private var missingLabel: String {
-        guard urls.count > 1 else { return String(localized: "Moved or deleted") }
+    private func missingLabel(urlCount: Int) -> String {
+        guard urlCount > 1 else { return String(localized: "Moved or deleted") }
         return String(localized: "\(missing.count) moved or deleted")
     }
 
     @ViewBuilder
-    private func iconSpecimen(dims: CGSize) -> some View {
+    private func iconSpecimen(dims: CGSize, urls: [URL]) -> some View {
         if let thumbnail {
             Image(nsImage: thumbnail)
                 .resizable()
@@ -143,16 +145,18 @@ struct FileCardBody: View {
                 .opacity(!isRemote && !missing.isEmpty ? 0.45 : 1)
         } else {
             FileSpecimenIcon(
-                kind: resolvedIconKind,
+                kind: resolvedIconKind(for: urls),
                 size: iconSize,
                 isDimmed: !isRemote && !missing.isEmpty
             )
         }
     }
 
-    private var resolvedIconKind: FileSpecimenIcon.Kind {
+    private func resolvedIconKind(for urls: [URL]) -> FileSpecimenIcon.Kind {
         let visual: FileVisualKind = if urls.count == 1, let first = urls.first {
             FileClip.visualKind(for: first, isDirectory: isLocalDirectory || first.hasDirectoryPath)
+        } else if urls.count > 1 {
+            .stack(count: urls.count)
         } else {
             FileClip.visualKind(forText: text)
         }
@@ -204,7 +208,11 @@ struct FileCardBody: View {
         }
         guard urls.count == 1, let url = urls.first, missing.isEmpty else { return }
         if url.pathExtension.lowercased() == "app" {
-            appBundleIcon = NSWorkspace.shared.icon(forFile: url.path)
+            let path = url.path
+            let tiff = await Task.detached(priority: .utility) {
+                NSWorkspace.shared.icon(forFile: path).tiffRepresentation
+            }.value
+            if let tiff { appBundleIcon = NSImage(data: tiff) }
             return
         }
         let isDir = await Task.detached(priority: .utility, operation: { FileClip.isFolder(url) }).value

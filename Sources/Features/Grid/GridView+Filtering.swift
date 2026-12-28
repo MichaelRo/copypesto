@@ -79,7 +79,15 @@ extension GridView {
             searchDateFilter: appState.searchDateFilter,
             semanticCount: semanticSupplement.count,
             editGeneration: filterEditGeneration,
-            collectionRules: pinboards.reduce(0) { $0 &+ ($1.smartPredicateData?.hashValue ?? 0) },
+            collectionRules: pinboards.reduce(0) { acc, board in
+                var hasher = Hasher()
+                hasher.combine(board.id)
+                hasher.combine(board.name)
+                hasher.combine(board.symbolName)
+                hasher.combine(board.colorHex)
+                hasher.combine(board.smartPredicateData)
+                return acc &+ hasher.finalize()
+            },
             collectionLock: CollectionLock(
                 locked: LockedCollections.ids(from: lockedCollectionsStored), opened: appState.openedLockedCollections
             ),

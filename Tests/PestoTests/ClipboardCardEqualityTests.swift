@@ -52,6 +52,7 @@ struct ClipboardCardEqualityTests {
             ("showsFirstCopyTime", { $0.showsFirstCopyTime = true }),
             ("inCollection", { $0.inCollection = true }),
             ("isPinned", { $0.isPinned = true }),
+            ("isRemote", { $0.isRemote = true }),
             ("analysisPending", { $0.analysisPending = true }),
             ("byteSize", { $0.byteSize = 20_480 }),
             ("detectedLanguage", { $0.detectedLanguage = "swift" })

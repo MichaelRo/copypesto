@@ -304,9 +304,10 @@ struct CardDetailPopover: View {
         return VStack(alignment: .leading, spacing: 6) {
             ForEach(Array(urls.prefix(6).enumerated()), id: \.offset) { _, url in
                 HStack(spacing: 8) {
-                    Image(nsImage: NSWorkspace.shared.icon(for: .init(filenameExtension: url.pathExtension) ?? .data))
-                        .resizable()
-                        .frame(width: 24, height: 24)
+                    FileSpecimenIcon(
+                        kind: FileCardBody.specimenKind(from: FileClip.visualKind(for: url)),
+                        size: .widget
+                    )
                     VStack(alignment: .leading, spacing: 1) {
                         Text(DisplayTextSanitizer.stripBidiOverrides(url.lastPathComponent))
                             .scaledFont(size: 12, weight: .medium).lineLimit(1)

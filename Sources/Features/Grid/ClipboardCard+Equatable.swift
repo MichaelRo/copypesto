@@ -36,6 +36,7 @@ extension ClipboardCard: Equatable {
             && lhs.showsFirstCopyTime == rhs.showsFirstCopyTime
             && lhs.inCollection == rhs.inCollection
             && lhs.isPinned == rhs.isPinned
+            && lhs.isRemote == rhs.isRemote
             && lhs.analysisPending == rhs.analysisPending
             && lhs.byteSize == rhs.byteSize
             && lhs.detectedLanguage == rhs.detectedLanguage

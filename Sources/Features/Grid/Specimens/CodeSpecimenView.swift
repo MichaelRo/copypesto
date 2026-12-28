@@ -20,7 +20,8 @@ struct CodeSpecimenView: View {
         let budget = CardLayout.textBlockHeight(for: cardDimensions, hasTitle: hasTitle)
         let rowHeight = max(10, scaled(11.5)) * 1.42
         let maxRows = max(2, Int(budget / rowHeight))
-        let jsonMaxRows = max(2, Int((budget - 17) / rowHeight))
+        let jsonRowHeight = max(11, scaled(11.5) * 1.15) * 1.38 + 3
+        let jsonMaxRows = max(2, Int((budget - 20) / jsonRowHeight))
         Group {
             switch specimen {
             case let .jsonObject(pairs, totalKeys):

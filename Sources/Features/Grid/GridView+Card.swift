@@ -110,7 +110,7 @@ extension GridView {
             isSuggested: isSuggested,
             showsFirstCopyTime: context.showsFirstCopyTime,
             inCollection: appState.selectedCollectionID != nil,
-            isPinned: item.isPinned,
+            isPinned: item.isPinned, isRemote: item.isRemote || item.syncOrigin != nil,
             analysisPending: item.analysisPending,
             byteSize: item.byteSize,
             detectedLanguage: item.detectedLanguage

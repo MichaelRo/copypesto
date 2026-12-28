@@ -59,7 +59,7 @@ Check each line against the build being submitted: a feature that is not in it c
 
 > A lighter jar on iPhone and iPad, with every clip wearing its own label and every preview sealed on disk.
 >
-> • Tailored clip cards across the library, keyboard, and widgets: smart links (GitHub, YouTube, Spotify, Apple Music, Zoom, Figma, Maps, and more), JSON tables with {} badges, diffs, error traces, CLI, YAML, XML, Dockerfile, GraphQL, CSS, and TOML snippets, Markdown checklists, TSV/CSV tables, calendar tiles, addresses, tracking numbers, translucent color swatches, and big emoji glyphs
+> • Tailored clip cards across the library, keyboard, and widgets: smart links (GitHub, YouTube, Spotify, Apple Music, Zoom, Figma, Maps, and more), JSON tables with {} badges, diffs, error traces, CLI, YAML, XML, Dockerfile, GraphQL, CSS, and TOML code cards, Markdown checklists, TSV/CSV tables, calendar tiles, addresses, tracking numbers, translucent color swatches, and big emoji glyphs
 > • Pick a collection right inside the Share sheet when saving a clip from another app, and act on phone numbers, emails, addresses, dates, coordinates, and tracking numbers with Open With
 > • Sidebar navigation in iPad Settings, hardware keyboard shortcuts active right from launch on iPad, improved Accessibility large-text layouts, and every pinned clip shown under Pinned
 > • Lighter app footprint, faster PestoKeyboard launch and scrolling, full-size keyboard pictures in light and dark mode, clearer tinted widgets, and newly added widgets that load your clips automatically

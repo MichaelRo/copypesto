@@ -101,7 +101,9 @@ enum CardFace: Equatable {
             }
             return .text
         case .code:
-            return .code(CardSpecimen.codeSpecimen(for: input.text, language: input.detectedLanguage))
+            return input.isTemplate
+                ? .text
+                : .code(CardSpecimen.codeSpecimen(for: input.text, language: input.detectedLanguage))
         case .file:
             return .file
         case .text, .color:

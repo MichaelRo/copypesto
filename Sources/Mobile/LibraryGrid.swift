@@ -390,9 +390,12 @@ private extension LibraryGrid {
             library.isSelecting ? 1 : 0,
             library.isSearching ? 1 : 0,
             library.openClipID?.hashValue ?? 0,
-            library.showsSettings ? 1 : 0,
-            library.isComposing ? 1 : 0,
+            focusedClip?.hashValue ?? 0,
+            LibraryQuickCopy.hasModalPresentation(library: library, appState: appState) ? 1 : 0,
             appState.isHistoryLocked ? 1 : 0,
+            appState.keyRecoveryState != nil ? 1 : 0,
+            appState.secretReveal.isContentCovered ? 1 : 0,
+            lockedScope?.hashValue ?? 0,
             horizontalSizeClass == .compact ? 1 : 0
         ]
     }
@@ -400,9 +403,9 @@ private extension LibraryGrid {
     var listCommandActions: ListCommandActions {
         let quickCopy = copyAtSlotClosure()
         return ListCommandActions(
-            newNote: { library.isComposing = true },
-            search: { library.isSearching = true },
-            toggleDetail: toggleDetail,
+            newNote: newNoteClosure(),
+            search: searchClosure(),
+            toggleDetail: toggleDetailClosure(),
             copySelected: library.isSelecting ? copySelectedClosure() : nil,
             copyAtSlot: quickCopy,
             quickCopyCount: quickCopy == nil ? 0 : min(listing.ids.count, LibraryQuickCopy.slots.upperBound),
@@ -410,14 +413,44 @@ private extension LibraryGrid {
         )
     }
 
-    func openSettingsClosure() -> (() -> Void)? {
+    func canRunGridCommand(allowingCompactDetail: Bool = false) -> Bool {
         guard !appState.isHistoryLocked, appState.keyRecoveryState == nil,
-              !(library.openClipID != nil && horizontalSizeClass == .compact),
-              !LibraryQuickCopy.hasModalPresentation(library: library, appState: appState) else { return nil }
+              !LibraryQuickCopy.hasModalPresentation(library: library, appState: appState) else { return false }
+        if !allowingCompactDetail, library.openClipID != nil, horizontalSizeClass == .compact {
+            return false
+        }
+        return true
+    }
+
+    func newNoteClosure() -> (() -> Void)? {
+        guard canRunGridCommand() else { return nil }
         return {
-            guard !appState.isHistoryLockedNow(), appState.keyRecoveryState == nil,
-                  !(library.openClipID != nil && horizontalSizeClass == .compact),
-                  !LibraryQuickCopy.hasModalPresentation(library: library, appState: appState) else { return }
+            guard !appState.isHistoryLockedNow(), canRunGridCommand() else { return }
+            library.isComposing = true
+        }
+    }
+
+    func searchClosure() -> (() -> Void)? {
+        guard canRunGridCommand() else { return nil }
+        return {
+            guard !appState.isHistoryLockedNow(), canRunGridCommand() else { return }
+            library.isSearching = true
+        }
+    }
+
+    func toggleDetailClosure() -> (() -> Void)? {
+        guard canRunGridCommand(allowingCompactDetail: true),
+              library.openClipID != nil || focusedClip != nil else { return nil }
+        return {
+            guard !appState.isHistoryLockedNow(), canRunGridCommand(allowingCompactDetail: true) else { return }
+            toggleDetail()
+        }
+    }
+
+    func openSettingsClosure() -> (() -> Void)? {
+        guard canRunGridCommand() else { return nil }
+        return {
+            guard !appState.isHistoryLockedNow(), canRunGridCommand() else { return }
             library.openSettings()
         }
     }

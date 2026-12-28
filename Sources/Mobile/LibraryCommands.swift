@@ -4,9 +4,9 @@ import SwiftUI
 /// What the library page and the focused card can do, for the keyboard shortcuts and the iPad's menu bar (and the
 /// list a held ⌘ shows).
 struct ListCommandActions {
-    let newNote: () -> Void
-    let search: () -> Void
-    let toggleDetail: () -> Void
+    var newNote: (() -> Void)?
+    var search: (() -> Void)?
+    var toggleDetail: (() -> Void)?
     var copySelected: (() -> Void)?
     var copyAtSlot: ((Int) -> Void)?
     var quickCopyCount = 0
@@ -100,9 +100,9 @@ struct LibraryCommands: Commands {
                 .disabled(activeList?.openSettings == nil)
         }
         CommandGroup(replacing: .newItem) {
-            Button("New Note") { activeList?.newNote() }
+            Button("New Note") { activeList?.newNote?() }
                 .keyboardShortcut("n", modifiers: .command)
-                .disabled(activeList == nil)
+                .disabled(activeList?.newNote == nil)
         }
         CommandGroup(after: .pasteboard) {
             Button(activeList?.copySelected != nil ? "Copy Selected" : "Copy Clip") {
@@ -129,14 +129,14 @@ struct LibraryCommands: Commands {
                 .disabled(clip == nil)
         }
         CommandGroup(replacing: .textEditing) {
-            Button("Search") { activeList?.search() }
+            Button("Search") { activeList?.search?() }
                 .keyboardShortcut("f", modifiers: .command)
-                .disabled(activeList == nil)
+                .disabled(activeList?.search == nil)
         }
         CommandGroup(after: .sidebar) {
-            Button("Show Details") { activeList?.toggleDetail() }
+            Button("Show Details") { activeList?.toggleDetail?() }
                 .keyboardShortcut("i", modifiers: .command)
-                .disabled(activeList == nil)
+                .disabled(activeList?.toggleDetail == nil)
         }
     }
 }

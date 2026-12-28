@@ -232,8 +232,10 @@ def render_png(svg_path, size, out_png, transparent=False):
             os.replace(rendered, out_png)
 
 
-def icon_svg(name):
-    return icon("i" + name, **ICONS[name]("i" + name)).replace('width="100%" height="100%"', 'width="1024" height="1024"')
+def icon_svg(name, size=1024):
+    return icon("i" + name, **ICONS[name]("i" + name)).replace(
+        'width="100%" height="100%"', f'width="{size}" height="{size}"'
+    )
 
 
 def write(path, text):
@@ -277,8 +279,9 @@ def main():
         for name in ICONS:
             with tempfile.TemporaryDirectory() as tmp:
                 svg = os.path.join(tmp, "AppIcon" + name + ".svg")
-                write(svg, icon_svg(name))
-                render_png(svg, 1024, imageset(root, "AppIcon" + name, "AppIcon" + name + ".png", False), transparent=True)
+                write(svg, icon_svg(name, size=512))
+                # Dock icons render at up to 128 pt (256 px @2x) and Settings/Welcome smaller; 512 px stays 2x oversampled.
+                render_png(svg, 512, imageset(root, "AppIcon" + name, "AppIcon" + name + ".png", False), transparent=True)
         for name, art in STATES.items():
             write(imageset(root, "Illustration" + name, "Illustration" + name + ".svg", True), art)
         write(imageset(root, "PestoWordmark", "PestoWordmark.svg", True, template=True), wordmark_svg("#000000"))

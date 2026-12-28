@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+#if DEBUG || PESTO_TEST_HOOKS
 import AppKit
 import PestoCore
 import SwiftData
@@ -137,3 +138,4 @@ extension AppDelegate {
         return records.count
     }
 }
+#endif

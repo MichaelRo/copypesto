@@ -34,7 +34,6 @@ struct KeyboardRootView: View {
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var keyboardColorScheme: ColorScheme {
         model.appearanceIsDark.map { $0 ? .dark : .light } ?? colorScheme
@@ -106,7 +105,7 @@ struct KeyboardRootView: View {
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                         bottomRow
                     }
-                    .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: model.isLoadingClips)
+                    .animation(Motion.animation(.pestoQuick), value: model.isLoadingClips)
                 }
             }
             .blur(radius: isScreenCaptured ? 16 : 0)

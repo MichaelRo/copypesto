@@ -91,7 +91,7 @@ struct LibraryListingPerformanceTests {
             "mobile 5,000 clips: cold load \(coldLoadMs) ms, slowest keystroke \(slowestKeystrokeMs) ms, "
                 + "QuickInsert write cold \(coldWriteMs) ms / warm \(warmWriteMs) ms"
         )
-        if ProcessInfo.processInfo.environment["CI"] == nil {
+        if !Self.isCI {
             #expect(coldLoadMs < 350, "cold 5,000-clip HistoryStore load \(coldLoadMs) ms exceeded 350 ms")
             #expect(slowestKeystrokeMs < 50, "slowest search keystroke \(slowestKeystrokeMs) ms exceeded 50 ms")
             #expect(coldWriteMs < 250, "cold QuickInsert write \(coldWriteMs) ms exceeded 250 ms")
@@ -220,7 +220,7 @@ struct LibraryListingPerformanceTests {
         Self.emitMetric(
             "mobile extensions: keyboard open + 6 thumbs \(keyboardOpenMs) ms, autofill open \(autoFillOpenMs) ms"
         )
-        if ProcessInfo.processInfo.environment["CI"] == nil {
+        if !Self.isCI {
             #expect(keyboardOpenMs < 120, "Keyboard open + 6-thumb predecode \(keyboardOpenMs) ms exceeded 120 ms")
             #expect(autoFillOpenMs < 40, "AutoFill open \(autoFillOpenMs) ms exceeded 40 ms")
         }
@@ -272,10 +272,15 @@ struct LibraryListingPerformanceTests {
         Self.emitMetric(
             "mobile widget/share: widget decode \(widgetOpenMs) ms, share decode + HPKE seal \(shareAndSealMs) ms"
         )
-        if ProcessInfo.processInfo.environment["CI"] == nil {
+        if !Self.isCI {
             #expect(widgetOpenMs < 20, "Widget snapshot decode \(widgetOpenMs) ms exceeded 20 ms")
             #expect(shareAndSealMs < 40, "Share decode + HPKE seal \(shareAndSealMs) ms exceeded 40 ms")
         }
+    }
+
+    fileprivate static var isCI: Bool {
+        let env = ProcessInfo.processInfo.environment
+        return env["PESTO_CI"] != nil || env["CI"] != nil
     }
 
     fileprivate static func emitMetric(_ message: String) {
@@ -336,7 +341,7 @@ extension MobilePasteboardGlobals {
             }
             let median = samples.sorted()[samples.count / 2]
             LibraryListingPerformanceTests.emitMetric("mobile copyAsync (small + 64 KB): \(median) ms")
-            if ProcessInfo.processInfo.environment["CI"] == nil {
+            if !LibraryListingPerformanceTests.isCI {
                 #expect(median < 150, "copyAsync small+64KB median \(median) ms exceeded 150 ms")
             }
         }

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #if os(macOS)
+#if DEBUG || PESTO_TEST_HOOKS
 import Foundation
 
 /// The earlier Mac samples retained for the Release fixture path.
@@ -98,4 +99,5 @@ public enum LegacyMarketingSeed {
         ]
     }
 }
+#endif
 #endif

@@ -35,6 +35,7 @@ extension AppDelegate {
         UITestSupport.appendCommandLog("\(event) \(Date().timeIntervalSince1970)", in: AppPaths.supportDirectory)
     }
 
+    #if DEBUG || PESTO_TEST_HOOKS
     func startUITestHarness() {
         // A spring's tail or a highlight that fades out makes a screenshot and an "exists" wait depend on frame timing;
         // a test that is about motion passes -UITestMotion.
@@ -280,4 +281,8 @@ extension AppDelegate {
             self.showOverlay()
         }
     }
+    #else
+    func startUITestHarness() {}
+    func scheduleTestOverlayIfNeeded() {}
+    #endif
 }

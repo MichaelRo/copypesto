@@ -56,4 +56,7 @@ for image in "$out"/*.png; do
   width="$(sips -g pixelWidth "$image" | awk '/pixelWidth/{print $2}')"
   [[ "$width" -le 2000 ]] || sips --resampleWidth 2000 "$image" >/dev/null
 done
+if command -v oxipng >/dev/null 2>&1; then
+  oxipng -o 4 --strip safe -q "$out"/*.png
+fi
 echo "exported to $out from $run"

@@ -52,6 +52,7 @@ settings:
     Profile:
       SWIFT_OPTIMIZATION_LEVEL: -O
       SWIFT_COMPILATION_MODE: wholemodule
+      SWIFT_ACTIVE_COMPILATION_CONDITIONS: PESTO_TEST_HOOKS
       PESTO_ALLOWS_TEST_HOOKS: "YES"
       PESTO_DEV_BUILD: "YES"
 
@@ -112,6 +113,11 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: Pesto
         ENABLE_USER_SCRIPT_SANDBOXING: "YES"
         LSUIElement: "YES"
+      configs:
+        Release:
+          SWIFT_OPTIMIZATION_LEVEL: -Osize
+        Profile:
+          SWIFT_OPTIMIZATION_LEVEL: -Osize
 
   PestoCoreMacFramework:
     type: framework
@@ -132,6 +138,9 @@ targets:
         APPLICATION_EXTENSION_API_ONLY: "YES"
         ENABLE_USER_SCRIPT_SANDBOXING: "YES"
         SWIFT_STRICT_CONCURRENCY: complete
+      configs:
+        Release:
+          STRIP_STYLE: non-global
 
   PestoCoreNetworkingMacLibrary:
     type: library.static
@@ -345,6 +354,7 @@ targets:
       configs:
         Release:
           SWIFT_OPTIMIZATION_LEVEL: -Osize
+          STRIP_STYLE: non-global
 
   # Link previews and the bounded downloads beside them (ADR 0005): compiled into the app alone, never an extension.
   PestoCoreNetworkingLibrary:

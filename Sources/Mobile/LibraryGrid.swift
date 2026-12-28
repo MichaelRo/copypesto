@@ -143,11 +143,6 @@ struct LibraryGrid: View {
         .onDisappear { commandRouter?.unregister(owner: commandOwner) }
     }
 
-    private var inCollection: Bool {
-        if case .collection = library.filter.scope { return true }
-        return false
-    }
-
     private var visibleCollectionBadgesByID: [UUID: CardCollectionBadge] {
         let viewedStaticID: UUID? = if case let .collection(id) = library.filter.scope,
                                        let board = collections.first(where: { $0.id == id }),
@@ -157,10 +152,11 @@ struct LibraryGrid: View {
         } else {
             nil
         }
+        let locked = LockedCollections.ids(from: lockedCollectionsStored)
         var badges: [UUID: CardCollectionBadge] = [:]
         badges.reserveCapacity(collections.count)
-        for board in collections where board.id != viewedStaticID {
-            badges[board.id] = CardCollectionBadge(symbol: board.symbolName, colorHex: board.colorHex)
+        for board in collections where board.id != viewedStaticID && !locked.contains(board.id) {
+            badges[board.id] = CardCollectionBadge(symbol: board.symbolName, name: board.name)
         }
         return badges
     }
@@ -180,7 +176,6 @@ struct LibraryGrid: View {
                         item: item, width: cardWidth, height: compactHeight,
                         collections: collections,
                         isFocused: focusedClip == id,
-                        inCollection: inCollection,
                         collectionBadge: item.collectionID.flatMap { badgesByID[$0] },
                         isFlashed: library.flashedClipID == id,
                         nsfwMode: currentNSFWMode,
@@ -523,7 +518,6 @@ private struct SelectionAwareCard: View {
     let height: CGFloat?
     let collections: [Pinboard]
     let isFocused: Bool
-    let inCollection: Bool
     let collectionBadge: CardCollectionBadge?
     let isFlashed: Bool
     let nsfwMode: NSFWMode
@@ -537,7 +531,6 @@ private struct SelectionAwareCard: View {
             height: height,
             collections: collections,
             isFocused: isFocused,
-            inCollection: inCollection,
             collectionBadge: collectionBadge,
             isSelected: library.isSelecting && library.selectedClipIDs.contains(item.id),
             isFlashed: isFlashed,

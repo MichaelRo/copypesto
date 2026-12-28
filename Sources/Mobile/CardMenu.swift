@@ -292,9 +292,9 @@ struct AddToCollectionMenu: View {
     @Environment(MobileAppState.self) private var appState
     @Environment(LibraryModel.self) private var library
 
-    private var currentName: String? {
+    private var currentCollection: Pinboard? {
         guard namesCurrent, let id = item.collectionID else { return nil }
-        return collections.first { $0.id == id }?.name
+        return collections.first { $0.id == id }
     }
 
     var body: some View {
@@ -322,8 +322,8 @@ struct AddToCollectionMenu: View {
             }
             .accessibilityIdentifier(MobileAccessibilityID.newCollectionMenuItem)
         } label: {
-            if let currentName {
-                Label(currentName, systemImage: "folder")
+            if let current = currentCollection {
+                Label { Text(current.name) } icon: { CollectionIcon(symbol: current.symbolName) }
             } else {
                 Label("Add to Collection", systemImage: "folder.badge.plus")
             }

@@ -29,11 +29,10 @@ struct ClipSummary: Equatable {
         let covered = concealment.isConcealed
         let type = item.type
         let origin = CardFootLine.origin(of: item, peerDeviceNames: peerDeviceNames, sourceApp: sourceApp)
-        let source = item.isRemote
-            ? String(localized: "Another device")
-            : (origin.appName ?? origin.deviceName)
+        let source = item.isRemote ? String(localized: "Another device") : (origin.appName ?? origin.deviceName)
         if covered {
-            let masked = item.sensitivityRaw != nil && !coveredForPrivacy
+            let masked = item.sensitivityRaw != nil && !coveredForPrivacy && !concealment.isNSFWBlurred
+                && !item.analysisPending
             let kind = masked ? maskedTitle(item) : coveredTitle(for: type, item: item)
             // A name is not the secret (ADR 0015); the screen-share cover says none.
             let named = coveredForPrivacy ? nil : CardTitles.clean(item.customTitle)

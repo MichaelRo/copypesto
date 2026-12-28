@@ -14,14 +14,11 @@ struct CardFootLineView: View {
     var showsGIF = false
     var trailingMark: String?
     var trailingSymbol: String?
-    var onTrailingSymbolTap: (() -> Void)?
     /// The source app's icon, when this device knows it (ADR 0013); it takes the place of the line's symbol.
     var appIcon: UIImage?
     /// The person's mark (ADR 0015), drawn before the pin.
     var mark: CardMarkDisplay?
     @Environment(\.pestoSurface) private var surface
-    @Environment(\.pestoCardFill) private var cardFill
-    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
@@ -51,6 +48,10 @@ struct CardFootLineView: View {
                     .interpolation(.high)
                     .frame(width: 16, height: 16)
                     .clipShape(.rect(cornerRadius: 4, style: .continuous))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 4, style: .continuous)
+                            .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5)
+                    }
             } else if let symbol = line.symbol {
                 Image(systemName: symbol).imageScale(.small)
             }
@@ -71,18 +72,7 @@ struct CardFootLineView: View {
             HStack(spacing: 4) {
                 if let trailingMark { Text(trailingMark).font(.caption2.weight(.semibold)) }
                 if let trailingSymbol {
-                    if let onTrailingSymbolTap {
-                        Button(action: onTrailingSymbolTap) {
-                            Image(systemName: trailingSymbol)
-                                .imageScale(.small)
-                                .padding(6)
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .padding(-6)
-                    } else {
-                        Image(systemName: trailingSymbol).imageScale(.small)
-                    }
+                    Image(systemName: trailingSymbol).imageScale(.small)
                 }
                 if isPinned { Image(systemName: "pin.fill").imageScale(.small) }
                 if let badge = collectionBadge {
@@ -92,35 +82,17 @@ struct CardFootLineView: View {
         }
     }
 
+    /// Quiet monochrome footer symbol (matching macOS card footers and keeping per-app glows & color marks
+    /// uncontested).
     @ViewBuilder
     private func collectionGlyph(_ badge: CardCollectionBadge) -> some View {
         if CollectionSymbol.isEmoji(badge.symbol) {
             CollectionIcon(symbol: badge.symbol)
                 .scaledFont(size: 12, maxScale: 1.2)
-                .frame(height: 13)
-        } else if let tint = resolvedCollectionTint(badge) {
-            CollectionIcon(symbol: badge.symbol)
-                .scaledFont(size: 11, weight: .semibold, maxScale: 1.2)
-                .foregroundStyle(tint)
         } else {
             CollectionIcon(symbol: badge.symbol)
                 .scaledFont(size: 11, weight: .semibold, maxScale: 1.2)
         }
-    }
-
-    /// Quiet monochrome by default (matching macOS card footers and never competing with per-app glows or color
-    /// marks). An optional debug switch enables readable contrast-clamped tinting for visual A/B comparisons.
-    private func resolvedCollectionTint(_ badge: CardCollectionBadge) -> Color? {
-        #if DEBUG
-        guard ProcessInfo.processInfo.environment["PESTO_UITEST_TINT_COLLECTION_ICON"] == "1" else { return nil }
-        guard !onPicture, ink == nil, let hex = badge.colorHex else { return nil }
-        let isDark = colorScheme == .dark
-        let groundHex = isDark ? "262A27" : "FFFFFF"
-        let readable = ContrastRatio.readable(hex, on: groundHex, minimum: 4.5, darkGround: isDark)
-        return Color(hex: readable)
-        #else
-        return nil
-        #endif
     }
 
     static let device: CardFootLine.Device = UIDevice.current.userInterfaceIdiom == .pad
@@ -131,6 +103,7 @@ struct CardFootLineView: View {
 private struct PillGround: ViewModifier {
     let isOn: Bool
     @Environment(\.pestoSurface) private var surface
+    @Environment(\.colorSchemeContrast) private var contrast
 
     func body(content: Content) -> some View {
         if isOn {
@@ -139,7 +112,10 @@ private struct PillGround: ViewModifier {
                 .padding(.horizontal, 7)
                 .padding(.vertical, 3)
                 .background(surface.opacity(PictureScrim.pillOpacity), in: .capsule)
-                .overlay(Capsule().strokeBorder(Color.primary.opacity(0.14), lineWidth: 0.5))
+                .overlay(Capsule().strokeBorder(
+                    Color.primary.opacity(contrast == .increased ? 0.32 : 0.14),
+                    lineWidth: contrast == .increased ? 1 : 0.5
+                ))
         } else {
             content
         }

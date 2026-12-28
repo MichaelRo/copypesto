@@ -136,6 +136,11 @@ struct WidgetCardBody: View {
     let accent: Color
     let isRoomy: Bool
     let isFlattened: Bool
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    private var quietOpacity: Double {
+        contrast == .increased ? 0.92 : 0.70
+    }
 
     var body: some View {
         switch clip.kind {
@@ -267,7 +272,7 @@ struct WidgetCardBody: View {
                 ForEach(Array(visible.enumerated()), id: \.offset) { idx, item in
                     HStack(spacing: 4) {
                         Text("\(idx)").font(.caption2.monospaced().weight(.medium))
-                            .foregroundStyle(Color.primary.opacity(0.65))
+                            .foregroundStyle(Color.primary.opacity(contrast == .increased ? 0.88 : 0.65))
                             .monospacedDigit()
                             .frame(minWidth: 10, alignment: .trailing)
                         Text(item).font(.caption2.monospaced()).monospacedDigit().lineLimit(1)
@@ -281,7 +286,8 @@ struct WidgetCardBody: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.75)
                 if let path {
-                    Text(path).font(.caption2.monospaced()).foregroundStyle(Color.primary.opacity(0.7)).lineLimit(2)
+                    Text(path).font(.caption2.monospaced()).foregroundStyle(Color.primary.opacity(quietOpacity))
+                        .lineLimit(2)
                 }
             }
         default:
@@ -298,9 +304,12 @@ struct WidgetCardBody: View {
                 .accessibilityHidden(true)
             Text(label)
                 .font(.caption2.weight(.semibold))
-                .foregroundStyle(Color.primary.opacity(0.7))
+                .foregroundStyle(Color.primary.opacity(quietOpacity))
                 .lineLimit(1)
+                .truncationMode(.tail)
+                .minimumScaleFactor(0.8)
         }
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }
 
     private var fileBody: some View {
@@ -317,21 +326,20 @@ struct WidgetCardBody: View {
 
     private var widgetFileIconKind: FileSpecimenIcon.Kind {
         if clip.fileSymbol == "folder.fill" { return .folder }
-        if clip.fileSymbol == "doc.on.doc.fill" { return .stack(count: 2) }
-        let ext = clip.fileExtension ?? ""
-        let lower = ext.lowercased()
-        let family = FileSpecimenIcon.Family(rawValue: FileClip.visualFamily(forExtension: ext).rawValue) ?? .generic
-        let label = FileClip.canonicalExtensionLabel(for: ext)
-        let variant: FileSpecimenIcon.MotifVariant = if ["json", "yaml", "yml", "toml", "plist", "ini", "env"]
-            .contains(lower)
-        {
-            .braces
-        } else if ["svg", "fig", "sketch", "psd", "ai", "xd", "eps"].contains(lower) {
-            .vector
-        } else {
-            .standard
+        if clip.fileSymbol == "doc.on.doc.fill" {
+            let parsedCount = clip.text.split(separator: " ").first.flatMap { Int($0) } ?? 0
+            return .stack(count: parsedCount)
         }
-        return .single(family: family, extensionLabel: label, variant: variant)
+        switch FileClip.visualKind(forExtension: clip.fileExtension ?? "") {
+        case .folder:
+            return .folder
+        case let .stack(count):
+            return .stack(count: count)
+        case let .single(family, label, variant):
+            let mappedFamily = FileSpecimenIcon.Family(rawValue: family.rawValue) ?? .generic
+            let mappedVariant = FileSpecimenIcon.MotifVariant(rawValue: variant.rawValue) ?? .standard
+            return .single(family: mappedFamily, extensionLabel: label, variant: mappedVariant)
+        }
     }
 
     @ViewBuilder

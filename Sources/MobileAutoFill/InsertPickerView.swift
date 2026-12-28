@@ -182,7 +182,7 @@ struct InsertPickerView: View {
                         activeChip = label.chip
                     } label: {
                         HStack(spacing: 5) {
-                            Image(systemName: label.symbolName)
+                            CollectionIcon(symbol: label.symbolName)
                                 .font(.caption)
                             Text(label.title)
                                 .lineLimit(1)

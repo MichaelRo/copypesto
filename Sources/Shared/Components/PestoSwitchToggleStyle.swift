@@ -28,28 +28,40 @@ struct PestoSwitchToggleStyle: ToggleStyle {
         HStack(spacing: 12) {
             configuration.label
             Spacer(minLength: 8)
-            ZStack {
-                Capsule()
-                    .fill(configuration.isOn ? accent : offTrack)
-                    .overlay {
-                        if contrast == .increased {
-                            Capsule().strokeBorder(.primary.opacity(0.45), lineWidth: 1)
+            Button {
+                configuration.isOn.toggle()
+            } label: {
+                ZStack {
+                    Capsule()
+                        .fill(configuration.isOn ? accent : offTrack)
+                        .overlay {
+                            if contrast == .increased {
+                                Capsule().strokeBorder(.primary.opacity(0.45), lineWidth: 1)
+                            }
                         }
-                    }
-                Circle()
-                    .fill(Color.white)
-                    .shadow(color: .black.opacity(0.2), radius: 1, y: 0.5)
-                    .frame(width: knobSize, height: knobSize)
-                    .offset(x: configuration.isOn ? travel : -travel)
+                    Circle()
+                        .fill(Color.white)
+                        .shadow(color: .black.opacity(0.28), radius: 1, y: 0.5)
+                        .frame(width: knobSize, height: knobSize)
+                        .offset(x: configuration.isOn ? travel : -travel)
+                }
+                .frame(width: size.width, height: size.height)
+                .opacity(isEnabled ? 1 : 0.45)
+                .animation(Motion.animation(.pestoQuick), value: configuration.isOn)
             }
-            .frame(width: size.width, height: size.height)
-            .opacity(isEnabled ? 1 : 0.45)
-            .animation(Motion.animation(.pestoQuick), value: configuration.isOn)
+            .buttonStyle(.plain)
+            .disabled(!isEnabled)
         }
         .contentShape(Rectangle())
         .onTapGesture {
             guard isEnabled else { return }
             configuration.isOn.toggle()
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityRepresentation {
+            Toggle(isOn: configuration.$isOn) {
+                configuration.label
+            }
         }
     }
 }

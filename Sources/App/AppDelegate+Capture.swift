@@ -84,6 +84,12 @@ extension AppDelegate {
         }
     }
 
+    func toggleCapture() async {
+        guard let watcher = appState.pasteboardWatcher else { return }
+        await watcher.togglePause()
+        appState.isCapturingPaused = await watcher.isPaused
+    }
+
     func currentExclusionRules() -> ExclusionRules {
         ExclusionRules.fromSettings()
     }
@@ -107,7 +113,11 @@ extension AppDelegate {
             LastItemStore.clear()
         }
         if let service = storageService {
-            Task { await service.setContentCovered(covered) }
+            let previous = coverSyncTask
+            coverSyncTask = Task {
+                await previous?.value
+                await service.setContentCovered(covered)
+            }
         }
         if let keeper = widgetKeeper {
             Task { await keeper.stateMayHaveChanged() }

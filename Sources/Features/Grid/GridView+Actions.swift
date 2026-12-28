@@ -354,7 +354,8 @@ extension GridView {
     }
 
     func selectItemWithTransform(_ item: ClipboardItem, transform: TextTransform) {
-        guard !appState.isHistoryLockedNow(), item.sensitivityRaw == nil else { return }
+        guard !appState.isHistoryLockedNow(),
+              item.sensitivityRaw == nil || transform == .stripFormatting else { return }
         guard let transformed = transformedText(of: item, by: transform) else {
             if !transform.isStructuredOnly {
                 appState.showUserMessage(
@@ -363,7 +364,7 @@ extension GridView {
             }
             return
         }
-        shelfActions.writeText(transformed, false)
+        shelfActions.writeText(transformed, item.sensitivityRaw != nil)
         appState.notePastedInBackground(item, in: modelContext, plainText: transform == .stripFormatting)
         selection.clear()
         appState.close(.paste(item, .text(transformed)))

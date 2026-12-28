@@ -36,7 +36,7 @@ private struct PestoQuiet: ViewModifier {
 }
 
 extension View {
-    /// Quiet text and glyphs: the primary color at 70% (90% with Increase Contrast), which the system's `.secondary`
+    /// Quiet text and glyphs: the primary color at 74% (90% with Increase Contrast), which the system's `.secondary`
     /// (3.8:1 on a light ground) and `.tertiary` (1.9:1) are not.
     func pestoQuiet() -> some View {
         modifier(PestoQuiet())

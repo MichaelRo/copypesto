@@ -72,6 +72,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var urlSchemeHandler = AutomationURLHandler(host: self)
     var widgetKeeper: WidgetSnapshotKeeper?
     var widgetPresenceTimer: Timer?
+    var coverSyncTask: Task<Void, Never>?
 
     override init() {
         super.init()
@@ -275,7 +276,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 remoteGIFFetcher: makeRemoteGIFFetcher(),
                 remoteGIFOutcomeFetcher: makeRemoteGIFOutcomeFetcher(),
                 onGIFRefused: { message in
-                    await state.showUserMessage(message, lasting: .seconds(120))
+                    await state.showUserMessage(message)
                 }
             ))
             storageService = service
@@ -481,7 +482,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         refreshWidgetPresence()
         appState.shelfDidOpen()
     }
+}
 
+extension AppDelegate {
     func scheduleShelfPrewarm() {
         Task { await ShelfPrewarm.run(appState: appState) { [weak self] in
             self?.ensureOverlayController().prewarmLayout()
@@ -501,9 +504,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func hideOverlay() {
         appState.close()
     }
-}
 
-extension AppDelegate {
     func drainPendingOpenURLs() {
         launchFinished = true
         presentPendingRestore()
@@ -512,12 +513,6 @@ extension AppDelegate {
         guard !queued.isEmpty else { return }
         queued.forEach(urlSchemeHandler.handle)
         refreshWidgetPresence()
-    }
-
-    func toggleCapture() async {
-        guard let watcher = appState.pasteboardWatcher else { return }
-        await watcher.togglePause()
-        appState.isCapturingPaused = await watcher.isPaused
     }
 
     func application(_: NSApplication, open urls: [URL]) {

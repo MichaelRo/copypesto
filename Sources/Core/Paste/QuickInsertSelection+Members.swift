@@ -7,13 +7,17 @@ extension QuickInsertSelection {
         ofBoards boards: [Pinboard], in context: ModelContext, locked: Set<UUID> = []
     ) throws
     -> [Members] {
-        let capped = Array(boards.prefix(QuickInsertPolicy.maxCollections))
+        let capped = Array(boards.filter { !locked.contains($0.id) }.prefix(QuickInsertPolicy.maxCollections))
         let plainIDs = Set(capped.filter { !$0.isSmart }.map(\.id))
         let plainBuckets = try fetchPlainCollectionBuckets(
             plainIDs: plainIDs,
             limit: QuickInsertPolicy.collectionScanLimit,
             in: context
         )
+        let allPlainItems = plainBuckets.values.flatMap(\.self)
+        if !allPlainItems.isEmpty {
+            CollectionOrder.warmMetadata(for: allPlainItems)
+        }
         var smartWindow: [ClipboardItem]?
         var found: [Members] = []
         found.reserveCapacity(capped.count)
@@ -51,7 +55,7 @@ extension QuickInsertSelection {
         if plainIDs.count == 1, let singleID = plainIDs.first {
             return try [singleID: fetchSinglePlainBoard(id: singleID, limit: limit, in: context)]
         }
-        let windowLimit = sharedWindowLimit ?? min(plainIDs.count * limit * 2, 2400)
+        let windowLimit = sharedWindowLimit ?? min(plainIDs.count * limit * 2, 5000)
         var descriptor = FetchDescriptor<ClipboardItem>(
             predicate: #Predicate { $0.collectionID != nil },
             sortBy: [SortDescriptor(\.timestamp, order: .reverse)]
@@ -64,11 +68,10 @@ extension QuickInsertSelection {
         var fullCount = 0
         for item in fetched {
             guard let boardID = item.collectionID, plainIDs.contains(boardID) else { continue }
-            var bucket = buckets[boardID] ?? []
-            guard bucket.count < limit else { continue }
-            bucket.append(item)
-            buckets[boardID] = bucket
-            if bucket.count == limit {
+            let count = buckets[boardID]?.count ?? 0
+            guard count < limit else { continue }
+            buckets[boardID, default: []].append(item)
+            if count + 1 == limit {
                 fullCount += 1
                 if fullCount == plainIDs.count { break }
             }

@@ -10,7 +10,7 @@ extension GridView {
     }
 
     var detailSuppressed: Bool {
-        DetailPopoverPolicy.isSuppressed(
+        appState.isQuickLookOpen || DetailPopoverPolicy.isSuppressed(
             isLocked: appState.isHistoryLocked,
             isShelfVisible: isPinnedHost ? appState.isPinnedWindowVisible : appState.isOverlayVisible,
             voiceOverEnabled: DetailPopoverPolicy.effectiveVoiceOver(
@@ -293,6 +293,17 @@ extension GridView {
             semanticSupplement = SemanticSearch
                 .rank(queryEmbedding: queryEmbedding, candidates: snapshot.map { ($0.id, $0.embeddingData) })
                 .compactMap { byID[$0] }
+        }
+    }
+
+    func showActionsForFocused() {
+        let host = isPinnedHost ? "pinned" : "shelf"
+        let place = "host=\(host) focused=\(focusedIndex) of \(displayedItems.count)"
+        guard displayedItems.indices.contains(focusedIndex) else { return }
+        let focusedID = displayedItems[focusedIndex].id
+        if !focusAnchor.isCardOnScreen(at: focusedIndex) { scrollToFocused(animated: false) }
+        Task {
+            await focusAnchor.showActionsWhenReady(for: focusedID, atIndex: focusedIndex, context: place)
         }
     }
 }

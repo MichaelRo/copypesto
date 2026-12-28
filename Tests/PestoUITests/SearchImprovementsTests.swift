@@ -50,7 +50,9 @@ final class SearchImprovementsTests: PestoUITestCase {
 
         overlay.typeKey("a", modifierFlags: .command)
 
-        let label = app.staticTexts.matching(NSPredicate(format: "value == '\(shown) clips selected'")).firstMatch
+        let label = app.staticTexts.matching(
+            NSPredicate(format: "label == %@ OR value == %@", "\(shown) clips selected", "\(shown) clips selected")
+        ).firstMatch
         XCTAssertTrue(label.waitUntilExists(timeout: 5), "expected \(shown) clips selected")
     }
 }

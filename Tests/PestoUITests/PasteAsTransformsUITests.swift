@@ -10,7 +10,7 @@ final class PasteAsTransformsUITests: PestoUITestCase {
         XCTAssertTrue(target.waitUntilExists(timeout: 15))
         target.rightClick()
 
-        let pasteAs = app.menuItems["Paste As\u{2026}"].firstMatch
+        let pasteAs = app.menuItems["Paste As"].firstMatch
         XCTAssertTrue(pasteAs.waitUntilExists(timeout: 5), "context menu offers Paste As")
         pasteAs.hover()
 

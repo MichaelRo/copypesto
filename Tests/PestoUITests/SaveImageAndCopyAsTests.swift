@@ -60,7 +60,7 @@ final class SaveImageAndCopyAsTests: PestoUITestCase {
         textCard.rightClick()
         XCTAssertTrue(app.menuItems["Copy"].waitUntilExists(timeout: 3))
         XCTAssertFalse(app.menuItems["Save Image"].exists)
-        XCTAssertFalse(app.menuItems["Copy As"].exists)
+        XCTAssertFalse(app.menuItems["Copy as PNG"].exists)
         app.typeKey(.escape, modifierFlags: [])
     }
 

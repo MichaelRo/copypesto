@@ -82,6 +82,8 @@ final class KeyNavCoordinator {
     var onSaveImage: (() -> Bool)?
     /// ⌘Y: Quick Look for the focused clip. The key is always consumed; the grid decides whether anything opens.
     var onQuickLook: (() -> Void)?
+    /// Intercepts close keys (`Esc`, `Space`, `⌘Y`) while this grid's Quick Look panel is key.
+    var onQuickLookKey: ((NSEvent) -> Bool)?
     /// ⇧Return: paste the focused clip's text without formatting.
     var onReturnPlain: (() -> Void)?
 
@@ -123,6 +125,7 @@ final class KeyNavCoordinator {
         isCurrentEventRepeat = event.isARepeat
         defer { isCurrentEventRepeat = false }
         guard isOverlayVisible else { return event }
+        if onQuickLookKey?(event) == true { return nil }
         guard let hostWindow, event.window === hostWindow else { return event }
         guard !isEditingCollection else { return event }
         let flags = event.modifierFlags.intersection([.command, .control])

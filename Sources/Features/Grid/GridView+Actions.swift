@@ -441,6 +441,7 @@ extension GridView {
 
     /// ⌘Y: Quick Look on the focused clip; nothing opens for a clip that is covered.
     func quickLookFocused() {
+        keyboardRevealedID = nil
         quickLookController.reconcileWithPanel()
         if quickLookController.isOpen { return quickLookController.close() }
         guard displayedItems.indices.contains(focusedIndex) else { return }

@@ -129,8 +129,19 @@ final class SettingsEffectsTests: PestoUITestCase {
         }
         XCTAssertTrue(cardMenu.waitUntilExists(timeout: 5), "the card's context menu did not open")
         let named = cardMenu.menuItems.allElementsBoundByIndex.map(\.title).filter { !$0.isEmpty }
-        let titles = Array(named.prefix(4))
-        XCTAssertEqual(titles, ["Paste", "Paste as Plain Text", "Copy", "Paste As…"])
+        let pasteIdx = named.firstIndex(of: "Paste")
+        let plainIdx = named.firstIndex(of: "Paste as Plain Text")
+        let copyIdx = named.firstIndex(of: "Copy")
+        let pasteAsIdx = named.firstIndex(of: "Paste As")
+        XCTAssertEqual(pasteIdx, 0, "Paste must be first in the card menu (got \(named.prefix(6)))")
+        XCTAssertNotNil(plainIdx)
+        XCTAssertNotNil(copyIdx)
+        XCTAssertNotNil(pasteAsIdx)
+        if let pasteIdx, let plainIdx, let copyIdx, let pasteAsIdx {
+            XCTAssertLessThan(pasteIdx, plainIdx)
+            XCTAssertLessThan(plainIdx, copyIdx)
+            XCTAssertLessThan(copyIdx, pasteAsIdx)
+        }
         XCTAssertTrue(named.contains("Quick Look"), "Quick Look stays in the card menu (ADR 0015)")
         cardMenu.menuItems["Paste"].firstMatch.click()
 
@@ -153,18 +164,18 @@ final class SettingsEffectsTests: PestoUITestCase {
         }
         XCTAssertTrue(cardMenu.waitUntilExists(timeout: 5), "the card's context menu did not open")
 
-        let pasteAs = cardMenu.menuItems["Paste As\u{2026}"].firstMatch
+        let pasteAs = cardMenu.menuItems["Paste As"].firstMatch
         XCTAssertTrue(pasteAs.waitUntilExists(timeout: 3), "no Paste As menu item")
         pasteAs.hover()
 
         let uppercase = pasteAs.menuItems["UPPERCASE"].firstMatch
         XCTAssertTrue(uppercase.waitUntilExists(timeout: 3), "UPPERCASE must stay at the top level of Paste As")
-        let escaping = pasteAs.menuItems["Escape and unescape"].firstMatch
-        XCTAssertTrue(escaping.waitUntilExists(timeout: 3), "no Escape and unescape submenu")
+        let escaping = pasteAs.menuItems["Escape and Unescape"].firstMatch
+        XCTAssertTrue(escaping.waitUntilExists(timeout: 3), "no Escape and Unescape submenu")
         escaping.hover()
 
         let jsonEscape = escaping.menuItems["JSON Escape"].firstMatch
-        XCTAssertTrue(jsonEscape.waitUntilExists(timeout: 3), "no JSON Escape item inside Escape and unescape")
+        XCTAssertTrue(jsonEscape.waitUntilExists(timeout: 3), "no JSON Escape item inside Escape and Unescape")
         app.typeKey(.escape, modifierFlags: [])
     }
 

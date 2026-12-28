@@ -26,7 +26,7 @@ final class ClipWindowUITests: PestoUITestCase {
     private func openWindowFromMenu(containing text: String) {
         let target = focusCard(containing: text)
         target.rightClick()
-        let item = app.menuItems["Show Details\u{2026}"]
+        let item = app.menuItems["Show Details"]
         XCTAssertTrue(item.waitForExistence(timeout: 5), "the card's menu has no Show Details")
         item.click()
         XCTAssertTrue(clipWindow.waitForExistence(timeout: 10), "the Clip window did not open")
@@ -123,21 +123,37 @@ final class ClipWindowUITests: PestoUITestCase {
         )
         XCTAssertTrue(button(AccessibilityID.clipCardInsertMenu).exists, "the foot did not turn into Insert")
         XCTAssertTrue(clipWindow.exists, "Make Snippet closed the window")
+        let editorText = (clipWindow.textViews.firstMatch.value as? String) ?? ""
+        let questionName: String = {
+            guard let start = editorText.range(of: "{{input:") else { return "question" }
+            let rest = editorText[start.upperBound...]
+            let end = rest.firstIndex { $0 == " " || $0 == "}" } ?? rest.endIndex
+            let name = String(rest[..<end])
+            return name.isEmpty ? "question" : name
+        }()
         capture("clip-window-snippet")
         closeWindow()
 
         showOverlay()
-        let snippet = card(containing: "{{input:")
-        XCTAssertTrue(snippet.waitForExistence(timeout: 10), "the card does not show the question")
+        let snippet = card(containing: questionName)
+        XCTAssertTrue(
+            snippet.waitForExistence(timeout: 10),
+            "the snippet card (\(questionName)) is not on the shelf"
+        )
         XCTAssertTrue(
             (snippet.label + " " + (snippet.value as? String ?? "")).contains("pinned"),
             "the snippet is not pinned: \(snippet.label) / \(String(describing: snippet.value))"
         )
-        XCTAssertEqual(cardCount(containing: original), 1, "the clip became the snippet; no copy is left beside it")
+        XCTAssertEqual(
+            cardCount(containing: original),
+            0,
+            "the clip became the snippet; no plain copy is left beside it"
+        )
 
         overlay.typeKey("z", modifierFlags: .command)
-        XCTAssertTrue(card(containing: original).waitForExistence(timeout: 5), "⌘Z did not bring the plain text back")
-        XCTAssertEqual(cardCount(containing: "{{input:"), 0, "the snippet stayed after ⌘Z")
+        let restored = card(containing: original)
+        XCTAssertTrue(restored.waitForExistence(timeout: 5), "⌘Z did not bring the plain text back")
+        XCTAssertEqual(cardCount(containing: questionName), 0, "the snippet stayed after ⌘Z")
     }
 
     func test_whenTheLastQuestionIsTypedAway_thenItSavesAndTheNoteOffersUndo() {

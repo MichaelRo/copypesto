@@ -69,12 +69,13 @@ struct CardDetailPopover: View {
         .frame(width: Self.width, alignment: .leading)
         .background {
             let shape = RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous)
-            shape.fill(Color.opaqueSurface.opacity(0.92)).adaptiveMaterialBackground(in: shape)
+            shape.fill(Color.opaqueSurface.opacity(0.95)).adaptiveMaterialBackground(in: shape)
         }
         .overlay {
             RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous)
                 .strokeBorder(.primary.opacity(contrast == .increased ? 0.4 : 0.14), lineWidth: 1)
         }
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier(AccessibilityID.cardDetailPopover)
     }
 
@@ -400,7 +401,7 @@ struct CardDetailPopover: View {
 
     /// Muted but readable on the card over any wallpaper: 4.5:1 or better, which `.secondary` is not on cream.
     private var factsStyle: Color {
-        Color.primary.opacity(contrast == .increased ? 1 : 0.72)
+        Color.primary.opacity(contrast == .increased ? 1 : 0.78)
     }
 
     private var footer: some View {

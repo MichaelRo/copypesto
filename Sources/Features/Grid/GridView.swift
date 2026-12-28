@@ -222,16 +222,7 @@ struct GridView: View {
                 onRedo: { appState.performRedo() },
                 searchTextIsEmpty: { appState.searchText.isEmpty },
                 onPasteNth: pasteNth,
-                onShowActions: {
-                    let host = isPinnedHost ? "pinned" : "shelf"
-                    let place = "host=\(host) focused=\(focusedIndex) of \(displayedItems.count)"
-                    guard displayedItems.indices.contains(focusedIndex) else { return }
-                    let focusedID = displayedItems[focusedIndex].id
-                    if !focusAnchor.isCardOnScreen(at: focusedIndex) { scrollToFocused(animated: false) }
-                    Task {
-                        await focusAnchor.showActionsWhenReady(for: focusedID, atIndex: focusedIndex, context: place)
-                    }
-                },
+                onShowActions: showActionsForFocused,
                 onCopy: copyFocused,
                 onAskFromSearch: { Task { await appState.askPesto() } },
                 onShowHidden: showFocusedHidden,
@@ -241,6 +232,7 @@ struct GridView: View {
                 onSearch: { appState.isSearchActive = true },
                 onSaveImage: saveFocusedImage,
                 onQuickLook: quickLookFocused,
+                onQuickLookKey: { quickLookController.handlePanelKey($0) },
                 onReturnPlain: pastePlainFocused,
                 content: {
                     ShelfScrollContainer(trigger: scrollTrigger) {

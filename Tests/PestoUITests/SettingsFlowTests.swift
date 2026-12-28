@@ -33,13 +33,14 @@ final class SettingsFlowTests: PestoUITestCase {
         let reference = settingsWindow.descendants(matching: .any)
             .matching(NSPredicate(format: "label == 'Placeholders you can use in a snippet'")).firstMatch
         XCTAssertTrue(reference.waitUntilExists(timeout: 5), "no placeholder reference in the Snippets pane")
+        let detailScroll = settingsWindow.scrollViews.element(boundBy: max(0, settingsWindow.scrollViews.count - 1))
         for _ in 0..<8 where !reference.isHittable {
-            settingsWindow.scrollViews.firstMatch.scroll(byDeltaX: 0, deltaY: -300)
+            detailScroll.scroll(byDeltaX: 0, deltaY: -300)
         }
         XCTAssertTrue(reference.isHittable, "the placeholder reference is still below the fold")
         let finalToken = reference.staticTexts["{{cursor}}"]
-        for _ in 0..<4 where !finalToken.isHittable || finalToken.frame.maxY > settingsWindow.frame.maxY - 32 {
-            settingsWindow.scrollViews.firstMatch.scroll(byDeltaX: 0, deltaY: -150)
+        for _ in 0..<10 where !finalToken.isHittable || finalToken.frame.maxY > settingsWindow.frame.maxY - 32 {
+            detailScroll.scroll(byDeltaX: 0, deltaY: -150)
         }
         XCTAssertTrue(finalToken.isHittable, "the capture includes the last placeholder")
         let standardDate = reference.staticTexts["{{date}}"]

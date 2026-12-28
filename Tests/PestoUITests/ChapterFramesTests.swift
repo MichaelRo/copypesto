@@ -103,7 +103,7 @@ final class ChapterFramesTests: PestoUITestCase {
         parkPointer()
         frame("pinned")
         notes.rightClick()
-        app.menuItems["Paste As…"].firstMatch.hover()
+        app.menuItems["Paste As"].firstMatch.hover()
         let title = app.menuItems["Title Case"].firstMatch
         XCTAssertTrue(title.waitUntilExists(timeout: 5))
         title.hover()

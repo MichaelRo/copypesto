@@ -5,6 +5,7 @@
 # Prints a pass/fail summary and exits non-zero if any step fails.
 #
 #   scripts/verify.sh           everything (UI tests take a few minutes and drive real windows)
+#   scripts/verify.sh --local-only  what CI cannot run: build, memory budgets, shelf bench, Mac UI/snapshots, and iOS/iPadOS simulators
 #   scripts/verify.sh --fast    lint + Core tests + build only (no Release build, no hosted or UI tests)
 #   scripts/verify.sh --no-ui   everything except the UI tests (what CI runs; hosted PestoTests still run)
 #   scripts/verify.sh --scoped  changeset-scoped dev/PR run (lint + targeted Core/hosted/iOS tests from git diff)
@@ -28,6 +29,7 @@ fi
 FAST=0
 SKIP_UI=0
 SCOPED=0
+LOCAL_ONLY=0
 FAIL_FAST=1
 VERBOSE="${VERIFY_VERBOSE:-0}"
 RESUME_DIR=""
@@ -38,6 +40,7 @@ while [[ $# -gt 0 ]]; do
     --fast) FAST=1 ;;
     --no-ui) SKIP_UI=1 ;;
     --scoped) SCOPED=1 ;;
+    --local-only) LOCAL_ONLY=1 ;;
     --keep-going) FAIL_FAST=0 ;;
     --fail-fast) FAIL_FAST=1 ;;
     --verbose) VERBOSE=1 ;;
@@ -59,8 +62,12 @@ while [[ $# -gt 0 ]]; do
   esac
   shift
 done
-if [[ -n "$STAGE" && ($FAST -eq 1 || $SCOPED -eq 1) ]]; then
-  echo "verify.sh: --stage cannot be combined with --fast or --scoped" >&2
+if [[ -n "$STAGE" && ($FAST -eq 1 || $SCOPED -eq 1 || $LOCAL_ONLY -eq 1) ]]; then
+  echo "verify.sh: --stage cannot be combined with --fast, --scoped or --local-only" >&2
+  exit 2
+fi
+if [[ $LOCAL_ONLY -eq 1 && ($FAST -eq 1 || $SKIP_UI -eq 1 || $SCOPED -eq 1) ]]; then
+  echo "verify.sh: --local-only cannot be combined with --fast, --no-ui or --scoped" >&2
   exit 2
 fi
 if [[ -n "$RESUME_DIR" && ($FAST -eq 1 || $SCOPED -eq 1 || -n "$STAGE") ]]; then
@@ -79,6 +86,10 @@ stage_of() {
 }
 
 plan_steps() {
+  if [[ $LOCAL_ONLY -eq 1 ]]; then
+    echo "build memory memory_pictures shelf_bench first_open hosted mobile"
+    return
+  fi
   local steps="lint build"
   [[ $FAST -eq 0 ]] && steps+=" release"
   steps+=" core"
@@ -506,10 +517,6 @@ step_mobile() {
     while IFS= read -r fline; do
       [[ -n "$fline" ]] && mobile_failures+=("$name: $fline")
     done < <(grep '^FAILED:' <<<"$parsed_mobile" || true)
-    if [[ $mcode -ne 0 && $FAIL_FAST -eq 1 && "$name" == "phone" ]]; then
-      echo '{}' >"$LOGS/mobile-pad.json"
-      break
-    fi
   done
   local judged judged_code
   judged="$(python3 scripts/verify_judge.py mobile "$LOGS/mobile-phone.json" "$LOGS/mobile-pad.json" ${extra[@]+"${extra[@]}"})"
@@ -842,7 +849,9 @@ write_receipt() {
   local receipt=".build/verify-receipt.json"
   local meta="$LOGS/run-meta.json"
   local full_gate="false"
-  [[ $FAST -eq 0 && $SKIP_UI -eq 0 && $SCOPED -eq 0 && -z "$STAGE" ]] && full_gate="true"
+  [[ $FAST -eq 0 && $SKIP_UI -eq 0 && $SCOPED -eq 0 && $LOCAL_ONLY -eq 0 && -z "$STAGE" ]] && full_gate="true"
+  local local_gate="false"
+  [[ $LOCAL_ONLY -eq 1 && $FAST -eq 0 && $SKIP_UI -eq 0 && $SCOPED -eq 0 && -z "$STAGE" ]] && local_gate="true"
   local scoped_str="false"
   [[ $SCOPED -eq 1 ]] && scoped_str="true"
   local skip_ui_str="false"
@@ -862,7 +871,7 @@ write_receipt() {
   for i in "${!NAMES[@]}"; do
     printf '%s\t%s\n' "${NAMES[$i]}" "${STATUS[$i]}" >>"$steps_tsv"
   done
-  python3 - "$receipt" "$meta" "$steps_tsv" "$tree" "$commit" "$dirty" "$full_gate" "$scoped_str" "$skip_ui_str" "$snapshots_str" "$result_str" "$RUN" "$timestamp" <<'PY'
+  python3 - "$receipt" "$meta" "$steps_tsv" "$tree" "$commit" "$dirty" "$full_gate" "$local_gate" "$scoped_str" "$skip_ui_str" "$snapshots_str" "$result_str" "$RUN" "$timestamp" <<'PY'
 import json, pathlib, sys
 (
     path,
@@ -872,13 +881,14 @@ import json, pathlib, sys
     commit,
     dirty,
     full_gate,
+    local_gate,
     scoped,
     skip_ui,
     runs_snapshots,
     result,
     run,
     ts,
-) = sys.argv[1:14]
+) = sys.argv[1:15]
 payload = {
     "tree": tree,
     "commit": commit,
@@ -888,6 +898,8 @@ payload = {
     "run": run,
     "timestamp": ts,
 }
+if local_gate == "true":
+    payload["local_gate"] = True
 if scoped == "true":
     payload["scoped"] = True
 with open(path, "w") as f:
@@ -905,6 +917,7 @@ meta_payload = {
     "commit": commit,
     "dirty": dirty == "true",
     "full_gate": full_gate == "true",
+    "local_gate": local_gate == "true",
     "scoped": scoped == "true",
     "skip_ui": skip_ui == "true",
     "runs_snapshots": runs_snapshots == "true",
@@ -915,7 +928,7 @@ with open(meta_path, "w") as f:
     json.dump(meta_payload, f, indent=2)
     f.write("\n")
 PY
-  if [[ "$result_str" == "PASS" && "$full_gate" == "true" && "$dirty" == "false" && -n "$commit" ]]; then
+  if [[ "$result_str" == "PASS" && ("$full_gate" == "true" || "$local_gate" == "true") && "$dirty" == "false" && -n "$commit" ]]; then
     git notes --ref=verify add -f -F "$receipt" HEAD 2>/dev/null || true
   fi
 }

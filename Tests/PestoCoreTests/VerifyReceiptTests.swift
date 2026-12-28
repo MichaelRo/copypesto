@@ -452,3 +452,124 @@ struct VerifyReceiptTests {
         #expect(mobilePlan["run_ui"] as? Bool == false)
     }
 }
+
+extension VerifyReceiptTests {
+    @Test("a --local-only receipt (local_gate: true) is accepted for release")
+    func whenLocalGateReceiptIsChecked_thenAccepted() throws {
+        let repo = try makeTempGitRepo()
+        defer { try? FileManager.default.removeItem(at: repo.dir) }
+        try Data(".build/\n".utf8).write(to: repo.dir.appendingPathComponent(".gitignore"))
+        _ = try run("/usr/bin/git", ["add", ".gitignore"], in: repo.dir)
+        _ = try run("/usr/bin/git", ["commit", "-q", "-m", "ignore build"], in: repo.dir)
+        let tree = try run("/usr/bin/git", ["rev-parse", "HEAD^{tree}"], in: repo.dir).output
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let commit = try run("/usr/bin/git", ["rev-parse", "HEAD"], in: repo.dir).output
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let buildDir = repo.dir.appendingPathComponent(".build", isDirectory: true)
+        try FileManager.default.createDirectory(at: buildDir, withIntermediateDirectories: true)
+        let receipt = buildDir.appendingPathComponent("verify-receipt.json")
+        let payload: [String: Any] = [
+            "tree": tree,
+            "commit": commit,
+            "dirty": false,
+            "full_gate": false,
+            "local_gate": true,
+            "result": "PASS",
+            "run": "20261228-120000",
+            "timestamp": "2026-12-28T12:00:00Z"
+        ]
+        try JSONSerialization.data(withJSONObject: payload).write(to: receipt)
+
+        let checked = try run(Self.scriptURL.path, ["--repo", repo.dir.path, "--receipt", receipt.path], in: repo.dir)
+        #expect(checked.status == 0, "\(checked.output)")
+        #expect(checked.output.contains("Release verify receipt valid"))
+    }
+
+    @Test("check-verify-receipt walks up to 10 ancestors for refs/notes/verify across non-code follow-ups")
+    func whenVerifyNoteLivesOnRecentAncestor_thenCheckAcceptsNonCodeFollowups() throws {
+        let repo = try makeTempGitRepo()
+        defer { try? FileManager.default.removeItem(at: repo.dir) }
+        try Data(".build/\n".utf8).write(to: repo.dir.appendingPathComponent(".gitignore"))
+        _ = try run("/usr/bin/git", ["add", ".gitignore"], in: repo.dir)
+        _ = try run("/usr/bin/git", ["commit", "-q", "-m", "ignore build"], in: repo.dir)
+        let tree = try run("/usr/bin/git", ["rev-parse", "HEAD^{tree}"], in: repo.dir).output
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let commit = try run("/usr/bin/git", ["rev-parse", "HEAD"], in: repo.dir).output
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let receipt = try writeReceipt(in: repo.dir, tree: tree, commit: commit)
+        _ = try run("/usr/bin/git", ["notes", "--ref=verify", "add", "-f", "-F", receipt.path, "HEAD"], in: repo.dir)
+        try FileManager.default.removeItem(at: receipt)
+
+        try Data("docs update 1\n".utf8).write(to: repo.dir.appendingPathComponent("README.md"))
+        _ = try run("/usr/bin/git", ["add", "README.md"], in: repo.dir)
+        _ = try run("/usr/bin/git", ["commit", "-q", "-m", "docs: update 1"], in: repo.dir)
+        try Data("docs update 2\n".utf8).write(to: repo.dir.appendingPathComponent("README.md"))
+        _ = try run("/usr/bin/git", ["add", "README.md"], in: repo.dir)
+        _ = try run("/usr/bin/git", ["commit", "-q", "-m", "docs: update 2"], in: repo.dir)
+
+        let checked = try run(Self.scriptURL.path, ["--repo", repo.dir.path], in: repo.dir)
+        #expect(checked.status == 0, "\(checked.output)")
+        #expect(checked.output.contains("refs/notes/verify@"))
+    }
+
+    @Test("a version-only Pesto.yml bump after the receipt passes while non-version Pesto.yml edits fail")
+    func whenOnlyPestoYmlVersionChangedAfterReceipt_thenAcceptedButOtherEditsFail() throws {
+        let repo = try makeTempGitRepo()
+        defer { try? FileManager.default.removeItem(at: repo.dir) }
+        try Data(".build/\n".utf8).write(to: repo.dir.appendingPathComponent(".gitignore"))
+        let pestoYml = repo.dir.appendingPathComponent("Pesto.yml")
+        try Data(
+            """
+            settings:
+              base:
+                MARKETING_VERSION: "1.13.0"
+                CURRENT_PROJECT_VERSION: "100"
+                SWIFT_VERSION: "6.0"
+            """.utf8
+        ).write(to: pestoYml)
+        _ = try run("/usr/bin/git", ["add", ".gitignore", "Pesto.yml"], in: repo.dir)
+        _ = try run("/usr/bin/git", ["commit", "-q", "-m", "add Pesto.yml"], in: repo.dir)
+        let tree = try run("/usr/bin/git", ["rev-parse", "HEAD^{tree}"], in: repo.dir).output
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let commit = try run("/usr/bin/git", ["rev-parse", "HEAD"], in: repo.dir).output
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let receipt = try writeReceipt(in: repo.dir, tree: tree, commit: commit)
+
+        try Data(
+            """
+            settings:
+              base:
+                MARKETING_VERSION: "1.14.0"
+                CURRENT_PROJECT_VERSION: "101"
+                SWIFT_VERSION: "6.0"
+            """.utf8
+        ).write(to: pestoYml)
+        _ = try run("/usr/bin/git", ["add", "Pesto.yml"], in: repo.dir)
+        _ = try run("/usr/bin/git", ["commit", "-q", "-m", "chore: bump version"], in: repo.dir)
+        let versionBump = try run(
+            Self.scriptURL.path,
+            ["--repo", repo.dir.path, "--receipt", receipt.path],
+            in: repo.dir
+        )
+        #expect(versionBump.status == 0, "\(versionBump.output)")
+
+        try Data(
+            """
+            settings:
+              base:
+                MARKETING_VERSION: "1.14.0"
+                CURRENT_PROJECT_VERSION: "101"
+                SWIFT_VERSION: "6.1"
+            """.utf8
+        ).write(to: pestoYml)
+        _ = try run("/usr/bin/git", ["add", "Pesto.yml"], in: repo.dir)
+        _ = try run("/usr/bin/git", ["commit", "-q", "-m", "chore: change swift version"], in: repo.dir)
+        let nonVersion = try run(
+            Self.scriptURL.path,
+            ["--repo", repo.dir.path, "--receipt", receipt.path],
+            in: repo.dir
+        )
+        #expect(nonVersion.status != 0)
+        #expect(nonVersion.output.contains("code or build configuration changed"))
+    }
+}

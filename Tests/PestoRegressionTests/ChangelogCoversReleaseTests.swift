@@ -18,4 +18,68 @@ struct ChangelogCoversReleaseTests {
             #expect(changelog.contains(heading), "CHANGELOG.md has no \"\(heading)YYYY-MM-DD\" section for \(version)")
         }
     }
+
+    private struct ChangelogSection {
+        let version: String
+        let major: Int
+        let minor: Int
+        var body: [String]
+    }
+
+    @Test("release entries >= 1.13.0 follow Pesto voice (prose opener, no !, <= 20 bullets)")
+    func whenReleaseEntryIsRecent_thenFollowsPestoVoice() throws {
+        let root = SourceTree.repositoryRoot
+        let changelog = try String(contentsOf: root.appendingPathComponent("CHANGELOG.md"), encoding: .utf8)
+        let lines = changelog.components(separatedBy: "\n")
+        let headingRegex = try NSRegularExpression(pattern: #"^## \[(\d+)\.(\d+)\.(\d+)\] - "#)
+        let backtickRegex = try NSRegularExpression(pattern: "`[^`]*`")
+
+        var sections: [ChangelogSection] = []
+        var current: ChangelogSection?
+        for line in lines {
+            let range = NSRange(line.startIndex..., in: line)
+            if let match = headingRegex.firstMatch(in: line, range: range),
+               let r1 = Range(match.range(at: 1), in: line),
+               let r2 = Range(match.range(at: 2), in: line),
+               let r3 = Range(match.range(at: 3), in: line)
+            {
+                if let active = current { sections.append(active) }
+                let major = Int(line[r1]) ?? 0
+                let minor = Int(line[r2]) ?? 0
+                let patch = Int(line[r3]) ?? 0
+                current = ChangelogSection(version: "\(major).\(minor).\(patch)", major: major, minor: minor, body: [])
+            } else if current != nil {
+                current?.body.append(line)
+            }
+        }
+        if let active = current { sections.append(active) }
+
+        let recent = sections.filter { $0.major > 1 || ($0.major == 1 && $0.minor >= 13) }
+        #expect(!recent.isEmpty, "expected at least one changelog entry >= 1.13.0")
+        for section in recent {
+            let firstHeadingIndex = section.body.firstIndex { $0.hasPrefix("### ") } ?? section.body.endIndex
+            let openerLines = section.body[..<firstHeadingIndex]
+                .map { $0.trimmingCharacters(in: .whitespaces) }
+                .filter { !$0.isEmpty && $0 != "---" }
+            #expect(
+                !openerLines.isEmpty,
+                "CHANGELOG.md [\(section.version)] must open with a short prose sentence before the first ### heading"
+            )
+            let joined = section.body.joined(separator: "\n")
+            let strippedBody = backtickRegex.stringByReplacingMatches(
+                in: joined,
+                range: NSRange(joined.startIndex..., in: joined),
+                withTemplate: ""
+            )
+            #expect(
+                !strippedBody.contains("!"),
+                "CHANGELOG.md [\(section.version)] must not contain exclamation marks (!) outside code spans"
+            )
+            let bulletCount = section.body.count { $0.hasPrefix("- ") }
+            #expect(
+                (1...20).contains(bulletCount),
+                "CHANGELOG.md [\(section.version)] has \(bulletCount) bullets; keep releases concise (1-20)"
+            )
+        }
+    }
 }

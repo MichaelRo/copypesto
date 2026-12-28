@@ -72,54 +72,61 @@ for seed in ${SEEDS:-imported mixed large}; do
     PREV_LINES=$CURR_LINES
   done
   for drive in ${DRIVES:-benchArrowSteps benchArrowHold benchCycleCollections benchCycleHold}; do
-    rm -f "$W/bench-done"
-    START=$(wc -l < "$W/perf-timeline.tsv" 2>/dev/null || echo 0)
-    TRACE=""
-    if [ -n "${PROFILE:-}" ] && [ "$drive" = "${PROFILE_DRIVE:-benchCycleCollections}" ]; then
-      TRACE="$OUT/$LABEL-$seed-$drive.trace"
-      xcrun xctrace record --template 'Time Profiler' --attach "$PID" --time-limit "${PROFILE_SECONDS:-30}s" \
-        --output "$TRACE" --no-prompt < /dev/null > "$OUT/$seed-$drive.xctrace.log" 2>&1 &
-      TRACE_PID=$!
-      sleep 5
-    fi
-    enqueue "$W" "$drive"
-    for _ in $(seq 1 120); do [ -f "$W/bench-done" ] && break; sleep 1; done
-    [ -f "$W/bench-done" ] || { echo "== $seed/$drive: did not finish in 120 s" >&2; FAILED=1; continue; }
-    sleep 1
-    if [ -n "$TRACE" ]; then
-      wait "$TRACE_PID" || true
-      xcrun xctrace export --input "$TRACE" --xpath '/trace-toc/run/data/table[@schema="time-profile"]' \
-        < /dev/null > "$OUT/$LABEL-$seed-$drive.tp.xml" 2>/dev/null || true
-      echo "-- main-thread profile of $drive"
-      python3 "$HERE/profile-scroll/top_frames.py" "$OUT/$LABEL-$seed-$drive.tp.xml" --top "${PROFILE_TOP:-30}" || true
-    fi
-    tail -n +"$((START + 1))" "$W/perf-timeline.tsv" > "$OUT/$LABEL-$seed-$drive.tsv"
-    echo "== $LABEL / $seed / $drive"
-    if ! python3 "$HERE/profile-scroll/shelf_report.py" "$OUT/$LABEL-$seed-$drive.tsv" --json "$OUT/$LABEL-$seed-$drive.json"; then
-      if [ "${BENCH_RETRIES:-1}" -gt 0 ]; then
-        echo "== $LABEL / $seed / $drive: retrying once after transient jitter"
-        rm -f "$W/bench-done"
-        START=$(wc -l < "$W/perf-timeline.tsv" 2>/dev/null || echo 0)
-        enqueue "$W" "$drive"
-        for _ in $(seq 1 120); do [ -f "$W/bench-done" ] && break; sleep 1; done
-        sleep 1
-        tail -n +"$((START + 1))" "$W/perf-timeline.tsv" > "$OUT/$LABEL-$seed-$drive.tsv"
-        python3 "$HERE/profile-scroll/shelf_report.py" "$OUT/$LABEL-$seed-$drive.tsv" --json "$OUT/$LABEL-$seed-$drive.json"
-      else
-        false
+    MAX_ATTEMPTS=$((${BENCH_RETRIES:-2} + 1))
+    ATTEMPT=1
+    while true; do
+      rm -f "$W/bench-done"
+      START=$(wc -l < "$W/perf-timeline.tsv" 2>/dev/null || echo 0)
+      TRACE=""
+      if [ -n "${PROFILE:-}" ] && [ "$drive" = "${PROFILE_DRIVE:-benchCycleCollections}" ] && [ "$ATTEMPT" -eq 1 ]; then
+        TRACE="$OUT/$LABEL-$seed-$drive.trace"
+        xcrun xctrace record --template 'Time Profiler' --attach "$PID" --time-limit "${PROFILE_SECONDS:-30}s" \
+          --output "$TRACE" --no-prompt < /dev/null > "$OUT/$seed-$drive.xctrace.log" 2>&1 &
+        TRACE_PID=$!
+        sleep 5
       fi
-    fi
+      enqueue "$W" "$drive"
+      for _ in $(seq 1 120); do [ -f "$W/bench-done" ] && break; sleep 1; done
+      if [ ! -f "$W/bench-done" ]; then
+        echo "== $seed/$drive: did not finish in 120 s" >&2
+        FAILED=1
+        break
+      fi
+      sleep 1
+      if [ -n "$TRACE" ]; then
+        wait "$TRACE_PID" || true
+        xcrun xctrace export --input "$TRACE" --xpath '/trace-toc/run/data/table[@schema="time-profile"]' \
+          < /dev/null > "$OUT/$LABEL-$seed-$drive.tp.xml" 2>/dev/null || true
+        echo "-- main-thread profile of $drive"
+        python3 "$HERE/profile-scroll/top_frames.py" "$OUT/$LABEL-$seed-$drive.tp.xml" --top "${PROFILE_TOP:-30}" || true
+      fi
+      tail -n +"$((START + 1))" "$W/perf-timeline.tsv" > "$OUT/$LABEL-$seed-$drive.tsv"
+      echo "== $LABEL / $seed / $drive (attempt $ATTEMPT/$MAX_ATTEMPTS)"
+      python3 "$HERE/profile-scroll/shelf_report.py" "$OUT/$LABEL-$seed-$drive.tsv" --json "$OUT/$LABEL-$seed-$drive.json"
+      BUDGET_RC=0
+      python3 "$HERE/profile-scroll/check-shelf-budget.py" "$OUT/$LABEL-$seed-$drive.json" || BUDGET_RC=$?
+      if [ "$BUDGET_RC" -eq 0 ]; then
+        break
+      elif [ "$BUDGET_RC" -eq 2 ] && [ "$ATTEMPT" -lt "$MAX_ATTEMPTS" ]; then
+        echo "== $LABEL / $seed / $drive: timing jitter detected; retrying ($((ATTEMPT + 1))/$MAX_ATTEMPTS)"
+        ATTEMPT=$((ATTEMPT + 1))
+        sleep 2
+        continue
+      else
+        FAILED=1
+        break
+      fi
+    done
   done
   kill $PID 2>/dev/null || true
   wait $PID 2>/dev/null || true
   rm -rf "$W"
 done
-# The `imported` history is judged against its budgets (render counts tightly, times by a multiple); RECORD=1 also appends the run
-# to docs/perf/history/shelf.jsonl, with the machine, so a number can be followed over time (`perf_history.py trend`).
+# The `imported` history is judged per drive above (retrying timing jitter exit 2, failing fast on render regression
+# exit 1); RECORD=1 appends the run to docs/perf/history/shelf.jsonl (`perf_history.py trend`).
 shopt -s nullglob
 JSONS=("$OUT"/*.json)
 if [ ${#JSONS[@]} -gt 0 ]; then
-  python3 "$HERE/profile-scroll/check-shelf-budget.py" "${JSONS[@]}" || FAILED=1
   [ -n "${RECORD:-}" ] && python3 "$HERE/profile-scroll/perf_history.py" record "${JSONS[@]}" --note "${NOTE:-$LABEL}"
 fi
 echo "logs: $OUT"

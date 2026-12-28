@@ -30,18 +30,23 @@ struct ReleaseJobGraphTests {
     }
 
     @Test(
-        "the full gate's receipt, a git note pushed from the Mac that ran it, is fetched and checked before the CI gate"
+        "the full gate's receipt, a git note pushed from the Mac that ran it, is checked on Ubuntu before versions"
     )
     func whenReleasingWithoutSkip_thenTheFullGateReceiptIsCheckedFirst() throws {
         let workflow = try release()
         let fetch = "git fetch --no-tags origin refs/notes/verify:refs/notes/verify"
         let gate = try workflow.job("verify-gate")
+        #expect(
+            gate.contains("runs-on: ubuntu-24.04"),
+            "verify-gate should run on ubuntu-24.04 without burning a Mac runner"
+        )
+        #expect(!gate.contains("scripts/verify.sh --no-ui"), "verify-gate should not duplicate ci.yml's non-UI Mac run")
         let fetched = try #require(gate.range(of: fetch), "verify-gate never fetches the receipt")
         let checked = try #require(gate.range(of: "run: scripts/check-verify-receipt.sh"))
-        let ran = try #require(gate.range(of: "run: scripts/verify.sh --no-ui"))
+        let versionChecked = try #require(gate.range(of: "scripts/check-release-version.sh --platform macos"))
         #expect(
-            fetched.lowerBound < checked.lowerBound && checked.lowerBound < ran.lowerBound,
-            "a missing receipt must fail before the hour-long gate, not after it"
+            fetched.lowerBound < checked.lowerBound && checked.lowerBound < versionChecked.lowerBound,
+            "a missing receipt must fail before the version check"
         )
         let job = try workflow.job("release")
         let releaseFetch = try #require(job.range(of: fetch), "make archive checks a receipt the runner never fetched")

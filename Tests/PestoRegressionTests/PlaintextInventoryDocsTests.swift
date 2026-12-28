@@ -16,22 +16,27 @@ struct PlaintextInventoryDocsTests {
     private static let guidePhrases = [
         "the names of the apps clips came from", "when they were copied", "how big they are",
         "what kind each clip is", "whether it is pinned", "which collection it is in",
-        "which clips are secrets", "last four digits", "the names, icons and rules of your collections",
-        "colors you copied", "fingerprint of each picture",
+        "which clips are secrets and their category", "the names, icons and rules of your collections",
+        "fingerprint of each picture",
         "preview of your latest clip that holds no secret", "your user account can read"
     ]
 
     private static let securityPhrases = [
         "app names, times and sizes", "clip kinds, pins and counts", "collection names and rules",
-        "masked previews of secrets", "colors", "latest clip"
+        "latest clip"
     ]
 
-    @Test("the privacy guide lists every plaintext field")
+    @Test("the privacy guide lists every plaintext field and no longer lists colors or masked secret previews")
     func guideNamesThePlaintext() throws {
         let guide = try text("docs/guide/privacy-and-security.md")
         for phrase in Self.guidePhrases {
             #expect(guide.contains(phrase), "the guide does not say: \(phrase)")
         }
+        #expect(!guide.contains("colors you copied;"), "color previews are now sealed in previewCiphertext")
+        #expect(
+            !guide.contains("the masked previews of secrets and color"),
+            "masked previews are now sealed in previewCiphertext"
+        )
     }
 
     @Test("SECURITY.md's scope text names the same things")
@@ -40,6 +45,7 @@ struct PlaintextInventoryDocsTests {
         for phrase in Self.securityPhrases {
             #expect(security.contains(phrase), "SECURITY.md does not say: \(phrase)")
         }
+        #expect(!security.contains("masked previews of secrets"), "masked previews are now sealed in previewCiphertext")
     }
 
     @Test("the Settings caption points to what stays readable")

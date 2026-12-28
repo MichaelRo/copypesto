@@ -723,6 +723,10 @@ review-grid: ## [Test] Build scoped multi-agent review grid and run static diff 
 verify: ## [Test] Full gate: lint, Core tests, build, hosted + UI tests, screenshots (scripts/verify.sh; about an hour with the UI tests)
 	scripts/verify.sh
 
+.PHONY: verify-local
+verify-local: ## [Test] Local-only release gate: Mac + iOS UI tests, snapshots and memory budget (scripts/verify.sh --local-only)
+	scripts/verify.sh --local-only
+
 .PHONY: verify-changed
 verify-changed: ## [Test] Lint, Core and hosted tests, plus only the UI suites the changed files can affect (scripts/verify-changed.sh)
 	scripts/verify-changed.sh

@@ -32,8 +32,8 @@ it, whichever comes first; if a fix is not ready by then, say what you plan to p
   files in an iCloud Drive folder, when the person turns sync on.
 - Clip content, previews, titles, notes, tags, page titles or search vectors written to disk unencrypted. The guide
   documents what is not encrypted by design: app names, times and sizes; clip kinds, pins and counts; collection names
-  and rules; the masked previews of secrets (a card's last four digits); colors; the preview of the latest clip without a
-  secret, kept for the `pesto` command while the history lock is off; and the plain-text export.
+  and rules; the preview of the latest clip without a secret, kept for the `pesto` command while the history lock is
+  off; and the plain-text export.
 - A backup that can be read without its passphrase or recovery key.
 - A secret (card number, key, token, password line) shown on the shelf without the Show action and Touch ID or the
   account password.
@@ -47,8 +47,9 @@ it, whichever comes first; if a fix is not ready by then, say what you plan to p
 
 ## Out of scope
 
-- Anything that needs control of the unlocked Mac, or a process running as the same user. The guide explains this
-  limit.
+- Anything that needs control of the unlocked Mac, or a process running as the same user (such as changing preferences
+  via `defaults write` or reading login Keychain items). History Lock defends against shoulder-surfing and unattended
+  unlocked-screen UI access, not a same-user CLI attacker; the guide explains this limit.
 - The plain-text export (Settings, Data, Import and export), which is documented as unencrypted.
 - Denial of service through malformed pasteboard data, without a data-exposure impact.
 - Output from automated scanners with no demonstration that it can be exploited.

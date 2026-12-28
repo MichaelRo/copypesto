@@ -231,39 +231,6 @@ public enum QuickInsertSelection {
         return try members(ofBoards: Options(collectionIDs: ids).resolvedCollections(from: boards), in: context)
     }
 
-    private static func members(
-        ofBoards boards: [Pinboard], in context: ModelContext, locked: Set<UUID> = []
-    ) throws
-    -> [Members] {
-        var window: [ClipboardItem]?
-        var found: [Members] = []
-        for collection in boards.prefix(QuickInsertPolicy.maxCollections) {
-            let items: [ClipboardItem]
-            if collection.isSmart {
-                if window == nil {
-                    var newest = FetchDescriptor<ClipboardItem>(
-                        sortBy: [SortDescriptor(\.timestamp, order: .reverse)]
-                    )
-                    newest.fetchLimit = QuickInsertPolicy.smartScanLimit
-                    window = try context.fetch(newest)
-                }
-                items = WidgetSnapshotSelection.smartMatches(
-                    of: collection, in: window ?? [], limit: QuickInsertPolicy.maxCollectionClips, locked: locked
-                )
-            } else {
-                let id = collection.id
-                var newest = FetchDescriptor<ClipboardItem>(
-                    predicate: #Predicate { $0.collectionID == id },
-                    sortBy: [SortDescriptor(\.timestamp, order: .reverse)]
-                )
-                newest.fetchLimit = QuickInsertPolicy.collectionScanLimit
-                items = try CollectionOrder.sorted(context.fetch(newest))
-            }
-            found.append(Members(collection: collection, items: items))
-        }
-        return found
-    }
-
     /// `pinned` and `recent` come newest first; `text` opens a clip's whole text, and is asked only of clips that
     /// may be offered.
     public static func entries(

@@ -201,6 +201,8 @@ extension ClipboardCard {
                     keyEquivalent: shortcut?.key ?? "",
                     modifiers: shortcut?.modifiers ?? []
                 ) { performHide() })
+            case .setExpiry:
+                break
             }
         }
         guard !submenu.items.isEmpty else { return nil }

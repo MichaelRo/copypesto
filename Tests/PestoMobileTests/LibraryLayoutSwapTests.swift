@@ -82,37 +82,48 @@ struct LibraryLayoutSwapTests {
         #expect(library.filter.scope == .pinned)
     }
 
-    @Test("a regular width under 800 points starts with the sidebar hidden, a wider one shows it")
-    func whenRegularAndNarrow_thenTheSidebarStartsHidden() {
+    @Test("a regular width under 800 points or height under 500 points starts with the sidebar hidden")
+    func whenRegularAndNarrowOrShort_thenTheSidebarStartsHidden() {
         #expect(LibraryChrome.initialColumns(width: 507) == .detailOnly)
         #expect(LibraryChrome.initialColumns(width: 799) == .detailOnly)
         #expect(LibraryChrome.initialColumns(width: 800) == .all)
         #expect(LibraryChrome.initialColumns(width: 1180) == .all)
+        #expect(LibraryChrome.initialColumns(width: 1100, height: 440) == .detailOnly)
+        #expect(LibraryChrome.initialColumns(width: 800, height: 499) == .detailOnly)
+        #expect(LibraryChrome.initialColumns(width: 800, height: 500) == .all)
+        #expect(LibraryChrome.initialColumns(width: 1180, height: 820) == .all)
+        #expect(LibraryChrome.initialColumns(width: 800, height: 0) == .all)
         #expect(LibraryChrome.showsChipRow(isRegular: true, columns: LibraryChrome.initialColumns(width: 600)))
+        #expect(LibraryChrome.showsChipRow(
+            isRegular: true,
+            columns: LibraryChrome.initialColumns(width: 1100, height: 440)
+        ))
     }
 
     struct WidthCase: CustomTestStringConvertible {
         let width: CGFloat
+        let height: CGFloat
         let isRegular: Bool
         let columns: NavigationSplitViewVisibility
         let showsChipRow: Bool
         var testDescription: String {
-            "\(Int(width)) pt, \(isRegular ? "regular" : "compact")"
+            "\(Int(width))x\(Int(height)) pt, \(isRegular ? "regular" : "compact")"
         }
     }
 
     nonisolated static let widths: [WidthCase] = [
-        WidthCase(width: 375, isRegular: false, columns: .detailOnly, showsChipRow: true),
-        WidthCase(width: 700, isRegular: true, columns: .detailOnly, showsChipRow: true),
-        WidthCase(width: 800, isRegular: true, columns: .all, showsChipRow: false)
+        WidthCase(width: 375, height: 812, isRegular: false, columns: .detailOnly, showsChipRow: true),
+        WidthCase(width: 700, height: 900, isRegular: true, columns: .detailOnly, showsChipRow: true),
+        WidthCase(width: 1100, height: 440, isRegular: true, columns: .detailOnly, showsChipRow: true),
+        WidthCase(width: 800, height: 600, isRegular: true, columns: .all, showsChipRow: false)
     ]
 
     @Test(
-        "a folded phone keeps the chip row, an unfolded one under 800 points hides the sidebar, 800 shows it",
+        "a folded phone keeps the chip row, narrow or short regular windows hide the sidebar, roomy ones show it",
         arguments: widths
     )
     func whenTheWindowIsResized_thenTheChromeFollows(_ size: WidthCase) {
-        let columns = LibraryChrome.initialColumns(width: size.width)
+        let columns = LibraryChrome.initialColumns(width: size.width, height: size.height)
         #expect(columns == size.columns)
         #expect(LibraryChrome.showsChipRow(isRegular: size.isRegular, columns: columns) == size.showsChipRow)
     }

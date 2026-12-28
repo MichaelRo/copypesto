@@ -9,19 +9,19 @@ enum KeyboardPreviewSamples {
     static func entries(now: Date = .now) -> [QuickInsertEntry] {
         [
             entry(.pinned, .text, String(localized: "12 Basil Lane, Springfield"), minutes: 900, color: "#FF2D55"),
-            entry(.recent, .url, "https://copypesto.net/guide/keyboard", minutes: 2, color: "#1A8CFF"),
+            entry(.recent, .url, "https://copypesto.net/guide/sync", minutes: 2, color: "#1A8CFF"),
             entry(
                 .snippets, .text, String(localized: "Thanks, see you at {{time}}"), minutes: 4000, color: "#5856D6",
                 snippet: true
             ),
             entry(.recent, .color, "#2E7D4F", minutes: 30),
             entry(
-                .recent, .text, String(localized: "Pick up basil, pine nuts and parmesan on the way home"),
+                .recent, .text, "Ingredient\tQty\tPrice\nBasil\t2\t$4.50\nPine nuts\t1\t$12.00",
                 minutes: 12, color: "#AF52DE"
             ),
-            entry(.recent, .code, "let total = prices.reduce(0, +)", minutes: 60, color: "#147EFB"),
-            entry(.recent, .text, String(localized: "Meeting moved to Thursday at 3"), minutes: 180, color: "#30B0C7"),
-            entry(.recent, .text, String(localized: "Order ships tomorrow by noon"), minutes: 240, color: "#FF3B30")
+            entry(.recent, .code, "{\"theme\":\"basil\",\"fps\":60,\"sync\":true}", minutes: 60, color: "#147EFB"),
+            entry(.recent, .text, "10.0.0.42/24", minutes: 180, color: "#30B0C7"),
+            entry(.recent, .text, "🎉🚀✨", minutes: 240, color: "#FF3B30")
         ].map { $0(now) }
     }
 

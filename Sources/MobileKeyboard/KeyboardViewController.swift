@@ -31,6 +31,9 @@ final class KeyboardViewController: UIInputViewController {
     private var isObservingSetUpdates = false
     private var loadingStamp: Date??
     private var loadTask: Task<Void, Never>?
+    private var preloadTask: Task<Opened?, Never>?
+    private var preloadStamp: Date??
+    private var preloadWatchdog: Task<Void, Never>?
     private var lockExpiryTask: Task<Void, Never>?
     /// Cached size override read on appearance / set reload rather than on every text change (ADR 0022).
     private var cachedSizeRecord: KeyboardSizeStore.Record?
@@ -47,38 +50,15 @@ final class KeyboardViewController: UIInputViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        let keys = KeyboardKeys(
-            insert: { [weak self] text in self?.textDocumentProxy.insertText(text) },
-            deleteBackward: { [weak self] in self?.textDocumentProxy.deleteBackward() },
-            switchKeyboard: { [weak self] in self?.advanceToNextInputMode() },
-            relayout: { [weak self] in
-                guard let self else { return }
-                self.updateHeightIfNeeded()
-            },
-            setKeyboardSize: { [weak self] size in
-                guard let self else { return }
-                model.keyboardSize = size
-                cachedSizeRecord = KeyboardSizeStore.Record(size: size, updatedAt: .now)
-                updateHeightIfNeeded()
-                guard hasFullAccess else { return }
-                do {
-                    try KeyboardSizeStore.current?.save(size)
-                } catch {
-                    Self.logger.error("Saving keyboard size failed: \(error.localizedDescription, privacy: .public)")
-                }
-            },
-            // Opening Pesto needs Full Access on iOS 26 (ADR 0022); without it the keyboard says where the settings
-            // are.
-            openURL: hasFullAccess ? { [weak self] url in
-                guard let self else { return }
-                HostURLOpener.open(url, from: self)
-            } : nil,
-            saveSelection: { [weak self] text in self?.saveSelection(text) },
-            adjustCaret: { [weak self] in self?.textDocumentProxy.adjustTextPosition(byCharacterOffset: $0) },
-            documentID: { [weak self] in self?.textDocumentProxy.documentIdentifier ?? UUID() },
-            didExpireLock: { [weak self] in self?.handleLockExpired() }
-        )
-        let host = UIHostingController(rootView: KeyboardRootView(model: model, keys: keys, controller: self))
+        if hasFullAccess {
+            cachedSizeRecord = loadSizeRecord()
+            if let record = cachedSizeRecord {
+                model.keyboardSize = record.size
+                if let theme = record.theme { model.loadingTheme = theme }
+            }
+            startPreloadIfPossible()
+        }
+        let host = UIHostingController(rootView: KeyboardRootView(model: model, keys: makeKeys(), controller: self))
         host.view.backgroundColor = .clear
         addChild(host)
         host.view.translatesAutoresizingMaskIntoConstraints = false
@@ -112,8 +92,16 @@ final class KeyboardViewController: UIInputViewController {
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         isAppearing = true
+        preloadWatchdog?.cancel()
+        preloadWatchdog = nil
         registerForQuickInsertUpdates()
-        cachedSizeRecord = hasFullAccess ? loadSizeRecord() : nil
+        if hasFullAccess, cachedSizeRecord == nil {
+            cachedSizeRecord = loadSizeRecord()
+        }
+        if let record = cachedSizeRecord {
+            model.keyboardSize = record.size
+            if let theme = record.theme { model.loadingTheme = theme }
+        }
         model.isLoadingClips = hasFullAccess && openedStamp == nil
         followHostAppearance()
         refresh()
@@ -142,6 +130,7 @@ final class KeyboardViewController: UIInputViewController {
         isAppearing = false
         isShown = false
         unregisterForQuickInsertUpdates()
+        cancelPreload()
         cancelLoad()
         lockExpiryTask?.cancel()
         lockExpiryTask = nil
@@ -150,23 +139,30 @@ final class KeyboardViewController: UIInputViewController {
 
     isolated deinit {
         unregisterForQuickInsertUpdates()
+        preloadTask?.cancel()
+        preloadWatchdog?.cancel()
     }
 
     override func didReceiveMemoryWarning() {
         super.didReceiveMemoryWarning()
         KeyboardThumbnails.shared.removeAll()
+        AppIconImages.removeAll()
+        model.menu.clearSearchIndex()
     }
 
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
         // A keyboard process can stay warm in the background: keep no opened clips in it.
+        cancelPreload()
         model.menu = KeyboardMenu(hasFullAccess: false) { nil }
         model.keyboardSize = .system
+        model.loadingTheme = .brand
         model.selection = nil
         savedSelection = nil
         cachedSizeRecord = nil
         model.closeSearch()
         KeyboardThumbnails.shared.removeAll()
+        AppIconImages.removeAll()
         openedStamp = nil
         openedSet = nil
         additions = KeyboardAdditions()
@@ -224,15 +220,18 @@ final class KeyboardViewController: UIInputViewController {
             }
         }
         guard hasFullAccess else {
+            cancelPreload()
             cancelLoad()
             lockExpiryTask?.cancel()
             lockExpiryTask = nil
             capture.cancelPending()
             model.menu = KeyboardMenu(hasFullAccess: false) { nil }
             model.keyboardSize = .system
+            model.loadingTheme = .brand
             model.selection = nil
             cachedSizeRecord = nil
             KeyboardThumbnails.shared.removeAll()
+            AppIconImages.removeAll()
             openedStamp = nil
             updateHeightIfNeeded()
             return
@@ -241,7 +240,9 @@ final class KeyboardViewController: UIInputViewController {
             let file = QuickInsertFile.current
             let stamp = file?.modificationDate
             if openedStamp != .some(stamp), loadingStamp != .some(stamp) {
-                cachedSizeRecord = loadSizeRecord()
+                if cachedSizeRecord == nil || openedStamp != nil {
+                    cachedSizeRecord = loadSizeRecord()
+                }
                 loadClips(file, stamp: stamp)
             } else if openedSet?.isLockedAt(.now) == true, model.menu.state != .locked {
                 handleLockExpired()
@@ -262,9 +263,26 @@ final class KeyboardViewController: UIInputViewController {
         loadingStamp = .some(stamp)
         // A reload reads the additions file, so it waits for a write still in flight or the next add overwrites it.
         let pendingWrite = additionsWrite
+        let reusablePreload = (preloadStamp == .some(stamp) && pendingWrite == nil) ? preloadTask : nil
+        if reusablePreload != nil { preloadTask = nil }
+        cancelPreload()
         loadTask = Task { [weak self] in
-            await pendingWrite?.value
-            let opened = await Task.detached(priority: .userInitiated) { file.flatMap(Self.open) }.value
+            let opened: Opened?
+            if let reusablePreload {
+                opened = await withTaskCancellationHandler {
+                    await reusablePreload.value
+                } onCancel: {
+                    reusablePreload.cancel()
+                }
+            } else {
+                await pendingWrite?.value
+                let detached = Task.detached(priority: .userInitiated) { file.flatMap(Self.open) }
+                opened = await withTaskCancellationHandler {
+                    await detached.value
+                } onCancel: {
+                    detached.cancel()
+                }
+            }
             guard !Task.isCancelled, let self else { return }
             loadingStamp = nil
             loadTask = nil
@@ -281,17 +299,7 @@ final class KeyboardViewController: UIInputViewController {
                 }
                 return
             }
-            let set = opened?.set
-            openedStamp = .some(stamp)
-            openedSet = set
-            additions = opened?.additions ?? KeyboardAdditions()
-            setKey = opened?.key
-            KeyboardThumbnails.shared.removeAll()
-            KeyboardThumbnails.shared.setKey = opened?.key
-            showSet()
-            model.isLoadingClips = false
-            applyMenu()
-            capture.start(settings: set?.capture ?? .off)
+            commitOpened(opened, stamp: stamp)
         }
     }
 
@@ -330,7 +338,9 @@ final class KeyboardViewController: UIInputViewController {
         lockExpiryTask?.cancel()
         lockExpiryTask = nil
         additions = KeyboardAdditions()
+        setKey = nil
         KeyboardThumbnails.shared.removeAll()
+        KeyboardThumbnails.shared.setKey = nil
         showSet()
         model.closeSearch()
         model.isFillingSnippet = false
@@ -407,61 +417,168 @@ final class KeyboardViewController: UIInputViewController {
         }
     }
 
-    private struct Opened {
+    fileprivate struct Opened {
         let set: QuickInsertSet?
         let additions: KeyboardAdditions
         let key: SymmetricKey?
+        let menu: KeyboardMenu
+        let predecodedThumbnails: [(UUID, KeyboardThumbnails.Picture)]
+    }
+}
+
+private extension KeyboardViewController {
+    func makeKeys() -> KeyboardKeys {
+        KeyboardKeys(
+            insert: { [weak self] text in self?.textDocumentProxy.insertText(text) },
+            deleteBackward: { [weak self] in self?.textDocumentProxy.deleteBackward() },
+            switchKeyboard: { [weak self] in self?.advanceToNextInputMode() },
+            relayout: { [weak self] in
+                guard let self else { return }
+                self.updateHeightIfNeeded()
+            },
+            setKeyboardSize: { [weak self] size in
+                guard let self else { return }
+                model.keyboardSize = size
+                cachedSizeRecord = KeyboardSizeStore.Record(
+                    size: size,
+                    updatedAt: .now,
+                    theme: cachedSizeRecord?.theme
+                )
+                updateHeightIfNeeded()
+                guard hasFullAccess else { return }
+                do {
+                    try KeyboardSizeStore.current?.save(size)
+                } catch {
+                    Self.logger.error("Saving keyboard size failed: \(error.localizedDescription, privacy: .public)")
+                }
+            },
+            // Opening Pesto needs Full Access on iOS 26 (ADR 0022); without it the keyboard says where the settings
+            // are.
+            openURL: hasFullAccess ? { [weak self] url in
+                guard let self else { return }
+                HostURLOpener.open(url, from: self)
+            } : nil,
+            saveSelection: { [weak self] text in self?.saveSelection(text) },
+            adjustCaret: { [weak self] in self?.textDocumentProxy.adjustTextPosition(byCharacterOffset: $0) },
+            documentID: { [weak self] in self?.textDocumentProxy.documentIdentifier ?? UUID() },
+            didExpireLock: { [weak self] in self?.handleLockExpired() }
+        )
     }
 
-    private nonisolated static func open(_ file: QuickInsertFile) -> Opened? {
+    nonisolated static func open(_ file: QuickInsertFile) -> Opened? {
+        let now = Date.now
         do {
-            guard let key = try QuickInsertKeyStore.shared().key() else { return Opened(
-                set: nil,
-                additions: .init(),
-                key: nil
-            ) }
+            guard let key = try QuickInsertKeyStore.shared().key() else {
+                let emptyMenu = KeyboardMenu(hasFullAccess: true, now: now) { nil }
+                return Opened(set: nil, additions: .init(), key: nil, menu: emptyMenu, predecodedThumbnails: [])
+            }
             let set: QuickInsertSet?
             do {
                 set = try file.read(with: key)
             } catch QuickInsertError.missing {
                 set = nil
             }
-            let pending = Set(SharedInbox.current?.pendingFiles().map(\.lastPathComponent) ?? [])
-            let additions: KeyboardAdditions
-            do {
-                additions = try KeyboardAdditionsFile.current?.read(setKey: key)
-                    .current(pendingInboxFiles: pending, setCreatedAt: set?.createdAt) ?? KeyboardAdditions()
-            } catch {
-                logger.error("The keyboard's additions did not open: \(String(describing: error), privacy: .public)")
-                additions = KeyboardAdditions()
-            }
-            return Opened(set: set, additions: additions, key: key)
+            let isLocked = set?.isLockedAt(now) == true
+            let additions = readAdditions(set: set, isLocked: isLocked, key: key)
+            let shown = set?.showing(additions.items, at: now)
+            let menu = KeyboardMenu(hasFullAccess: true, now: now) { shown }
+            let predecoded: [(UUID, KeyboardThumbnails.Picture)] = isLocked
+                ? []
+                : KeyboardThumbnails.predecodePictures(for: menu.entries(for: .all), key: key)
+            return Opened(
+                set: set, additions: additions, key: isLocked ? nil : key,
+                menu: menu, predecodedThumbnails: predecoded
+            )
         } catch {
             logger.error("The keyboard's set did not open: \(String(describing: error), privacy: .public)")
             return nil
         }
     }
-}
 
-private extension KeyboardViewController {
+    nonisolated static func readAdditions(
+        set: QuickInsertSet?,
+        isLocked: Bool,
+        key: SymmetricKey
+    )
+    -> KeyboardAdditions {
+        guard !isLocked, let additionsFile = KeyboardAdditionsFile.current, additionsFile.exists else {
+            return KeyboardAdditions()
+        }
+        do {
+            let raw = try additionsFile.read(setKey: key)
+            guard !raw.items.isEmpty else { return KeyboardAdditions() }
+            let pending = Set(SharedInbox.current?.pendingFiles().map(\.lastPathComponent) ?? [])
+            return raw.current(pendingInboxFiles: pending, setCreatedAt: set?.createdAt)
+        } catch {
+            logger.error("The keyboard's additions did not open: \(String(describing: error), privacy: .public)")
+            return KeyboardAdditions()
+        }
+    }
+
+    /// Overlaps Keychain XPC + file decrypt/decode + first-screen thumbnail decode with UIHostingController setup
+    /// without mutating controller/model state until `viewWillAppear` verifies `isAppearing && hasFullAccess`.
+    func startPreloadIfPossible() {
+        guard hasFullAccess, let file = QuickInsertFile.current else { return }
+        let stamp = file.modificationDate
+        preloadStamp = .some(stamp)
+        preloadTask = Task.detached(priority: .userInitiated) {
+            Self.open(file)
+        }
+        preloadWatchdog?.cancel()
+        preloadWatchdog = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(2))
+            guard !Task.isCancelled, let self, !isAppearing else { return }
+            cancelPreload()
+        }
+    }
+
+    func cancelPreload() {
+        preloadTask?.cancel()
+        preloadTask = nil
+        preloadStamp = nil
+        preloadWatchdog?.cancel()
+        preloadWatchdog = nil
+    }
+
+    func commitOpened(_ opened: Opened?, stamp: Date?) {
+        let now = Date.now
+        let set = opened?.set
+        let isLockedNow = set?.isLockedAt(now) == true
+        openedStamp = .some(stamp)
+        openedSet = set
+        additions = isLockedNow ? KeyboardAdditions() : (opened?.additions ?? KeyboardAdditions())
+        let activeKey = isLockedNow ? nil : opened?.key
+        setKey = activeKey
+        KeyboardThumbnails.shared.removeAll()
+        KeyboardThumbnails.shared.setKey = activeKey
+        let generation = KeyboardThumbnails.shared.currentGeneration
+        if !isLockedNow, let opened {
+            KeyboardThumbnails.shared.installPredecoded(opened.predecodedThumbnails, expectedGeneration: generation)
+            model.loadingTheme = opened.menu.accent
+            model.menu = opened.menu
+            scheduleLockExpiryIfNeeded(at: now)
+        } else {
+            showSet()
+        }
+        model.mediaReloadRevision &+= 1
+        model.isLoadingClips = false
+        applyMenu()
+        capture.start(settings: isLockedNow ? .off : (set?.capture ?? .off))
+    }
+
     func registerForQuickInsertUpdates() {
         guard !isObservingSetUpdates else { return }
         isObservingSetUpdates = true
-        let name = CFNotificationName(AppIdentity.quickInsertDidUpdateNotification as CFString)
+        let name = AppIdentity.quickInsertDidUpdateNotification as CFString
         let observer = Unmanaged.passUnretained(self).toOpaque()
         CFNotificationCenterAddObserver(
-            CFNotificationCenterGetDarwinNotifyCenter(),
-            observer,
+            CFNotificationCenterGetDarwinNotifyCenter(), observer,
             { _, rawObserver, _, _, _ in
                 guard let rawObserver else { return }
-                let controller = Unmanaged<KeyboardViewController>.fromOpaque(rawObserver).takeUnretainedValue()
-                Task { @MainActor in
-                    controller.handleQuickInsertUpdatedNotification()
-                }
+                let vc = Unmanaged<KeyboardViewController>.fromOpaque(rawObserver).takeUnretainedValue()
+                Task { @MainActor in vc.handleQuickInsertUpdatedNotification() }
             },
-            name.rawValue,
-            nil,
-            .deliverImmediately
+            name, nil, .deliverImmediately
         )
     }
 
@@ -476,7 +593,6 @@ private extension KeyboardViewController {
         guard isAppearing, hasFullAccess else { return }
         openedStamp = nil
         loadingStamp = nil
-        model.mediaReloadRevision &+= 1
         refresh(checkSetFile: true)
     }
 }

@@ -36,6 +36,7 @@ struct CardFootLineView: View {
             marks.modifier(PillGround(isOn: onPicture && hasMarks))
         }
         .font(.caption)
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .foregroundStyle(ink ?? AdaptiveContrast.quiet(contrast))
         .lineLimit(1)
         .accessibilityHidden(true)

@@ -30,6 +30,8 @@ struct CardMenu: View {
         if item.type == .file { facts.unavailable.insert(.share) }
         if !offer.offersDecodeJWT { facts.unavailable.insert(.decodeJWT) }
         if !card.appState.canSetTimedExpiry(of: item) { facts.unavailable.insert(.setExpiry) }
+        if !Self.benefitsFromPreview(item: item) { facts.unavailable.insert(.preview) }
+        if card.appState.aiOffer(for: item).isEmpty { facts.unavailable.insert(.aiActions) }
         if offer.structured.isEmpty, offer.transforms.isEmpty, offer.colorFormats.isEmpty,
            !offer.offersRecognizedText, !hasLinkParts
         {
@@ -153,8 +155,6 @@ struct CardMenu: View {
             MarkMenu(item: item)
         case .showDetails:
             Button("Details", systemImage: "info.circle") { card.library.open(item.id) }
-        case .editText:
-            Button("Edit Text\u{2026}", systemImage: "pencil") { beginTextEdit() }
         case .setExpiry:
             ClipExpiryMenu(item: item)
         case .selectClips:
@@ -164,42 +164,49 @@ struct CardMenu: View {
         }
     }
 
-    private func beginTextEdit() {
-        let id = card.item.id
-        guard !card.appState.isHistoryLockedNow(), let current = card.appState.historyStore?.item(for: id),
-              card.appState.canEditText(current) else { return }
-        card.library.openForTyping(id)
-    }
-
+    @ViewBuilder
     private func privacyMenu(_ facts: CardMenuFacts) -> some View {
-        let item = card.item
-        return Menu("Privacy", systemImage: "hand.raised") {
-            ForEach(CardMenuModel.privacyEntries(facts), id: \.self) { entry in
-                switch entry {
-                case .markSensitive:
-                    let covered = item.isCoveredByContentFilter(in: NSFWMode.current())
-                    Button(
-                        covered ? "Mark as Not Sensitive" : "Mark as Sensitive",
-                        systemImage: covered ? "eye" : "eye.slash"
-                    ) {
-                        card.appState.secretReveal.hideNSFW(item.id)
-                        card.appState.toggleSensitive(item)
-                    }
-                case .coverApp:
-                    if let name = facts.coverAppName {
-                        Button("Always Cover Clips from \(name)", systemImage: "eye.slash.circle") {
-                            card.appState.secretReveal.hideNSFW(item.id)
-                            card.appState.alwaysCoverClips(fromAppOf: item)
-                        }
-                    }
-                case .secretChoice:
-                    if let choice = SecretChoice.offered(for: item) { secretChoiceButton(choice, item: item) }
-                case .hideAgain:
-                    Button("Hide Again", systemImage: "eye.slash") { card.hide() }
+        let entries = CardMenuModel.privacyEntries(facts)
+        if entries == [.hideAgain] {
+            privacyEntryRow(.hideAgain, facts: facts)
+                .accessibilityIdentifier(MobileAccessibilityID.privacyMenu)
+        } else {
+            Menu("Privacy", systemImage: "hand.raised") {
+                ForEach(entries, id: \.self) { entry in
+                    privacyEntryRow(entry, facts: facts)
                 }
             }
+            .accessibilityIdentifier(MobileAccessibilityID.privacyMenu)
         }
-        .accessibilityIdentifier(MobileAccessibilityID.privacyMenu)
+    }
+
+    @ViewBuilder
+    private func privacyEntryRow(_ entry: CardPrivacyEntry, facts: CardMenuFacts) -> some View {
+        let item = card.item
+        switch entry {
+        case .markSensitive:
+            let covered = item.isCoveredByContentFilter(in: NSFWMode.current())
+            Button(
+                covered ? "Mark as Not Sensitive" : "Mark as Sensitive",
+                systemImage: covered ? "eye" : "eye.slash"
+            ) {
+                card.appState.secretReveal.hideNSFW(item.id)
+                card.appState.toggleSensitive(item)
+            }
+        case .coverApp:
+            if let name = facts.coverAppName {
+                Button("Always Cover Clips from \(name)", systemImage: "eye.slash.circle") {
+                    card.appState.secretReveal.hideNSFW(item.id)
+                    card.appState.alwaysCoverClips(fromAppOf: item)
+                }
+            }
+        case .secretChoice:
+            if let choice = SecretChoice.offered(for: item) { secretChoiceButton(choice, item: item) }
+        case .setExpiry:
+            ClipExpiryMenu(item: item)
+        case .hideAgain:
+            Button("Hide Again", systemImage: "eye.slash") { card.hide() }
+        }
     }
 
     /// Treat as Secret on an unmasked text, Not a Secret on one the scan's heuristics or the person hid (ADR 0003).
@@ -221,6 +228,17 @@ struct CardMenu: View {
 
     static func canPreview(item: ClipboardItem, isConcealed: Bool) -> Bool {
         item.sensitivityRaw == nil && !isConcealed
+    }
+
+    /// Colors and short single-line clips already display 100% of their content inside `ClipCardMenuPreview`;
+    /// full-screen Preview is reserved for pictures, files, and longer or multi-line clips.
+    static func benefitsFromPreview(item: ClipboardItem) -> Bool {
+        switch item.type {
+        case .image, .file: true
+        case .color: false
+        case .text, .code, .url:
+            item.cardText.count > 120 || item.cardText.filter(\.isNewline).count >= 3
+        }
     }
 }
 

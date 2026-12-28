@@ -282,4 +282,34 @@ struct QuickInsertCollectionsTests {
         let workGroups = menu.groups(matching: "", chip: .collection(work.id))
         #expect(workGroups.map { $0.collection?.name ?? $0.section.rawValue } == ["Work"])
     }
+
+    @Test(
+        "single-query plain collection bucketing falls back per board when another collection crowds the shared window"
+    )
+    func whenUnselectedBoardCrowdsSharedWindow_thenFallbackStillFindsSparseBoardClips() throws {
+        let store = try Store()
+        let sparse = try store.collection("Sparse", order: 0)
+        let active = try store.collection("Active", order: 1)
+        let crowded = try store.collection("Crowded", order: 2)
+        let olderSparse = store.add("Older sparse clip", in: sparse)
+        olderSparse.timestamp = Date(timeIntervalSince1970: 1_700_000_000)
+        for index in 0..<8 {
+            let clip = store.add("Active \(index)", in: active)
+            clip.timestamp = Date(timeIntervalSince1970: 1_700_001_000 + Double(index))
+        }
+        for index in 0..<12 {
+            let clip = store.add("Crowded \(index)", in: crowded)
+            clip.timestamp = Date(timeIntervalSince1970: 1_700_002_000 + Double(index))
+        }
+        try store.context.save()
+
+        let buckets = try QuickInsertSelection.fetchPlainCollectionBuckets(
+            plainIDs: [sparse.id, active.id],
+            limit: 4,
+            in: store.context,
+            sharedWindowLimit: 10
+        )
+        #expect(buckets[sparse.id]?.map(\.id) == [olderSparse.id])
+        #expect(buckets[active.id]?.count == 4)
+    }
 }

@@ -5,6 +5,7 @@ import SwiftUI
 struct ClipCardMenuPreview: View {
     let card: ClipCard
     @State private var playback = CardMediaState()
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.verticalSizeClass) private var verticalSizeClass
 
     private var isAvailable: Bool {
@@ -22,15 +23,20 @@ struct ClipCardMenuPreview: View {
         return .init(id: card.item.id, isShown: false, byteSize: card.item.byteSize)
     }
 
+    /// Compact width on iPhone keeps the preview (~205 pt) compact so the entire long-press menu fits without hidden
+    /// scrolling, while iPad keeps a roomy 300 pt preview.
     private var previewWidth: CGFloat {
-        300
+        horizontalSizeClass == .compact ? 256 : 300
     }
 
     /// Shows the full picture without cropping when long-pressing an image card, keeping natural proportions within a
-    /// comfortable preview height range.
+    /// height cap that preserves room for the context menu below on iPhone.
     private var previewFaceAndHeight: (face: CardFace, height: CGFloat?) {
         let base = card.cardFace(width: previewWidth)
-        guard case let .picture(_, isAnimated) = base else { return (base, nil) }
+        guard case let .picture(_, isAnimated) = base else {
+            let nonImageCap: CGFloat? = horizontalSizeClass == .compact ? 205 : nil
+            return (base, nonImageCap)
+        }
         let pixelSize = card.item.pixelSize
         let aspect: CGFloat = if let size = pixelSize, size.width > 0, size.height > 0 {
             size.width / size.height
@@ -41,8 +47,12 @@ struct ClipCardMenuPreview: View {
         }
         let footerHeight: CGFloat = card.item.customTitle?.isEmpty == false ? 54 : 34
         let naturalHeight = (previewWidth / max(0.35, aspect)) + footerHeight
-        let maxHeight: CGFloat = verticalSizeClass == .compact ? 240 : 380
-        let clamped = min(max(naturalHeight, 180), maxHeight)
+        let maxHeight: CGFloat = if verticalSizeClass == .compact {
+            200
+        } else {
+            horizontalSizeClass == .compact ? 260 : 360
+        }
+        let clamped = min(max(naturalHeight, 160), maxHeight)
         return (.picture(.fit, isAnimated: isAnimated), clamped)
     }
 

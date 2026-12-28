@@ -19,7 +19,7 @@ public enum CardMenuEntry: String, CaseIterable, Hashable, Sendable {
 
 /// What the Privacy submenu holds.
 public enum CardPrivacyEntry: Hashable, Sendable {
-    case markSensitive, coverApp, secretChoice, hideAgain
+    case markSensitive, coverApp, secretChoice, setExpiry, hideAgain
 }
 
 /// The key equivalents a Mac menu item shows. One case triggers one item.
@@ -155,9 +155,7 @@ public enum CardMenuModel {
 
     private static func iOSOrganize(_ facts: CardMenuFacts) -> [CardMenuEntry] {
         guard !facts.isCovered else { return [.selectClips] }
-        var organize: [CardMenuEntry] = [.moveToCollection, .mark, .showDetails]
-        if textEditable(facts) { organize.append(.editText) }
-        return organize + [.setExpiry, .selectClips]
+        return [.moveToCollection, .mark, .showDetails, .selectClips]
     }
 
     // MARK: Rules shared by both
@@ -195,6 +193,9 @@ public enum CardMenuModel {
         }
         if facts.coverAppName != nil, !facts.isCovered { entries.append(.coverApp) }
         if facts.secretChoice != nil, !facts.isCovered { entries.append(.secretChoice) }
+        if facts.platform == .iOS, !facts.isCovered, !facts.unavailable.contains(.setExpiry) {
+            entries.append(.setExpiry)
+        }
         if facts.platform == .iOS, facts.reveal == .canHide { entries.append(.hideAgain) }
         return entries
     }

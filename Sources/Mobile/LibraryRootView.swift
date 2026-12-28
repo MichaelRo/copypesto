@@ -10,7 +10,7 @@ struct LibraryRootView: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.scenePhase) private var scenePhase
     @State private var library: LibraryModel
-    @State private var width: CGFloat = 0
+    @State private var wantedColumns: NavigationSplitViewVisibility?
     @State private var automaticColumns: NavigationSplitViewVisibility?
 
     init(library: LibraryModel = LibraryModel()) {
@@ -36,8 +36,17 @@ struct LibraryRootView: View {
 
     var body: some View {
         content
-            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0
-                decideColumns()
+            .background {
+                Color.clear
+                    .ignoresSafeArea(.all)
+                    .onGeometryChange(for: NavigationSplitViewVisibility?.self) { proxy in
+                        proxy.size.width > 0
+                            ? LibraryChrome.initialColumns(width: proxy.size.width, height: proxy.size.height)
+                            : nil
+                    } action: { wanted in
+                        wantedColumns = wanted
+                        decideColumns()
+                    }
             }
             .onChange(of: layoutSizeClass) { _, _ in
                 automaticColumns = nil
@@ -72,7 +81,7 @@ struct LibraryRootView: View {
                 if layoutSizeClass == .regular {
                     // Built only once the width has decided the columns: built with the default and changed after
                     // the first layout, the split view's pending transition wrote the sidebar back as shown.
-                    if width > 0 { PadLibraryView(store: store) } else { Color.clear }
+                    if wantedColumns != nil { PadLibraryView(store: store) } else { Color.clear }
                 } else {
                     PhoneLibraryView(store: store)
                 }
@@ -128,9 +137,8 @@ extension LibraryRootView {
     /// the person shows or hides the sidebar themselves. A compact width keeps them decided too, so a change to regular
     /// (unfolding, a wider Split View) builds the split view with them instead of changing them under it.
     private func decideColumns() {
-        guard width > 0 else { return }
+        guard let wanted = wantedColumns else { return }
         guard automaticColumns == nil || library.columns == automaticColumns else { return }
-        let wanted = LibraryChrome.initialColumns(width: width)
         automaticColumns = wanted
         library.columns = wanted
     }

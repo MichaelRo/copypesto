@@ -129,4 +129,31 @@ struct KeyboardSearchMetricsTests {
         #expect(!shelfCard.isSearchCompact)
         #expect(shelfCard.verticalInset == CardMetrics.compactInset)
     }
+
+    @Test("CardMetrics classifies short, narrow, and roomy cards and scales row budgets monotonically")
+    func whenCardSizeVariesAcrossDevices_thenShortNarrowAndRowBudgetScaleCleanly() {
+        let searchTray = CardMetrics(width: 144, height: 68, typeSize: .large)
+        let smallKeyboard = CardMetrics(width: 140, height: 78, typeSize: .large)
+        let defaultKeyboard = CardMetrics(width: 144, height: 79, typeSize: .large)
+        let largeKeyboard = CardMetrics(width: 176, height: 112, typeSize: .large)
+        let iPadSplit = CardMetrics(width: 148, typeSize: .large)
+        let iPhoneLibrary = CardMetrics(width: 171, typeSize: .large)
+        let iPadLarge = CardMetrics(width: 280, typeSize: .large)
+
+        #expect(searchTray.isShortCard)
+        #expect(smallKeyboard.isShortCard)
+        #expect(defaultKeyboard.isShortCard)
+        #expect(!largeKeyboard.isShortCard)
+        #expect(!iPhoneLibrary.isShortCard)
+
+        #expect(smallKeyboard.isNarrowCard)
+        #expect(iPadSplit.isNarrowCard)
+        #expect(!iPhoneLibrary.isNarrowCard)
+        #expect(!iPadLarge.isNarrowCard)
+
+        #expect(smallKeyboard.rowBudget(rowHeight: 16) <= iPhoneLibrary.rowBudget(rowHeight: 16))
+        #expect(iPhoneLibrary.rowBudget(rowHeight: 16) < iPadLarge.rowBudget(rowHeight: 16))
+        #expect(iPhoneLibrary.rowBudget(rowHeight: 16, hasTitle: true) <= iPhoneLibrary.rowBudget(rowHeight: 16))
+        #expect(searchTray.rowBudget(rowHeight: 40, reserve: 100) == 1)
+    }
 }

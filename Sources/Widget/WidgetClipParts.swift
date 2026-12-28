@@ -11,6 +11,7 @@ struct WidgetFootLine: View {
     let accent: Color
     var ink: Color?
     var copied = false
+    var showsGIF = false
     var appIcon: Data?
 
     var body: some View {
@@ -33,6 +34,16 @@ struct WidgetFootLine: View {
                     Text(CardAge.text(interval: now.timeIntervalSince(clip.date)))
                 }
                 .foregroundStyle(ink.map { $0.opacity(0.8) } ?? Color.primary.opacity(0.7))
+                if showsGIF {
+                    Text(verbatim: "GIF")
+                        .font(.caption2.weight(.bold))
+                        .foregroundStyle(ink ?? Color.primary)
+                        .padding(.horizontal, 4)
+                        .padding(.vertical, 1)
+                        .overlay(
+                            Capsule().strokeBorder((ink ?? Color.primary).opacity(0.35), lineWidth: 0.75)
+                        )
+                }
                 if clip.isPinned {
                     Image(systemName: "pin.fill")
                         .imageScale(.small)

@@ -37,6 +37,11 @@ final class KeyboardThumbnails {
     nonisolated static let pillPixels: CGFloat = 56
 
     private var generation = 0
+
+    var currentGeneration: Int {
+        generation
+    }
+
     private let smallCache: NSCache<NSUUID, UIImage> = {
         let cache = NSCache<NSUUID, UIImage>()
         cache.countLimit = 60
@@ -77,6 +82,52 @@ final class KeyboardThumbnails {
         if let existing = cachedPicture(for: id) { return existing }
         cache.setObject(decoded, forKey: id as NSUUID, cost: Self.cost(of: decoded.image))
         return decoded
+    }
+
+    /// Opens the sealed thumbnail sidecar and decodes it in one off-main hop for cards scrolled into view later.
+    func loadSidecarPicture(for entry: QuickInsertEntry, key: SymmetricKey?) async -> Picture? {
+        if let cached = cachedPicture(for: entry.id) { return cached }
+        let generation = self.generation
+        let decoded = await Task.detached(priority: .userInitiated) {
+            guard let data = QuickInsertThumbStore.current?.thumbnail(for: entry, key: key)
+                ?? entry.thumbnail else { return nil as Picture? }
+            return Self.decodePicture(data: data)
+        }.value
+        guard let decoded, !Task.isCancelled, generation == self.generation else { return nil }
+        if let existing = cachedPicture(for: entry.id) { return existing }
+        cache.setObject(decoded, forKey: entry.id as NSUUID, cost: Self.cost(of: decoded.image))
+        return decoded
+    }
+
+    /// Pre-decodes up to `maxCount` visible image thumbnails from the first screen of entries off the main actor.
+    nonisolated static func predecodePictures(
+        for entries: [QuickInsertEntry],
+        key: SymmetricKey,
+        windowCount: Int = 8,
+        maxCount: Int = 6
+    )
+    -> [(UUID, Picture)] {
+        let candidates = entries.prefix(windowCount)
+            .filter { $0.kind == .image && ($0.thumbnailRevision != nil || $0.thumbnail != nil) }
+            .prefix(maxCount)
+        guard !candidates.isEmpty else { return [] }
+        let store = QuickInsertThumbStore.current
+        var decoded: [(UUID, Picture)] = []
+        decoded.reserveCapacity(candidates.count)
+        for entry in candidates {
+            if Task.isCancelled { break }
+            guard let data = store?.thumbnail(for: entry, key: key) ?? entry.thumbnail,
+                  let picture = Self.decodePicture(data: data) else { continue }
+            decoded.append((entry.id, picture))
+        }
+        return decoded
+    }
+
+    func installPredecoded(_ decoded: [(UUID, Picture)], expectedGeneration: Int) {
+        guard expectedGeneration == generation else { return }
+        for (id, picture) in decoded where cache.object(forKey: id as NSUUID) == nil {
+            cache.setObject(picture, forKey: id as NSUUID, cost: Self.cost(of: picture.image))
+        }
     }
 
     func cachedSmallImage(for id: UUID) -> UIImage? {

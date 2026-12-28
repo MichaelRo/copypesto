@@ -9,10 +9,15 @@ import UIKit
 @MainActor
 @Observable
 final class KeyboardModel {
-    var menu = KeyboardMenu(hasFullAccess: false) { nil }
+    var menu = KeyboardMenu(hasFullAccess: false) { nil } {
+        didSet { menuRevision &+= 1 }
+    }
+
+    var menuRevision: UInt64 = 0
     var isLoadingClips = false
     var isFillingSnippet = false
     var keyboardSize: KeyboardSize = .system
+    var loadingTheme: WidgetSnapshot.Theme = .brand
     var appearanceIsDark: Bool?
     /// Bumped whenever the app notifies the keyboard that quick-insert media sidecars updated.
     var mediaReloadRevision: UInt64 = 0
@@ -54,6 +59,7 @@ final class KeyboardModel {
         cancelAsk()
         searchQuery = nil
         shelfFilter = nil
+        menu.clearSearchIndex()
     }
 
     /// Done: a query keeps its results on the shelf, an empty one leaves the shelf as it was before.

@@ -30,4 +30,8 @@ enum AppIconImages {
         cache.setObject(Decoded(data: data, image: image), forKey: key)
         return image
     }
+
+    static func removeAll() {
+        cache.removeAllObjects()
+    }
 }

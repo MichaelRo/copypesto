@@ -15,6 +15,7 @@ struct ClipCardFace: View {
     var inCollection = false
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.pestoAccent) private var accent
+    @Environment(\.colorScheme) private var colorScheme
 
     /// False under the screen-share cover and Hide Clip Contents, which show no title of any kind (ADR 0015).
     var showsPersonTitle = true
@@ -75,11 +76,12 @@ struct ClipCardFace: View {
                 HidePictureButton(id: item.id)
             }
         case let .picture(fit, isAnimated):
+            let signals = item.metadata.pictureSignals
+            let needsMatte = fit == .fit && signals?.needsAdaptiveMatte(onDarkCard: colorScheme == .dark) == true
             PictureCardFace(
                 image: media.picture?.image, fit: fit, pixelSize: item.pixelSize,
-                backdrop: PictureBackdrop.decide(
-                    hasTransparency: item.metadata.pictureSignals?.hasTransparency == true
-                ),
+                backdrop: PictureBackdrop.decide(hasTransparency: signals?.hasTransparency == true),
+                needsAdaptiveMatte: needsMatte,
                 animation: playsAnimation ? media.picture?.animation : nil,
                 title: title
             ) {
@@ -108,55 +110,71 @@ struct ClipCardFace: View {
                 )
             }
         case let .color(fill, ink):
+            let resolvedInk = ColorCardFace<AnyView>.resolvedInk(for: fill, fallback: ink, isDark: colorScheme == .dark)
             ColorCardFace(
-                text: item.gridPreview, fill: fill, ink: ink, metrics: metrics, title: title
+                text: item.gridPreview, fill: fill, ink: resolvedInk, metrics: metrics, title: title
             ) {
                 ItemFootLineView(
-                    item: item, ink: ink == .white ? .white : .black, showsTitleOnFace: showsCustomTitleOnFace
+                    item: item,
+                    ink: resolvedInk == .white ? .white : .black,
+                    showsTitleOnFace: showsCustomTitleOnFace
                 )
             }
-        case .glyph:
+        case let .glyph(glyph):
             framed(title: title) {
-                GlyphBody(text: CardPreviewText.display(item.cardText), metrics: metrics)
+                MobileGlyphSpecimenView(specimen: glyph, metrics: metrics)
             }
-        case let .largeText(points):
+        case let .shortText(short):
             framed(title: title) {
-                LargeTextBody(
-                    text: bodyText,
-                    points: points,
-                    metrics: metrics,
-                    contentDirection: contentDirection
+                MobileShortTextSpecimenView(specimen: short, metrics: metrics, hasTitle: showsTitleInBody)
+            }
+        case let .entity(entity):
+            framed(title: title) {
+                MobileEntitySpecimenView(specimen: entity, metrics: metrics)
+            }
+        case let .table(table):
+            framed(title: title) {
+                MobileTabularView(table: table, metrics: metrics)
+            }
+        case let .structuredText(structured):
+            framed(title: title) {
+                MobileStructuredTextView(
+                    preview: structured, rawText: item.gridPreview, metrics: metrics, hasTitle: showsTitleInBody
                 )
             }
-        case let .link(link):
+        case let .link(link, shape):
             framed(title: title) {
-                LinkBody(link: link, metrics: metrics, hasTitle: showsTitleInBody, pageTitle: page)
-            }
-        case .code:
-            framed(title: title) {
-                PlainTextBody(
-                    text: bodyText, isCode: true, metrics: metrics, hasTitle: showsTitleInBody,
-                    contentDirection: .leftToRight
+                MobileSmartLinkView(
+                    display: link, shape: shape, metrics: metrics, hasTitle: showsTitleInBody, pageTitle: page
                 )
+            }
+        case let .code(code):
+            framed(title: title) {
+                MobileCodeSpecimenView(specimen: code, metrics: metrics)
             }
         case .file:
             framed(title: title) {
                 FileBody(
                     preview: item.gridPreview,
                     hasTitle: showsTitleInBody,
-                    isRemote: item.isRemote || item.syncOrigin != nil
+                    isRemote: item.isRemote || item.syncOrigin != nil,
+                    isNarrow: metrics.isNarrowCard
                 )
             }
         case .text:
             framed(title: title) {
-                PlainTextBody(
-                    text: bodyText,
-                    paragraphs: bodyParagraphs,
-                    isCode: false,
-                    metrics: metrics,
-                    hasTitle: showsTitleInBody,
-                    contentDirection: contentDirection
-                )
+                if item.isTemplate {
+                    MobileSnippetSpecimenView(rawText: item.gridPreview, metrics: metrics, hasTitle: showsTitleInBody)
+                } else {
+                    PlainTextBody(
+                        text: bodyText,
+                        paragraphs: bodyParagraphs,
+                        isCode: false,
+                        metrics: metrics,
+                        hasTitle: showsTitleInBody,
+                        contentDirection: contentDirection
+                    )
+                }
             }
         }
     }

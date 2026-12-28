@@ -35,6 +35,9 @@ struct QuickInsertCardFace: View {
             type: entry.kind,
             text: displayBody,
             isConcealed: false,
+            isTemplate: entry.expandsOnInsert,
+            detectedLanguage: entry.detectedLanguage,
+            entityHint: entry.entityHint,
             pictureAspect: aspect,
             isAnimated: entry.isAnimated,
             isScreenCapture: ScreenCaptureApps.isCapture(
@@ -46,10 +49,12 @@ struct QuickInsertCardFace: View {
             isDark: colorScheme == .dark
         ))
         let titles = CardFace.faceTitles(
-            type: entry.kind, isConcealed: false, showsPersonTitle: true,
+            type: entry.kind, isConcealed: false, showsPersonTitle: inCollection,
             customTitle: entry.customTitle, ogTitle: entry.ogTitle
         )
-        let showsTitleOnFace = CardFace.showsCustomTitleOnFace(showsPersonTitle: true, customTitle: entry.customTitle)
+        let showsTitleOnFace = CardFace.showsCustomTitleOnFace(
+            showsPersonTitle: inCollection, customTitle: entry.customTitle
+        )
 
         cardBody(
             face: face,
@@ -124,40 +129,94 @@ struct QuickInsertCardFace: View {
         case let .picture(fit, _):
             pictureBody(fit: fit, title: title, showsTitleOnFace: showsTitleOnFace)
         case let .color(fill, ink):
-            ColorCardFace(text: displayBody, fill: fill, ink: ink, metrics: metrics, title: title) {
-                footLine(ink: ink == .white ? .white : .black, showsTitleOnFace: showsTitleOnFace)
+            let resolvedInk = ColorCardFace<AnyView>.resolvedInk(for: fill, fallback: ink, isDark: colorScheme == .dark)
+            ColorCardFace(text: displayBody, fill: fill, ink: resolvedInk, metrics: metrics, title: title) {
+                footLine(ink: resolvedInk == .white ? .white : .black, showsTitleOnFace: showsTitleOnFace)
             }
-        case .glyph:
+        case let .glyph(glyph):
             framed(title: title, showsTitleOnFace: showsTitleOnFace, metrics: metrics) {
-                GlyphBody(text: CardPreviewText.display(displayBody), metrics: metrics)
+                MobileGlyphSpecimenView(specimen: glyph, metrics: metrics)
             }
-        case let .largeText(points):
+        case let .shortText(short):
             framed(title: title, showsTitleOnFace: showsTitleOnFace, metrics: metrics) {
-                LargeTextBody(text: bodyText, points: points, metrics: metrics, contentDirection: contentDirection)
+                MobileShortTextSpecimenView(specimen: short, metrics: metrics, hasTitle: title != nil)
             }
-        case let .link(link):
+        case let .entity(entity):
             framed(title: title, showsTitleOnFace: showsTitleOnFace, metrics: metrics) {
-                LinkBody(link: link, metrics: metrics, hasTitle: title != nil, pageTitle: pageTitle)
+                MobileEntitySpecimenView(specimen: entity, metrics: metrics)
             }
-        case .code:
+        case let .table(table):
             framed(title: title, showsTitleOnFace: showsTitleOnFace, metrics: metrics) {
-                PlainTextBody(
-                    text: bodyText, isCode: true, metrics: metrics, hasTitle: title != nil,
-                    contentDirection: .leftToRight
+                MobileTabularView(table: table, metrics: metrics)
+            }
+        case let .structuredText(structured):
+            framed(title: title, showsTitleOnFace: showsTitleOnFace, metrics: metrics) {
+                MobileStructuredTextView(
+                    preview: structured, rawText: displayBody, metrics: metrics, hasTitle: title != nil
                 )
             }
-        case .text, .covered, .shownSecret, .shownSecretPicture, .linkPicture, .file:
+        case let .link(link, shape):
             framed(title: title, showsTitleOnFace: showsTitleOnFace, metrics: metrics) {
-                PlainTextBody(
-                    text: bodyText,
-                    paragraphs: bodyParagraphs,
-                    isCode: false,
-                    metrics: metrics,
-                    hasTitle: title != nil,
-                    contentDirection: contentDirection
+                MobileSmartLinkView(
+                    display: link, shape: shape, metrics: metrics, hasTitle: title != nil, pageTitle: pageTitle
                 )
+            }
+        case let .code(code):
+            framed(title: title, showsTitleOnFace: showsTitleOnFace, metrics: metrics) {
+                MobileCodeSpecimenView(specimen: code, metrics: metrics)
+            }
+        case .file:
+            framed(title: title, showsTitleOnFace: showsTitleOnFace, metrics: metrics) {
+                quickInsertFileBody(displayBody, metrics: metrics)
+            }
+        case .text, .covered, .shownSecret, .shownSecretPicture, .linkPicture:
+            framed(title: title, showsTitleOnFace: showsTitleOnFace, metrics: metrics) {
+                plainOrSnippetBody(title: title, metrics: metrics, contentDirection: contentDirection)
             }
         }
+    }
+
+    @ViewBuilder
+    private func plainOrSnippetBody(
+        title: String?,
+        metrics: CardMetrics,
+        contentDirection: LayoutDirection?
+    )
+    -> some View {
+        if entry.expandsOnInsert, !TemplateExpander.fillsWithoutAsking(entry.text) {
+            MobileSnippetSpecimenView(rawText: entry.text, metrics: metrics, hasTitle: title != nil)
+        } else {
+            PlainTextBody(
+                text: bodyText,
+                paragraphs: bodyParagraphs,
+                isCode: false,
+                metrics: metrics,
+                hasTitle: title != nil,
+                contentDirection: contentDirection
+            )
+        }
+    }
+
+    private func quickInsertFileBody(_ text: String, metrics: CardMetrics) -> some View {
+        let summary = FileClip.summary(of: text)
+        return HStack(alignment: .top, spacing: 8) {
+            Image(systemName: FileClip.symbolName(forText: text))
+                .font(.title3)
+                .foregroundStyle(accent)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(summary.title)
+                    .font(.callout.weight(.semibold))
+                    .lineLimit(metrics.isShortCard ? 1 : 2)
+                if !summary.subtitle.isEmpty, !metrics.isShortCard {
+                    Text(summary.subtitle)
+                        .font(.caption)
+                        .pestoQuiet()
+                        .lineLimit(1)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .topLeading)
     }
 
     private func framed(

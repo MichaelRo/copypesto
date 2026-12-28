@@ -9,7 +9,7 @@ final class KeyboardSearchIndex: Sendable, Equatable {
     struct Row {
         let entry: QuickInsertEntry
         let labelBytes: [UInt8]
-        let bodyBytes: [[UInt8]]
+        let extraBodyBytes: [[UInt8]]
     }
 
     private let entries: [QuickInsertEntry]
@@ -20,7 +20,8 @@ final class KeyboardSearchIndex: Sendable, Equatable {
     }
 
     static func == (lhs: KeyboardSearchIndex, rhs: KeyboardSearchIndex) -> Bool {
-        lhs === rhs || lhs.entries.map(\.id) == rhs.entries.map(\.id)
+        lhs === rhs || lhs.entries.count == rhs.entries.count
+            && zip(lhs.entries, rhs.entries).allSatisfy { $0.id == $1.id }
     }
 
     static func foldedUTF8(_ text: String) -> [UInt8] {
@@ -37,19 +38,34 @@ final class KeyboardSearchIndex: Sendable, Equatable {
         }
     }
 
+    func warm() {
+        _ = rows
+    }
+
+    func clear() {
+        built.withLock { $0 = nil }
+    }
+
     var rows: [Row] {
         built.withLock { cached in
             if let cached { return cached }
             var seen = Set<UUID>()
-            let made = entries.filter { seen.insert($0.id).inserted }.map { entry in
+            seen.reserveCapacity(entries.count)
+            var made: [Row] = []
+            made.reserveCapacity(entries.count)
+            for entry in entries where seen.insert(entry.id).inserted {
                 let label = entry.label()
-                return Row(
-                    entry: entry,
-                    labelBytes: Self.foldedUTF8(label),
-                    bodyBytes: [label, entry.text, entry.recognizedText]
-                        .compactMap(\.self)
-                        .map(Self.foldedUTF8)
-                )
+                let labelBytes = Self.foldedUTF8(label)
+                var extras: [[UInt8]] = []
+                if !entry.text.isEmpty, entry.text != label {
+                    extras.append(Self.foldedUTF8(entry.text))
+                }
+                if let recognized = entry.recognizedText, !recognized.isEmpty,
+                   recognized != label, recognized != entry.text
+                {
+                    extras.append(Self.foldedUTF8(recognized))
+                }
+                made.append(Row(entry: entry, labelBytes: labelBytes, extraBodyBytes: extras))
             }
             cached = made
             return made

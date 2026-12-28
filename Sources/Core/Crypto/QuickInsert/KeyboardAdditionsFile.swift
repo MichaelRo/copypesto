@@ -16,6 +16,10 @@ public struct KeyboardAdditionsFile: Sendable {
         AppPaths.sharedGroupDirectory.map(KeyboardAdditionsFile.init(root:))
     }
 
+    public var exists: Bool {
+        file.exists
+    }
+
     public static func key(from setKey: SymmetricKey) -> SymmetricKey {
         HKDF<SHA256>.deriveKey(
             inputKeyMaterial: setKey, info: Data("pesto.keyboard-additions.v1".utf8), outputByteCount: 32

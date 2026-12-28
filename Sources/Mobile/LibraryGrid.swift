@@ -119,12 +119,58 @@ struct LibraryGrid: View {
             Task { await appState.add(from: providers, method: .drop) }
             return true
         }
-        .focusedSceneValue(\.listCommands, ListCommandActions(
+        .onKeyPress(.escape) {
+            guard library.isSearching,
+                  library.openClipID == nil,
+                  !LibraryQuickCopy.hasModalPresentation(library: library, appState: appState) else { return .ignored }
+            library.isSearching = false
+            return .handled
+        }
+        .focusedSceneValue(\.listCommands, listCommandActions)
+    }
+
+    private var listCommandActions: ListCommandActions {
+        let quickCopy = copyAtSlotClosure()
+        return ListCommandActions(
             newNote: { library.isComposing = true },
             search: { library.isSearching = true },
             toggleDetail: toggleDetail,
-            copySelected: library.isSelecting ? copySelectedClosure() : nil
-        ))
+            copySelected: library.isSelecting ? copySelectedClosure() : nil,
+            copyAtSlot: quickCopy,
+            quickCopyCount: quickCopy == nil ? 0 : min(listing.ids.count, LibraryQuickCopy.slots.upperBound),
+            openSettings: openSettingsClosure()
+        )
+    }
+
+    private func openSettingsClosure() -> (() -> Void)? {
+        guard !appState.isHistoryLocked, appState.keyRecoveryState == nil,
+              !LibraryQuickCopy.hasModalPresentation(library: library, appState: appState) else { return nil }
+        return {
+            guard !appState.isHistoryLockedNow(), appState.keyRecoveryState == nil,
+                  !LibraryQuickCopy.hasModalPresentation(library: library, appState: appState) else { return }
+            library.openSettings()
+        }
+    }
+
+    private func copyAtSlotClosure() -> ((Int) -> Void)? {
+        guard !LibraryQuickCopy.isBlocked(library: library, appState: appState, lockedScope: lockedScope) else {
+            return nil
+        }
+        let topNine = Array(listing.ids.prefix(LibraryQuickCopy.slots.upperBound))
+        guard !topNine.isEmpty else { return nil }
+        let activeCollectionID: UUID? = if case let .collection(id) = library.filter.scope { id } else { nil }
+        return { slot in
+            guard !LibraryQuickCopy.isBlocked(library: library, appState: appState, lockedScope: lockedScope),
+                  let id = LibraryQuickCopy.clipID(forSlot: slot, in: topNine),
+                  let item = store.item(for: id) else { return }
+            let lock = appState.secretReveal.collectionLock(locked: lockedCollectionsStored)
+            guard lock.admits(collectionID: item.collectionID, in: activeCollectionID) else { return }
+            Task {
+                guard await appState.copyAsync(item) else { return }
+                library.didCopy(item.id)
+                Announcer.announce(String(localized: "Copied"))
+            }
+        }
     }
 
     private func copySelectedClosure() -> (() -> Void)? {

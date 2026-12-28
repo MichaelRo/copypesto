@@ -54,11 +54,18 @@ struct ClipCard: View {
 
     func cardFace(width: CGFloat, height: CGFloat? = nil) -> CardFace {
         let pictureSignals = item.metadata.pictureSignals
+        let text: String = switch item.type {
+        case .text, .code, .url, .color: item.cardText
+        default: ""
+        }
         return CardFace.decide(.init(
             type: item.type,
-            text: item.type == .text || item.type == .url || item.type == .color ? item.cardText : "",
+            text: text,
             isConcealed: concealment.isConcealed,
             isSecret: item.sensitivityRaw != nil && !isCoveredForPrivacy,
+            isTemplate: item.isTemplate,
+            detectedLanguage: item.detectedLanguage,
+            entityHint: item.type == .text ? item.metadata.entityHint : nil,
             pictureAspect: pictureAspect,
             isAnimated: media.picture?.isAnimated ?? false,
             isScreenCapture: ScreenCaptureApps.isCapture(
@@ -68,6 +75,7 @@ struct ClipCard: View {
             pixelSize: item.pixelSize,
             cardSize: CGSize(width: width, height: height ?? CardGridLayout.cardHeight(forWidth: width)),
             hasLinkPicture: media.linkPicture != nil,
+            hasLinkMetadata: item.ogTitle?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false,
             isDark: colorScheme == .dark
         ))
     }
@@ -226,6 +234,12 @@ struct ClipCard: View {
                         .accessibilityHidden(true)
                 }
             }
+            .overlay {
+                if case .shownSecret = face {
+                    shape.strokeBorder(Color.statusWarning.opacity(0.45), lineWidth: 1.25)
+                        .padding(1)
+                }
+            }
             .overlay { shape.strokeBorder(borderColor, lineWidth: ringed ? 2 : 0.75) }
             .animation(Motion.animation(.pestoQuick), value: ringed)
     }
@@ -374,7 +388,6 @@ struct ClipCard: View {
         let byteSize: Int
         let pixelWidth: Int?
         let pixelHeight: Int?
-        let ogImageByteCount: Int
         let detectedLanguage: String?
         let metadataNonce: Data?
 
@@ -391,7 +404,6 @@ struct ClipCard: View {
             byteSize = item.byteSize
             pixelWidth = item.pixelWidth
             pixelHeight = item.pixelHeight
-            ogImageByteCount = item.ogImageThumbnail?.count ?? 0
             detectedLanguage = item.detectedLanguage
             metadataNonce = item.metadataNonce
         }

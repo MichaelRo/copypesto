@@ -119,16 +119,14 @@ struct CardMenuModelTests {
         #expect(CardMenuModel.privacyEntries(iOSShown).contains(.hideAgain))
     }
 
-    @Test("Edit Text is an Option alternate of Show Details on the Mac and a row on iOS, gated by TextEditOutcome")
+    @Test("Edit Text is an Option alternate of Show Details on the Mac; iOS edits inline inside Details")
     func whenOtherTypes_thenEditTextFollowsTextEditOutcome() {
         for type in ClipboardType.allCases {
             let expected = TextEditOutcome.isEditable(type: type, analysisPending: false)
             let macFacts = facts(.mac, type)
             #expect(!CardMenuModel.layout(for: macFacts).all.contains(.editText))
             #expect((CardMenuModel.alternate(of: .showDetails, in: macFacts) == .editText) == expected, "mac \(type)")
-
-            let iOSOffered = CardMenuModel.layout(for: facts(.iOS, type)).all.contains(.editText)
-            #expect(iOSOffered == expected, "iOS \(type)")
+            #expect(!CardMenuModel.layout(for: facts(.iOS, type)).all.contains(.editText), "iOS \(type)")
         }
         var pendingURL = facts(.mac, .url)
         pendingURL.isPending = true
@@ -213,9 +211,10 @@ struct CardMenuModelTests {
         #expect(!layout.groups.flatMap(\.self).contains(.delete))
         #expect(layout.groups == [
             [.preview, .copyAs, .aiActions],
-            [.moveToCollection, .mark, .showDetails, .editText, .setExpiry, .selectClips],
+            [.moveToCollection, .mark, .showDetails, .selectClips],
             [.privacy]
         ])
+        #expect(CardMenuModel.privacyEntries(text).contains(.setExpiry))
     }
 
     @Test("a hidden clip on iOS swaps Share for Show in the top row")
@@ -228,11 +227,21 @@ struct CardMenuModelTests {
         #expect(CardMenuModel.layout(for: state).topRow == [.copy, .show, .pin, .delete])
     }
 
-    @Test("a text clip on iOS shows an icon row and at most ten rows including expiry")
-    func whenTextOniOS_thenAtMostTenRows() {
-        var text = facts(.iOS)
+    @Test("iOS long-press menus stay compact (<= 8 rows on text/URL, <= 9 on images) so iPhone menus avoid scrolling")
+    func whenTextURLOrImageOniOS_thenRowCountStaysWithinZeroScrollCeiling() {
+        var text = facts(.iOS, .text)
         text.secretChoice = .treatAsSecret
-        #expect(CardMenuModel.layout(for: text).groups.flatMap(\.self).count <= 10)
+        #expect(CardMenuModel.layout(for: text).groups.flatMap(\.self).count <= 8)
+
+        var link = facts(.iOS, .url)
+        link.hasOpenableLink = true
+        link.hasLinkPreview = true
+        link.secretChoice = .treatAsSecret
+        #expect(CardMenuModel.layout(for: link).groups.flatMap(\.self).count <= 9)
+
+        var image = facts(.iOS, .image)
+        image.hasRecognizedText = true
+        #expect(CardMenuModel.layout(for: image).groups.flatMap(\.self).count <= 10)
     }
 
     @Test("a covered clip offers paste, copy, Show and Delete and nothing that names its content")

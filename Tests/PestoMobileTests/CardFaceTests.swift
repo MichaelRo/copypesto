@@ -40,12 +40,21 @@ struct CardFaceTests {
 
     @Test("one emoji or symbol is a glyph card, with spaces around it too", arguments: ["🍝", " 🍝\n", "👩🏽‍🍳", "€"])
     func whenTheTextIsOneGlyph_thenItFillsTheCard(text: String) {
-        #expect(face(.text, text) == .glyph)
+        if case .glyph = face(.text, text) {
+            return
+        }
+        Issue.record("Expected .glyph for \(text), got \(face(.text, text))")
     }
 
-    @Test("a letter, two emoji or an emoji with a word is not a glyph card", arguments: ["a", "🍝🍝", "🍝 night"])
-    func whenThereIsMore_thenItIsText(text: String) {
-        #expect(face(.text, text) != .glyph)
+    @Test("a letter, two emoji cluster, or emoji with words routes cleanly")
+    func whenThereIsMore_thenItRoutesBySpecimen() {
+        if case .glyph = face(.text, "a") { Issue.record("single letter is not a glyph") }
+        if case .glyph(.emoji(_, count: 2)) = face(.text, "🍝🍝") {
+            // 2-emoji clusters are promoted to C1 emoji clusters.
+        } else {
+            Issue.record("Expected emoji cluster for 🍝🍝")
+        }
+        if case .glyph = face(.text, "🍝 night") { Issue.record("emoji with words is not a glyph") }
     }
 
     @Test("a picture fills the card only near the card's shape (ADR 0015)", arguments: [0.8, 1.0, 1.11, 1.35])
@@ -96,22 +105,45 @@ struct CardFaceTests {
 
     @Test("short text is set large in Core's two sizes; longer or multi-line text is body text")
     func whenText_thenCoreDecidesTheSize() {
-        #expect(face(.text, "Gate B7") == .largeText(points: CardTreatment.headlinePoints))
-        #expect(face(.text, "Bring the basil and the pecorino") == .largeText(points: CardTreatment.secondaryPoints))
-        #expect(face(.text, "first line\nsecond line") == .text)
+        #expect(face(.text, "Gate B7") == .shortText(.headline(
+            text: "Gate B7",
+            points: 24,
+            tracking: -0.4,
+            isMonospaced: false
+        )))
+        #expect(
+            face(.text, "Bring the basil and the pecorino")
+                == .shortText(.headline(
+                    text: "Bring the basil and the pecorino",
+                    points: 18,
+                    tracking: -0.2,
+                    isMonospaced: false
+                ))
+        )
+        #expect(
+            face(.text, "first line\nsecond line")
+                == .shortText(.twoLineNote(headline: "first line", subhead: "second line"))
+        )
         #expect(face(.text, String(repeating: "long ", count: 20)) == .text)
     }
 
     @Test("a link leads with its host, unless it has a stored preview picture")
     func whenLink_thenHostFirstOrItsPicture() {
         let link = LinkDisplay(host: "copypesto.net", rest: "/guide/")
-        #expect(face(.url, "https://copypesto.net/guide/") == .link(link))
+        #expect(face(.url, "https://copypesto.net/guide/") == .link(
+            link,
+            .breadcrumb(host: "copypesto.net", segments: ["guide"])
+        ))
         #expect(face(.url, "https://copypesto.net/guide/", linkPicture: true) == .linkPicture)
     }
 
     @Test("code and files keep their own faces")
     func whenCodeOrFile_thenTheirOwnFaces() {
-        #expect(face(.code, "let pesto = blend(basil)") == .code)
+        if case .code = face(.code, "let pesto = blend(basil)") {
+            // Valid code specimen
+        } else {
+            Issue.record("Expected .code specimen")
+        }
         #expect(face(.file, "file:///Users/me/recipe.pdf") == .file)
     }
 

@@ -49,11 +49,23 @@ struct V114MacRemediationTests {
         #expect(qlLevel.rawValue > clipLevel.rawValue)
     }
 
-    @Test("Adv UX #6: Floating Window yields to Settings, About, and Welcome windows")
+    @Test("Adv UX #6: Floating Window yields to Settings, About, Welcome, and sheets attached to them")
     func whenSettingsAboutOrWelcomeIsKey_thenFloatingWindowYields() {
         #expect(PinnedWindowController.shouldYield(toKeyWindowIdentifier: AccessibilityID.settingsWindow))
         #expect(PinnedWindowController.shouldYield(toKeyWindowIdentifier: AccessibilityID.aboutWindow))
         #expect(PinnedWindowController.shouldYield(toKeyWindowIdentifier: AccessibilityID.onboardingWindow))
+        #expect(
+            PinnedWindowController.shouldYield(
+                toKeyWindowIdentifier: nil,
+                sheetParentIdentifier: AccessibilityID.settingsWindow
+            )
+        )
+        #expect(
+            PinnedWindowController.shouldYield(
+                toKeyWindowIdentifier: AccessibilityID.overlayPanel,
+                sheetParentIdentifier: AccessibilityID.onboardingWindow
+            )
+        )
         #expect(!PinnedWindowController.shouldYield(toKeyWindowIdentifier: AccessibilityID.overlayPanel))
         #expect(!PinnedWindowController.shouldYield(toKeyWindowIdentifier: nil))
     }
@@ -82,7 +94,7 @@ struct V114MacRemediationTests {
 
     @Test("Brain #2 & #3: About window is compact and Dockerfile maps to proper label")
     func whenCheckingAboutAndLanguageLabels_thenValuesMatchV114() {
-        #expect(AboutView.windowSize == CGSize(width: 360, height: 476))
+        #expect(AboutView.windowSize == CGSize(width: 360, height: 492))
         #expect(CardSpecimenPalette.languageLabel("dockerfile") == "Dockerfile")
         #expect(CardSpecimenPalette.languageLabel("toml") == "TOML")
         #expect(CardSpecimenPalette.languageLabel("xml") == "XML")

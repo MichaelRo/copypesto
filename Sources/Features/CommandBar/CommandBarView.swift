@@ -123,7 +123,7 @@ struct CommandBarView: View {
         }
         .onChange(of: appState.isHistoryLocked) { _, locked in
             if locked {
-                showsRecentSearches = false
+                resetSearchPopovers(dismissTokens: true)
                 searchFocused = false
             } else if appState.isOverlayVisible, appState.isSearchActive {
                 focusSearchField()

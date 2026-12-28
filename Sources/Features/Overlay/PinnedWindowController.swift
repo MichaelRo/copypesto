@@ -55,9 +55,17 @@ final class PinnedWindowController: NSObject {
                 forName: name,
                 object: nil,
                 queue: .main
-            ) { [weak self] _ in
+            ) { [weak self] notification in
+                let closingObjectID: ObjectIdentifier? = name == NSWindow.willCloseNotification
+                    ? (notification.object as AnyObject?).map(ObjectIdentifier.init)
+                    : nil
                 MainActor.assumeIsolated { [weak self] in
-                    self?.updatePanelLevelForKeyWindow(NSApp.keyWindow)
+                    let activeKey: NSWindow? = if let key = NSApp.keyWindow, ObjectIdentifier(key) == closingObjectID {
+                        nil
+                    } else {
+                        NSApp.keyWindow
+                    }
+                    self?.updatePanelLevelForKeyWindow(activeKey)
                 }
             }
             windowLevelObservers.append(token)
@@ -71,11 +79,14 @@ final class PinnedWindowController: NSObject {
         windowLevelObservers.removeAll()
     }
 
-    /// Lowers the Floating Window beneath Pesto's own regular windows (Settings, About, Welcome) while one is key
-    /// so it never obscures Settings controls.
+    /// Lowers the Floating Window beneath Pesto's own regular windows (Settings, About, Welcome) and any sheet
+    /// attached to them while key so it never obscures Settings controls or dialogs.
     func updatePanelLevelForKeyWindow(_ keyWindow: NSWindow?) {
         guard let panel else { return }
-        let target: NSWindow.Level = Self.shouldYield(toKeyWindowIdentifier: keyWindow?.identifier?.rawValue)
+        let target: NSWindow.Level = Self.shouldYield(
+            toKeyWindowIdentifier: keyWindow?.identifier?.rawValue,
+            sheetParentIdentifier: keyWindow?.sheetParent?.identifier?.rawValue
+        )
             ? .normal
             : .floating
         if panel.level != target {
@@ -83,11 +94,11 @@ final class PinnedWindowController: NSObject {
         }
     }
 
-    static func shouldYield(toKeyWindowIdentifier identifier: String?) -> Bool {
-        guard let identifier else { return false }
-        return identifier == AccessibilityID.settingsWindow
-            || identifier == AccessibilityID.aboutWindow
-            || identifier == AccessibilityID.onboardingWindow
+    static func shouldYield(toKeyWindowIdentifier identifier: String?, sheetParentIdentifier: String? = nil) -> Bool {
+        guard let effective = sheetParentIdentifier ?? identifier else { return false }
+        return effective == AccessibilityID.settingsWindow
+            || effective == AccessibilityID.aboutWindow
+            || effective == AccessibilityID.onboardingWindow
     }
 
     // MARK: - Private

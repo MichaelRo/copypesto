@@ -12,7 +12,6 @@ struct SettingsSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.horizontalSizeClass) private var sheetSizeClass
     @ScaledMetric private var sidebarWidth: CGFloat = 260
-    @ScaledMetric(relativeTo: .body) private var sidebarIconWidth: CGFloat = 24
     @State private var isRootVisible = true
     @State private var export = HistoryExport()
     @State private var collapsedColumn = NavigationSplitViewColumn.sidebar
@@ -69,13 +68,13 @@ struct SettingsSheet: View {
         @Bindable var library = library
         return NavigationSplitView(columnVisibility: .constant(.all), preferredCompactColumn: $collapsedColumn) {
             List(SettingsPage.allCases, selection: pageSelection) { page in
-                HStack(spacing: 10) {
-                    Image(systemName: page.symbol)
-                        .frame(width: min(sidebarIconWidth, 34))
-                        .foregroundStyle(.tint)
-                        .accessibilityHidden(true)
+                Label {
                     Text(page.title)
                         .fixedSize(horizontal: false, vertical: true)
+                } icon: {
+                    Image(systemName: page.symbol)
+                        .scaledFont(size: 17, maxScale: 1.35)
+                        .foregroundStyle(.tint)
                 }
                 .accessibilityIdentifier(MobileAccessibilityID.settingsPage(page.rawValue))
             }

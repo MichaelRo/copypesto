@@ -129,9 +129,11 @@ struct LibraryChipRow: View {
                 .buttonStyle(MobileChipStyle(isActive: false, tint: nil, usesGlass: true))
                 .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { newCollectionWidth = $0 }
                 .contextMenu {
-                    Button("New Collection", systemImage: "plus") { library.isNamingCollection = true }
+                    Button("New Collection", systemImage: "plus") {
+                        library.presentAfterMenu { library.isNamingCollection = true }
+                    }
                     Button("Import Collection\u{2026}", systemImage: "square.and.arrow.down") {
-                        library.isImportingCollection = true
+                        library.presentAfterMenu { library.isImportingCollection = true }
                     }
                 }
         case .scopeDivider, .filterDivider:
@@ -158,7 +160,9 @@ struct LibraryChipRow: View {
         let menu = CollectionMenu(board: board, collections: visibleCollections, allowsHideOnPhone: true)
         if typeSize.isAccessibilitySize {
             button.contextMenu {
-                Button("Show Full Name", systemImage: "text.alignleft") { collectionForNamePreview = board }
+                Button("Show Full Name", systemImage: "text.alignleft") {
+                    library.presentAfterMenu { collectionForNamePreview = board }
+                }
                 menu
             }
         } else {
@@ -255,7 +259,7 @@ struct LibraryChipRow: View {
             whenOption(String(localized: "Last 12 Hours"), filter: .last(12 * 3600))
             Divider()
             Button("Custom Date Range\u{2026}", systemImage: "calendar.badge.plus") {
-                showsCustomDateRange = true
+                library.presentAfterMenu { showsCustomDateRange = true }
             }
         }
     }

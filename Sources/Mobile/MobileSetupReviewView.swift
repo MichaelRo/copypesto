@@ -154,7 +154,7 @@ struct MobileSetupReviewView: View {
             if case .attention(.addCopiesBlocked) = row.note,
                let url = URL(string: UIApplication.openSettingsURLString)
             {
-                Button("Open iOS Settings\u{2026}") { UIApplication.shared.open(url) }
+                Button("Open \(MobileOSName.current) Settings\u{2026}") { UIApplication.shared.open(url) }
                     .frame(minHeight: 44)
             }
         }

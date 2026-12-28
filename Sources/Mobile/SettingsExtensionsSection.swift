@@ -58,7 +58,7 @@ private struct WidgetsToggle: View {
                 }
             }
         if widgetsEnabled {
-            Text("iOS controls whether widgets can show clips while your device is locked.")
+            Text("\(MobileOSName.current) controls whether widgets can show clips while your device is locked.")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
         }

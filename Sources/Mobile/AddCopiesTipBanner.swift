@@ -9,11 +9,13 @@ struct AddCopiesTipBanner: View {
     @Environment(MobileAppState.self) private var appState
 
     private var message: String {
-        // swiftlint:disable line_length
-        String(
-            localized: "You added \(count) copies with Paste. Add copies as soon as you open Pesto? iOS asks before each paste."
+        let os = MobileOSName.current
+        return String(
+            localized: """
+            You added \(count) copies with Paste. Add copies as soon as you open Pesto? \
+            \(os) asks before each paste.
+            """
         )
-        // swiftlint:enable line_length
     }
 
     var body: some View {

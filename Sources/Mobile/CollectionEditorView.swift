@@ -26,6 +26,12 @@ struct CollectionEditorView: View {
                     Section {
                         TextField("Name", text: draft.name)
                             .focused($nameFocused)
+                            .onChange(of: draft.wrappedValue.name) { _, updated in
+                                if updated.count > CollectionFilePolicy.maxUserNameLength {
+                                    draft.wrappedValue
+                                        .name = String(updated.prefix(CollectionFilePolicy.maxUserNameLength))
+                                }
+                            }
                             .accessibilityIdentifier(MobileAccessibilityID.collectionNameField)
                         if board == nil, library.pendingCollectionClipIDs.isEmpty {
                             Picker("Kind", selection: draft.isSmart) {

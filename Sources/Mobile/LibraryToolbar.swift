@@ -129,6 +129,7 @@ struct LibraryToolbar: ToolbarContent {
             Button("Select Clips", systemImage: "checklist.checked") {
                 library.beginSelection()
             }
+            .disabled(library.visibleResultIDs.isEmpty)
             .accessibilityIdentifier(MobileAccessibilityID.selectClipsButton)
         }
         if #available(iOS 26, *) {
@@ -137,11 +138,14 @@ struct LibraryToolbar: ToolbarContent {
         ToolbarItem(placement: .primaryAction) {
             Menu {
                 Button("New Note", systemImage: "note.text") {
-                    library.noteSavesToAll = createsSnippet
-                    library.isComposing = true
+                    let savesToAll = createsSnippet
+                    library.presentAfterMenu {
+                        library.noteSavesToAll = savesToAll
+                        library.isComposing = true
+                    }
                 }
                 Button("New Snippet", systemImage: "curlybraces") {
-                    library.beginNewSnippet()
+                    library.presentAfterMenu { library.beginNewSnippet() }
                 }
             } label: {
                 Label(createsSnippet ? "New Snippet" : "New Note", systemImage: "plus")

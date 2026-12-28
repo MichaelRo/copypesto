@@ -142,10 +142,15 @@ final class Pass3UITests: MobileUITestCase {
         removeRule.tap()
 
         XCTAssertTrue(app.buttons["Remove Rule"].waitForNonExistence(timeout: timeout), "a group keeps its last rule")
-        XCTAssertEqual(values.count, 1, "one rule is left")
+        let settled = NSPredicate(format: "count == 1")
+        let countExpectation = XCTNSPredicateExpectation(predicate: settled, object: values)
+        XCTAssertEqual(XCTWaiter.wait(for: [countExpectation], timeout: timeout), .completed, "one rule is left")
         let left = values.firstMatch
-        XCTAssertTrue(
-            left.label.contains("Text") || (left.value as? String)?.contains("Text") == true,
+        let keptSecondRule = NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", "Text", "Text")
+        let labelExpectation = XCTNSPredicateExpectation(predicate: keptSecondRule, object: left)
+        XCTAssertEqual(
+            XCTWaiter.wait(for: [labelExpectation], timeout: timeout),
+            .completed,
             "the first rule, Link, went and the second, Text, stayed: \(left.label)"
         )
     }

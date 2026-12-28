@@ -28,6 +28,7 @@ struct WelcomePage<Art: View, Content: View>: View {
                         Text(title)
                             .font(.title.bold())
                             .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
                             .accessibilityLabel(Text("Step \(stepNumber) of \(WelcomeModel.stepCount). \(title)"))
                             .accessibilityAddTraits(.isHeader)
                             .accessibilityFocused($titleIsFocused)
@@ -35,6 +36,7 @@ struct WelcomePage<Art: View, Content: View>: View {
                             .font(.body)
                             .pestoQuiet()
                             .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                     content
                 }
@@ -98,8 +100,13 @@ struct WelcomeRow: View {
                 .frame(width: 32, alignment: typeSize.isAccessibilitySize ? .leading : .center)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.headline)
-                Text(text).font(.subheadline).pestoQuiet()
+                Text(title)
+                    .font(.headline)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(text)
+                    .font(.subheadline)
+                    .pestoQuiet()
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

@@ -94,7 +94,7 @@ struct AutomaticCaptureStatusRow: View {
             row(
                 symbol: "exclamationmark.triangle.fill", color: .statusWarning,
                 title: "Last read was blocked",
-                detail: "Set Paste from Other Apps to Allow in iOS Settings."
+                detail: "Set Paste from Other Apps to Allow in \(MobileOSName.current) Settings."
             )
         case .notTried:
             row(

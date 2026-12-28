@@ -12,15 +12,18 @@ struct LibrarySidebar: View {
 
     var body: some View {
         List(selection: selection) {
-            Label(LibraryScope.all.title, systemImage: LibraryScope.all.symbolName).tag(LibraryScope.all)
-            Label(LibraryScope.pinned.title, systemImage: LibraryScope.pinned.symbolName).tag(LibraryScope.pinned)
+            sidebarLabel(LibraryScope.all.title, systemImage: LibraryScope.all.symbolName).tag(LibraryScope.all)
+            sidebarLabel(LibraryScope.pinned.title, systemImage: LibraryScope.pinned.symbolName)
+                .tag(LibraryScope.pinned)
             Section("Collections") {
                 ForEach(collections, id: \.id) { board in
                     collectionRow(board)
                 }
-                Button("New Collection", systemImage: "plus") { library.isNamingCollection = true }
-                Button("Import Collection\u{2026}", systemImage: "square.and.arrow.down") {
-                    library.isImportingCollection = true
+                Button { library.isNamingCollection = true } label: {
+                    sidebarLabel("New Collection", systemImage: "plus")
+                }
+                Button { library.isImportingCollection = true } label: {
+                    sidebarLabel("Import Collection\u{2026}", systemImage: "square.and.arrow.down")
                 }
             }
         }
@@ -44,6 +47,14 @@ struct LibrarySidebar: View {
             get: { library.filter.scope },
             set: { scope in if let scope { library.filter.scope = scope } }
         )
+    }
+
+    private func sidebarLabel(_ title: String, systemImage: String) -> some View {
+        Label {
+            Text(title).fixedSize(horizontal: false, vertical: true)
+        } icon: {
+            Image(systemName: systemImage)
+        }
     }
 
     private func collectionRow(_ board: Pinboard) -> some View {
@@ -78,7 +89,9 @@ struct CollectionMenu: View {
     }
 
     var body: some View {
-        Button("Edit Collection", systemImage: "pencil") { library.editingCollection = board }
+        Button("Edit Collection", systemImage: "pencil") {
+            library.presentAfterMenu { library.editingCollection = board }
+        }
         if !board.isSmart {
             Button("Export Collection\u{2026}", systemImage: "square.and.arrow.up") {
                 guard !isExporting else { return }
@@ -86,6 +99,7 @@ struct CollectionMenu: View {
                 Task {
                     defer { isExporting = false }
                     if let url = await appState.exportCollection(board) {
+                        await Task.yield()
                         library.sharing = ClipShare(
                             file: url,
                             title: "\(board.name).\(CollectionFileType.fileExtension)"

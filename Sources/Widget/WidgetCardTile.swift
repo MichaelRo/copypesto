@@ -240,13 +240,22 @@ struct WidgetCardBody: View {
         switch CardSpecimen.codeSpecimen(for: words, language: clip.detectedLanguage) {
         case let .jsonObject(pairs, _):
             VStack(alignment: .leading, spacing: 2) {
-                ForEach(Array(pairs.prefix(isRoomy ? 4 : 3).enumerated()), id: \.offset) { _, pair in
+                ForEach(Array(pairs.prefix(isRoomy ? 4 : 3).enumerated()), id: \.offset) { idx, pair in
                     HStack(spacing: 4) {
                         Text(pair.key).font(.caption2.monospaced().weight(.medium))
                             .foregroundStyle(isFlattened ? Color.primary : accent)
                             .lineLimit(1)
                         Spacer(minLength: 2)
                         Text(pair.value).font(.caption2.monospaced()).lineLimit(1)
+                        if idx == 0 {
+                            Text("{}")
+                                .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                                .foregroundStyle(Color.primary.opacity(0.65))
+                                .padding(.horizontal, 3)
+                                .background(.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 3))
+                                .fixedSize()
+                                .accessibilityHidden(true)
+                        }
                     }
                 }
             }

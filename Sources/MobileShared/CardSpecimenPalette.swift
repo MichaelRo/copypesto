@@ -119,7 +119,7 @@ enum MobileCardSpecimenPalette {
         "jsx": "JSX", "tsx": "TSX", "cpp": "C++", "c++": "C++",
         "objc": "Obj-C", "objective-c": "Obj-C",
         "bash": "Shell", "sh": "Shell", "zsh": "Shell", "shell": "Shell",
-        "graphql": "GraphQL"
+        "graphql": "GraphQL", "dockerfile": "Dockerfile"
     ]
 
     static func languageLabel(_ raw: String) -> String {

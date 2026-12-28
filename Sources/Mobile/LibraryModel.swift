@@ -363,12 +363,6 @@ final class LibraryModel {
         endSelection()
     }
 
-    /// New Collection…: the editor opens, and the clips go into the collection it makes.
-    func beginNewCollection(with ids: [UUID]) {
-        pendingCollectionClipIDs = ids
-        isNamingCollection = true
-    }
-
     func didCopy(_ id: UUID) {
         copyCount += 1
         flashedClipID = id
@@ -494,5 +488,22 @@ final class LibraryModel {
         guard !isLocked, isSearching, self.query == sentence else { return false }
         apply(query)
         return true
+    }
+}
+
+extension LibraryModel {
+    /// Defers sheet/modal state flips one main-actor turn so UIKit's `UIContextMenuInteraction` finishes dismissing
+    /// before presenting a sheet (prevents dropped sheets from Menu/contextMenu taps on iOS 26/27).
+    func presentAfterMenu(_ change: @escaping @MainActor () -> Void) {
+        Task { @MainActor in
+            await Task.yield()
+            change()
+        }
+    }
+
+    /// New Collection…: the editor opens, and the clips go into the collection it makes.
+    func beginNewCollection(with ids: [UUID]) {
+        pendingCollectionClipIDs = ids
+        isNamingCollection = true
     }
 }

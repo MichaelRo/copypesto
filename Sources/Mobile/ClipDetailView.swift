@@ -347,6 +347,7 @@ struct ClipDetailView: View {
         {
             Button("Open Link", systemImage: "safari") { appState.openExternally(url) }
         }
+        entityActionsMenu(for: item, concealment: concealment)
         Button(item.isPinned ? "Unpin" : "Pin", systemImage: item.isPinned ? "pin.slash" : "pin") {
             let id = item.id
             Task { await appState.togglePin(id) }
@@ -386,6 +387,26 @@ struct ClipDetailView: View {
             let id = item.id
             library.openClipID = nil
             Task { await appState.delete([id]) }
+        }
+    }
+
+    @ViewBuilder
+    private func entityActionsMenu(for item: ClipboardItem, concealment: CardConcealment) -> some View {
+        if !concealment.isConcealed, item.sensitivityRaw == nil, !item.analysisPending,
+           item.type == .text || item.type == .code
+        {
+            let entities = Array(EntityDetector.detect(in: item.gridPreview).filter { $0.actionURL != nil }.prefix(4))
+            if entities.count == 1, let entity = entities.first, let url = entity.actionURL {
+                Button(entity.actionLabel, systemImage: entity.symbolName) { appState.openExternally(url) }
+            } else if entities.count > 1 {
+                Menu("Open With", systemImage: "arrow.up.forward.app") {
+                    ForEach(Array(entities.enumerated()), id: \.offset) { _, entity in
+                        if let url = entity.actionURL {
+                            Button(entity.actionLabel, systemImage: entity.symbolName) { appState.openExternally(url) }
+                        }
+                    }
+                }
+            }
         }
     }
 }

@@ -145,12 +145,12 @@ enum MobileSeed {
     @MainActor
     private static func seedMarketing(_ state: MobileAppState, service: StorageService) async {
         let directory = AppPaths.supportDirectory
+        if state.sourceApps.isEmpty { seedMarketingSourceApps(into: state.sourceApps) }
         guard let container = state.historyContainer, UITestSupport.readyMarker(in: directory) == nil else { return }
         do {
             let count = try await MarketingSeed.install(
                 opening: .asked, container: container, service: service, showsHandoff: showsMarketingHandoff
             )
-            seedMarketingSourceApps(into: state.sourceApps)
             AppDefaults.store.set(true, for: Setting.linkPreviews)
             state.dismissAutoFillTip()
             AppDefaults.store.set(false, for: Setting.autoFillTipShown)
@@ -164,12 +164,12 @@ enum MobileSeed {
     @MainActor
     private static func seedTeaserDevices(_ state: MobileAppState, service: StorageService) async {
         let directory = AppPaths.supportDirectory
+        if state.sourceApps.isEmpty { seedMarketingSourceApps(into: state.sourceApps) }
         guard let container = state.historyContainer, UITestSupport.readyMarker(in: directory) == nil else { return }
         do {
             let count = try await TeaserDevicesSeed.install(
                 container: container, service: service, showsHandoff: showsTeaserHandoff
             )
-            seedMarketingSourceApps(into: state.sourceApps)
             AppDefaults.store.set(false, for: Setting.linkPreviews)
             state.dismissAutoFillTip()
             AppDefaults.store.set(false, for: Setting.autoFillTipShown)

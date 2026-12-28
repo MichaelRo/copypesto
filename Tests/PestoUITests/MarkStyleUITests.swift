@@ -11,7 +11,12 @@ final class MarkStyleUITests: PestoUITestCase {
         let target = card(containing: firstClip)
         XCTAssertTrue(target.waitUntilExists(timeout: 30))
         target.rightClick()
-        chooseMenuItem("Color", "Teal")
+        let tealDot = overlay.menus.firstMatch.buttons["mark-dot-teal"].firstMatch
+        if tealDot.waitUntilExists(timeout: 5) {
+            tealDot.click()
+        } else {
+            chooseMenuItem("Color", "Teal")
+        }
 
         let colored = NSPredicate(format: "label CONTAINS[c] 'colored teal' OR value CONTAINS[c] 'colored teal'")
         XCTAssertTrue(

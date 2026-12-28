@@ -39,7 +39,7 @@ struct GridView: View {
     @Environment(\.pestoAccent) var accent
     @State var cardInsertionBar: CollectionReorder.InsertionBar?
     @State var focusedIndex = 0
-    @State var focusAnchor = FocusedCardAnchor()
+    @State var focusAnchor = CardMenuAnchor()
     @State var focusedID: UUID?
     @State var firstIDAtClose: UUID?
     @State var keyboardRevealedID: UUID?
@@ -225,8 +225,12 @@ struct GridView: View {
                 onShowActions: {
                     let host = isPinnedHost ? "pinned" : "shelf"
                     let place = "host=\(host) focused=\(focusedIndex) of \(displayedItems.count)"
-                    if !focusAnchor.isOnScreen { scrollToFocused(animated: false) }
-                    Task { await focusAnchor.showActionsWhenReady(context: place) }
+                    guard displayedItems.indices.contains(focusedIndex) else { return }
+                    let focusedID = displayedItems[focusedIndex].id
+                    if !focusAnchor.isCardOnScreen(at: focusedIndex) { scrollToFocused(animated: false) }
+                    Task {
+                        await focusAnchor.showActionsWhenReady(for: focusedID, atIndex: focusedIndex, context: place)
+                    }
                 },
                 onCopy: copyFocused,
                 onAskFromSearch: { Task { await appState.askPesto() } },
@@ -247,6 +251,7 @@ struct GridView: View {
                     // it,
                     // where padding on the row let the first card sit flush against the screen edge.
                     .contentMargins(.horizontal, 16, for: .scrollContent)
+                    .overlay { shelfMenuOverlay }
                     .offset(x: collectionShift)
                     .opacity(collectionOpacity)
                     .onScrollPhaseChange { _, phase in
@@ -339,6 +344,7 @@ struct GridView: View {
             }
         }
         .onChange(of: appState.isHistoryLocked) { _, locked in
+            if locked { focusAnchor.clearProviders() }
             handleHistoryLockChange(locked)
         }
         .onChange(of: isPrivacyBlurred) { _, blurred in

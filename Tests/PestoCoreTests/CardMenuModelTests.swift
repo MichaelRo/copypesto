@@ -50,8 +50,8 @@ struct CardMenuModelTests {
 
         #expect(layout.groups == [
             [.paste, .pastePlain, .copy, .pasteAs, .copyAs],
-            [.quickLook, .aiActions],
-            [.pin, .moveToCollection, .mark, .rename, .editText, .showDetails, .pasteShortcut, .setExpiry],
+            [.quickLook, .aiActions, .share],
+            [.pin, .moveToCollection, .mark, .rename, .showDetails, .pasteShortcut, .setExpiry],
             [.privacy],
             [.delete]
         ])
@@ -92,7 +92,7 @@ struct CardMenuModelTests {
         }
     }
 
-    @Test("Show comes with a hidden clip and Hide Again with a shown one, and each has the one command-E")
+    @Test("Show comes with a hidden clip and Hide Again with a shown one in the same Open slot, and each has command-E")
     func whenRevealState_thenOneItemTakesCommandE() {
         var hidden = facts(.mac)
         hidden.isHiddenSecret = true
@@ -100,28 +100,83 @@ struct CardMenuModelTests {
         hidden.reveal = .canShow
         let hiddenLayout = CardMenuModel.layout(for: hidden)
         #expect(hiddenLayout.all.contains(.show))
+        #expect(!hiddenLayout.all.contains(.hideAgain))
         #expect(CardMenuModel.shortcut(of: .show, in: hidden) == .commandE)
         #expect(!CardMenuModel.privacyEntries(hidden).contains(.hideAgain))
 
         var shown = hidden
         shown.isConcealed = false
         shown.reveal = .canHide
-        #expect(!CardMenuModel.layout(for: shown).all.contains(.show))
-        #expect(CardMenuModel.privacyEntries(shown).contains(.hideAgain))
+        let shownLayout = CardMenuModel.layout(for: shown)
+        #expect(!shownLayout.all.contains(.show))
+        #expect(shownLayout.all.contains(.hideAgain))
+        #expect(CardMenuModel.shortcut(of: .hideAgain, in: shown) == .commandE)
+        #expect(!CardMenuModel.privacyEntries(shown).contains(.hideAgain))
+
+        var iOSShown = facts(.iOS)
+        iOSShown.isHiddenSecret = true
+        iOSShown.reveal = .canHide
+        #expect(CardMenuModel.privacyEntries(iOSShown).contains(.hideAgain))
     }
 
-    @Test("Edit Text is offered for every text-backed clip type and never for pictures, files, or concealed clips")
+    @Test("Edit Text is an Option alternate of Show Details on the Mac and a row on iOS, gated by TextEditOutcome")
     func whenOtherTypes_thenEditTextFollowsTextEditOutcome() {
-        for platform in [CardMenuFacts.Platform.mac, .iOS] {
-            for type in ClipboardType.allCases {
-                let offered = CardMenuModel.layout(for: facts(platform, type)).all.contains(.editText)
-                let expected = TextEditOutcome.isEditable(type: type, analysisPending: false)
-                #expect(offered == expected, "\(platform) \(type)")
-            }
+        for type in ClipboardType.allCases {
+            let expected = TextEditOutcome.isEditable(type: type, analysisPending: false)
+            let macFacts = facts(.mac, type)
+            #expect(!CardMenuModel.layout(for: macFacts).all.contains(.editText))
+            #expect((CardMenuModel.alternate(of: .showDetails, in: macFacts) == .editText) == expected, "mac \(type)")
+
+            let iOSOffered = CardMenuModel.layout(for: facts(.iOS, type)).all.contains(.editText)
+            #expect(iOSOffered == expected, "iOS \(type)")
         }
         var pendingURL = facts(.mac, .url)
         pendingURL.isPending = true
-        #expect(!CardMenuModel.layout(for: pendingURL).all.contains(.editText))
+        #expect(CardMenuModel.alternate(of: .showDetails, in: pendingURL) == nil)
+    }
+
+    @Test("Mac Share is strictly omitted on covered, concealed, hidden-secret, and pending clips")
+    func whenMacClipIsProtectedOrPending_thenNoShare() {
+        #expect(CardMenuModel.layout(for: facts(.mac, .text)).all.contains(.share))
+
+        let restrictions: [(inout CardMenuFacts) -> Void] = [
+            { $0.isCovered = true },
+            { $0.isConcealed = true },
+            { $0.isHiddenSecret = true },
+            { $0.isPending = true }
+        ]
+        for mutate in restrictions {
+            var restricted = facts(.mac, .text)
+            mutate(&restricted)
+            #expect(!CardMenuModel.layout(for: restricted).all.contains(.share), "\(restricted)")
+        }
+    }
+
+    @Test("Mac Option alternates expose Copy Plain Text, Paste as File, Save Image As, and Edit Text safely")
+    func whenMacAlternatesQueried_thenRespectsTypeAndPrivacy() {
+        let text = facts(.mac, .text)
+        #expect(CardMenuModel.alternate(of: .copy, in: text) == .copyPlain)
+        #expect(CardMenuModel.alternate(of: .paste, in: text) == .pasteAsFile)
+        #expect(CardMenuModel.alternate(of: .showDetails, in: text) == .editText)
+        #expect(CardMenuModel.shortcut(of: .showDetails, in: text) == .commandI)
+
+        let image = facts(.mac, .image)
+        #expect(CardMenuModel.alternate(of: .saveImage, in: image) == .saveImageAs)
+        #expect(CardMenuModel.alternate(of: .copy, in: image) == nil)
+        #expect(CardMenuModel.alternate(of: .showDetails, in: image) == nil)
+
+        var covered = text
+        covered.isCovered = true
+        covered.isConcealed = true
+        #expect(CardMenuModel.alternate(of: .copy, in: covered) == nil)
+        #expect(CardMenuModel.alternate(of: .paste, in: covered) == nil)
+        #expect(CardMenuModel.alternate(of: .showDetails, in: covered) == nil)
+
+        var secretImage = image
+        secretImage.isHiddenSecret = true
+        secretImage.isConcealed = true
+        #expect(CardMenuModel.alternate(of: .saveImage, in: secretImage) == nil)
+        #expect(CardMenuModel.alternate(of: .paste, in: secretImage) == nil)
     }
 
     @Test("a concealed clip on the Mac never offers Open Link or Open With")

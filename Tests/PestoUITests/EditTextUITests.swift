@@ -15,8 +15,8 @@ final class EditTextUITests: PestoUITestCase {
         let target = card(containing: text)
         XCTAssertTrue(target.waitForExistence(timeout: 10), "the copied clip is not on the shelf")
         target.rightClick()
-        let item = app.menuItems["Edit Text\u{2026}"]
-        XCTAssertTrue(item.waitForExistence(timeout: 5), "the card's menu has no Edit Text")
+        let item = app.menuItems["Show Details"]
+        XCTAssertTrue(item.waitForExistence(timeout: 5), "the card's menu has no Show Details")
         item.click()
         XCTAssertTrue(editWindow.waitForExistence(timeout: 10), "the Edit Text window did not open")
     }
@@ -82,16 +82,16 @@ final class EditTextUITests: PestoUITestCase {
 
         masked.rightClick()
         XCTAssertTrue(app.menuItems["Show"].waitUntilExists(timeout: 5))
-        XCTAssertFalse(app.menuItems["Edit Text\u{2026}"].exists, "masked secret must not offer Edit Text")
+        XCTAssertFalse(app.menuItems["Edit Text"].exists, "masked secret must not offer Edit Text")
         app.menuItems["Show"].click()
 
         let shown = NSPredicate { _, _ in (masked.value as? String ?? "").contains("4242 4242 4242 4242") }
         wait(for: [XCTNSPredicateExpectation(predicate: shown, object: nil)], timeout: 5)
 
         masked.rightClick()
-        let editItem = app.menuItems["Edit Text\u{2026}"]
-        XCTAssertTrue(editItem.waitUntilExists(timeout: 5), "shown secret should offer Edit Text")
-        editItem.click()
+        let detailsItem = app.menuItems["Show Details"]
+        XCTAssertTrue(detailsItem.waitUntilExists(timeout: 5), "shown secret should offer Show Details")
+        detailsItem.click()
         XCTAssertTrue(editWindow.waitUntilExists(timeout: 10), "Edit Text window did not open")
 
         replaceText(with: "4111 1111 1111 1111")
@@ -137,7 +137,7 @@ final class EditTextUITests: PestoUITestCase {
         XCTAssertTrue(target.waitUntilExists(timeout: 10), "copied clip missing in floating window")
 
         target.rightClick()
-        let item = app.menuItems["Edit Text\u{2026}"]
+        let item = app.menuItems["Show Details"]
         XCTAssertTrue(item.waitUntilExists(timeout: 5))
         item.click()
         XCTAssertTrue(editWindow.waitUntilExists(timeout: 10), "Edit Text window did not open")

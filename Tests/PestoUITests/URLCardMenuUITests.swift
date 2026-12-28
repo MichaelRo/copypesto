@@ -22,7 +22,7 @@ final class URLCardMenuUITests: PestoUITestCase {
 
         let copyItem = app.menuItems["Copy"]
         XCTAssertTrue(copyItem.waitUntilExists(timeout: 5), "Copy menu item missing")
-        let copyAsMenu = app.menuItems["Copy As\u{2026}"]
+        let copyAsMenu = app.menuItems["Copy As"]
         XCTAssertTrue(copyAsMenu.waitUntilExists(timeout: 5), "Copy As submenu missing")
         copyAsMenu.hover()
 

@@ -6,7 +6,7 @@ import SwiftUI
 /// About Pesto: a compact native macOS card with the brand backdrop, wordmark, selectable version pill, tagline,
 /// updates button, primary links, and support utilities. The backdrop sits behind the icon only, never behind text.
 struct AboutView: View {
-    static let windowSize = CGSize(width: 360, height: 476)
+    static let windowSize = CGSize(width: 360, height: 492)
 
     @Environment(\.shelfActions) private var shelfActions: ShelfActionDispatcher
     @Environment(\.pestoAccent) private var accent
@@ -133,6 +133,8 @@ struct AboutView: View {
                 .font(.caption)
                 .foregroundStyle(AdaptiveContrast.quiet(contrast))
                 .multilineTextAlignment(.center)
+                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 28)
                 .padding(.top, 10)
                 .padding(.bottom, 16)

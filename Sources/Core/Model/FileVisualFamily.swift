@@ -33,21 +33,22 @@ public extension FileClip {
     private static let codeBracesExtensions: Set<String> = ["json", "yaml", "yml", "toml", "plist", "ini", "env"]
     private static let codeSourceExtensions: Set<String> = [
         "xml", "swift", "ts", "tsx", "js", "jsx", "py", "rs", "go", "rb",
-        "sh", "zsh", "bash", "sql", "html", "htm", "css", "scss", "c", "cpp", "h", "hpp", "java", "kt", "graphql"
+        "sh", "zsh", "bash", "sql", "html", "htm", "css", "scss", "c", "cpp", "h", "hpp", "java", "kt", "graphql",
+        "gql"
     ]
     private static let documentExtensions: Set<String> = [
         "doc", "docx", "pages", "rtf", "txt", "md", "markdown", "odt", "epub", "textclipping"
     ]
-    private static let spreadsheetExtensions: Set<String> = ["xls", "xlsx", "numbers", "csv", "tsv", "ods"]
+    private static let spreadsheetExtensions: Set<String> = ["xls", "xlsx", "numbers", "num", "csv", "tsv", "ods"]
     private static let presentationExtensions: Set<String> = ["ppt", "pptx", "key", "keynote", "odp"]
     private static let imageRasterExtensions: Set<String> = ["png", "jpg", "jpeg", "heic", "webp", "gif", "tiff", "bmp"]
-    private static let imageVectorExtensions: Set<String> = ["svg", "fig", "sketch", "psd", "ai", "xd", "eps"]
+    private static let imageVectorExtensions: Set<String> = ["svg", "fig", "sketch", "skch", "psd", "ai", "xd", "eps"]
     private static let videoFileExtensions: Set<String> = ["mp4", "mov", "m4v", "mkv", "avi", "webm", "mts", "hevc"]
     private static let audioFileExtensions: Set<String> = [
         "mp3", "m4a", "wav", "flac", "aac", "ogg", "aiff", "opus", "midi", "mid"
     ]
     private static let archiveFileExtensions: Set<String> = [
-        "zip", "tar", "gz", "tgz", "bz2", "xz", "7z", "rar", "dmg", "pkg", "iso", "ipa", "torrent"
+        "zip", "tar", "gz", "tgz", "bz2", "xz", "7z", "rar", "dmg", "pkg", "iso", "ipa", "torrent", "tor"
     ]
 
     private static let canonicalShortLabels: [String: String] = [
@@ -56,27 +57,31 @@ public extension FileClip {
         "NUMBERS": "NUM",
         "TEXTCLIPPING": "TXT",
         "TORRENT": "TOR",
-        "GRAPHQL": "GQL"
+        "GRAPHQL": "GQL",
+        "SKETCH": "SKCH"
     ]
 
     /// Maps an arbitrary file extension into a crisp 1–5 character uppercase ASCII ribbon label, or `nil` when empty
     /// or non-compact so extensionless files (`Makefile`, `LICENSE`) render serene unbadged paper.
+    /// Checks ASCII *before* case-folding so non-ASCII ligatures (`ß` → `SS`, `ſ` → `S`, `K` → `k`) never spoof labels.
     static func canonicalExtensionLabel(for rawExtension: String) -> String? {
-        let upper = rawExtension.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
-        guard !upper.isEmpty else { return nil }
-        if let mapped = canonicalShortLabels[upper] { return mapped }
-        guard upper.count <= 5,
-              upper.unicodeScalars
-                  .allSatisfy({ $0.isASCII && ($0.properties.isAlphabetic || CharacterSet.decimalDigits.contains($0))
-                  }) else
+        let trimmed = rawExtension.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty,
+              trimmed.unicodeScalars.allSatisfy({
+                  $0.isASCII && ($0.properties.isAlphabetic || CharacterSet.decimalDigits.contains($0))
+              }) else
         {
             return nil
         }
-        return upper
+        let upper = trimmed.uppercased()
+        if let mapped = canonicalShortLabels[upper] { return mapped }
+        return upper.count <= 5 ? upper : nil
     }
 
     static func visualFamily(forExtension rawExtension: String) -> FileVisualFamily {
-        let ext = rawExtension.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let trimmed = rawExtension.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, trimmed.unicodeScalars.allSatisfy(\.isASCII) else { return .generic }
+        let ext = trimmed.lowercased()
         if ext == "pdf" { return .pdf }
         if codeBracesExtensions.contains(ext) || codeSourceExtensions.contains(ext) { return .code }
         if documentExtensions.contains(ext) { return .document }
@@ -89,10 +94,11 @@ public extension FileClip {
         return .generic
     }
 
-    static func visualKind(for url: URL, isDirectory: Bool? = nil) -> FileVisualKind {
-        if isDirectory ?? url.hasDirectoryPath { return .folder }
-        let ext = url.pathExtension.lowercased()
-        let family = visualFamily(forExtension: ext)
+    static func visualKind(forExtension rawExtension: String) -> FileVisualKind {
+        let trimmed = rawExtension.trimmingCharacters(in: .whitespacesAndNewlines)
+        let ascii = trimmed.unicodeScalars.allSatisfy(\.isASCII)
+        let ext = ascii ? trimmed.lowercased() : ""
+        let family = visualFamily(forExtension: trimmed)
         let variant: FileIconMotifVariant = if codeBracesExtensions.contains(ext) {
             .braces
         } else if imageVectorExtensions.contains(ext) {
@@ -100,13 +106,26 @@ public extension FileClip {
         } else {
             .standard
         }
-        return .single(family: family, extensionLabel: canonicalExtensionLabel(for: ext), variant: variant)
+        return .single(family: family, extensionLabel: canonicalExtensionLabel(for: trimmed), variant: variant)
+    }
+
+    static func visualKind(for url: URL, isDirectory: Bool? = nil) -> FileVisualKind {
+        if isDirectory ?? url.hasDirectoryPath { return .folder }
+        return visualKind(forExtension: url.pathExtension)
     }
 
     static func visualKind(forText text: String) -> FileVisualKind {
-        let files = urls(from: text)
-        if files.count > 1 { return .stack(count: files.count) }
-        if let first = files.first { return visualKind(for: first) }
+        var firstURL: URL?
+        var count = 0
+        for line in text.split(whereSeparator: \.isNewline) {
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            guard let url = URL(string: trimmed), url.isFileURL else { continue }
+            if firstURL == nil { firstURL = url }
+            count += 1
+            if count >= 100 { return .stack(count: 100) }
+        }
+        if count > 1 { return .stack(count: count) }
+        if let firstURL { return visualKind(for: firstURL) }
         return .single(family: .generic, extensionLabel: nil, variant: .standard)
     }
 }

@@ -71,7 +71,7 @@ struct GlassCardModifier: ViewModifier {
             }
             .overlay {
                 ZStack {
-                    if colorScheme == .dark, !(isSelected || isFocused || isSuggested) {
+                    if colorScheme == .dark {
                         RoundedRectangle(cornerRadius: cornerRadius)
                             .strokeBorder(
                                 LinearGradient(
@@ -81,6 +81,7 @@ struct GlassCardModifier: ViewModifier {
                                 ),
                                 lineWidth: 0.5
                             )
+                            .opacity(isSelected || isFocused || isSuggested ? 0 : 1)
                     }
                     RoundedRectangle(cornerRadius: cornerRadius)
                         .strokeBorder(borderColor, lineWidth: lineWidth)

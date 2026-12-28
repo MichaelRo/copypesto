@@ -7,7 +7,7 @@ import SwiftUI
 /// which the shelf never moved: hitches are counted only while frames are produced, so a shelf that did not scroll
 /// would otherwise read as a pass (P-06). The report is written only in a bench launch (`PerfTimeline` is recording).
 @MainActor
-private final class ScrollReport {
+final class ScrollReport {
     private var last = -Double.infinity
 
     func note(_ offset: Double) {
@@ -15,36 +15,17 @@ private final class ScrollReport {
         last = offset
         PerfSignposts.shelf.event("shelfScroll", String(Int(offset)))
     }
+
+    /// Running totals, not `drain()`: `bench-shelf` drains the counts per step and must keep them.
+    static func bodyTotals() -> String {
+        let totals = RenderProbe.shared.totals()
+        return "cards=\(totals["ClipboardCard", default: 0]) bodyUs=\(totals["CardBodyUs", default: 0])"
+    }
 }
 
 extension View {
-    func reportsScrollOffset() -> some View {
-        modifier(ScrollOffsetReporter())
-    }
-}
-
-private struct ScrollOffsetReporter: ViewModifier {
-    @State private var report = ScrollReport()
-    private let isRecording: Bool = {
-        let configuration = RuntimeConfiguration.current
-        return configuration.recordsPerfTimeline || configuration.usesRealPasteboard
-    }()
-
-    func body(content: Content) -> some View {
-        content.onScrollGeometryChange(for: Double.self, of: { Double($0.contentOffset.x) }, action: { _, offset in
-            ActivityGate.shared.noteActivity()
-            if isRecording {
-                PerfSignposts.shelf.event("scrollFrame", Self.bodyTotals())
-                report.note(offset)
-            }
-        })
-        .modifier(ScrollPhaseReporter(isRecording: isRecording))
-    }
-
-    /// Running totals, not `drain()`: `bench-shelf` drains the counts per step and must keep them.
-    fileprivate static func bodyTotals() -> String {
-        let totals = RenderProbe.shared.totals()
-        return "cards=\(totals["ClipboardCard", default: 0]) bodyUs=\(totals["CardBodyUs", default: 0])"
+    func reportsScrollPhase(isRecording: Bool) -> some View {
+        modifier(ScrollPhaseReporter(isRecording: isRecording))
     }
 }
 
@@ -55,7 +36,7 @@ private struct ScrollPhaseReporter: ViewModifier {
     func body(content: Content) -> some View {
         if isRecording {
             content.onScrollPhaseChange { old, new in
-                PerfSignposts.shelf.event("scrollPhase", "\(old)->\(new) \(ScrollOffsetReporter.bodyTotals())")
+                PerfSignposts.shelf.event("scrollPhase", "\(old)->\(new) \(ScrollReport.bodyTotals())")
             }
         } else {
             content

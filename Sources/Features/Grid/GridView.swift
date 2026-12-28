@@ -238,7 +238,6 @@ struct GridView: View {
                     ShelfScrollContainer(trigger: scrollTrigger) {
                         cardStack
                     }
-                    .reportsScrollOffset()
                     // The margin belongs to the scroll view, not the row: scrolling a card to the start then keeps
                     // it,
                     // where padding on the row let the first card sit flush against the screen edge.

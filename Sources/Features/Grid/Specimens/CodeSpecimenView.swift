@@ -20,12 +20,13 @@ struct CodeSpecimenView: View {
         let budget = CardLayout.textBlockHeight(for: cardDimensions, hasTitle: hasTitle)
         let rowHeight = max(10, scaled(11.5)) * 1.42
         let maxRows = max(2, Int(budget / rowHeight))
+        let jsonMaxRows = max(2, Int((budget - 17) / rowHeight))
         Group {
             switch specimen {
             case let .jsonObject(pairs, totalKeys):
-                jsonObjectBody(pairs: pairs, totalKeys: totalKeys, maxRows: maxRows)
+                jsonObjectBody(pairs: pairs, totalKeys: totalKeys, maxRows: jsonMaxRows)
             case let .jsonArray(items, totalCount):
-                jsonArrayBody(items: items, totalCount: totalCount, maxRows: maxRows)
+                jsonArrayBody(items: items, totalCount: totalCount, maxRows: jsonMaxRows)
             case let .httpRequest(method, host, path, metaSummary):
                 httpRequestBody(method: method, host: host, path: path, metaSummary: metaSummary)
             case let .cli(commands):
@@ -45,76 +46,71 @@ struct CodeSpecimenView: View {
 
     private func jsonObjectBody(pairs: [CodeCardSpecimen.JSONPair], totalKeys: Int, maxRows: Int) -> some View {
         let size = max(10, scaled(11.5))
-        let needsSummary = totalKeys > maxRows
-        let limit = needsSummary ? max(1, maxRows - 1) : maxRows
-        let badge = specimen.formatBadge
-        return VStack(alignment: .leading, spacing: 3) {
-            ForEach(Array(pairs.prefix(limit).enumerated()), id: \.offset) { idx, pair in
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text(pair.key)
-                        .scaledFont(size: size, weight: .medium, design: .monospaced, maxScale: 1.15)
-                        .foregroundStyle(accent)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                    Spacer(minLength: 4)
-                    Text(pair.value)
-                        .scaledFont(size: size, weight: .regular, design: .monospaced, maxScale: 1.15)
-                        .foregroundStyle(.primary.opacity(0.90))
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                    if idx == 0, let badge {
-                        jsonFormatBadge(badge)
+        let visible = Array(pairs.prefix(maxRows))
+        let overflowLabel = totalKeys > visible.count ? "JSON \u{00B7} \(totalKeys) keys" : "JSON"
+        return VStack(alignment: .leading, spacing: 4) {
+            jsonEyebrow(sigil: "{}", label: overflowLabel)
+            VStack(alignment: .leading, spacing: 3) {
+                ForEach(Array(visible.enumerated()), id: \.offset) { _, pair in
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text(pair.key)
+                            .scaledFont(size: size, weight: .medium, design: .monospaced, maxScale: 1.15)
+                            .foregroundStyle(accent)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                        Spacer(minLength: 8)
+                        Text(pair.value)
+                            .scaledFont(size: size, weight: .regular, design: .monospaced, maxScale: 1.15)
+                            .monospacedDigit()
+                            .foregroundStyle(.primary.opacity(0.90))
+                            .lineLimit(1)
+                            .truncationMode(.tail)
                     }
                 }
-            }
-            if totalKeys > limit {
-                Text("{ \(totalKeys) keys }")
-                    .scaledFont(size: 10, weight: .medium, design: .monospaced, maxScale: 1.15)
-                    .foregroundStyle(AdaptiveContrast.quiet(contrast))
             }
         }
     }
 
     private func jsonArrayBody(items: [String], totalCount: Int, maxRows: Int) -> some View {
         let size = max(10, scaled(11.5))
-        let needsSummary = totalCount > maxRows
-        let limit = needsSummary ? max(1, maxRows - 1) : maxRows
-        let badge = specimen.formatBadge
-        return VStack(alignment: .leading, spacing: 3) {
-            ForEach(Array(items.prefix(limit).enumerated()), id: \.offset) { idx, item in
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text("\(idx)")
-                        .scaledFont(size: 10, weight: .medium, design: .monospaced, maxScale: 1.1)
-                        .foregroundStyle(AdaptiveContrast.quiet(contrast))
-                        .frame(minWidth: 12, alignment: .trailing)
-                    Text(item)
-                        .scaledFont(size: size, weight: .regular, design: .monospaced, maxScale: 1.15)
-                        .foregroundStyle(.primary.opacity(0.90))
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                    if idx == 0, let badge {
-                        Spacer(minLength: 4)
-                        jsonFormatBadge(badge)
+        let visible = Array(items.prefix(maxRows))
+        let overflowLabel = totalCount > visible.count ? "JSON \u{00B7} \(totalCount) items" : "JSON"
+        return VStack(alignment: .leading, spacing: 4) {
+            jsonEyebrow(sigil: "[]", label: overflowLabel)
+            VStack(alignment: .leading, spacing: 3) {
+                ForEach(Array(visible.enumerated()), id: \.offset) { idx, item in
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text("\(idx)")
+                            .scaledFont(size: 10, weight: .medium, design: .monospaced, maxScale: 1.1)
+                            .monospacedDigit()
+                            .foregroundStyle(AdaptiveContrast.quiet(contrast))
+                            .frame(minWidth: 12, alignment: .trailing)
+                        Text(item)
+                            .scaledFont(size: size, weight: .regular, design: .monospaced, maxScale: 1.15)
+                            .monospacedDigit()
+                            .foregroundStyle(.primary.opacity(0.90))
+                            .lineLimit(1)
+                            .truncationMode(.tail)
                     }
                 }
-            }
-            if totalCount > limit {
-                Text("[ \(totalCount) ]")
-                    .scaledFont(size: 10, weight: .medium, design: .monospaced, maxScale: 1.15)
-                    .foregroundStyle(AdaptiveContrast.quiet(contrast))
             }
         }
     }
 
-    private func jsonFormatBadge(_ badge: String) -> some View {
-        Text(badge)
-            .scaledFont(size: 10, weight: .semibold, design: .monospaced, maxScale: 1.1)
-            .foregroundStyle(AdaptiveContrast.quiet(contrast))
-            .padding(.horizontal, 4)
-            .padding(.vertical, 1)
-            .background(.primary.opacity(0.07), in: RoundedRectangle(cornerRadius: 4, style: .continuous))
-            .fixedSize()
-            .accessibilityHidden(true)
+    private func jsonEyebrow(sigil: String, label: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
+            Text(sigil)
+                .scaledFont(size: 10, weight: .bold, design: .monospaced, maxScale: 1.15)
+                .foregroundStyle(accent)
+                .fixedSize()
+                .accessibilityHidden(true)
+            Text(label)
+                .scaledFont(size: 10, weight: .semibold, maxScale: 1.15)
+                .monospacedDigit()
+                .foregroundStyle(AdaptiveContrast.quiet(contrast))
+                .lineLimit(1)
+                .truncationMode(.tail)
+        }
     }
 
     private func httpRequestBody(method: String, host: String, path: String?, metaSummary: String?) -> some View {

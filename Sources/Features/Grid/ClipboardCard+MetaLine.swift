@@ -40,6 +40,11 @@ extension ClipboardCard {
     private var codeLanguageLabel: String? {
         guard item.type == .code, item.sensitivityRaw == nil, !item.analysisPending,
               let raw = detectedLanguage ?? item.detectedLanguage, !raw.isEmpty else { return nil }
+        if raw.lowercased() == "json",
+           CardSpecimen.codeSpecimen(for: item.gridPreview, language: raw).formatBadge != nil
+        {
+            return nil
+        }
         return CardSpecimenPalette.languageLabel(raw)
     }
 

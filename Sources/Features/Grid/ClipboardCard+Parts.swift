@@ -112,7 +112,12 @@ extension ClipboardCard {
         } else if usesRichURLBody {
             urlRichBody
         } else if item.type == .file {
-            FileCardBody(text: item.displayPreviewText, animates: playsAnimations, cardDimensions: cardDimensions)
+            FileCardBody(
+                text: item.displayPreviewText,
+                animates: playsAnimations,
+                isRemote: item.isRemote || item.syncOrigin != nil,
+                cardDimensions: cardDimensions
+            )
         } else if !item.gridPreview.contains(where: { !$0.isWhitespace }) {
             emptyBodyPlaceholder
         } else if item.isTemplate {
@@ -560,6 +565,5 @@ extension ClipboardCard {
         // GlassChipModifier: that fallback renders `.clear` at rest, and this badge sits directly on arbitrary card
         // content and imagery, so it stays visibly frosted.
         .adaptiveMaterialBackground(in: Capsule())
-        .padding(5)
     }
 }

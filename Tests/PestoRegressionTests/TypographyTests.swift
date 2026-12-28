@@ -52,7 +52,6 @@ struct TypographyTests {
             "Features/Grid/RemoteSourceTile.swift": 1,
             "Features/Settings/SettingsPaneHeader.swift": 1,
             "Features/Grid/ShelfDeleteConfirmation.swift": 1,
-            "Features/Grid/FileCardBody.swift": 2,
             "Widget/WidgetCardTile.swift": 1,
             // The screenshot backdrop is fixed-size art, never shown to a user and deliberately not text-scaled.
             "Features/Marketing/MarketingBackdropView.swift": 2,

@@ -150,6 +150,7 @@ enum MobileSeed {
             let count = try await MarketingSeed.install(
                 opening: .asked, container: container, service: service, showsHandoff: showsMarketingHandoff
             )
+            seedMarketingSourceApps(into: state.sourceApps)
             AppDefaults.store.set(true, for: Setting.linkPreviews)
             state.dismissAutoFillTip()
             AppDefaults.store.set(false, for: Setting.autoFillTipShown)
@@ -168,6 +169,7 @@ enum MobileSeed {
             let count = try await TeaserDevicesSeed.install(
                 container: container, service: service, showsHandoff: showsTeaserHandoff
             )
+            seedMarketingSourceApps(into: state.sourceApps)
             AppDefaults.store.set(false, for: Setting.linkPreviews)
             state.dismissAutoFillTip()
             AppDefaults.store.set(false, for: Setting.autoFillTipShown)
@@ -293,6 +295,55 @@ enum MobileSeed {
             ]
             for (row, line) in ["4242 4242", "4242 4242"].enumerated() {
                 line.draw(at: CGPoint(x: 48, y: 60 + CGFloat(row) * 150), withAttributes: attributes)
+            }
+        }
+    }
+
+    /// Populates `SourceAppCatalogStore` with drawn PNG tiles for the seeded Mac apps so marketing screenshots on
+    /// iPhone and iPad show crisp per-app icons and aligned footer glows instead of fallback glyphs.
+    @MainActor
+    static func seedMarketingSourceApps(into catalog: SourceAppCatalogStore) {
+        let symbols: [String: String] = [
+            "com.apple.Safari": "safari",
+            "com.apple.Notes": "note.text",
+            "com.apple.MobileSMS": "message.fill",
+            "com.apple.ColorSyncUtility": "paintpalette.fill",
+            "com.apple.dt.Xcode": "hammer.fill",
+            "com.apple.Terminal": "terminal.fill",
+            "com.apple.finder": "folder.fill",
+            "com.apple.Preview": "photo.fill"
+        ]
+        let entries = MarketingSeed.sourceApps.map { record -> SyncAppCatalog.Entry in
+            let colorHex = record.dominantColorHex
+            let symbol = symbols[record.bundleID] ?? "app.fill"
+            let icon = renderSourceAppIcon(symbol: symbol, colorHex: colorHex)
+            return SyncAppCatalog.Entry(
+                bundleID: record.bundleID,
+                name: record.displayName,
+                colorHex: colorHex,
+                icon: icon
+            )
+        }
+        catalog.merge(entries)
+    }
+
+    private static func renderSourceAppIcon(symbol: String, colorHex: String) -> Data {
+        let size = CGSize(width: 32, height: 32)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let parsed = HexColorParser.parse(colorHex)
+        let fill = parsed.map { UIColor(red: $0.red, green: $0.green, blue: $0.blue, alpha: 1) } ?? UIColor.systemGray
+        return UIGraphicsImageRenderer(size: size, format: format).pngData { _ in
+            let rect = CGRect(origin: .zero, size: size)
+            fill.setFill()
+            UIBezierPath(roundedRect: rect, cornerRadius: 8).fill()
+            let config = UIImage.SymbolConfiguration(pointSize: 16, weight: .semibold)
+            if let image = UIImage(systemName: symbol, withConfiguration: config)?
+                .withTintColor(.white, renderingMode: .alwaysOriginal)
+            {
+                let drawSize = image.size
+                let origin = CGPoint(x: (size.width - drawSize.width) / 2, y: (size.height - drawSize.height) / 2)
+                image.draw(in: CGRect(origin: origin, size: drawSize))
             }
         }
     }

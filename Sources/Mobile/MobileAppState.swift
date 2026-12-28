@@ -25,6 +25,9 @@ final class MobileAppState: ClipboardShortcutHandling {
     /// True when the disk store could not open because device storage is full.
     private(set) var storeFailedOutOfSpace = false
     private(set) var hasBooted = false
+    /// True while initial launch work (migrations, pruning, debug seeding) is still running so an empty grid shows a
+    /// brief spinner instead of flashing "No Clips Yet".
+    private(set) var isBootstrapping = false
     /// Non-nil when the encryption key is missing, wrong, or unreachable while encrypted rows exist (ADR 0002).
     private(set) var keyRecoveryState: KeyStartupDecision?
     @ObservationIgnored private var pendingBootEnvironment: (() -> StorageEnvironment)?
@@ -345,7 +348,9 @@ final class MobileAppState: ClipboardShortcutHandling {
         startQuickInsert(container: container)
         startWidget(container: container)
         startShareCollections(container: container)
+        isBootstrapping = true
         launchWork = Task(priority: .utility) {
+            defer { self.isBootstrapping = false }
             // Keep LinkPreviewCache disk/Keychain load, launch sealing migrations, and pending analysis completely off
             // `@MainActor` so upgrading over an existing history never freezes the main thread on launch.
             await StorageWork.offMain(priority: .utility) {

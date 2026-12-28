@@ -43,6 +43,7 @@ struct WelcomeKeepStep: View {
                 .font(.footnote)
                 .pestoQuiet()
                 .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .accessibilityIdentifier(MobileAccessibilityID.welcomeKeepStep)
     }
@@ -91,10 +92,17 @@ struct WelcomeChoicesStep: View {
             .padding(16)
             .background(Color.primary.opacity(0.06), in: .rect(cornerRadius: 20))
             .padding(.top, 8)
-            Button("Set up Keyboard & AutoFill\u{2026}") {
-                showsQuickInsertSetup = true
+            VStack(spacing: 4) {
+                Button("Set up Keyboard & AutoFill\u{2026}") {
+                    showsQuickInsertSetup = true
+                }
+                .font(.subheadline.weight(.medium))
+                Text("Insert clips directly from any app without switching back to Pesto.")
+                    .font(.footnote)
+                    .pestoQuiet()
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            .font(.subheadline.weight(.medium))
             .padding(.top, 12)
         }
         .sheet(isPresented: $showsQuickInsertSetup) {
@@ -118,8 +126,13 @@ private struct WelcomeChoiceText: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.body)
-            Text(caption).font(.footnote).pestoQuiet()
+            Text(title)
+                .font(.body)
+                .fixedSize(horizontal: false, vertical: true)
+            Text(caption)
+                .font(.footnote)
+                .pestoQuiet()
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 }

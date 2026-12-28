@@ -24,8 +24,8 @@ struct QuickInsertSetupSheet: View {
                         subtitle: String(
                             localized: """
                             Insert recent, pinned, snippet, and collection clips in any text field. \
-                            Apple groups all text-insertion providers under AutoFill & Passwords in iOS Settings; \
-                            Pesto never stores or reads your passwords.
+                            Apple groups all text-insertion providers under AutoFill & Passwords in \
+                            \(MobileOSName.current) Settings; Pesto never stores or reads your passwords.
                             """
                         ),
                         isReady: status.isAutoFillOn
@@ -53,8 +53,8 @@ struct QuickInsertSetupSheet: View {
                         subtitle: status.isKeyboardAdded
                             ? String(
                                 localized: """
-                                Added in Keyboards. Make sure Allow Full Access is turned on in iOS Settings \
-                                so Pesto can show your clips.
+                                Added in Keyboards. Make sure Allow Full Access is turned on in \
+                                \(MobileOSName.current) Settings so Pesto can show your clips.
                                 """
                             )
                             : String(
@@ -65,7 +65,7 @@ struct QuickInsertSetupSheet: View {
                             ),
                         isReady: status.isKeyboardAdded
                     )
-                    Button("Open Pesto in iOS Settings") {
+                    Button("Open Pesto in \(MobileOSName.current) Settings") {
                         openAppSettings()
                     }
                 }
@@ -82,7 +82,8 @@ struct QuickInsertSetupSheet: View {
                 } footer: {
                     Text(
                         "Turn this on to save what you copy while the keyboard is open. Also set Paste from Other " +
-                            "Apps to Allow in Pesto's iOS Settings, or iOS asks each time."
+                            "Apps to Allow in Pesto's \(MobileOSName.current) Settings, or \(MobileOSName.current) " +
+                            "asks each time."
                     )
                 }
             }

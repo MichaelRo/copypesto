@@ -94,14 +94,14 @@ struct MobileShortTextSpecimenView: View {
             let headTracking: CGFloat = (resolved ?? layoutDirection) == .rightToLeft ? 0 : -0.2
             VStack(alignment: .leading, spacing: metrics.isShortCard ? 1 : 3) {
                 Text(headline)
-                    .scaledFont(size: metrics.points(17), weight: .semibold, maxScale: 1.25)
+                    .scaledFont(size: metrics.points(17), weight: .semibold, maxScale: 1.4)
                     .tracking(headTracking)
                     .foregroundStyle(.primary.opacity(0.94))
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
                     .truncationMode(.tail)
                 Text(subhead)
-                    .scaledFont(size: metrics.points(13), weight: .regular, maxScale: 1.25)
+                    .scaledFont(size: metrics.points(13), weight: .regular, maxScale: 1.4)
                     .foregroundStyle(AdaptiveContrast.quiet(contrast))
                     .lineLimit(metrics.isShortCard ? 1 : 2)
                     .truncationMode(.tail)
@@ -123,7 +123,7 @@ struct MobileShortTextSpecimenView: View {
                 }
                 HStack(alignment: .firstTextBaseline, spacing: 5) {
                     Text(address)
-                        .scaledFont(size: metrics.points(16), weight: .semibold, design: .monospaced, maxScale: 1.2)
+                        .scaledFont(size: metrics.points(16), weight: .semibold, design: .monospaced, maxScale: 1.4)
                         .monospacedDigit()
                         .foregroundStyle(.primary.opacity(0.94))
                         .lineLimit(1)
@@ -171,7 +171,7 @@ struct MobileShortTextSpecimenView: View {
     }
 
     private func uuidAttributed(prefix: String, rest: String) -> AttributedString {
-        let size = MobileCardSpecimenPalette.dynamicPoints(max(10, metrics.points(12.5)), for: typeSize, maxScale: 1.3)
+        let size = MobileCardSpecimenPalette.dynamicPoints(max(10, metrics.points(12.5)), for: typeSize, maxScale: 1.4)
         var head = AttributedString(prefix)
         head.font = .system(size: size, weight: .semibold, design: .monospaced)
         head.foregroundColor = Color.primary.opacity(0.94)
@@ -198,7 +198,7 @@ struct MobileStructuredTextView: View {
         let direction = CardBodyText.direction(for: .text, text: rawText)
         let spacing: CGFloat = metrics.isShortCard ? 2 : 3.5
         let estRow = MobileCardSpecimenPalette.dynamicPoints(
-            max(10, metrics.points(12.5)), for: typeSize, maxScale: 1.35
+            max(10, metrics.points(12.5)), for: typeSize, maxScale: 1.45
         ) * 1.35 + spacing
         let maxBlocks = min(8, metrics.rowBudget(rowHeight: estRow, hasTitle: hasTitle))
         VStack(alignment: .leading, spacing: spacing) {
@@ -266,7 +266,7 @@ struct MobileStructuredTextView: View {
         weight: Font.Weight
     )
     -> AttributedString {
-        let clamped = MobileCardSpecimenPalette.dynamicPoints(max(10, baseSize), for: typeSize, maxScale: 1.35)
+        let clamped = MobileCardSpecimenPalette.dynamicPoints(max(10, baseSize), for: typeSize, maxScale: 1.45)
         var result = AttributedString()
         for span in spans {
             switch span {
@@ -300,10 +300,10 @@ struct MobileTabularView: View {
         let rowFont = max(10, metrics.points(11.5))
         let headerFont = max(10, metrics.points(10.5))
         let spacing: CGFloat = metrics.isShortCard ? 2 : 3
-        let scaledRow = MobileCardSpecimenPalette.dynamicPoints(rowFont, for: typeSize, maxScale: 1.3) * 1.35 + spacing
+        let scaledRow = MobileCardSpecimenPalette.dynamicPoints(rowFont, for: typeSize, maxScale: 1.4) * 1.35 + spacing
         let headerReserve: CGFloat = table.headers == nil
             ? 0
-            : MobileCardSpecimenPalette.dynamicPoints(headerFont, for: typeSize, maxScale: 1.3) * 1.35 + spacing + 1
+            : MobileCardSpecimenPalette.dynamicPoints(headerFont, for: typeSize, maxScale: 1.4) * 1.35 + spacing + 1
         let footerReserve: CGFloat = metrics.isShortCard ? 0 : 15
         let maxRows = min(6, metrics.rowBudget(rowHeight: scaledRow, reserve: headerReserve + footerReserve))
         let maxCols = metrics.isNarrowCard ? 2 : table.numericColumns.count
@@ -361,7 +361,7 @@ struct MobileTabularView: View {
             ForEach(Array(cells.enumerated()), id: \.offset) { col, cell in
                 let isNumeric = col < table.numericColumns.count && table.numericColumns[col]
                 Text(cell)
-                    .scaledFont(size: fontSize, weight: weight, maxScale: 1.3)
+                    .scaledFont(size: fontSize, weight: weight, maxScale: 1.4)
                     .monospacedDigit()
                     .foregroundStyle(
                         isHeader

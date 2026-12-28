@@ -286,7 +286,7 @@ extension MobilePasteboardGlobals {
             let vaultClip = try await fixture.add("vault clip")
             fixture.state.moveToCollection(vaultClip, collectionID: vault.id)
 
-            try await AppDefaults.withIsolatedStore {
+            await AppDefaults.withIsolatedStore {
                 AppDefaults.store.set(vault.id.uuidString, for: Setting.lockedCollections)
                 AppPasteboard.general.string = "untouched"
 

@@ -27,8 +27,8 @@ enum MobileSetupText {
         switch choice {
         case .addCopiesOnOpen:
             String(localized: """
-            Pesto adds what you copied as soon as you open it. iOS asks you to allow each paste \
-            unless Pesto is set to Allow in iOS Settings.
+            Pesto adds what you copied as soon as you open it. \(MobileOSName.current) asks you to allow each paste \
+            unless Pesto is set to Allow in \(MobileOSName.current) Settings.
             """)
         case .keyboardAndAutoFill:
             String(localized: "Insert clips in any text field without leaving the app. Clips only, never passwords.")
@@ -112,7 +112,8 @@ enum MobileSetupText {
 
     static func attention(_ attention: SetupAttention) -> String {
         switch attention {
-        case .addCopiesBlocked: String(localized: "iOS stopped the last copy. Set Paste from Other Apps to Allow.")
+        case .addCopiesBlocked:
+            String(localized: "\(MobileOSName.current) stopped the last copy. Set Paste from Other Apps to Allow.")
         case .backupProblem: String(localized: "The last backup didn\u{2019}t finish. Open it to see why.")
         case .accessibilityMissing, .pasteAccessNeedsAttention: ""
         }

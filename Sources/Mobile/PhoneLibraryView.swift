@@ -28,7 +28,11 @@ struct PhoneLibraryView: View {
                     }
                     .background(SearchPromptHost())
             }
-            .searchable(text: $library.query, isPresented: $library.isSearching, prompt: Text("Search or ask"))
+            .searchable(
+                text: $library.query,
+                isPresented: $library.isSearching,
+                prompt: Text(appState.aiAvailability().isAvailable ? "Search or ask" : "Search clips")
+            )
             .modifier(LibraryAskFromSearch())
             .onChange(of: library.isSearching) { _, searching in if !searching { library.endSearch() } }
             .accessibilityHidden(library.showsSettings)

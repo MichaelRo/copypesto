@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+#if DEBUG || PESTO_TEST_HOOKS
 import PestoCore
 import SwiftUI
 
@@ -197,3 +198,4 @@ private extension Color {
         Color(hex: hex) ?? .clear
     }
 }
+#endif

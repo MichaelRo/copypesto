@@ -152,6 +152,9 @@ for appearance in light dark; do
     "$shots/ios-store-iphone-04-widget$dark.png" || mobile_status=$?
   sips --resampleWidth 1800 "$shots/ios-store-ipad-01-library$web.png" --out "docs/images/ipad-$appearance.png" >/dev/null || mobile_status=$?
 done
+if command -v oxipng >/dev/null 2>&1; then
+  oxipng -o 4 --strip safe -q docs/images/iphone-*.png docs/images/ipad-*.png
+fi
 if [[ "$mobile_status" != 0 ]]; then status="$mobile_status"; fi
 node scripts/render-app-store-artwork.mjs || status=$?
 echo "iPhone and iPad pictures in .build/app-store/raw"

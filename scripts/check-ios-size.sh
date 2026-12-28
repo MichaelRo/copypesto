@@ -1,7 +1,8 @@
 #!/bin/bash
 # SPDX-License-Identifier: MIT
-# Reports the size of a built iOS app and fails when it is over budget or when PestoCore is compiled into an
-# extension instead of being the one embedded framework (docs/development.md, "iOS app size").
+# Reports the size of a built iOS app and fails when it is over budget, when PestoCore is compiled into an extension
+# instead of being the one embedded framework, when any bundle lacks a privacy manifest, or when PestoCore.framework
+# or any extension carries network symbols or links a network framework (docs/development.md, "iOS app size").
 #
 #   scripts/check-ios-size.sh [path/to/Pesto.app] [budget-megabytes]
 #
@@ -33,21 +34,104 @@ printf '%-34s %8s MB\n' "  Assets.car (app)" "$(mb "${car:-0}")"
 
 failed=0
 
+NETWORK_SYMBOLS='URLMetadataFetcher|LinkPreviewLoader|RemoteGIFFetcher|BoundedDownload|LPMetadataProvider|NSURLSession|NSURLConnection|nw_connection_|URLSession'
+NETWORK_FRAMEWORKS='CFNetwork\.framework|Network\.framework|LinkPresentation\.framework'
+NETWORK_IMPORT_LIBS='\(from (CFNetwork|Network|LinkPresentation|libnetwork)\)'
+ARCHIVE_ROOT="$(dirname "$(dirname "$(dirname "$APP")")")"
+ARCHIVE_DSYM_DIR="$ARCHIVE_ROOT/dSYMs"
+SIBLING_DSYM_DIR="$(dirname "$APP")"
+REQUIRE_DSYMS=0
+DSYM_DIR="$SIBLING_DSYM_DIR"
+if [[ "$ARCHIVE_ROOT" == *.xcarchive ]] || [ -d "$ARCHIVE_DSYM_DIR" ]; then
+    REQUIRE_DSYMS=1
+    DSYM_DIR="$ARCHIVE_DSYM_DIR"
+fi
+
+dsym_dwarf_for() {
+    local bundle_name="$1"
+    local exec_name="$2"
+    local candidate="$DSYM_DIR/${bundle_name}.dSYM/Contents/Resources/DWARF/${exec_name}"
+    if [ -f "$candidate" ]; then
+        printf '%s' "$candidate"
+    fi
+}
+
 executable_of() { /usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$1/Info.plist"; }
 
-# A Swift module's symbols start with $s<length><name>: 9PestoCore. Defined (not undefined) ones mean a copy.
+# Inspects both the shipped binary (which may strip non-global symbols in Release) and its unstripped companion dSYM
+# (mandatory inside an .xcarchive), plus linked frameworks and dyld imports.
+check_networkless() {
+    local label="$1"
+    local bin="$2"
+    local dsym_bin="${3:-}"
+    if [ ! -f "$bin" ]; then
+        echo "error: $label binary missing at $bin" >&2
+        failed=1
+        return
+    fi
+    # Symbols are read whole before grep: `nm | grep -q` under pipefail ends with nm's SIGPIPE (141) on an early match.
+    local syms
+    if ! syms=$(nm "$bin" 2>&1); then
+        echo "error: nm failed on $label: $syms" >&2
+        failed=1
+    elif grep -Eq "$NETWORK_SYMBOLS" <<<"$syms"; then
+        echo "error: $label carries network symbols; link previews belong in PestoCoreNetworking (app only)" >&2
+        failed=1
+    fi
+    if [ "$REQUIRE_DSYMS" -eq 1 ] && [ -z "$dsym_bin" ]; then
+        echo "error: missing companion dSYM for $label in $DSYM_DIR" >&2
+        failed=1
+    elif [ -n "$dsym_bin" ] && [ -f "$dsym_bin" ]; then
+        local dsym_syms
+        if ! dsym_syms=$(nm "$dsym_bin" 2>&1); then
+            echo "error: nm failed on $label dSYM: $dsym_syms" >&2
+            failed=1
+        elif grep -Eq "$NETWORK_SYMBOLS" <<<"$dsym_syms"; then
+            echo "error: $label dSYM carries network symbols; link previews belong in PestoCoreNetworking (app only)" >&2
+            failed=1
+        fi
+    fi
+    local libs
+    if ! libs=$(otool -L "$bin" 2>&1); then
+        echo "error: otool -L failed on $label: $libs" >&2
+        failed=1
+    elif grep -Eq "$NETWORK_FRAMEWORKS" <<<"$libs"; then
+        echo "error: $label links a network framework" >&2
+        failed=1
+    fi
+    local imports
+    if ! imports=$(dyld_info -imports "$bin" 2>&1); then
+        echo "error: dyld_info -imports failed on $label: $imports" >&2
+        failed=1
+    elif grep -Eq "$NETWORK_SYMBOLS|$NETWORK_IMPORT_LIBS" <<<"$imports"; then
+        echo "error: $label imports network symbols" >&2
+        failed=1
+    fi
+}
+
+# A Swift module's symbols start with $s<length><name>: 9PestoCore. Global defined (T/D/S) ones mean a static copy
+# (local t/d/s symbols in a dSYM are Swift's per-module value-witness and outlined copy helpers).
 core_copies() {
-    nm -U "$1" 2>/dev/null | awk '$2 !~ /^[Uu]$/ && $0 ~ /\$s9PestoCore[A-Z0-9a-z]/ {n++} END {print n + 0}'
+    local target="$1"
+    local dsym_bin="${2:-}"
+    if [ -n "$dsym_bin" ] && [ -f "$dsym_bin" ]; then
+        target="$dsym_bin"
+    fi
+    nm -U "$target" 2>/dev/null | awk '$2 ~ /^[TDS]$/ && $3 ~ /^_\$s9PestoCore[0-9A-Za-z]/ {n++} END {print n + 0}'
 }
 
 copies=0
 for appex in "$APP"/PlugIns/*.appex; do
     [ -d "$appex" ] || continue
-    n=$(core_copies "$appex/$(executable_of "$appex")")
+    bundle_name=$(basename "$appex")
+    exec_name=$(executable_of "$appex")
+    dsym_bin=$(dsym_dwarf_for "$bundle_name" "$exec_name")
+    n=$(core_copies "$appex/$exec_name" "$dsym_bin")
     if [ "$n" -gt 0 ]; then
-        echo "error: $(basename "$appex") carries $n PestoCore symbols of its own; it must link the shared framework" >&2
+        echo "error: $bundle_name carries $n PestoCore symbols of its own; it must link the shared framework" >&2
         copies=$((copies + 1))
     fi
+    check_networkless "$bundle_name" "$appex/$exec_name" "$dsym_bin"
 done
 [ "$copies" -eq 0 ] || failed=1
 
@@ -69,15 +153,8 @@ for bundle in "$APP" "$APP"/PlugIns/*.appex "$APP"/Frameworks/*.framework; do
     fi
 done
 
-# The symbols are read whole before grep: `nm | grep -q` under pipefail ends with nm's SIGPIPE (141) on an early
-# match, which made the guard never fire.
-framework_binary="$APP/Frameworks/PestoCore.framework/PestoCore"
-framework_symbols=""
-[ -f "$framework_binary" ] && framework_symbols=$(nm "$framework_binary" 2>/dev/null || true)
-if grep -Eq 'URLMetadataFetcher|LinkPreviewLoader|RemoteGIFFetcher|BoundedDownload|NSURLSession' <<<"$framework_symbols"; then
-    echo "error: PestoCore.framework carries network symbols; link previews belong in PestoCoreNetworking (app only)" >&2
-    failed=1
-fi
+check_networkless "PestoCore.framework" "$APP/Frameworks/PestoCore.framework/PestoCore" \
+    "$(dsym_dwarf_for PestoCore.framework PestoCore)"
 
 limit=$((BUDGET_MB * 1048576))
 if [ "$total" -gt "$limit" ]; then
@@ -85,5 +162,5 @@ if [ "$total" -gt "$limit" ]; then
     failed=1
 fi
 
-[ "$failed" -eq 0 ] && echo "ok: one PestoCore framework, no extension copies, within $BUDGET_MB MB"
+[ "$failed" -eq 0 ] && echo "ok: one PestoCore framework, no extension copies, networkless framework & extensions, within $BUDGET_MB MB"
 exit "$failed"

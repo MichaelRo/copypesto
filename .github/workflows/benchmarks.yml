@@ -1,24 +1,13 @@
 name: Benchmarks
 
-# Automated CPU, memory, and latency regression shield on pushes to main and manual runs.
+# Automated CPU, memory, and latency regression shield after CI succeeds on `main`, and on manual runs.
+# Sequencing after CI keeps `main` merges from competing with CI for GitHub's five-runner macOS cap.
 # Uses pinned action SHAs matching ci.yml and minimal read-only permissions.
 on:
-  push:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
     branches: [main]
-    paths:
-      - "Sources/**"
-      - "Tests/**"
-      - "Package.swift"
-      - "Pesto.yml"
-      - "Pesto.resolved"
-      - "Makefile"
-      - "scripts/bench*"
-      - "scripts/check-memory-budget.sh"
-      - "scripts/select-xcode.sh"
-      - "scripts/install-tools.sh"
-      - "scripts/tool-versions.env"
-      - "scripts/clear-stale-module-cache.sh"
-      - ".github/workflows/benchmarks.yml"
   workflow_dispatch:
     inputs:
       profile:
@@ -34,7 +23,50 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # `workflow_run` has no `paths:` filter, so check on Linux before allocating a macOS runner.
+  detect-bench-changes:
+    if: >-
+      github.event_name == 'workflow_dispatch'
+      || (github.event.workflow_run.event == 'push'
+          && github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.filter.outputs.run }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.ref }}
+      - name: Check whether benchmark-relevant paths changed
+        id: filter
+        run: |
+          set -e
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if ! git rev-parse --verify HEAD~1 >/dev/null 2>&1; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          diff_files="$(git diff --name-only HEAD~1..HEAD || true)"
+          bench_pattern='^(Sources/|Tests/|Package\.swift$|Pesto\.yml$|Pesto\.resolved$|Makefile$|scripts/bench|scripts/check-memory-budget\.sh$|scripts/select-xcode\.sh$|scripts/install-tools\.sh$|scripts/tool-versions\.env$|scripts/clear-stale-module-cache\.sh$|\.github/workflows/benchmarks\.yml$)'
+          if echo "$diff_files" | grep -qE "$bench_pattern"; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Only non-benchmark files changed; skipping macOS benchmark runner."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+
   benchmarks:
+    needs: [detect-bench-changes]
+    if: >-
+      github.event_name == 'workflow_dispatch'
+      || (github.event.workflow_run.event == 'push'
+          && github.event.workflow_run.conclusion == 'success'
+          && needs.detect-bench-changes.outputs.run == 'true')
     runs-on: ${{ (github.event_name != 'workflow_dispatch' || inputs.profile) && vars.PESTO_BENCH_PROFILE_RUNNER || 'xcode-27' }}
     timeout-minutes: 45
     env:
@@ -45,12 +77,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.ref }}
       - name: Check for a desktop session
         if: env.PESTO_BENCH_SKIP_PROFILE == '0'
         run: |
           console_user="$(stat -f '%Su' /dev/console)"
           if [[ "$console_user" != "$(id -un)" ]]; then
-            if [[ -z "${{ vars.PESTO_BENCH_PROFILE_RUNNER }}" && "${{ github.event_name }}" == "push" ]]; then
+            if [[ -z "${{ vars.PESTO_BENCH_PROFILE_RUNNER }}" && "${{ github.event_name }}" != "workflow_dispatch" ]]; then
               echo "::notice::No PESTO_BENCH_PROFILE_RUNNER configured; skipping desktop profile checks on hosted xcode-27 runner."
               echo "PESTO_BENCH_SKIP_PROFILE=1" >> "$GITHUB_ENV"
             else

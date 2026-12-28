@@ -1,10 +1,11 @@
 name: CI
 
 # The Linux analytics check runs on every push and pull request. The macOS gate (five parts on the Xcode 27 runner
-# image, each re-runnable alone, and the `verify` job that sums them up) runs on every pull request that changes code
-# (including stacked branches), on pushes to `main`, and by hand — never repeating for a code tree that already passed
-# (`seen` cache marker). On a hosted runner the card snapshots, text recognition and a few hardware budgets are skipped;
-# `scripts/verify.sh` locally runs all of them.
+# image, scheduled in two waves of at most three concurrent macOS runners so CI stays well within GitHub's five-runner
+# macOS cap, each re-runnable alone, and the `verify` job that sums them up) runs on every pull request that changes
+# code (including stacked branches), on pushes to `main`, and by hand — never repeating for a code tree that already
+# passed (`seen` cache marker). On a hosted runner the card snapshots, text recognition and a few hardware budgets are
+# skipped; `scripts/verify.sh` locally runs all of them.
 on:
   pull_request:
   push:
@@ -134,9 +135,10 @@ jobs:
 
   # The same gate as `scripts/verify.sh` on a developer machine, minus the UI tests (they drive real windows and need
   # a Mac that has granted the runner automation permission; run them locally, see docs/testing.md), in five parts
-  # that run side by side and re-run alone ("Re-run failed jobs" repeats only the part that failed): `lint-core`
-  # (`--stage=core`), `build-hosted` (`--stage=app`), `ios-unit` (`--stage=mobile`), `ios-size`, and `macos-size`.
-  # `verify` below is the check main's ruleset waits for.
+  # scheduled in three balanced lanes (at most 3 concurrent `xcode-27` runners per run; each re-runnable alone via
+  # "Re-run failed jobs"): Wave 1 runs `lint-core` (`--stage=core`), `build-hosted` (`--stage=app`), and `ios-unit`
+  # (`--stage=mobile`); Wave 2 runs `macos-size` after `build-hosted` and `ios-size` after `lint-core`, failing fast
+  # without burning size runners when Wave 1 fails. `verify` below is the check main's ruleset waits for.
   #
   # Every pull request (including stacked branches) and every push to `main` runs the parts unless `detect-changes`
   # finds a green `seen` marker in the current or base ref's cache scope for the exact code-tree hash and iOS coverage
@@ -208,7 +210,7 @@ jobs:
       needs.detect-changes.outputs.code == 'true'
       && needs.detect-changes.outputs.seen != 'true'
     runs-on: xcode-27
-    timeout-minutes: 45
+    timeout-minutes: 25
     env:
       PESTO_DISABLE_TEXT_RECOGNITION: "1"
       # The Release build (about 4 minutes) is the local gate's; a pull request's run checks the Debug build.
@@ -315,12 +317,12 @@ jobs:
           path: .build/verify/**
 
   ios-size:
-    needs: [detect-changes]
+    needs: [detect-changes, lint-core]
     if: >-
       needs.detect-changes.outputs.code == 'true'
       && needs.detect-changes.outputs.ios == 'true' && needs.detect-changes.outputs.seen != 'true'
     runs-on: xcode-27
-    timeout-minutes: 30
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -360,7 +362,7 @@ jobs:
           path: .build/verify/**
 
   macos-size:
-    needs: [detect-changes]
+    needs: [detect-changes, build-hosted]
     if: >-
       needs.detect-changes.outputs.code == 'true'
       && needs.detect-changes.outputs.seen != 'true'
@@ -412,7 +414,7 @@ jobs:
       needs.detect-changes.outputs.docs == 'true'
       && (needs.detect-changes.outputs.code != 'true' || needs.detect-changes.outputs.seen == 'true')
     runs-on: xcode-27
-    timeout-minutes: 20
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

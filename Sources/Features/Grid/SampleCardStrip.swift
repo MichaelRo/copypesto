@@ -75,7 +75,9 @@ struct SampleCardStrip: View {
                 item: item,
                 isFocused: tryOut.map { $0.selected == index } ?? (focusesFirst && index == 0),
                 shortcutNumber: index + 1,
-                previewsAllowed: false,
+                detailSuppressed: true,
+                previewsAllowed: true,
+                mayFetchPreview: { false },
                 canRevealHidden: false
             )
             .frame(width: size.width, height: size.height)
@@ -176,8 +178,9 @@ struct SampleCardStrip: View {
                     sequenceNumber: Int64(index + 1)
                 )
                 item.detectedLanguage = spec.language
-                if kind == .link, marksLink {
-                    item.mark = .teal
+                if kind == .link {
+                    item.linkPreviewFetched = true
+                    if marksLink { item.mark = .teal }
                 }
                 return item
             }

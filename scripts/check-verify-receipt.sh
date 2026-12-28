@@ -86,7 +86,9 @@ if not candidates:
     )
     sys.exit(1)
 
-VERSION_ONLY_RE = re.compile(r'^[+-]\s*(?:MARKETING_VERSION|CURRENT_PROJECT_VERSION):')
+VERSION_ONLY_RE = re.compile(
+    r'^[+-]\s*(?:MARKETING_VERSION|CURRENT_PROJECT_VERSION):\s*"?[0-9]+(?:\.[0-9]+)*"?\s*$'
+)
 
 def is_version_only_pesto_yml(rec_commit, head_commit):
     diff_proc = subprocess.run(
@@ -101,7 +103,13 @@ def is_version_only_pesto_yml(rec_commit, head_commit):
         if (line.startswith("+") or line.startswith("-"))
         and not line.startswith("+++") and not line.startswith("---")
     ]
-    return bool(changed_lines) and all(VERSION_ONLY_RE.match(line) for line in changed_lines)
+    plus_count = sum(1 for line in changed_lines if line.startswith("+"))
+    minus_count = sum(1 for line in changed_lines if line.startswith("-"))
+    return (
+        bool(changed_lines)
+        and plus_count == minus_count
+        and all(VERSION_ONLY_RE.match(line) for line in changed_lines)
+    )
 
 reasons = []
 for source, data in candidates:

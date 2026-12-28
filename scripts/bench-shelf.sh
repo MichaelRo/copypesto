@@ -102,9 +102,12 @@ for seed in ${SEEDS:-imported mixed large}; do
       fi
       tail -n +"$((START + 1))" "$W/perf-timeline.tsv" > "$OUT/$LABEL-$seed-$drive.tsv"
       echo "== $LABEL / $seed / $drive (attempt $ATTEMPT/$MAX_ATTEMPTS)"
-      python3 "$HERE/profile-scroll/shelf_report.py" "$OUT/$LABEL-$seed-$drive.tsv" --json "$OUT/$LABEL-$seed-$drive.json"
       BUDGET_RC=0
-      python3 "$HERE/profile-scroll/check-shelf-budget.py" "$OUT/$LABEL-$seed-$drive.json" || BUDGET_RC=$?
+      if python3 "$HERE/profile-scroll/shelf_report.py" "$OUT/$LABEL-$seed-$drive.tsv" --json "$OUT/$LABEL-$seed-$drive.json"; then
+        python3 "$HERE/profile-scroll/check-shelf-budget.py" "$OUT/$LABEL-$seed-$drive.json" || BUDGET_RC=$?
+      else
+        BUDGET_RC=2
+      fi
       if [ "$BUDGET_RC" -eq 0 ]; then
         break
       elif [ "$BUDGET_RC" -eq 2 ] && [ "$ATTEMPT" -lt "$MAX_ATTEMPTS" ]; then

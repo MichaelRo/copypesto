@@ -33,7 +33,7 @@ it, whichever comes first; if a fix is not ready by then, say what you plan to p
 - Clip content, previews, titles, notes, tags, page titles or search vectors written to disk unencrypted. The guide
   documents what is not encrypted by design: app names, times and sizes; clip kinds, pins and counts; collection names
   and rules; the preview of the latest clip without a secret, kept for the `pesto` command while the history lock is
-  off; and the plain-text export.
+  off and clip contents are not hidden; and the plain-text export.
 - A backup that can be read without its passphrase or recovery key.
 - A secret (card number, key, token, password line) shown on the shelf without the Show action and Touch ID or the
   account password.

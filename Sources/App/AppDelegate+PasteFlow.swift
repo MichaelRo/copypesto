@@ -21,6 +21,7 @@ extension AppDelegate {
             hideShelf(completion: nil)
             pasteNextStackItem()
         case .dismissed:
+            appState.pendingImageCompanion = nil
             Self.pasteLogger.log("[paste] overlay hidden with no chosen clip (no paste expected)")
             hideShelf(completion: nil)
         }
@@ -50,13 +51,7 @@ extension AppDelegate {
             // runPasteTask starts the paste through pasteTasks so the wake/lock handler
             // can cancel it before the FocusRestoration sleep completes.
             runPasteTask(.overlaySelect(itemID: item.id), requestedAtEpoch: requestedAtEpoch) { delegate in
-                guard let (payloadKind, caretOffset) = await delegate.expandedPayload(from: chosen, of: item) else {
-                    return nil
-                }
-                if delegate.pastesIntoWelcome { return delegate.practicePaste(payloadKind) }
-                return await delegate.appState.pasteCoordinator.executePaste(
-                    payload: payloadKind, caretOffsetFromEnd: caretOffset
-                )
+                await delegate.executeExpandedPaste(from: chosen, of: item, allowsWelcomePractice: true)
             }
             // deleteIfExpired captures ClipboardItem (non-Sendable); run synchronously
             // here rather than inside the Task to avoid a Sendable crossing.
@@ -106,11 +101,45 @@ extension AppDelegate {
         }
     }
 
+    /// Expands placeholders (if any) and executes the paste, overlapping XPC image-companion encoding with window
+    /// activation so large image pastes do not wait serially for both.
+    func executeExpandedPaste(
+        from chosen: PasteCoordinator.PayloadKind,
+        of item: ClipboardItem,
+        allowsWelcomePractice: Bool = false
+    ) async
+        -> PasteCoordinator.Outcome?
+    {
+        guard let (payloadKind, caretOffset) = await expandedPayload(
+            from: chosen, of: item, attachImageCompanions: false
+        ) else {
+            return nil
+        }
+        if allowsWelcomePractice, pastesIntoWelcome {
+            appState.pendingImageCompanion = nil
+            return practicePaste(payloadKind)
+        }
+        if payloadKind == .nonText {
+            let itemID = item.id
+            let isProtected = item.sensitivityRaw != nil
+            return await appState.pasteCoordinator.executePaste(
+                payload: payloadKind,
+                caretOffsetFromEnd: caretOffset,
+                beforeKeystroke: { @MainActor [weak self] in
+                    guard let self else { return }
+                    await self.appState.attachStagedImageCompanionsIfNeeded(for: itemID, isProtected: isProtected)
+                }
+            )
+        }
+        return await appState.pasteCoordinator.executePaste(payload: payloadKind, caretOffsetFromEnd: caretOffset)
+    }
+
     /// The payload with a snippet's placeholders filled in, and how far the caret must move back afterwards. A snippet
     /// that asks for values shows the prompt first; nil means the person cancelled it, or the paste was.
     func expandedPayload(
         from payload: PasteCoordinator.PayloadKind,
-        of item: ClipboardItem
+        of item: ClipboardItem,
+        attachImageCompanions: Bool = true
     )
         async -> (PasteCoordinator.PayloadKind, caretOffset: Int?)?
     {
@@ -128,7 +157,9 @@ extension AppDelegate {
             str = raw
             wasRichText = true
         case .nonText:
-            await appState.attachSanitizedImageCompanionsIfNeeded(for: item)
+            if attachImageCompanions {
+                await appState.attachSanitizedImageCompanionsIfNeeded(for: item)
+            }
             return (payload, nil)
         }
         guard isSnippet, TemplateExpander.containsPlaceholders(str) else {
@@ -222,12 +253,7 @@ extension AppDelegate {
             }
             guard let rawPayload = delegate.writeItemForPaste(item) else { return nil }
             delegate.appState.pasteCoordinator.focusRestoration.capture()
-            guard let (payloadKind, caretOffset) = await delegate.expandedPayload(from: rawPayload, of: item) else {
-                return nil
-            }
-            return await delegate.appState.pasteCoordinator.executePaste(
-                payload: payloadKind, caretOffsetFromEnd: caretOffset
-            )
+            return await delegate.executeExpandedPaste(from: rawPayload, of: item)
         }
     }
 
@@ -317,12 +343,7 @@ extension AppDelegate {
         appState.pasteCoordinator.focusRestoration.capture()
         runPasteTask(.scriptOrURLScheme(itemID: item.id)) { delegate in
             guard let rawPayload = delegate.writeItemForPaste(item) else { return nil }
-            guard let (payloadKind, caretOffset) = await delegate.expandedPayload(from: rawPayload, of: item) else {
-                return nil
-            }
-            return await delegate.appState.pasteCoordinator.executePaste(
-                payload: payloadKind, caretOffsetFromEnd: caretOffset
-            )
+            return await delegate.executeExpandedPaste(from: rawPayload, of: item)
         }
     }
 }

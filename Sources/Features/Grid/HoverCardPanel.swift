@@ -210,15 +210,15 @@ final class HoverCardHost {
         panel.orderOut(nil)
     }
 
-    /// The first size can be the pre-measurement one, so the panel is shown a moment later, at the size the content
-    /// settled on, rather than flashing at the wrong one.
+    /// The first size can be the pre-measurement one (including the 1 px loading placeholder before `clip` arrives),
+    /// so ignore placeholder heights and reposition once real content has settled.
     private func sizeChanged(_ size: CGSize) {
-        guard size.width > 0, size.height > 0 else { return }
+        guard size.width > 0, size.height > 2 else { return }
         contentSize = size
         settleTask?.cancel()
         let visible = panel.isVisible
         settleTask = Task { @MainActor [weak self] in
-            if visible { await Task.yield() } else { try? await Task.sleep(for: .milliseconds(30)) }
+            if visible { await Task.yield() } else { try? await Task.sleep(for: .milliseconds(8)) }
             guard !Task.isCancelled else { return }
             self?.reposition()
         }
@@ -269,6 +269,36 @@ private struct HoverCardEntrance: View {
     }
 }
 
+/// Zero-backing-store anchor `NSView` mounted ONLY while a card's hover detail is presented (0 `NSView`s at rest,
+/// 1 while hovering), avoiding 576 KB/card transparent `CABackingStore`s across realized shelf cards.
+private final class PassiveHoverAnchorView: NSView {
+    var onWindowAttached: (() -> Void)?
+
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        wantsLayer = true
+        layerContentsRedrawPolicy = .never
+    }
+
+    @available(*, unavailable)
+    required init?(coder _: NSCoder) {
+        nil
+    }
+
+    override var wantsUpdateLayer: Bool {
+        true
+    }
+
+    override func updateLayer() {}
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        if window != nil {
+            onWindowAttached?()
+        }
+    }
+}
+
 private struct HoverCardAnchor: NSViewRepresentable {
     let owner: UUID
     let modelID: PersistentIdentifier
@@ -281,6 +311,8 @@ private struct HoverCardAnchor: NSViewRepresentable {
 
     final class Coordinator {
         let owner: UUID
+        var presentedOwner: UUID?
+        var presentedTakesPointer = false
 
         init(owner: UUID) {
             self.owner = owner
@@ -291,25 +323,49 @@ private struct HoverCardAnchor: NSViewRepresentable {
         Coordinator(owner: owner)
     }
 
-    func makeNSView(context _: Context) -> NSView {
-        NSView()
+    func makeNSView(context _: Context) -> PassiveHoverAnchorView {
+        PassiveHoverAnchorView()
     }
 
-    func updateNSView(_ anchor: NSView, context _: Context) {
-        if isPresented, anchor.window != nil {
+    func updateNSView(_ anchor: PassiveHoverAnchorView, context: Context) {
+        let coordinator = context.coordinator
+        let presentNow: () -> Void = { [weak anchor] in
+            guard let anchor, isPresented, anchor.window != nil else { return }
+            anchor.onWindowAttached = nil
+            if coordinator.presentedOwner == owner,
+               coordinator.presentedTakesPointer == takesPointer,
+               HoverCardHost.shared.isPresenting(owner)
+            {
+                return
+            }
+            coordinator.presentedOwner = owner
+            coordinator.presentedTakesPointer = takesPointer
             HoverCardHost.shared.present(.init(
                 owner: owner, modelID: modelID, container: container, anchor: anchor, takesPointer: takesPointer,
                 content: content,
                 onPointerInside: onPointerInside,
-                onReplaced: { [binding = $isPresented] in binding.wrappedValue = false },
+                onReplaced: { [binding = $isPresented] in
+                    coordinator.presentedOwner = nil
+                    binding.wrappedValue = false
+                },
                 onEscape: onEscape
             ))
+        }
+        if isPresented {
+            if anchor.window != nil {
+                presentNow()
+            } else {
+                anchor.onWindowAttached = presentNow
+            }
         } else {
+            anchor.onWindowAttached = nil
+            coordinator.presentedOwner = nil
             HoverCardHost.shared.dismiss(owner: owner)
         }
     }
 
-    static func dismantleNSView(_: NSView, coordinator: Coordinator) {
+    static func dismantleNSView(_ anchor: PassiveHoverAnchorView, coordinator: Coordinator) {
+        anchor.onWindowAttached = nil
         let owner = coordinator.owner
         Task { @MainActor in HoverCardHost.shared.dismiss(owner: owner) }
     }
@@ -331,11 +387,21 @@ extension View {
         content: @escaping () -> some View
     )
     -> some View {
-        background(HoverCardAnchor(
-            owner: target.id, modelID: target.modelID, container: target.container,
-            isPresented: isPresented, takesPointer: takesPointer,
-            onPointerInside: callbacks.onPointerInside,
-            onEscape: callbacks.onEscape, content: { AnyView(content()) }
-        ))
+        background {
+            if isPresented.wrappedValue {
+                HoverCardAnchor(
+                    owner: target.id, modelID: target.modelID, container: target.container,
+                    isPresented: isPresented, takesPointer: takesPointer,
+                    onPointerInside: callbacks.onPointerInside,
+                    onEscape: callbacks.onEscape, content: { AnyView(content()) }
+                )
+            }
+        }
+        .onChange(of: isPresented.wrappedValue) { _, shown in
+            if !shown { HoverCardHost.shared.dismiss(owner: target.id) }
+        }
+        .onDisappear {
+            HoverCardHost.shared.dismiss(owner: target.id)
+        }
     }
 }

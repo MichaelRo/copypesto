@@ -20,12 +20,7 @@ extension AppDelegate {
                 guard let self else { return }
                 self.appState.pasteCoordinator.focusRestoration.capture()
                 self.runPasteTask(.quickMenu) { delegate in
-                    guard let (payloadKind, caretOffset) = await delegate.expandedPayload(from: chosen, of: item) else {
-                        return nil
-                    }
-                    return await delegate.appState.pasteCoordinator.executePaste(
-                        payload: payloadKind, caretOffsetFromEnd: caretOffset
-                    )
+                    await delegate.executeExpandedPaste(from: chosen, of: item)
                 }
                 self.deleteIfExpired(item)
             },

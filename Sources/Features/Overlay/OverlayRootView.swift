@@ -14,6 +14,7 @@ struct OverlayRootView: View {
     @AppStorage(Setting.appTheme) private var appThemeRaw: String
     @AppStorage(Setting.appThemeDark) private var appThemeDarkRaw: String
     @AppStorage(Setting.dismissedAnnouncementIDs) private var dismissedAnnouncementsRaw: String
+    @AppStorage(Setting.screenSharingPrivacy) private var screenSharingPrivacy: Bool
 
     private var axPermissionBanner: some View {
         Button {
@@ -298,10 +299,9 @@ struct OverlayRootView: View {
             offersImport: !appState.importOffer.isEmpty, isShelfVisible: appState.isOverlayVisible,
             isLocked: appState.isHistoryLocked,
             isCovered: appState.isContentCovered(
-                screenSharingPrivacy: AppDefaults.store.value(for: Setting.screenSharingPrivacy)
+                screenSharingPrivacy: screenSharingPrivacy
             ),
-            isCoveredByShare: appState.isScreenBeingShared
-                && AppDefaults.store.value(for: Setting.screenSharingPrivacy),
+            isCoveredByShare: appState.isScreenBeingShared && screenSharingPrivacy,
             isSelectionBarVisible: appState.isSelectionBarVisible
         ))
         switch slot {

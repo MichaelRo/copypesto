@@ -72,7 +72,7 @@ extension AppState {
 
     /// Called as the shelf opens. After `ShelfContextPolicy.memory` closed the shelf forgets its collection and
     /// filters; `restingCollectionID` is the frontmost app's own collection, if it has one.
-    func resetShelfContextIfStale(now: Date = .now, restingCollectionID: UUID?) {
+    func resetShelfContextIfStale(now: Date = .now, restingCollectionID: @autoclosure () -> UUID?) {
         let stale = !isPinnedWindowVisible && ShelfContextPolicy.shouldReset(closedAt: shelfClosedAt, now: now)
         shelfContextWasStale = stale
         guard stale else { return }
@@ -83,7 +83,7 @@ extension AppState {
         filterChipCursor = nil
         clearSearchFilters()
         appChipFilter = []
-        selectedCollectionID = restingCollectionID
+        selectedCollectionID = restingCollectionID()
         showPinnedOnly = false
     }
 

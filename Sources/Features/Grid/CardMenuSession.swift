@@ -64,10 +64,32 @@ final class CardMenuSession: NSObject, NSMenuDelegate {
         asyncTasks.append(task)
     }
 
+    private static let symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 13, weight: .regular)
+    private static var symbolCache: [String: NSImage] = [:]
+    private static var emojiCache: [String: NSImage] = [:]
+
     static func symbolImage(_ name: String) -> NSImage? {
-        let config = NSImage.SymbolConfiguration(pointSize: 13, weight: .regular)
-        return NSImage(systemSymbolName: name, accessibilityDescription: nil)?
-            .withSymbolConfiguration(config)
+        if let cached = symbolCache[name] { return cached }
+        guard let image = NSImage(systemSymbolName: name, accessibilityDescription: nil)?
+            .withSymbolConfiguration(symbolConfiguration) else { return nil }
+        symbolCache[name] = image
+        return image
+    }
+
+    static func cachedEmojiImage(_ emoji: String) -> NSImage {
+        if let cached = emojiCache[emoji] { return cached }
+        let image = NSImage(size: NSSize(width: 14, height: 14), flipped: false) { rect in
+            let attributes: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 12)]
+            let text = NSAttributedString(string: emoji, attributes: attributes)
+            let size = text.size()
+            let origin = NSPoint(x: (rect.width - size.width) / 2, y: (rect.height - size.height) / 2)
+            text.draw(at: origin)
+            return true
+        }
+        image.isTemplate = false
+        if emojiCache.count >= 64 { emojiCache.removeAll(keepingCapacity: true) }
+        emojiCache[emoji] = image
+        return image
     }
 
     @objc

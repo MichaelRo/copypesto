@@ -51,12 +51,9 @@ extension AppDelegate {
             }
             guard let rawPayload = delegate.writeItemForPaste(item) else { return nil }
             delegate.appState.pasteCoordinator.focusRestoration.capture()
-            guard let (payloadKind, caretOffset) = await delegate.expandedPayload(from: rawPayload, of: item) else {
+            guard let outcome = await delegate.executeExpandedPaste(from: rawPayload, of: item) else {
                 return nil
             }
-            let outcome = await delegate.appState.pasteCoordinator.executePaste(
-                payload: payloadKind, caretOffsetFromEnd: caretOffset
-            )
             if outcome != .requiresManualPaste {
                 delegate.appState.noteShortcutUsed(id: item.id)
             }

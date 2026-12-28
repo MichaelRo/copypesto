@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: MIT
 import SwiftUI
 
-/// The quiet text on a card (time, size, counts) is the primary color at 70%, about 5:1 on the card fill; the system
-/// `.tertiary` measured 1.9:1 and `.secondary` about 3.9:1. Increase Contrast raises it to 90%.
+/// The quiet text on a card (time, size, counts) is the primary color at 74%, keeping >= 4.5:1 WCAG AA contrast on
+/// light and dark card fills; `.tertiary` measured 1.9:1 and `.secondary` about 3.9:1. Increase Contrast raises it to
+/// 90%.
 enum AdaptiveContrast {
     static func quietOpacity(for contrast: ColorSchemeContrast) -> Double {
-        contrast == .increased ? 0.9 : 0.7
+        contrast == .increased ? 0.9 : 0.74
     }
 
     static func quiet(_ contrast: ColorSchemeContrast) -> Color {

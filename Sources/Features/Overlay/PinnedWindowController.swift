@@ -13,9 +13,14 @@ final class PinnedWindowController: NSObject {
     private var panel: NSPanel?
     private let appState: AppState
     private var focusGeneration = 0
+    private var windowLevelObservers: [any NSObjectProtocol] = []
 
     init(appState: AppState) {
         self.appState = appState
+    }
+
+    isolated deinit {
+        removeWindowLevelObservers()
     }
 
     func toggle() {
@@ -25,6 +30,8 @@ final class PinnedWindowController: NSObject {
     func show() {
         if panel == nil { buildPanel() }
         restoreFrame()
+        installWindowLevelObservers()
+        updatePanelLevelForKeyWindow(NSApp.keyWindow)
         panel?.makeKeyAndOrderFront(nil)
         appState.isPinnedWindowVisible = true
         appState.checkAndApplyBiometricLock()
@@ -32,8 +39,55 @@ final class PinnedWindowController: NSObject {
 
     func hide() {
         saveFrame()
+        removeWindowLevelObservers()
         panel?.orderOut(nil)
         appState.isPinnedWindowVisible = false
+    }
+
+    private func installWindowLevelObservers() {
+        guard windowLevelObservers.isEmpty else { return }
+        for name in [
+            NSWindow.didBecomeKeyNotification,
+            NSWindow.didResignKeyNotification,
+            NSWindow.willCloseNotification
+        ] {
+            let token = NotificationCenter.default.addObserver(
+                forName: name,
+                object: nil,
+                queue: .main
+            ) { [weak self] _ in
+                MainActor.assumeIsolated { [weak self] in
+                    self?.updatePanelLevelForKeyWindow(NSApp.keyWindow)
+                }
+            }
+            windowLevelObservers.append(token)
+        }
+    }
+
+    private func removeWindowLevelObservers() {
+        for token in windowLevelObservers {
+            NotificationCenter.default.removeObserver(token)
+        }
+        windowLevelObservers.removeAll()
+    }
+
+    /// Lowers the Floating Window beneath Pesto's own regular windows (Settings, About, Welcome) while one is key
+    /// so it never obscures Settings controls.
+    func updatePanelLevelForKeyWindow(_ keyWindow: NSWindow?) {
+        guard let panel else { return }
+        let target: NSWindow.Level = Self.shouldYield(toKeyWindowIdentifier: keyWindow?.identifier?.rawValue)
+            ? .normal
+            : .floating
+        if panel.level != target {
+            panel.level = target
+        }
+    }
+
+    static func shouldYield(toKeyWindowIdentifier identifier: String?) -> Bool {
+        guard let identifier else { return false }
+        return identifier == AccessibilityID.settingsWindow
+            || identifier == AccessibilityID.aboutWindow
+            || identifier == AccessibilityID.onboardingWindow
     }
 
     // MARK: - Private
@@ -142,6 +196,7 @@ final class PinnedWindowController: NSObject {
 
 extension PinnedWindowController: NSWindowDelegate {
     func windowWillClose(_: Notification) {
+        removeWindowLevelObservers()
         appState.isPinnedWindowVisible = false
         saveFrame()
     }

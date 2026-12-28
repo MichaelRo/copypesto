@@ -557,7 +557,8 @@ struct ClipboardCard: View {
                     cardContent(current)
                 }
                 .frame(maxWidth: .infinity, alignment: .topLeading)
-                .padding(.horizontal, 10)
+                .padding(.leading, 10)
+                .padding(.trailing, isSelected ? 28 : 10)
                 .padding(.top, CardLayout.contentTopInset)
                 Spacer(minLength: 4)
             }

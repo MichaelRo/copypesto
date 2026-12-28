@@ -20,12 +20,17 @@ extension ClipboardCard {
         }
         for collection in targets {
             let isCurrent = filedIn == [collection.id]
-            submenu.addItem(session.item(
-                title: collection.name,
+            let displayName = Self.menuCollectionTitle(collection.name)
+            let menuItem = session.item(
+                title: displayName,
                 image: Self.collectionMenuImage(symbolName: collection.symbolName),
                 state: isCurrent ? .on : .off,
                 isEnabled: !isCurrent
-            ) { menuActions.moveToCollection?(item, collection.id) })
+            ) { menuActions.moveToCollection?(item, collection.id) }
+            if displayName != collection.name {
+                menuItem.toolTip = DisplayTextSanitizer.stripBidiOverrides(collection.name)
+            }
+            submenu.addItem(menuItem)
         }
         if !targets.isEmpty, menuActions.newCollection != nil {
             submenu.addItem(.separator())
@@ -41,6 +46,14 @@ extension ClipboardCard {
             symbol: CardMenuSymbols.moveToCollection,
             submenu: submenu
         )
+    }
+
+    static let maxMenuCollectionTitleLength = 38
+
+    static func menuCollectionTitle(_ raw: String) -> String {
+        let cleaned = DisplayTextSanitizer.stripBidiOverrides(raw)
+        guard cleaned.count > maxMenuCollectionTitleLength else { return cleaned }
+        return String(cleaned.prefix(maxMenuCollectionTitleLength - 1)) + "\u{2026}"
     }
 
     private static func collectionMenuImage(symbolName: String) -> NSImage? {

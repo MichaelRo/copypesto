@@ -261,6 +261,6 @@ struct CaptureSettings: View {
         What you copy, its preview, and your titles, notes and tags are encrypted with AES-256-GCM \
         before they are written to disk. The key is kept in this Mac\u{2019}s Keychain and is never sent \
         anywhere. A few details stay readable, such as the app a clip came from, when it was copied, \
-        collection names and the masked preview of a secret; the guide lists them all.
+        and collection names; the guide lists them all.
         """
 }

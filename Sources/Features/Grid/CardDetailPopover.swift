@@ -50,7 +50,7 @@ struct CardDetailPopover: View {
         guard !isSensitive,
               let raw = clip.customTitle?.trimmingCharacters(in: .whitespacesAndNewlines),
               !raw.isEmpty else { return nil }
-        return raw
+        return DisplayTextSanitizer.stripBidiOverrides(raw)
     }
 
     private var bodyKind: DetailPopoverContent.Body {
@@ -214,10 +214,11 @@ struct CardDetailPopover: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let title = clip.ogTitle {
-                Text(title).scaledFont(size: 13, weight: .semibold).fixedSize(horizontal: false, vertical: true)
+                Text(DisplayTextSanitizer.stripBidiOverrides(title))
+                    .scaledFont(size: 13, weight: .semibold).fixedSize(horizontal: false, vertical: true)
             }
             if let site = clip.ogSiteName {
-                Text(site).scaledFont(size: 12).foregroundStyle(factsStyle)
+                Text(DisplayTextSanitizer.stripBidiOverrides(site)).scaledFont(size: 12).foregroundStyle(factsStyle)
             }
             Text(shownText.text)
                 .scaledFont(size: 11, design: .monospaced)
@@ -307,8 +308,9 @@ struct CardDetailPopover: View {
                         .resizable()
                         .frame(width: 24, height: 24)
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(url.lastPathComponent).scaledFont(size: 12, weight: .medium).lineLimit(1)
-                        Text(url.deletingLastPathComponent().path)
+                        Text(DisplayTextSanitizer.stripBidiOverrides(url.lastPathComponent))
+                            .scaledFont(size: 12, weight: .medium).lineLimit(1)
+                        Text(DisplayTextSanitizer.stripBidiOverrides(url.deletingLastPathComponent().path))
                             .scaledFont(size: 11)
                             .foregroundStyle(factsStyle)
                             .lineLimit(1)
@@ -389,7 +391,7 @@ struct CardDetailPopover: View {
         if !isSensitive, let note = clip.userNote, !note.isEmpty {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Note").scaledFont(size: 11, weight: .semibold).foregroundStyle(factsStyle)
-                Text(note).scaledFont(size: 12).lineLimit(2)
+                Text(DisplayTextSanitizer.stripBidiOverrides(note)).scaledFont(size: 12).lineLimit(2)
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 8)

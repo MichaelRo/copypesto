@@ -21,7 +21,7 @@ extension GridView {
     func runBench(_ request: UITestBenchRequest) {
         Task { @MainActor in
             switch request.kind {
-            case .arrowSteps: await benchArrows(count: 20, pauseMillis: 150, isRepeat: false)
+            case .arrowSteps: await benchArrows(count: 40, pauseMillis: 120, isRepeat: false)
             case .arrowHold: await benchArrows(count: 60, pauseMillis: 33, isRepeat: true)
             case .cycleCollections: await benchCollectionCycle(rounds: (pinboards.count + 1) * 2, pauseMillis: 600)
             case .cycleHold: await benchCollectionCycle(rounds: 40, pauseMillis: 33)

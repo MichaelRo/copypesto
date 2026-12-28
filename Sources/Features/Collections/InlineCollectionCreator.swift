@@ -35,6 +35,11 @@ struct InlineCollectionCreator: View {
                 .scaledFont(size: 11, weight: .medium, maxScale: 1.3)
                 .focused($nameFocused)
                 .frame(width: 100)
+                .onChange(of: name) { _, updated in
+                    if updated.count > CollectionFilePolicy.maxUserNameLength {
+                        name = String(updated.prefix(CollectionFilePolicy.maxUserNameLength))
+                    }
+                }
                 .onSubmit { save() }
                 .onKeyPress(.escape) {
                     cancel()
@@ -115,9 +120,9 @@ struct InlineCollectionCreator: View {
     // MARK: - Actions
 
     private func save() {
-        let trimmed = name.trimmingCharacters(in: .whitespaces)
-        guard !trimmed.isEmpty else { return }
-        onSave(trimmed, symbol)
+        let sanitized = CollectionFilePolicy.sanitizedUserName(name)
+        guard !sanitized.isEmpty else { return }
+        onSave(sanitized, symbol)
         isPresented = false
     }
 

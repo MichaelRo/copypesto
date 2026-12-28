@@ -81,13 +81,19 @@ public enum TeaserDevicesSeed {
 
 private extension TeaserDevicesSeed.Clip {
     func entry(at date: Date) -> MarketingSeed.Entry {
+        #if os(macOS)
+        let isRemoteFile = false
+        #else
+        let isRemoteFile = self == .recipeFile
+        #endif
         let capture = PasteboardCapture(
             typeIdentifier: type,
             payload: payload,
             payloadString: text,
             frontmostBundleID: bundleID,
             timestamp: date,
-            contentHash: payload.sha256Hex
+            contentHash: payload.sha256Hex,
+            isRemote: isRemoteFile
         ).with(captureMethod: captureMethod)
         return MarketingSeed.Entry(id: id, collectionID: collectionID, capture: capture)
     }

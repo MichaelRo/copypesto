@@ -249,7 +249,7 @@ struct WidgetCardBody: View {
                         Text(pair.value).font(.caption2.monospaced()).lineLimit(1)
                         if idx == 0 {
                             Text("{}")
-                                .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                                .font(.caption2.monospaced().weight(.semibold))
                                 .foregroundStyle(Color.primary.opacity(0.65))
                                 .padding(.horizontal, 3)
                                 .background(.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 3))

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+import PestoCore
 import SwiftUI
 
 struct ShareSheetView: View {
@@ -109,7 +110,7 @@ struct ShareSheetView: View {
             case .picture:
                 EmptyView()
             case .pdf:
-                metadataRow(symbol: "doc.richtext.fill", title: preview.title, detail: preview.detail)
+                metadataRow(symbol: "doc.text.fill", title: preview.title, detail: preview.detail)
             case let .file(symbolName):
                 metadataRow(symbol: symbolName, title: preview.title, detail: preview.detail)
             case let .link(host):
@@ -182,15 +183,25 @@ struct ShareSheetView: View {
                 Button {
                     model.selectedCollectionID = entry.id
                 } label: {
-                    Label(entry.name, systemImage: entry.symbolName)
+                    if CollectionSymbol.isEmoji(entry.symbolName) {
+                        Text("\(entry.symbolName) \(entry.name)")
+                    } else {
+                        Label(entry.name, systemImage: entry.symbolName)
+                    }
                 }
             }
         } label: {
             HStack(spacing: 10) {
-                Image(systemName: selected?.symbolName ?? "tray.full")
-                    .foregroundStyle(Self.accent)
-                    .frame(width: 22)
-                    .accessibilityHidden(true)
+                let symbol = selected?.symbolName ?? "tray.full"
+                Group {
+                    if CollectionSymbol.isEmoji(symbol) {
+                        Text(symbol)
+                    } else {
+                        Image(systemName: symbol).foregroundStyle(Self.accent)
+                    }
+                }
+                .frame(width: 22)
+                .accessibilityHidden(true)
                 if typeSize.isAccessibilitySize {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Collection")

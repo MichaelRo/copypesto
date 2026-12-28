@@ -33,18 +33,6 @@ enum MobileCardSpecimenPalette {
     private static let diffAddedDark = Color(hex: "6DD08C") ?? Color.green
     private static let diffRemovedLight = Color(hex: "B8322E") ?? Color.red
     private static let diffRemovedDark = Color(hex: "FF857C") ?? Color.red
-    private static let extRedLight = Color(hex: "C62828") ?? .red
-    private static let extRedDark = Color(hex: "FF857C") ?? .red
-    private static let extPurpleLight = Color(hex: "7A3FC0") ?? .purple
-    private static let extPurpleDark = Color(hex: "C08BFF") ?? .purple
-    private static let extOrangeLight = Color(hex: "BD4F00") ?? .orange
-    private static let extOrangeDark = Color(hex: "FF9F5A") ?? .orange
-    private static let extYellowLight = Color(hex: "7A5F00") ?? .yellow
-    private static let extYellowDark = Color(hex: "E3C04A") ?? .yellow
-    private static let extGreenLight = Color(hex: "2F7A49") ?? .green
-    private static let extGreenDark = Color(hex: "6DBE85") ?? .green
-    private static let extBlueLight = Color(hex: "0B5FD8") ?? .blue
-    private static let extBlueDark = Color(hex: "5EA3FF") ?? .blue
 
     static func syntaxColor(
         for tone: CodeCardSpecimen.SyntaxTone,
@@ -93,22 +81,6 @@ enum MobileCardSpecimenPalette {
     /// stay larger than their footer without overflowing fixed-height tiles at AX5.
     static func dynamicPoints(_ base: CGFloat, for typeSize: DynamicTypeSize, maxScale: CGFloat = 1.35) -> CGFloat {
         base * min(dynamicScales[typeSize] ?? 1.0, maxScale)
-    }
-
-    static func fileExtensionTint(for ext: String, dark: Bool) -> Color {
-        switch ext.uppercased() {
-        case "PDF": dark ? extRedDark : extRedLight
-        case "PNG", "JPG", "JPEG", "HEIC", "WEBP", "SVG", "GIF", "FIG", "PSD", "SKETCH":
-            dark ? extPurpleDark : extPurpleLight
-        case "MP4", "MOV", "M4V", "MKV", "WEBM", "MP3", "M4A", "WAV", "FLAC":
-            dark ? extOrangeDark : extOrangeLight
-        case "ZIP", "TAR", "GZ", "DMG", "PKG", "7Z":
-            dark ? extYellowDark : extYellowLight
-        case "SWIFT", "TS", "JS", "PY", "RS", "GO", "JSON", "YAML", "YML", "MD":
-            dark ? extGreenDark : extGreenLight
-        default:
-            dark ? extBlueDark : extBlueLight
-        }
     }
 
     private static let languageLabels: [String: String] = [

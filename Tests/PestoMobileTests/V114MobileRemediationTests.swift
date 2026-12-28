@@ -112,7 +112,7 @@ struct V114MobileRemediationTests {
 
     @Test("ADR 0003 & Equatable: covered cards drop collection symbol and badge edits trigger redraw")
     func whenCardCoveredOrCollectionSymbolEdited_thenPrivacyAndRedrawHold() {
-        let badge = PestoMobile.CardCollectionBadge(symbol: "airplane", colorHex: "#2F7A49")
+        let badge = PestoMobile.CardCollectionBadge(symbol: "airplane", name: "Trip")
         #expect(ItemFootLineView.visibleCollectionBadge(badge, covered: true) == nil)
         #expect(ItemFootLineView.visibleCollectionBadge(badge, covered: false) == badge)
 
@@ -124,8 +124,37 @@ struct V114MobileRemediationTests {
             item: item,
             width: 180,
             collections: [],
-            collectionBadge: PestoMobile.CardCollectionBadge(symbol: "🍝", colorHex: "#2F7A49")
+            collectionBadge: PestoMobile.CardCollectionBadge(symbol: "🍝", name: "Dinner")
         )
         #expect(cardA != cardB, "changing a collection's symbol/emoji must invalidate ClipCard.equatable")
+
+        let spoken = CardSpeech.label(
+            kind: "Text", summary: "Gate B7", source: "Notes", age: "2 minutes ago", isPinned: false,
+            collectionName: "Trip"
+        )
+        #expect(spoken.contains("in Trip"))
+        let coveredSpoken = CardSpeech.label(
+            kind: "Text", summary: "Text", source: nil, age: "2 minutes ago", isPinned: false,
+            collectionName: nil
+        )
+        #expect(!coveredSpoken.contains("in Trip"))
+    }
+
+    @Test("ADR 0003: secret clip also covered by alwaysCovered/NSFW hides secret mask and source in ClipSummary")
+    func whenSecretIsAlsoNSFWBlurred_thenClipSummaryHidesSecretMaskAndSource() {
+        let item = ClipboardItem(
+            type: .text, sourceAppName: "Safari", previewText: "•••• 4242",
+            sensitivity: .creditCard, sensitivityMaskedPreview: "•••• 4242",
+            contentHash: "sec-nsfw", byteSize: 16, deviceID: "d", sequenceNumber: 2
+        )
+        item.isNSFW = true
+        let blurred = CardConcealment(
+            item: item, nsfwMode: .blur, screenShare: false, nsfwShown: false, secretShown: false,
+            readsPictureText: false
+        )
+        let summary = ClipSummary.make(item, concealment: blurred)
+        #expect(summary.source == nil)
+        #expect(summary.detail == nil)
+        #expect(!summary.title.contains("4242"))
     }
 }

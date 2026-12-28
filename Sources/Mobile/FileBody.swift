@@ -29,9 +29,11 @@ struct FileBody: View {
         isNarrow ? .compact : .regular
     }
 
-    private var resolvedIconKind: FileSpecimenIcon.Kind {
+    private func resolvedIconKind(for urls: [URL]) -> FileSpecimenIcon.Kind {
         let visual: FileVisualKind = if urls.count == 1, let first = urls.first {
             FileClip.visualKind(for: first, isDirectory: isLocalDirectory || first.hasDirectoryPath)
+        } else if urls.count > 1 {
+            .stack(count: urls.count)
         } else {
             FileClip.visualKind(forText: preview)
         }
@@ -39,8 +41,9 @@ struct FileBody: View {
     }
 
     var body: some View {
+        let resolvedURLs = urls
         let files = FileClip.summary(of: preview)
-        let isMulti = urls.count > 1
+        let isMulti = resolvedURLs.count > 1
         let dims = iconSize.dimensions
         HStack(alignment: .top, spacing: isNarrow ? 6 : 10) {
             if let thumbnail {
@@ -56,7 +59,7 @@ struct FileBody: View {
                     .accessibilityHidden(true)
             } else {
                 FileSpecimenIcon(
-                    kind: resolvedIconKind,
+                    kind: resolvedIconKind(for: resolvedURLs),
                     size: iconSize,
                     isDimmed: !isRemote && isMissingLocalFile
                 )
@@ -65,16 +68,17 @@ struct FileBody: View {
                 Text(files.title)
                     .font(.callout.weight(.semibold))
                     .lineLimit(hasTitle ? 2 : 3)
+                    .truncationMode(.middle)
                 if isMulti {
-                    ForEach(urls.prefix(2), id: \.self) { url in
-                        Text(url.lastPathComponent)
+                    ForEach(resolvedURLs.prefix(2), id: \.self) { url in
+                        Text(DisplayTextSanitizer.stripBidiOverrides(url.lastPathComponent))
                             .font(.caption)
                             .pestoQuiet()
                             .lineLimit(1)
                             .truncationMode(.middle)
                     }
-                    if urls.count > 2 {
-                        Text("+\(urls.count - 2) more")
+                    if resolvedURLs.count > 2 {
+                        Text("+\(resolvedURLs.count - 2) more")
                             .font(.caption2.weight(.medium))
                             .pestoQuiet()
                             .lineLimit(1)

@@ -19,7 +19,7 @@ struct CoveredCardFace: View {
             PictureCardFace(image: nil, fit: .fill, title: title) {
                 ItemFootLineView(
                     item: item, onPicture: true, showsTitleOnFace: title != nil, hidesTitle: hidesTitle,
-                    collectionBadge: collectionBadge, covered: !isSecret
+                    collectionBadge: nil, covered: true
                 )
             }
         } else {

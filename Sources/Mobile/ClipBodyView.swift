@@ -60,9 +60,17 @@ struct ClipBodyView: View {
             color
         case .file:
             let urls = FileClip.urls(from: item.displayPreviewText)
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: 8) {
                 ForEach(urls, id: \.self) { url in
-                    Label(url.lastPathComponent, systemImage: "doc")
+                    HStack(spacing: 8) {
+                        FileSpecimenIcon(
+                            kind: QuickInsertCardFace.specimenIconKind(from: FileClip.visualKind(for: url)),
+                            size: .widget
+                        )
+                        Text(DisplayTextSanitizer.stripBidiOverrides(url.lastPathComponent))
+                            .lineLimit(2)
+                            .truncationMode(.middle)
+                    }
                 }
             }
         case .code:

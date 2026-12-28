@@ -1,28 +1,20 @@
 #!/usr/bin/env swift
 // SPDX-License-Identifier: MIT
-// Extracts real 48×48 PNG app icons from the host Mac's installed apps into a gitignored folder
+// Extracts real 48×48 PNG app icons from the host Mac's installed apps into a local ignored/temp folder
 // so iOS/iPadOS marketing captures show real-life Mac app icons without committing Apple artwork to git.
-import AppKit
 import Foundation
+#if canImport(AppKit)
+import AppKit
 
-let args = CommandLine.arguments
-let outPath = args.count > 1 ? args[1] : ".build/marketing-source-icons"
-let outURL = URL(fileURLWithPath: outPath, isDirectory: true)
-try FileManager.default.createDirectory(at: outURL, withIntermediateDirectories: true)
-
-let bundleIDs = [
-    "com.apple.Safari",
-    "com.apple.Notes",
-    "com.apple.MobileSMS",
-    "com.apple.ColorSyncUtility",
-    "com.apple.dt.Xcode",
-    "com.apple.Terminal",
-    "com.apple.finder",
-    "com.apple.Preview",
-    "com.apple.mail"
-]
-
-let maxBytes = 8192
+func isSafeLocalDestination(_ url: URL) -> Bool {
+    let resolved = url.standardizedFileURL.resolvingSymlinksInPath().path
+    let cwd = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).resolvingSymlinksInPath().path
+    let temp = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().path
+    return resolved.hasPrefix("\(cwd)/.build/")
+        || resolved.hasPrefix("/tmp/")
+        || resolved.hasPrefix("/private/tmp/")
+        || resolved.hasPrefix(temp)
+}
 
 func rasterizedPNG(_ image: NSImage, pixels: Int) -> Data? {
     guard let rep = NSBitmapImageRep(
@@ -51,18 +43,51 @@ func rasterizedPNG(_ image: NSImage, pixels: Int) -> Data? {
     return rep.representation(using: .png, properties: [:])
 }
 
-var written = 0
-for bundleID in bundleIDs {
-    guard let appURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) else { continue }
-    let icon = NSWorkspace.shared.icon(forFile: appURL.path)
-    var png = rasterizedPNG(icon, pixels: 48)
-    if let data = png, data.count > maxBytes {
-        png = rasterizedPNG(icon, pixels: 32)
-    }
-    guard let data = png, data.count <= maxBytes else { continue }
-    let dest = outURL.appendingPathComponent("\(bundleID).png")
-    try data.write(to: dest, options: .atomic)
-    written += 1
+let args = CommandLine.arguments
+let outPath = args.count > 1 ? args[1] : ".build/marketing-source-icons"
+let outURL = URL(fileURLWithPath: outPath, isDirectory: true)
+
+guard isSafeLocalDestination(outURL) else {
+    fputs(
+        "export-marketing-app-icons: refusing to write Apple app icons outside .build/ or temp: \(outURL.path)\n",
+        stderr
+    )
+    exit(2)
 }
 
-print("export-marketing-app-icons: wrote \(written)/\(bundleIDs.count) real icons to \(outURL.path)")
+let bundleIDs = [
+    "com.apple.Safari",
+    "com.apple.Notes",
+    "com.apple.MobileSMS",
+    "com.apple.ColorSyncUtility",
+    "com.apple.dt.Xcode",
+    "com.apple.Terminal",
+    "com.apple.finder",
+    "com.apple.Preview",
+    "com.apple.mail"
+]
+let maxBytes = 8192
+
+do {
+    try FileManager.default.createDirectory(at: outURL, withIntermediateDirectories: true)
+    var written = 0
+    for bundleID in bundleIDs {
+        guard let appURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) else { continue }
+        let icon = NSWorkspace.shared.icon(forFile: appURL.path)
+        var png = rasterizedPNG(icon, pixels: 48)
+        if let data = png, data.count > maxBytes {
+            png = rasterizedPNG(icon, pixels: 32)
+        }
+        guard let data = png, data.count <= maxBytes else { continue }
+        let dest = outURL.appendingPathComponent("\(bundleID).png")
+        try data.write(to: dest, options: .atomic)
+        written += 1
+    }
+    print("export-marketing-app-icons: wrote \(written)/\(bundleIDs.count) real icons to \(outURL.path)")
+} catch {
+    fputs("export-marketing-app-icons: failed: \(error.localizedDescription)\n", stderr)
+    exit(1)
+}
+#else
+fputs("export-marketing-app-icons: macOS AppKit required; skipping.\n", stderr)
+#endif

@@ -145,7 +145,9 @@ enum MobileSeed {
     @MainActor
     private static func seedMarketing(_ state: MobileAppState, service: StorageService) async {
         let directory = AppPaths.supportDirectory
-        if state.sourceApps.isEmpty { seedMarketingSourceApps(into: state.sourceApps) }
+        if state.sourceApps.isEmpty || ProcessInfo.processInfo.environment["PESTO_UITEST_SOURCE_ICONS_DIR"] != nil {
+            seedMarketingSourceApps(into: state.sourceApps)
+        }
         guard let container = state.historyContainer, UITestSupport.readyMarker(in: directory) == nil else { return }
         do {
             let count = try await MarketingSeed.install(
@@ -164,7 +166,9 @@ enum MobileSeed {
     @MainActor
     private static func seedTeaserDevices(_ state: MobileAppState, service: StorageService) async {
         let directory = AppPaths.supportDirectory
-        if state.sourceApps.isEmpty { seedMarketingSourceApps(into: state.sourceApps) }
+        if state.sourceApps.isEmpty || ProcessInfo.processInfo.environment["PESTO_UITEST_SOURCE_ICONS_DIR"] != nil {
+            seedMarketingSourceApps(into: state.sourceApps)
+        }
         guard let container = state.historyContainer, UITestSupport.readyMarker(in: directory) == nil else { return }
         do {
             let count = try await TeaserDevicesSeed.install(

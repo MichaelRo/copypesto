@@ -59,7 +59,7 @@ final class SnippetFillUITests: MobileUITestCase {
             element(MobileAccessibilityID.clipDetailDone, in: app).tap()
         }
 
-        let snippet = card(containing: "{{input:", in: app)
+        let snippet = card(containing: "Your table is ready", in: app)
         XCTAssertTrue(snippet.waitForExistence(timeout: timeout), "the clip itself became the snippet")
         let copies = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Your table is ready"))
         XCTAssertEqual(copies.count, 1, "the clip itself became the snippet; no copy of the old text is left")

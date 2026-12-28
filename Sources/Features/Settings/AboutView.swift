@@ -59,7 +59,7 @@ struct AboutView: View {
                     .font(.callout)
                     .foregroundStyle(Color.primary.opacity(0.7))
                     .textSelection(.enabled)
-                Text("Everything you copy. Readable only by you.")
+                Text("Your clipboard history. Kept on your Mac.")
                     .font(.headline)
                     .multilineTextAlignment(.center)
                     .padding(.top, 18)

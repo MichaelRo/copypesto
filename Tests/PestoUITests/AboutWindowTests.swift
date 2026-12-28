@@ -11,7 +11,7 @@ final class AboutWindowTests: PestoUITestCase {
         RunLoop.current.run(until: Date().addingTimeInterval(1))
         capture("about", of: window)
         XCTAssertTrue(window.staticTexts["Pesto"].waitUntilExists(timeout: 5))
-        XCTAssertTrue(window.staticTexts["Everything you copy. Readable only by you."].exists)
+        XCTAssertTrue(window.staticTexts["Your clipboard history. Kept on your Mac."].exists)
         let version = window.descendants(matching: .any).matching(
             NSPredicate(format: "label BEGINSWITH %@ OR value BEGINSWITH %@", "Version", "Version")
         ).firstMatch

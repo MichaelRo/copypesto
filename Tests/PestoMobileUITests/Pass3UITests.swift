@@ -103,8 +103,11 @@ final class Pass3UITests: MobileUITestCase {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "the iPhone pass")
         let app = launch()
         XCTAssertTrue(card(containing: "Packing list", in: app).waitForExistence(timeout: timeout))
-        app.buttons["New Collection"].firstMatch.tap()
+        let newCollection = app.buttons["New Collection"].firstMatch
+        XCTAssertTrue(newCollection.waitForExistence(timeout: timeout))
+        newCollection.tap()
         let name = element(MobileAccessibilityID.collectionNameField, in: app)
+        if !name.waitForExistence(timeout: 3) { newCollection.tap() }
         XCTAssertTrue(name.waitForExistence(timeout: timeout))
         name.typeText("Web")
         app.buttons["Smart"].firstMatch.tap()

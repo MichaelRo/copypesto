@@ -49,6 +49,7 @@ struct ClipboardCard: View {
     var showsFirstCopyTime = false
     var inCollection = false
     var isPinned = false
+    var isRemote = false
     var analysisPending = false
     var byteSize = 0
     var detectedLanguage: String?
@@ -209,6 +210,10 @@ struct ClipboardCard: View {
             }
             .task(id: fileCheckKey) {
                 guard previewsAllowed, item.type == .file else { return }
+                if item.isRemote || item.syncOrigin != nil {
+                    missingFileCount = 0
+                    return
+                }
                 missingFileCount = await FileClip.missing(inText: item.displayPreviewText).count
             }
             .onDisappear { focusAnchor?.unregisterProvider(for: item.id, token: menuToken) }
@@ -563,7 +568,12 @@ struct ClipboardCard: View {
                 Spacer(minLength: 4)
             }
 
-            metaLine(MetaLineStyle(wholeClip: current.showsWholeClip))
+            let suppressesCodeLang: Bool = if case let .code(codeSpec) = current {
+                codeSpec.formatBadge != nil
+            } else {
+                false
+            }
+            metaLine(MetaLineStyle(wholeClip: current.showsWholeClip, suppressesCodeLanguage: suppressesCodeLang))
                 .padding(.horizontal, 10)
                 .padding(.bottom, 6)
         }

@@ -43,7 +43,9 @@ struct VoiceOverDetails: Equatable {
                 .joined(separator: ", ")
             content.text = String(item.gridPreview.prefix(CardPreviewText.previewLength))
         case .file:
-            content.files = FileClip.urls(from: item.displayPreviewText).prefix(6).map(\.lastPathComponent)
+            content.files = FileClip.urls(from: item.displayPreviewText)
+                .prefix(6)
+                .map { DisplayTextSanitizer.stripBidiOverrides($0.lastPathComponent) }
                 .joined(separator: ", ")
         case .image:
             content.inPicture = String(

@@ -175,12 +175,22 @@ struct ClipInspectorPreview: View {
         let urls = fileURLs
         VStack(spacing: 12) {
             if urls.count == 1, let url = urls.first {
-                Image(nsImage: fileThumbnail ?? Self.icon(for: url, exists: !missing.contains(url)))
-                    .resizable()
-                    .aspectRatio(contentMode: .fit)
-                    .frame(maxWidth: Self.fileThumbnailSide, maxHeight: Self.fileThumbnailSide)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .accessibilityHidden(true)
+                Group {
+                    if let fileThumbnail {
+                        Image(nsImage: fileThumbnail)
+                            .resizable()
+                            .aspectRatio(contentMode: .fit)
+                            .frame(maxWidth: Self.fileThumbnailSide, maxHeight: Self.fileThumbnailSide)
+                    } else {
+                        FileSpecimenIcon(
+                            kind: FileCardBody.specimenKind(from: FileClip.visualKind(for: url)),
+                            size: .large,
+                            isDimmed: missing.contains(url)
+                        )
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .accessibilityHidden(true)
                 fileRow(url)
             } else {
                 ScrollView {
@@ -199,13 +209,16 @@ struct ClipInspectorPreview: View {
 
     private func fileRow(_ url: URL) -> some View {
         HStack(spacing: 10) {
-            Image(nsImage: Self.icon(for: url, exists: !missing.contains(url)))
-                .resizable()
-                .frame(width: 32, height: 32)
-                .accessibilityHidden(true)
+            FileSpecimenIcon(
+                kind: FileCardBody.specimenKind(from: FileClip.visualKind(for: url)),
+                size: .compact,
+                isDimmed: missing.contains(url)
+            )
             VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: url.lastPathComponent).lineLimit(1).truncationMode(.middle)
-                Text(verbatim: url.deletingLastPathComponent().path)
+                Text(verbatim: DisplayTextSanitizer.stripBidiOverrides(url.lastPathComponent))
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                Text(verbatim: DisplayTextSanitizer.stripBidiOverrides(url.deletingLastPathComponent().path))
                     .pestoCaption()
                     .lineLimit(1)
                     .truncationMode(.head)
@@ -217,11 +230,6 @@ struct ClipInspectorPreview: View {
         .padding(.horizontal, 12)
         .padding(.bottom, 12)
         .accessibilityElement(children: .combine)
-    }
-
-    private static func icon(for url: URL, exists: Bool) -> NSImage {
-        if exists { return NSWorkspace.shared.icon(forFile: url.path) }
-        return NSWorkspace.shared.icon(for: .init(filenameExtension: url.pathExtension) ?? .data)
     }
 
     private struct PictureTaskKey: Hashable {

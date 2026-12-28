@@ -6,24 +6,25 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ---
 
 ## [1.14.0] - 2026-12-28
-A lighter jar, clearer labels on every clip, and a right-click menu that feels raised on a Mac.
+A lighter jar, clearer labels on every clip, and a tighter seal over every preview on disk.
 
 ### Added
-- **Clip cards that look like what you copied**: every platform (Mac, iPhone, iPad, keyboard, and widgets) now gives each kind of clip its own face: rich link cards for GitHub, YouTube, Spotify, Apple Music, Zoom, Meet, Figma, Linear, Maps, and social sites; JSON key-value tables, unified diffs, error traces, CLI and `curl` commands; Markdown checklists and TSV/CSV tables; calendar tiles, street addresses, tracking numbers, translucent split-alpha colors, UUIDs and IPv4s, and big emoji or symbol glyphs. You can search by card labels and link sites too.
-- **Native macOS right-click menu**: Finder-style color mark dots right in the menu, Option-key alternates, native submenus, and a single shelf-level menu host.
-- **Shorter two-page Mac welcome**: a live sample-card shelf right in onboarding, a floating companion beside System Settings for permissions, and a clear heads-up before macOS asks for Keychain access.
-- **Share Sheet collection picker and iPad polish**: pick a collection right inside the iOS Share sheet when saving a clip, browse iPad Settings with a sidebar, and use expanded iPad hardware keyboard shortcuts.
+- **Clip cards that look like what you copied**: every platform (Mac, iPhone, iPad, keyboard, and widgets) now gives each kind of clip its own face: rich link cards for GitHub, YouTube, Spotify, Apple Music, Zoom, Meet, Figma, Linear, Maps, and social sites; JSON key-value tables with `{}`/`[]` badges, unified diffs, error traces, CLI and `curl` commands, XML, YAML, Dockerfile, GraphQL, CSS, and TOML lenses; Markdown checklists and TSV/CSV tables; calendar tiles, street addresses, tracking numbers, translucent split-alpha colors, UUIDs and IPv4s, and big emoji or symbol glyphs. You can search by card labels and link sites too.
+- **Native macOS right-click menu and Clean Command**: Finder-style color mark dots right in the menu, Option-key alternates, native submenus, a single shelf-level menu host (`⌘K` opens reliably on the bottom shelf), and a new **Clean Command** transform (40 transforms in all).
+- **Shorter two-page Mac welcome and compact About window**: a live sample-card shelf right in onboarding, a floating companion beside System Settings for permissions, a clear heads-up before macOS asks for Keychain access, and a tighter About window with links and diagnostics.
+- **Share Sheet collection picker, iOS entity actions, and iPad polish**: pick a collection right inside the iOS Share sheet when saving a clip, act on phones, emails, addresses, dates, coordinates, and tracking numbers via **Open With** on iPhone and iPad, browse iPad Settings with a sidebar, and use expanded iPad hardware keyboard shortcuts right from launch.
 - **Multi-select Show and Hide, preserved search selection, and sync conflict copies**: reveal or hide several sensitive clips at once, keep your selection intact while filtering, and save concurrent synced text edits as conflict copies instead of overwriting them.
 
 ### Changed
+- **Zero plaintext clip previews on disk**: color values and masked secret previews are now AES-256-GCM sealed alongside every other preview (`previewCiphertext`), migrating older stores once at launch.
 - **Less than half the app size, and faster everywhere**: sharing `PestoCore.framework` cuts the Mac app by more than half, release builds drop unused weight on both macOS and iOS, and PestoKeyboard, QuickInsert, hover cards, paste writes, and shelf first open are all faster.
 - **Unified iPhone and iPad library and proactive widgets**: iOS cards match Mac faces, Pinned shows every pinned clip (including clips in collections), freshly added widgets populate on their own, and Settings reports one consistent keyboard and AutoFill status.
 - **Updated Sparkle to 2.11.1**: includes the latest Sparkle security update (`GHSA-gp69-q8j4-86h7`).
 
 ### Fixed
-- **Privacy, locks, and security boundaries**: History Lock asks in one place, covers Pesto before the iOS app switcher takes a snapshot, keeps shared clips covered, purges decrypted preview and thumbnail caches on lock or clear across the app, Keyboard, and AutoFill, and reclaims deleted similarity-index slots cleanly.
+- **Privacy, locks, parsers, and security boundaries**: History Lock gates Mac imports and exports cleanly, covers Pesto before the iOS app switcher takes a snapshot, clears `last-item.json` during screen-share covers, purges decrypted preview and thumbnail caches on lock or clear across the app, Keyboard, and AutoFill, and hardens JSON nesting depth, punycode IDN hosts, Unicode bidi overrides, Markdown heading spoofing, and oversized pasteboard reads.
 - **Sync, backup, and importers**: Clear History and re-copies sync to every device, sync file presenters register off callback queues and tear down cleanly, backup recovery avoids stale-state crashes, and importers read current library versions with accurate counts across all supported apps.
-- **macOS and iOS reliability**: fixed Quick Look and collection-edit teardown in floating windows, borderless panel shadows, right-to-left and Hebrew search/editing polish, GIF upgrades and resting GIFs, full-size keyboard pictures in light and dark mode, readable tinted widgets, and Mac file cards showing "On another device" on iPhone and iPad.
+- **macOS, iPhone, and iPad reliability and accessibility**: fixed Quick Look, Clip window, and floating window z-ordering, search popover and Ask feedback polish, Dock reopen behavior, large-text (XXXL) layouts across iPhone and iPad welcome, Settings, and cards, snippet punctuation spacing, GIF upgrades and resting GIFs, full-size keyboard pictures in light and dark mode, readable tinted widgets, and Mac file cards showing "On another device" on iPhone and iPad.
 
 ## [1.13.0] - 2026-12-21
 A tighter lid on the jar, smoother motion on the shelf, and a few hundred corners sanded down across Mac, iPhone, and iPad.

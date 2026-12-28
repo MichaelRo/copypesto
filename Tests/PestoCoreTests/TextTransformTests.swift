@@ -200,4 +200,11 @@ struct TextTransformTests {
     func whenMarkdownAppliedToText_thenUnchanged() {
         #expect(TextTransform.markdown.apply(to: "# not converted") == "# not converted")
     }
+
+    @Test("submenu titles use macOS Title Case and Base64 Decode uses a valid SF Symbol")
+    func whenSubmenuTitlesAndSymbolsChecked_thenMatchHIG() {
+        #expect(TextTransform.Group.encoding.title == "Encode and Convert")
+        #expect(TextTransform.Group.escaping.title == "Escape and Unescape")
+        #expect(TextTransform.base64Decode.symbolName == "lock.open")
+    }
 }

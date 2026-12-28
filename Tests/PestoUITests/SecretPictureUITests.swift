@@ -34,7 +34,8 @@ final class SecretPictureUITests: PestoUITestCase {
         capture("secret-picture-shown")
 
         coveredPicture.rightClick()
-        chooseMenuItem("Privacy", "Hide Again")
+        XCTAssertTrue(app.menuItems["Hide Again"].waitUntilExists(timeout: 5))
+        app.menuItems["Hide Again"].click()
         let hidden = NSPredicate { _, _ in !self.isPictureShown }
         wait(for: [XCTNSPredicateExpectation(predicate: hidden, object: nil)], timeout: 5)
     }

@@ -3,60 +3,6 @@ import AppKit
 import PestoCore
 import SwiftUI
 
-// MARK: - Menu sections that cost something
-
-/// A context menu's content is built on every card update but a child view's body only runs when the menu is shown,
-/// so work that is only needed to open the menu lives in views like these (card updates were paying for it).
-struct EntityMenuSection: View {
-    let text: String
-    let onAction: (EntityDetector.Entity) -> Void
-
-    var body: some View {
-        let entities = EntityDetector.detect(in: text)
-        if !entities.isEmpty {
-            Menu {
-                ForEach(entities.prefix(4).indices, id: \.self) { idx in
-                    let entity = entities[idx]
-                    Button {
-                        onAction(entity)
-                    } label: {
-                        Label(entity.actionLabel, systemImage: entity.symbolName)
-                    }
-                }
-            } label: {
-                Label("Open With", systemImage: "arrow.up.forward.app")
-            }
-        }
-    }
-}
-
-struct AIActionsMenuSection: View {
-    let actions: [AIAction]
-    let onAction: (AIAction) -> Void
-
-    var body: some View {
-        let availability = AIAvailability.current
-        let supportsVision = AppleIntelligenceClient.supportsVision
-        if availability.presentation != .hidden {
-            Menu {
-                ForEach(actions, id: \.self) { action in
-                    Button {
-                        onAction(action)
-                    } label: {
-                        Label(action.rawValue, systemImage: action.symbolName)
-                    }
-                    .disabled(!action.isEnabled(availability: availability, supportsVision: supportsVision))
-                }
-            } label: {
-                Label(
-                    availability.isAvailable ? "AI Actions" : "AI Actions (\(availability.message))",
-                    systemImage: "sparkles"
-                )
-            }
-        }
-    }
-}
-
 // MARK: - Note popover
 
 struct NotePopover: View {

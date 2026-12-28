@@ -6,24 +6,24 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ---
 
 ## [1.14.0] - 2026-12-28
-Every kind of clip now looks like what it is, the right-click menu feels native to macOS, and the app is less than half its previous size on disk.
+A lighter jar, clearer labels on every clip, and a right-click menu that feels raised on a Mac.
 
 ### Added
-- **Dedicated clip card faces across Mac, iPhone, iPad, Keyboard, and Widgets**: tailored layouts for GitHub PRs and issues, YouTube, Spotify, Apple Music, Zoom/Meet/Teams, Figma, Linear, Notion, Maps, Jira, Slack, Wikipedia, social links, localhost URLs, JSON key-value tables, unified diffs, error stack traces, HTTP `curl` requests, CLI commands, Markdown checklists, TSV/CSV tables, calendar event tiles, street addresses, tracking numbers, emails, phone numbers, coordinates, translucent split-alpha colors, monospaced tokens (UUIDs, SHAs, IPv4/CIDR), and 1 to 3 emoji or single-symbol glyphs. Card face labels and link providers are searchable.
-- **Native macOS clip context menu**: Finder-style inline color mark dots, Option-key alternates, native submenus, and a shelf-level menu host.
-- **Two-page Mac welcome with permission companion and Keychain intro**: a shorter onboarding with a live sample-card shelf, a floating companion beside System Settings, and a clear explanation before macOS asks for Keychain access.
-- **iPhone Share Sheet collection picker and iPad Settings sidebar**: pick a collection directly while sharing a clip into Pesto on iPhone or iPad, browse Settings with a sidebar on iPad, and use expanded iPad hardware keyboard shortcuts.
-- **Multi-select Show and Hide, preserved selection during search, and concurrent sync edit safety**: show or hide multiple sensitive clips at once, keep your selection intact while filtering or searching, and preserve concurrent text edits across synced devices as conflict copies instead of overwriting them.
+- **Clip cards that look like what you copied**: every platform (Mac, iPhone, iPad, keyboard, and widgets) now gives each kind of clip its own face: rich link cards for GitHub, YouTube, Spotify, Apple Music, Zoom, Meet, Figma, Linear, Maps, and social sites; JSON key-value tables, unified diffs, error traces, CLI and `curl` commands; Markdown checklists and TSV/CSV tables; calendar tiles, street addresses, tracking numbers, translucent split-alpha colors, UUIDs and IPv4s, and big emoji or symbol glyphs. You can search by card labels and link sites too.
+- **Native macOS right-click menu**: Finder-style color mark dots right in the menu, Option-key alternates, native submenus, and a single shelf-level menu host.
+- **Shorter two-page Mac welcome**: a live sample-card shelf right in onboarding, a floating companion beside System Settings for permissions, and a clear heads-up before macOS asks for Keychain access.
+- **Share Sheet collection picker and iPad polish**: pick a collection right inside the iOS Share sheet when saving a clip, browse iPad Settings with a sidebar, and use expanded iPad hardware keyboard shortcuts.
+- **Multi-select Show and Hide, preserved search selection, and sync conflict copies**: reveal or hide several sensitive clips at once, keep your selection intact while filtering, and save concurrent synced text edits as conflict copies instead of overwriting them.
 
 ### Changed
-- **Smaller app size and faster shelf, keyboard, and paste latency**: shared `PestoCore.framework` cuts the macOS bundle by over half, release builds strip unused weight on both macOS and iOS, and PestoKeyboard, QuickInsert, hover cards, paste writes, and shelf first open are faster across platforms.
-- **Consistent iPhone and iPad cards, unified Pinned view, and proactive widgets**: iOS cards match Mac specimens and show every pinned clip under Pinned, freshly added iOS widgets populate automatically, and Settings shows one consistent status for the keyboard and AutoFill.
-- **Updated Sparkle to 2.11.1**: incorporates the latest Sparkle security update (`GHSA-gp69-q8j4-86h7`).
+- **Less than half the app size, and faster everywhere**: sharing `PestoCore.framework` cuts the Mac app by more than half, release builds drop unused weight on both macOS and iOS, and PestoKeyboard, QuickInsert, hover cards, paste writes, and shelf first open are all faster.
+- **Unified iPhone and iPad library and proactive widgets**: iOS cards match Mac faces, Pinned shows every pinned clip (including clips in collections), freshly added widgets populate on their own, and Settings reports one consistent keyboard and AutoFill status.
+- **Updated Sparkle to 2.11.1**: includes the latest Sparkle security update (`GHSA-gp69-q8j4-86h7`).
 
 ### Fixed
-- **Privacy, locks, and security boundaries**: History Lock asks in one place, covers Pesto before the iOS app switcher captures a snapshot, keeps shared clips covered, purges decrypted specimen and thumbnail caches on lock or clear across the app, Keyboard, and AutoFill, and reclaims deleted similarity-index slots cleanly.
-- **Sync, backup, and importers**: Clear History and re-copies propagate to every synced device, sync file presenters register off callback queues and tear down cleanly, backup recovery and clears avoid surprises, and importers read current library versions with accurate counts across all supported apps.
-- **macOS and iOS reliability**: fixed Quick Look and collection-edit teardown in pinned floating windows, borderless panel shadows, right-to-left and Hebrew search/editing polish, GIF upgrade handling, resting GIFs, full-size keyboard pictures in light and dark mode, readable tinted widgets, and Mac file cards showing "On another device" on iPhone and iPad.
+- **Privacy, locks, and security boundaries**: History Lock asks in one place, covers Pesto before the iOS app switcher takes a snapshot, keeps shared clips covered, purges decrypted preview and thumbnail caches on lock or clear across the app, Keyboard, and AutoFill, and reclaims deleted similarity-index slots cleanly.
+- **Sync, backup, and importers**: Clear History and re-copies sync to every device, sync file presenters register off callback queues and tear down cleanly, backup recovery avoids stale-state crashes, and importers read current library versions with accurate counts across all supported apps.
+- **macOS and iOS reliability**: fixed Quick Look and collection-edit teardown in floating windows, borderless panel shadows, right-to-left and Hebrew search/editing polish, GIF upgrades and resting GIFs, full-size keyboard pictures in light and dark mode, readable tinted widgets, and Mac file cards showing "On another device" on iPhone and iPad.
 
 ## [1.13.0] - 2026-12-21
 A tighter lid on the jar, smoother motion on the shelf, and a few hundred corners sanded down across Mac, iPhone, and iPad.

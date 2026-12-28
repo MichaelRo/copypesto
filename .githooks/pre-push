@@ -12,7 +12,7 @@ yellow() { printf '\033[33m%s\033[0m\n' "$*"; }
 
 fail() { red "[pre-push] $1"; exit 1; }
 
-# 1. A reminder, not a check: changes the website film shows (docs/teaser.md)
+# 1. A reminder, not a check: changes the website film and media show (docs/remaking-media.md)
 scripts/teaser-reminder.sh || true
 
 # 2. Secrets in what is about to be pushed (the history is scanned in full before the repository goes public)

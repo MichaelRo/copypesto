@@ -1,4 +1,6 @@
-# The website film
+# The website film (historical — superseded by `video/film/`)
+
+> **Superseded (2026-12-24):** `copypesto.net` now serves *"The finest paste."* rendered by `copypesto-website/video/film/` (`video/film/make-film.sh` + `npm run film:publish`), and its short videos and share cards come from `video/pictures/make.sh`. See [remaking-media.md](remaking-media.md) for current release commands. This document is kept only for the retired `video/teaser/` pipeline.
 
 The film on copypesto.net (light and dark, 40 s) shows the real shelf, and its cards move. Its frames are taken from this app by a UI test, so
 a change to what the shelf looks like needs the film remade. The film's own edit (script, timing, scenes, music) is in the

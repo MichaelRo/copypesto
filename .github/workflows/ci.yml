@@ -263,7 +263,7 @@ jobs:
   # The iPhone's unit tests (about 15 minutes, build included), only when something the iPhone and iPad app builds
   # from changed.
   ios-unit:
-    needs: [detect-changes]
+    needs: [detect-changes, build-hosted]
     if: >-
       needs.detect-changes.outputs.code == 'true'
       && needs.detect-changes.outputs.ios == 'true' && needs.detect-changes.outputs.seen != 'true'
@@ -317,7 +317,7 @@ jobs:
           path: .build/verify/**
 
   ios-size:
-    needs: [detect-changes, lint-core]
+    needs: [detect-changes, ios-unit]
     if: >-
       needs.detect-changes.outputs.code == 'true'
       && needs.detect-changes.outputs.ios == 'true' && needs.detect-changes.outputs.seen != 'true'
@@ -350,7 +350,7 @@ jobs:
             {
               echo "### ios-size summary"
               echo '```'
-              cat "$summary"
+              tail -n 120 "$summary"
               echo '```'
             } >> "$GITHUB_STEP_SUMMARY"
           fi
@@ -362,7 +362,7 @@ jobs:
           path: .build/verify/**
 
   macos-size:
-    needs: [detect-changes, build-hosted]
+    needs: [detect-changes, lint-core]
     if: >-
       needs.detect-changes.outputs.code == 'true'
       && needs.detect-changes.outputs.seen != 'true'
@@ -395,7 +395,7 @@ jobs:
             {
               echo "### macos-size summary"
               echo '```'
-              cat "$summary"
+              tail -n 120 "$summary"
               echo '```'
             } >> "$GITHUB_STEP_SUMMARY"
           fi

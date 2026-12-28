@@ -62,7 +62,7 @@ final class StoreFilmTests: StoreSetCase {
         film("widget", in: board) {
             touch(board.buttons["Next Clips"].firstMatch)
             Thread.sleep(forTimeInterval: 1.5)
-            let clip = board.buttons.matching(NSPredicate(format: "label CONTAINS 'No blender'")).firstMatch
+            let clip = board.buttons.matching(NSPredicate(format: "label CONTAINS 'github.com'")).firstMatch
             XCTAssertTrue(clip.waitForExistence(timeout: timeout), board.debugDescription)
             touch(clip)
             XCTAssertTrue(board.buttons["Copied"].firstMatch.waitForExistence(timeout: 5), board.debugDescription)

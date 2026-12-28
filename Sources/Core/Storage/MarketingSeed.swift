@@ -313,7 +313,7 @@ private extension MarketingSeed.Clip {
         case .pestoTable: "Ingredient\tQty\tPrice\nFresh basil\t2\t$4.50\nPine nuts\t1\t$12.00\nPecorino\t1\t$9.50"
         case .launchChecklist: "## Dinner Prep\n- [x] Toast **pine nuts**\n- [ ] Wash `basil` leaves\n> No blender"
         case .pestoDiff: "@@ -12,2 +12,2 @@\n- let oil = .canola\n+ let oil = .extraVirginOlive"
-        case .prLink: "https://github.com/MichaelRo/copypesto/pull/525"
+        case .prLink: "https://github.com/copypesto/recipes/pull/42"
         case .translucentBasil: "rgba(82, 157, 110, 0.4)"
         case .trackingPackage: "1Z999AA10123456784"
         case .standupZoom: "https://us02web.zoom.us/j/84219304412"

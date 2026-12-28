@@ -50,22 +50,22 @@ struct CIJobGraphTests {
         )
     }
 
-    @Test("no part is called verify, and parts run in a two-wave 3-lane DAG within GitHub's macOS runner cap")
+    @Test("no part is called verify, and parts run in a 2-lane DAG within GitHub's macOS runner cap")
     func partsHaveTheirOwnNames() throws {
         let workflow = try ci()
         let expectedNeeds: [String: Set<String>] = [
             "lint-core": ["detect-changes"],
             "build-hosted": ["detect-changes"],
-            "ios-unit": ["detect-changes"],
-            "macos-size": ["detect-changes", "build-hosted"],
-            "ios-size": ["detect-changes", "lint-core"]
+            "ios-unit": ["detect-changes", "build-hosted"],
+            "macos-size": ["detect-changes", "lint-core"],
+            "ios-size": ["detect-changes", "ios-unit"]
         ]
         for part in Self.parts {
             #expect(try workflow.job(part).contains("runs-on: xcode-27"))
             #expect(try workflow.needs(part) == expectedNeeds[part])
         }
         let wave1MacJobs = try Self.parts.filter { try workflow.needs($0) == ["detect-changes"] }
-        #expect(wave1MacJobs.count <= 3, "Wave 1 must fan out at most 3 concurrent xcode-27 jobs")
+        #expect(wave1MacJobs.count <= 2, "Wave 1 must fan out at most 2 concurrent xcode-27 jobs")
         #expect(
             try !workflow.needs("macos-size").contains("ios-unit")
                 && !workflow.needs("macos-size").contains("ios-size"),

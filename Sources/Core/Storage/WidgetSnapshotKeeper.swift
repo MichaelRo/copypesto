@@ -303,9 +303,14 @@ public final class WidgetSnapshotKeeper {
             now: now, theme: theme, previous: lastSnapshot, sourceApp: sourceApp, source: source
         )
         let generation = writeGeneration
+        let storeGeneration = StoreMutationGate.generation(for: container)
         do {
             let snapshot = try await Self.snapshot(container: container, request: request)
             guard writeGeneration == generation else { return }
+            if StoreMutationGate.generation(for: container) != storeGeneration {
+                historyChanged()
+                return
+            }
             // The lock, cover, or disabled setting may have changed while the clips were read.
             let after = inputs.gate()
             if after == .disabled {

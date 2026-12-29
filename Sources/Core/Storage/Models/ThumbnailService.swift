@@ -194,6 +194,13 @@ public actor ThumbnailService {
         return nil
     }
 
+    private struct SealedBlobDTO {
+        let ciphertext: Data
+        let nonce: Data
+        let aad: Data?
+        let mimeType: String
+    }
+
     private func loadThumbnail(
         for itemID: UUID, maxPixel: Int, token: InvalidationGenerations.Token
     ) async
@@ -206,15 +213,29 @@ public actor ThumbnailService {
         if let cached = active.stillPreviews.object(forKey: stillKey) {
             return Thumbnail(data: cached as Data, isAnimated: false)
         }
-        // Use an ephemeral ModelContext so @Attribute(.externalStorage) blobs faulted for thumbnailing are released
-        // immediately instead of accumulating in the actor's long-lived context across hundreds of pictures.
-        let context = ModelContext(modelContainer)
-        var descriptor = FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.id == itemID })
-        descriptor.fetchLimit = 1
-        guard let blob = (try? context.fetch(descriptor))?.first?.blob else { return nil }
+        // Phase A (serialized with destructive deletes via StoreMutationGate): open an ephemeral ModelContext,
+        // prefetch `\.blob`, and eagerly copy `_PFExternalReferenceData` into contiguous Data inside autoreleasepool
+        // so releasing the gate (and any concurrent delete) cannot SIGTRAP during Phase-B decryption/decode.
+        let dto: SealedBlobDTO? = StoreMutationGate.withReadLock(for: modelContainer) {
+            autoreleasepool { () -> SealedBlobDTO? in
+                let context = ModelContext(modelContainer)
+                var descriptor = FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.id == itemID })
+                descriptor.fetchLimit = 1
+                descriptor.relationshipKeyPathsForPrefetching = [\.blob]
+                guard let blob = (try? context.fetch(descriptor))?.first?.blob else { return nil }
+                return SealedBlobDTO(
+                    ciphertext: StoreMutationGate.copyDetached(blob.encryptedData),
+                    nonce: StoreMutationGate.copyDetached(blob.nonceData),
+                    aad: blob.associatedData,
+                    mimeType: blob.mimeType
+                )
+            }
+        }
+        guard let dto else { return nil }
 
-        let isMimeAnimated = blob.mimeType == "com.compuserve.gif" || blob.mimeType == "public.gif"
-        guard let imageData = blob.decryptedData() else { return nil }
+        let isMimeAnimated = dto.mimeType == "com.compuserve.gif" || dto.mimeType == "public.gif"
+        let envelope = BlobEncryption.EncryptedEnvelope(ciphertext: dto.ciphertext, nonce: dto.nonce)
+        guard let imageData = try? BlobEncryption().decrypt(envelope, associatedData: dto.aad) else { return nil }
         let isAnimated = isMimeAnimated || imageData.isGIF
         if isAnimated {
             active.stillPreviews.removeObject(forKey: stillKey)

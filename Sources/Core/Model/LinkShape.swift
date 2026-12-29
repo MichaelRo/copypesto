@@ -9,6 +9,7 @@ public enum LinkShape: Equatable, Sendable {
     case mapPlace(provider: String, place: String)
     case meeting(provider: String, host: String, roomCode: String)
     case mediaLink(provider: String, host: String, detail: String?, itemHint: String? = nil)
+    case slackLink(workspace: String, channelID: String?, detail: String?, messageTimestamp: TimeInterval?)
     case workspaceDoc(provider: String, title: String?, breadcrumb: String?)
     case breadcrumb(host: String, segments: [String])
 
@@ -30,6 +31,8 @@ public enum LinkShape: Equatable, Sendable {
             case "X", "Instagram", "LinkedIn", "Facebook", "Threads", "Bluesky": "at"
             default: "play.rectangle"
             }
+        case .slackLink:
+            "bubble.left.and.bubble.right"
         case let .workspaceDoc(provider, _, _):
             switch provider {
             case "Wikipedia": "book.closed"
@@ -57,6 +60,8 @@ public enum LinkShape: Equatable, Sendable {
             }
         case .localhost:
             nil
+        case .slackLink:
+            "Slack"
         case let .mapPlace(provider, _),
              let .meeting(provider, _, _),
              let .mediaLink(provider, _, _, _),
@@ -67,7 +72,7 @@ public enum LinkShape: Equatable, Sendable {
         }
     }
 
-    public static func parse(host: String, path: String) -> LinkShape {
+    public static func parse(host: String, path: String, isSlackThread: Bool = false) -> LinkShape {
         // Defense-in-depth: drop any userinfo prefix on host (omittingEmptySubsequences: false catches trailing '@').
         let safeHostRaw = host.split(separator: "@", omittingEmptySubsequences: false).last.map(String.init) ?? host
         let lowerHost = sanitizeDisplay(safeHostRaw).lowercased()
@@ -115,7 +120,7 @@ public enum LinkShape: Equatable, Sendable {
         if let social = parseSocialOrMessagingLink(host: bareHost, segments: segments) {
             return social
         }
-        if let extended = parseExtendedLink(host: bareHost, segments: segments) {
+        if let extended = parseExtendedLink(host: bareHost, segments: segments, isSlackThread: isSlackThread) {
             return extended
         }
 

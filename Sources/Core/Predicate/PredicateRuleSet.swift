@@ -89,7 +89,7 @@ public struct PredicateRuleSet: Codable, Sendable, Equatable {
             let cutoff = Date.now.addingTimeInterval(-secs)
             return rule.op == .olderThanSeconds ? item.timestamp < cutoff : item.timestamp >= cutoff
         case .contentShape:
-            return stringOp(rule.op, lhs: contentShape(of: item), rhs: rule.value.stringValue ?? "")
+            return matchContentShape(op: rule.op, item: item, rhs: rule.value.stringValue ?? "")
         }
     }
 
@@ -100,6 +100,41 @@ public struct PredicateRuleSet: Codable, Sendable, Equatable {
         case .isMarked: item.mark != nil
         default: false
         }
+    }
+
+    /// Evaluates `.contentShape` without faulting `item.blob` (`mimeType`) for non-image/non-gif queries and without
+    /// decrypting `displayPreviewText` (avoiding `PreviewTextCache` FIFO thrashing) when `typeRaw` + `detectedLanguage`
+    /// already decide the answer.
+    private static func matchContentShape<T: PredicateEvaluatable>(
+        op: PredicateRule.Operator, item: T, rhs: String
+    )
+    -> Bool {
+        if op == .equals || op == .notEquals {
+            let target = rhs.lowercased()
+            let knownMatch: Bool? = switch item.typeRaw {
+            case "url": target == "link"
+            case "color": target == "color"
+            case "file": target == "file"
+            case "image":
+                if target != "gif", target != "image" {
+                    false
+                } else {
+                    nil
+                }
+            default:
+                if let lang = item.detectedLanguage, !lang.isEmpty, lang != ClipboardType.markdownLanguage {
+                    (lang == "json" ? "json" : "code") == target
+                } else if target != "curl", target != "text" {
+                    false
+                } else {
+                    nil
+                }
+            }
+            if let knownMatch {
+                return op == .equals ? knownMatch : !knownMatch
+            }
+        }
+        return stringOp(op, lhs: contentShape(of: item), rhs: rhs)
     }
 
     /// Derives a content-shape token from the item without new stored columns.

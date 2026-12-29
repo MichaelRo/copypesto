@@ -376,6 +376,13 @@ public actor StorageService: ModelActor {
         coverIfAppRuleApplies(to: item, capture: capture, rules: analysisInput.learned, knownNSFW: options.knownNSFW)
         item.analysisPending = judgedLater
         item.collectionID = resolvedCollectionID
+        if let resolvedCollectionID,
+           let nextOrder = CollectionOrder.ordersForNewlyAdded(
+               count: 1, into: resolvedCollectionID, in: modelContext
+           ).first
+        {
+            item.collectionOrder = nextOrder
+        }
         item.syncArrived = false
         item.takeOrigin(of: capture)
         applyMetadata(item, readings, judgedLater, sensitivity != nil, payloadString)
@@ -476,15 +483,21 @@ public actor StorageService: ModelActor {
         if reason == .user {
             try recordUserDeletionTombstones(for: doomed, survivors: survivors)
         }
-        for item in doomed {
-            modelContext.delete(item)
-        }
-        if reason == .retention { try pruneOldTombstones() }
-        try pruneEmptySnippetsCollectionIfNeeded()
-        StorageCachePurge.clearPlaintextMemos()
-        try saveOrRollback()
-        if let undoable { undoHistory.record(UndoEntry(.clipsDeleted(undoable))) }
         let deletedIDs = doomed.map(\.id)
+        try StoreMutationGate.withWriteLock(for: modelContainer) {
+            for item in doomed {
+                modelContext.delete(item)
+            }
+            if reason == .retention { try pruneOldTombstones() }
+            try pruneEmptySnippetsCollectionIfNeeded()
+            if reason == .clear {
+                StorageCachePurge.clearPlaintextMemos()
+            } else {
+                StorageCachePurge.evictPlaintextMemos(for: deletedIDs)
+            }
+            try saveOrRollback()
+        }
+        if let undoable { undoHistory.record(UndoEntry(.clipsDeleted(undoable))) }
         cancelBackgroundTasks(for: deletedIDs)
         for deletedID in deletedIDs {
             ThumbnailService.invalidate(id: deletedID)

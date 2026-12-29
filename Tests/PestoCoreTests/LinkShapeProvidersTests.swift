@@ -25,11 +25,13 @@ struct LinkShapeProvidersTests {
         )
         #expect(
             LinkShape.parse(host: "acme.slack.com", path: "/archives/C04N82K1L/p1735300000123456")
-                == .mediaLink(provider: "Slack", host: "acme.slack.com", detail: "Message", itemHint: nil)
+                == .slackLink(
+                    workspace: "acme", channelID: "C04N82K1L", detail: "Message", messageTimestamp: 1_735_300_000
+                )
         )
         #expect(
             LinkShape.parse(host: "acme.slack.com", path: "/archives/D04N82K1L")
-                == .mediaLink(provider: "Slack", host: "acme.slack.com", detail: "DM", itemHint: nil)
+                == .slackLink(workspace: "acme", channelID: "D04N82K1L", detail: "DM", messageTimestamp: nil)
         )
         #expect(
             LinkShape.parse(host: "www.google.com", path: "/maps/dir/San+Francisco/SFO+Airport/@37.6213,-122.379,11z")

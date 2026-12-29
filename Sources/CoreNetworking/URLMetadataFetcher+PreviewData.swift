@@ -29,6 +29,7 @@ public extension URLMetadataFetcher {
 
     internal struct HeadMetadata {
         var ogTitle: String?
+        var ogDescription: String?
         var htmlTitle: String?
         var siteName: String?
         var ogImage: String?
@@ -83,20 +84,26 @@ public extension URLMetadataFetcher {
         let key = (attrs["property"] ?? attrs["name"])?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         let content = attrs["content"]
         if let key, let content, !content.isEmpty {
-            switch key {
-            case "og:title":
-                if result.ogTitle == nil { result.ogTitle = content }
-            case "og:site_name":
-                if result.siteName == nil { result.siteName = content }
-            case "og:image", "og:image:secure_url", "og:image:url":
-                if result.ogImage == nil { result.ogImage = content }
-            case "twitter:image", "twitter:image:src":
-                if result.twitterImage == nil { result.twitterImage = content }
-            default:
-                break
-            }
+            recordMeta(key: key, content: content, into: &result)
         }
         return end + 1
+    }
+
+    private nonisolated static func recordMeta(key: String, content: String, into result: inout HeadMetadata) {
+        switch key {
+        case "og:title":
+            if result.ogTitle == nil { result.ogTitle = content }
+        case "og:description":
+            if result.ogDescription == nil { result.ogDescription = content }
+        case "og:site_name":
+            if result.siteName == nil { result.siteName = content }
+        case "og:image", "og:image:secure_url", "og:image:url":
+            if result.ogImage == nil { result.ogImage = content }
+        case "twitter:image", "twitter:image:src":
+            if result.twitterImage == nil { result.twitterImage = content }
+        default:
+            break
+        }
     }
 
     private nonisolated static func consumeTitleTag(
@@ -301,11 +308,53 @@ public extension URLMetadataFetcher {
         extractTitle(from: scanHeadMetadata(in: html))
     }
 
-    internal nonisolated static func extractTitle(from meta: HeadMetadata) -> String? {
+    internal nonisolated static func extractTitle(from meta: HeadMetadata, pageURL: URL? = nil) -> String? {
         guard let raw = meta.ogTitle ?? meta.htmlTitle else { return nil }
         let candidate = decodeHTMLEntities(raw.trimmingCharacters(in: .whitespacesAndNewlines))
         guard !candidate.isEmpty else { return nil }
+        if pageURL?.host?.lowercased() == "open.spotify.com",
+           let ogDesc = meta.ogDescription,
+           let subtitle = spotifySubtitle(from: decodeHTMLEntities(ogDesc), title: candidate)
+        {
+            return String("\(candidate) — \(subtitle)".prefix(maxExtractedTitleChars))
+        }
         return String(candidate.prefix(maxExtractedTitleChars))
+    }
+
+    /// Extracts a concise artist/context subtitle from Spotify's structured `og:description` (e.g.
+    /// `"Tuna, Ravid Plotnik · Album · Song · 2025"` → `"Tuna, Ravid Plotnik · 2025"`,
+    /// `"Artist · 3.3M monthly listeners."` → `"3.3M monthly listeners"`).
+    internal nonisolated static func spotifySubtitle(from description: String, title: String) -> String? {
+        let trimmed = description.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        var body = trimmed
+        if body.lowercased().hasPrefix("listen to "), let dotRange = body.range(of: ". ") {
+            body = String(body[dotRange.upperBound...]).trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        let segments = body
+            .components(separatedBy: "·")
+            .map {
+                $0.trimmingCharacters(in: .whitespacesAndNewlines)
+                    .trimmingCharacters(in: CharacterSet(charactersIn: "."))
+            }
+            .filter { !$0.isEmpty }
+        guard !segments.isEmpty else { return nil }
+        let genericKinds: Set = ["song", "single", "album", "playlist", "episode", "show", "artist", "podcast"]
+        let lowerTitle = title.lowercased()
+        let meaningful = segments.filter { seg in
+            let lower = seg.lowercased()
+            return !genericKinds.contains(lower) && !lowerTitle.contains(lower)
+        }
+        guard !meaningful.isEmpty else { return nil }
+        let picked: [String] = if meaningful.count >= 2, let last = meaningful.last, last.count == 4,
+                                  last.allSatisfy(\.isNumber)
+        {
+            [meaningful[0], last]
+        } else {
+            [meaningful[0]]
+        }
+        let joined = picked.joined(separator: " · ")
+        return joined.isEmpty ? nil : String(joined.prefix(120))
     }
 
     nonisolated static func extractSiteName(from html: String) -> String? {

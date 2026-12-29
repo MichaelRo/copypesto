@@ -110,13 +110,14 @@ struct MobileShortTextSpecimenView: View {
             .environment(\.layoutDirection, resolved ?? layoutDirection)
 
         case let .ipAddress(address, suffix):
+            let ipLabel = suffix?.hasPrefix("/") == true ? "CIDR" : (address.contains(":") ? "IPv6" : "IPv4")
             VStack(alignment: .leading, spacing: metrics.isShortCard ? 1 : 3) {
                 if !metrics.isShortCard {
                     HStack(spacing: 4) {
                         Image(systemName: "network")
                             .scaledFont(size: 10, weight: .semibold, maxScale: 1.15)
                             .foregroundStyle(accent)
-                        Text(suffix?.hasPrefix("/") == true ? "CIDR" : "IPv4")
+                        Text(ipLabel)
                             .scaledFont(size: 10, weight: .semibold, maxScale: 1.15)
                             .foregroundStyle(AdaptiveContrast.quiet(contrast))
                     }
@@ -167,7 +168,94 @@ struct MobileShortTextSpecimenView: View {
             }
             .frame(maxWidth: .infinity, alignment: .topLeading)
             .environment(\.layoutDirection, .leftToRight)
+
+        case let .appLink(appName, _, target, symbolName):
+            mobileTechnicalBlock(
+                symbol: symbolName, label: appName, primary: target ?? appName, caption: nil, mono: false
+            )
+
+        case let .hostname(subdomain, domain):
+            mobileTechnicalBlock(
+                symbol: "network",
+                label: "Host",
+                primary: subdomain ?? domain,
+                caption: subdomain != nil ? domain : nil,
+                mono: true
+            )
+
+        case let .filePath(basename, parent, isDirectory):
+            mobileTechnicalBlock(
+                symbol: isDirectory ? "folder" : "doc.text",
+                label: "Path",
+                primary: basename,
+                caption: parent,
+                mono: true
+            )
+
+        case let .isoTimestamp(timestamp, original):
+            let localText = Date(timeIntervalSince1970: timestamp)
+                .formatted(.dateTime.month(.abbreviated).day().year().hour().minute())
+            mobileTechnicalBlock(
+                symbol: "clock",
+                label: "Timestamp",
+                primary: localText,
+                caption: original,
+                mono: false
+            )
+
+        case let .cron(expression, summary):
+            mobileTechnicalBlock(
+                symbol: "calendar.badge.clock", label: "Cron", primary: expression, caption: summary, mono: true
+            )
+
+        case let .checksum(algorithm, prefix, suffix):
+            mobileTechnicalBlock(
+                symbol: "checkmark.seal",
+                label: algorithm,
+                primary: "\(prefix) \u{2026} \(suffix)",
+                caption: nil,
+                mono: true
+            )
         }
+    }
+
+    private func mobileTechnicalBlock(
+        symbol: String, label: String, primary: String, caption: String?, mono: Bool
+    )
+    -> some View {
+        VStack(alignment: .leading, spacing: metrics.isShortCard ? 1 : 3) {
+            if !metrics.isShortCard {
+                HStack(spacing: 4) {
+                    Image(systemName: symbol)
+                        .scaledFont(size: 10, weight: .semibold, maxScale: 1.15)
+                        .foregroundStyle(accent)
+                    Text(label)
+                        .scaledFont(size: 10, weight: .semibold, maxScale: 1.15)
+                        .foregroundStyle(AdaptiveContrast.quiet(contrast))
+                        .lineLimit(1)
+                }
+            }
+            Text(primary)
+                .scaledFont(
+                    size: metrics.points(mono ? 13.5 : 14.5),
+                    weight: .semibold,
+                    design: mono ? .monospaced : .default,
+                    maxScale: 1.4
+                )
+                .foregroundStyle(.primary.opacity(0.94))
+                .lineLimit(caption == nil && !metrics.isShortCard ? 2 : 1)
+                .minimumScaleFactor(0.75)
+                .truncationMode(.middle)
+            if let caption, !metrics.isShortCard {
+                Text(caption)
+                    .scaledFont(size: 11, weight: .regular, design: mono ? .monospaced : .default, maxScale: 1.15)
+                    .foregroundStyle(AdaptiveContrast.quiet(contrast))
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .environment(\.layoutDirection, .leftToRight)
     }
 
     private func uuidAttributed(prefix: String, rest: String) -> AttributedString {

@@ -67,9 +67,11 @@ extension LinkShape {
         "special", "user", "user_talk", "talk", "wikipedia", "file", "help", "portal", "category", "template"
     ]
 
-    static func parseExtendedLink(host: String, segments: [String]) -> LinkShape? {
+    static func parseExtendedLink(host: String, segments: [String], isSlackThread: Bool = false) -> LinkShape? {
         let displayHost = stripCommonPrefix(host)
-        if let tier1 = parseTier1Link(host: host, displayHost: displayHost, segments: segments) {
+        if let tier1 = parseTier1Link(
+            host: host, displayHost: displayHost, segments: segments, isSlackThread: isSlackThread
+        ) {
             return tier1
         }
         return parseTier2Link(host: host, displayHost: displayHost, segments: segments)
@@ -81,7 +83,10 @@ extension LinkShape {
         return host
     }
 
-    private static func parseTier1Link(host: String, displayHost: String, segments: [String]) -> LinkShape? {
+    private static func parseTier1Link(
+        host: String, displayHost: String, segments: [String], isSlackThread: Bool
+    )
+    -> LinkShape? {
         if displayHost == "reddit.com" || host == "old.reddit.com" {
             return parseRedditLink(displayHost: host == "old.reddit.com" ? host : displayHost, segments: segments)
         }
@@ -89,7 +94,7 @@ extension LinkShape {
             return parseAppStoreLink(displayHost: displayHost, segments: segments)
         }
         if host == "app.slack.com" || hasSubdomainSuffix(host, ".slack.com") {
-            return parseSlackLink(host: host, segments: segments)
+            return parseSlackLink(host: host, segments: segments, isThread: isSlackThread)
         }
         if isWikipediaHost(host) {
             return parseWikipediaLink(host: host, segments: segments)
@@ -206,7 +211,10 @@ extension LinkShape {
         segment.lowercased().hasPrefix("id") && segment.count > 2 && segment.dropFirst(2).allSatisfy(\.isNumber)
     }
 
-    private static func parseSlackLink(host: String, segments: [String]) -> LinkShape? {
+    private static let minSlackTimestamp: TimeInterval = 1_356_998_400 // 2013-01-01T00:00:00Z
+    private static let maxSlackTimestamp: TimeInterval = 4_102_444_800 // 2100-01-01T00:00:00Z
+
+    private static func parseSlackLink(host: String, segments: [String], isThread: Bool) -> LinkShape? {
         let first = segments.first?.lowercased()
         if host == "app.slack.com" {
             let detail: String? = switch first {
@@ -214,27 +222,58 @@ extension LinkShape {
             case "client": "Channel"
             default: nil
             }
-            return .mediaLink(provider: "Slack", host: host, detail: detail, itemHint: nil)
+            return .slackLink(workspace: host, channelID: nil, detail: detail, messageTimestamp: nil)
         }
-        let subdomain = String(host.dropLast(".slack.com".count))
-        guard !subdomain.isEmpty, !subdomain.contains("."), !slackExcludedSubdomains.contains(subdomain) else {
+        var workspace = String(host.dropLast(".slack.com".count))
+        if workspace.hasSuffix(".enterprise") {
+            workspace = String(workspace.dropLast(".enterprise".count))
+        }
+        guard !workspace.isEmpty, !workspace.contains("."), !slackExcludedSubdomains.contains(workspace) else {
             return nil
         }
-        let detail: String? = switch first {
+        switch first {
         case "archives":
-            if segments.count >= 3, segments[2].hasPrefix("p") {
-                "Message"
-            } else if segments.count >= 2, segments[1].uppercased().hasPrefix("D") {
-                "DM"
-            } else {
-                "Channel"
-            }
-        case "huddle": "Huddle"
-        case "join", "t": "Invite"
-        case "messages": "DM"
-        default: nil
+            let channelID = segments.count >= 2 ? validatedSlackChannelID(segments[1]) : nil
+            let timestamp = segments.count >= 3 ? parseSlackMessageTimestamp(segments[2]) : nil
+            let detail = slackArchiveDetail(channelID: channelID, hasTimestamp: timestamp != nil, isThread: isThread)
+            return .slackLink(
+                workspace: workspace, channelID: channelID, detail: detail, messageTimestamp: timestamp
+            )
+        case "huddle":
+            return .slackLink(workspace: workspace, channelID: nil, detail: "Huddle", messageTimestamp: nil)
+        case "join", "t":
+            return .slackLink(workspace: workspace, channelID: nil, detail: "Invite", messageTimestamp: nil)
+        case "messages":
+            return .slackLink(workspace: workspace, channelID: nil, detail: "DM", messageTimestamp: nil)
+        default:
+            return .slackLink(workspace: workspace, channelID: nil, detail: nil, messageTimestamp: nil)
         }
-        return .mediaLink(provider: "Slack", host: host, detail: detail, itemHint: nil)
+    }
+
+    private static func slackArchiveDetail(channelID: String?, hasTimestamp: Bool, isThread: Bool) -> String {
+        if hasTimestamp { return isThread ? "Thread" : "Message" }
+        switch channelID?.first {
+        case "D": return "DM"
+        case "G": return "Private"
+        default: return "Channel"
+        }
+    }
+
+    private static func validatedSlackChannelID(_ raw: String) -> String? {
+        let upper = raw.uppercased()
+        guard (9...15).contains(upper.count),
+              let lead = upper.first, lead == "C" || lead == "G" || lead == "D",
+              upper.allSatisfy({ $0.isASCII && ($0.isUppercase || $0.isNumber) }) else { return nil }
+        return upper
+    }
+
+    private static func parseSlackMessageTimestamp(_ raw: String) -> TimeInterval? {
+        guard raw.count == 17, raw.first == "p" || raw.first == "P" else { return nil }
+        let digits = raw.dropFirst()
+        guard digits.allSatisfy({ $0.isASCII && $0.isNumber }),
+              let seconds = TimeInterval(digits.prefix(10)),
+              seconds >= minSlackTimestamp, seconds <= maxSlackTimestamp else { return nil }
+        return seconds
     }
 
     private static func isWikipediaHost(_ host: String) -> Bool {

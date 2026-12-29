@@ -15,11 +15,20 @@ public final class ThumbnailCache {
         /// still
         /// is not offered for it.
         public let byteSize: Int
+        /// Optional pre-rendered low-res backdrop for `.fit` cards (memory-only; never populated for secrets, NSFW,
+        /// pending, or covered clips). Automatically purged on History Lock / Clear History alongside `image`.
+        public let backdrop: PlatformImage?
 
-        public init(image: PlatformImage, isAnimated: Bool, byteSize: Int) {
+        public init(
+            image: PlatformImage,
+            isAnimated: Bool,
+            byteSize: Int,
+            backdrop: PlatformImage? = nil
+        ) {
             self.image = image
             self.isAnimated = isAnimated
             self.byteSize = byteSize
+            self.backdrop = backdrop
         }
     }
 
@@ -42,8 +51,25 @@ public final class ThumbnailCache {
     }
 
     public func store(_ entry: Entry, for id: UUID) {
-        let cost = max(1, Int(entry.image.size.width * entry.image.size.height * 4))
+        let cost = max(1, Self.byteCost(of: entry.image) + (entry.backdrop.map(Self.byteCost(of:)) ?? 0))
         storage.setObject(Box(entry), forKey: id as NSUUID, cost: cost)
+    }
+
+    /// True backing bitmap byte cost: `cgImage.bytesPerRow * cgImage.height` accounts for `@2x`/`@3x` pixel scale
+    /// and wide-gamut (`RGBAh` / Display-P3) pixel formats instead of undercounting points by 4–9×.
+    public static func byteCost(of image: PlatformImage) -> Int {
+        #if os(macOS)
+        if let cgImage = image.cgImage(forProposedRect: nil, context: nil, hints: nil) {
+            return max(1, cgImage.bytesPerRow * cgImage.height)
+        }
+        return max(1, Int(image.size.width * image.size.height * 4))
+        #else
+        if let cgImage = image.cgImage {
+            return max(1, cgImage.bytesPerRow * cgImage.height)
+        }
+        let scale = max(1, image.scale)
+        return max(1, Int(image.size.width * scale * image.size.height * scale * 4))
+        #endif
     }
 
     public func remove(for id: UUID) {

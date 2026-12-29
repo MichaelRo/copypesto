@@ -154,7 +154,7 @@ public extension ClipboardItem {
         set { if metadata.tags != newValue { updateMetadata { $0.tags = newValue } } }
     }
 
-    static let currentLinkPreviewVersion = 2
+    static let currentLinkPreviewVersion = 3
 
     var linkPreviewFetched: Bool {
         get { metadata.linkPreviewFetched ?? false }
@@ -169,14 +169,23 @@ public extension ClipboardItem {
         }
     }
 
-    /// Whether this link clip still needs a preview fetch: never fetched, or stamped by a pre-v2 pipeline with no
-    /// title, site name, or stored picture (so links poisoned by the old 64 KB cap self-heal once).
+    /// True when a stored link preview holds only Spotify's generic SPA shell title with no cover art (produced by
+    /// desktop-browser UA fetches before v3). Used to self-heal once on both `ClipboardItem` and `LinkPreviewCache`.
+    static func isPoisonedSpotifyShell(title: String?, hasImage: Bool) -> Bool {
+        guard !hasImage, let raw = title else { return false }
+        let normalized = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return normalized == "spotify – web player"
+            || normalized == "spotify - web player"
+            || normalized == "spotify"
+    }
+
+    /// Whether this link clip still needs a preview fetch: never fetched, stamped by a pre-v2 pipeline with no title,
+    /// site name, or stored picture, or stamped by a pre-v3 pipeline with Spotify's generic Web Player SPA shell.
     func needsLinkPreviewFetch(hasStoredImage: Bool) -> Bool {
         if !linkPreviewFetched { return true }
-        return linkPreviewVersion < Self.currentLinkPreviewVersion
-            && ogTitle == nil
-            && ogSiteName == nil
-            && !hasStoredImage
+        guard linkPreviewVersion < Self.currentLinkPreviewVersion else { return false }
+        if ogTitle == nil, ogSiteName == nil, !hasStoredImage { return true }
+        return Self.isPoisonedSpotifyShell(title: ogTitle, hasImage: hasStoredImage)
     }
 
     /// How the clip was made on this iPhone or iPad; nil for a Mac copy, a synced clip and one made before it was kept.

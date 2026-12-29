@@ -407,6 +407,46 @@ struct MobileSmartLinkView: View {
                         .foregroundStyle(.primary.opacity(0.94))
                         .lineLimit(1)
                 }
+            case let .slackLink(workspace, channelID, detail, messageTimestamp):
+                HStack(spacing: 4) {
+                    eyebrowRow(symbol: shape.symbolName, label: "Slack")
+                    if let detail {
+                        Text(detail)
+                            .scaledFont(size: 10, weight: .semibold, maxScale: 1.1)
+                            .foregroundStyle(accent)
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 1)
+                            .background(accent.opacity(0.12), in: Capsule())
+                            .lineLimit(1)
+                            .fixedSize(horizontal: true, vertical: false)
+                    }
+                }
+                if let messageTimestamp {
+                    let formatted = Date(timeIntervalSince1970: messageTimestamp)
+                        .formatted(.dateTime.month(.abbreviated).day().hour().minute())
+                    Text(formatted)
+                        .scaledFont(size: metrics.points(14), weight: .semibold, maxScale: 1.4)
+                        .monospacedDigit()
+                        .foregroundStyle(.primary.opacity(0.94))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.82)
+                    if !metrics.isShortCard {
+                        let caption = [workspace, channelID].compactMap(\.self).joined(separator: " \u{00B7} ")
+                        hostCaption(caption)
+                    }
+                } else if let channelID {
+                    Text(channelID)
+                        .scaledFont(size: metrics.points(14), weight: .semibold, design: .monospaced, maxScale: 1.4)
+                        .foregroundStyle(.primary.opacity(0.94))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.82)
+                    if !metrics.isShortCard { hostCaption(workspace) }
+                } else {
+                    Text(workspace)
+                        .scaledFont(size: metrics.points(15), weight: .semibold, maxScale: 1.4)
+                        .foregroundStyle(.primary.opacity(0.94))
+                        .lineLimit(1)
+                }
             case let .workspaceDoc(provider, title, breadcrumb):
                 let eyebrow = [provider, breadcrumb].compactMap(\.self).joined(separator: " \u{00B7} ")
                 eyebrowRow(symbol: "doc.text", label: eyebrow)

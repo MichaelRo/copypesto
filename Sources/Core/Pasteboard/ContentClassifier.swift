@@ -68,6 +68,21 @@ public enum ContentClassifier {
         ("swift", #"\bfunc\s+\w+\s*(<[^>]{1,200}>)?\s*\("#), // func foo(
         ("ruby", #"\bclass\s+[A-Z]\w*(\s*<\s*[A-Z]\w*)?\s*$"#),
         ("sql", #"\b(SELECT\s+[\w*,\s]{1,200}?\s+FROM|INSERT\s+INTO\s+\w+|CREATE\s+TABLE)\b"#),
+        (
+            "sql",
+            #"^\s*(?:BEGIN(?:\s+(?:TRANSACTION|WORK|ISOLATION\s+LEVEL\s+\w+(?:\s+\w+)?|"#
+                + #"READ\s+(?:ONLY|WRITE)|DEFERRED|IMMEDIATE|EXCLUSIVE))?|"#
+                + #"COMMIT(?:\s+(?:TRANSACTION|WORK))?|"#
+                + #"ROLLBACK(?:\s+(?:TRANSACTION|WORK|TO\s+(?:SAVEPOINT\s+)?\w+))?|"#
+                + #"START\s+TRANSACTION)\s*;\s*$"#
+        ),
+        (
+            "sql",
+            #"\b(?:UPDATE\s+[A-Za-z_]\w*\s+SET\s+[A-Za-z_]\w*\s*=|"#
+                + #"DELETE\s+FROM\s+[A-Za-z_]\w*|"#
+                + #"(?:ALTER|DROP)\s+(?:TABLE|INDEX|VIEW|DATABASE)\s+(?:IF\s+EXISTS\s+)?[A-Za-z_]\w*|"#
+                + #"WITH\s+[A-Za-z_]\w*\s+AS\s*\()"#
+        ),
         ("markdown-fence", "```[a-zA-Z0-9_+-]*\\n") // ```lang\n
     ]
 
@@ -169,6 +184,10 @@ public enum ContentClassifier {
         let rawSample = String(text.prefix(maxAnalysedCharacters))
         if let language = detectCodeLanguage(in: rawSample) {
             return Result(type: .code, detectedLanguage: language)
+        }
+
+        if ShellCommandClassifier.isShellCommand(trimmedSample) {
+            return Result(type: .code, detectedLanguage: "shell")
         }
 
         if isTOMLDocument(trimmed) {

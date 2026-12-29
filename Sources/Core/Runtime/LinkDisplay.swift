@@ -55,6 +55,22 @@ public struct LinkDisplay: Equatable, Sendable {
         memo.clear()
     }
 
+    private static let slackThreadParamRegex: NSRegularExpression? = try? NSRegularExpression(
+        pattern: #"(?:^|&)thread_ts=\d{10}\.\d{6}(?:&|$)"#
+    )
+
+    /// Detects a Slack thread-reply permalink (`?thread_ts=1798060541.314909`) BEFORE query stripping, returning only
+    /// a single `Bool` exclusively for `*.slack.com` hosts so raw query strings never enter any RAM cache.
+    public static func isSlackThread(in rawText: String) -> Bool {
+        let trimmed = rawText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let qIdx = trimmed.firstIndex(of: "?"),
+              trimmed[..<qIdx].lowercased().contains(".slack.com/") else { return false }
+        let afterQ = trimmed[trimmed.index(after: qIdx)...]
+        let query = afterQ.firstIndex(of: "#").map { String(afterQ[..<$0]) } ?? String(afterQ)
+        guard let regex = slackThreadParamRegex else { return false }
+        return regex.firstMatch(in: query, range: NSRange(query.startIndex..., in: query)) != nil
+    }
+
     /// Strips query strings (`?token=`, `?pwd=`), fragments, and `userinfo@` BEFORE memo lookup so sensitive tokens in
     /// magic links or password-reset URLs never reside as plaintext dictionary keys in RAM.
     private static func scrubbedMemoKey(_ text: String) -> String {

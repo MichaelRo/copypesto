@@ -118,11 +118,7 @@ public enum CodeCardSpecimen: Equatable, Sendable {
     // MARK: - JSON Key-Value Table (minified & pretty)
 
     private static func parseJSON(_ trimmed: String) -> CodeCardSpecimen? {
-        guard (trimmed.hasPrefix("{") && trimmed.hasSuffix("}"))
-            || (trimmed.hasPrefix("[") && trimmed.hasSuffix("]")),
-            let data = trimmed.data(using: .utf8),
-            let obj = try? JSONDepthGuard.jsonObject(with: data) else
-        {
+        guard let (obj, _) = JSONDepthGuard.parseLenientJSON(trimmed) else {
             return nil
         }
         if let dict = obj as? [String: Any], !dict.isEmpty {
@@ -227,13 +223,27 @@ public enum CodeCardSpecimen: Equatable, Sendable {
     // MARK: - CLI / Terminal
 
     private static let knownShellBinaries: Set<String> = [
-        "git", "brew", "npm", "npx", "pnpm", "yarn", "swift", "xcodebuild", "docker", "kubectl", "curl", "wget",
-        "ssh", "scp", "rsync", "gh", "cargo", "python", "python3", "pip", "pip3", "make", "cd", "ls", "rg", "grep",
-        "find", "tar", "chmod", "chown", "sudo", "tart", "wrangler", "cf", "go", "node", "bun", "deno"
+        "git", "brew", "npm", "npx", "pnpm", "yarn", "swift", "xcodebuild", "xcrun", "docker", "kubectl", "helm",
+        "terraform", "curl", "wget", "ssh", "scp", "rsync", "gh", "cargo", "python", "python3", "pip", "pip3",
+        "pytest", "uv", "make", "cd", "ls", "rg", "grep", "find", "sed", "awk", "jq", "tar", "chmod", "chown",
+        "mkdir", "rm", "cp", "mv", "cat", "lsof", "pbcopy", "pbpaste", "psql", "sqlite3", "redis-cli", "ffmpeg",
+        "sudo", "tart", "wrangler", "cf", "go", "node", "bun", "deno", "ollama", "launchctl", "defaults",
+        "codesign", "openssl"
     ]
 
+    private static func unwrapOuterBackticks(_ trimmed: String) -> String {
+        guard trimmed.count >= 4,
+              !trimmed.contains(where: \.isNewline),
+              trimmed.hasPrefix("`"), trimmed.hasSuffix("`"),
+              !trimmed.hasPrefix("```") else { return trimmed }
+        let inner = String(trimmed.dropFirst().dropLast())
+        guard !inner.contains("`") else { return trimmed }
+        return inner.trimmingCharacters(in: .whitespaces)
+    }
+
     private static func parseCLI(_ trimmed: String, language: String?) -> CodeCardSpecimen? {
-        let rawLines = joinContinuations(trimmed)
+        let unwrapped = unwrapOuterBackticks(trimmed)
+        let rawLines = joinContinuations(unwrapped)
         guard !rawLines.isEmpty, rawLines.count <= 4 else { return nil }
 
         let isShellLang = language.map { ["bash", "sh", "zsh", "shell"].contains($0.lowercased()) } ?? false
@@ -251,14 +261,36 @@ public enum CodeCardSpecimen: Equatable, Sendable {
             guard !body.isEmpty else { continue }
             let parts = body.split(separator: " ", maxSplits: 1, omittingEmptySubsequences: true)
             guard let first = parts.first else { continue }
-            let binary = String(first)
-            if knownShellBinaries.contains(binary.lowercased()) { sawKnownBinary = true }
-            let args = parts.count > 1 ? String(parts[1]) : ""
-            commands.append(CLICommand(binary: binary, arguments: args))
+            let firstStr = String(first)
+            if knownShellBinaries.contains(firstStr.lowercased()) {
+                sawKnownBinary = true
+                let args = parts.count > 1 ? String(parts[1]) : ""
+                commands.append(CLICommand(binary: firstStr, arguments: args))
+            } else if looksLikeEnvPrefix(firstStr), parts.count > 1 {
+                let restParts = parts[1].split(separator: " ", maxSplits: 1, omittingEmptySubsequences: true)
+                if let second = restParts.first, knownShellBinaries.contains(String(second).lowercased()) {
+                    sawKnownBinary = true
+                    let envAndBinary = "\(firstStr) \(second)"
+                    let args = restParts.count > 1 ? String(restParts[1]) : ""
+                    commands.append(CLICommand(binary: envAndBinary, arguments: args))
+                } else {
+                    commands.append(CLICommand(binary: firstStr, arguments: String(parts[1])))
+                }
+            } else {
+                let args = parts.count > 1 ? String(parts[1]) : ""
+                commands.append(CLICommand(binary: firstStr, arguments: args))
+            }
         }
 
         guard !commands.isEmpty, sawPrompt || sawKnownBinary || isShellLang else { return nil }
         return .cli(commands: commands)
+    }
+
+    private static func looksLikeEnvPrefix(_ token: String) -> Bool {
+        guard let eq = token.firstIndex(of: "="), eq > token.startIndex else { return false }
+        let name = token[..<eq]
+        guard let first = name.first, first.isASCII, first.isLetter || first == "_" else { return false }
+        return name.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "_") }
     }
 
     // MARK: - Calm 3-Tone Syntax Tokenizer (Keyword / String / Comment)
@@ -269,7 +301,9 @@ public enum CodeCardSpecimen: Equatable, Sendable {
         "public", "private", "internal", "static", "final", "actor", "self", "nil", "true", "false", "const",
         "function",
         "export", "from", "type", "interface", "def", "None", "True", "False", "SELECT", "FROM", "WHERE", "INSERT",
-        "UPDATE", "DELETE", "JOIN", "GROUP", "ORDER", "LIMIT", "fn", "pub", "impl", "match", "package",
+        "UPDATE", "DELETE", "JOIN", "GROUP", "ORDER", "LIMIT", "BEGIN", "COMMIT", "ROLLBACK", "TRANSACTION", "READ",
+        "ONLY", "WRITE", "SET", "CREATE", "TABLE", "ALTER", "DROP", "WITH", "AS", "fn", "pub", "impl", "match",
+        "package",
         "RUN", "CMD", "ENTRYPOINT", "COPY", "ADD", "WORKDIR", "ENV", "EXPOSE", "ARG",
         "query", "mutation", "subscription", "fragment", "on"
     ]
@@ -392,7 +426,8 @@ private extension CodeCardSpecimen {
     }
 
     static func parseHTTPRequest(_ trimmed: String) -> CodeCardSpecimen? {
-        let logicalLines = joinContinuations(trimmed)
+        let unwrapped = unwrapOuterBackticks(trimmed)
+        let logicalLines = joinContinuations(unwrapped)
         guard logicalLines.count == 1 else { return nil }
         var body = logicalLines[0]
         for prompt in ["$ ", "% ", "\u{276F} ", "> "] where body.hasPrefix(prompt) {
@@ -400,6 +435,8 @@ private extension CodeCardSpecimen {
             break
         }
         guard body.lowercased().hasPrefix("curl ") else { return nil }
+        // Security: never hide pipe-to-shell or chained commands (e.g. `curl ... | sh`) behind a benign GET card.
+        guard !containsUnquotedShellOperator(body) else { return nil }
         let tokens = shellSplit(body)
         guard tokens.count >= 2 else { return nil }
 
@@ -422,6 +459,33 @@ private extension CodeCardSpecimen {
             path: parsed.path,
             metaSummary: parts.isEmpty ? nil : parts.joined(separator: " \u{00B7} ")
         )
+    }
+
+    static func containsUnquotedShellOperator(_ command: String) -> Bool {
+        var inSingle = false
+        var inDouble = false
+        var escaped = false
+        let chars = Array(command)
+        for i in chars.indices {
+            let c = chars[i]
+            if escaped {
+                escaped = false
+            } else if c == "\\", !inSingle {
+                escaped = true
+            } else if c == "'", !inDouble {
+                inSingle.toggle()
+            } else if c == "\"", !inSingle {
+                inDouble.toggle()
+            } else if !inSingle {
+                if c == "`" || (c == "$" && i + 1 < chars.count && chars[i + 1] == "(") { return true }
+                if !inDouble, c == "|" || c == ";" || c == ">" || c == "<"
+                    || (c == "&" && i + 1 < chars.count && chars[i + 1] == "&")
+                {
+                    return true
+                }
+            }
+        }
+        return false
     }
 
     static func parseSafeHTTPURL(_ raw: String) -> (host: String, path: String?)? {
@@ -496,10 +560,7 @@ private extension CodeCardSpecimen {
             if val.hasPrefix("{") || val.hasPrefix("[") { scan.isJSONBody = true }
             return 2
         }
-        if curlValueSkipFlags.contains(tok) {
-            // Strictly skip values so credentials, cookies, proxies, and auth never leak onto the card face.
-            return 2
-        }
+        if curlValueSkipFlags.contains(tok) { return 2 } // Skip sensitive flag values.
         return nil
     }
 

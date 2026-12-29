@@ -45,6 +45,14 @@ public final class PreviewTextCache: Sendable {
             values.isEmpty
         }
 
+        mutating func remove(ids: Set<UUID>) {
+            guard !ids.isEmpty, !values.isEmpty else { return }
+            for key in values.keys where ids.contains(key.id) {
+                values[key] = nil
+            }
+            generation &+= 1
+        }
+
         mutating func removeAll() {
             values.removeAll()
             order.removeAll()
@@ -177,6 +185,15 @@ public final class PreviewTextCache: Sendable {
         guard let value = decrypt() else { return nil }
         embeddingEntries.withLock { $0.insert(value, for: key, capacity: capacity) }
         return value
+    }
+
+    public func remove(ids: some Sequence<UUID>) {
+        let idSet = Set(ids)
+        guard !idSet.isEmpty else { return }
+        entries.withLock { $0.remove(ids: idSet) }
+        foldedEntries.withLock { $0.remove(ids: idSet) }
+        metadataEntries.withLock { $0.remove(ids: idSet) }
+        embeddingEntries.withLock { $0.remove(ids: idSet) }
     }
 
     public func clear() {

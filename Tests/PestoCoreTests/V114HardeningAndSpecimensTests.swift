@@ -223,11 +223,11 @@ struct V114HardeningAndSpecimensTests {
         #expect(ShellCommandCleaner.cleaned("plain prose with no prompt") == nil)
     }
 
-    @Test("PDF file icon uses doc.text.fill and collection user names cap at 60 chars")
+    @Test("PDF file icon uses doc.text.fill and collection user names cap at 80 chars")
     func whenPDFOrLongCollectionName_thenCleanSymbolAndLengthCap() {
         #expect(FileClip.symbolName(for: URL(fileURLWithPath: "/tmp/manual.pdf")) == "doc.text.fill")
         let longName = String(repeating: "A", count: 300)
-        #expect(CollectionFilePolicy.sanitizedUserName(longName).count == 60)
+        #expect(CollectionFilePolicy.sanitizedUserName(longName).count == 80)
     }
 
     private static func makeService(

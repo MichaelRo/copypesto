@@ -160,12 +160,14 @@ public enum ContentClassifier {
             return Result(type: .code, detectedLanguage: JSONText.language)
         }
 
-        if isDockerfileDocument(trimmed) {
+        let trimmedSample = String(trimmed.prefix(maxAnalysedCharacters))
+        if isDockerfileDocument(trimmedSample) {
             return Result(type: .code, detectedLanguage: "dockerfile")
         }
 
         // Code (heuristic): at least two distinct language groups OR an unambiguous shebang.
-        if let language = detectCodeLanguage(in: String(text.prefix(maxAnalysedCharacters))) {
+        let rawSample = String(text.prefix(maxAnalysedCharacters))
+        if let language = detectCodeLanguage(in: rawSample) {
             return Result(type: .code, detectedLanguage: language)
         }
 
@@ -177,7 +179,7 @@ public enum ContentClassifier {
             return Result(type: .code, detectedLanguage: "yaml")
         }
 
-        if MarkdownDetector.isMarkdown(String(text.prefix(maxAnalysedCharacters))) {
+        if MarkdownDetector.isMarkdown(rawSample) {
             return Result(type: .text, detectedLanguage: MarkdownDetector.language)
         }
 
@@ -264,7 +266,8 @@ public enum ContentClassifier {
     /// Strict TOML detector: requires at least one `[table]` / `[[array]]` header AND ≥2 typed `key = value` lines,
     /// avoiding bare `key = value` `.env` files that belong to `SecretDetector`.
     private static func isTOMLDocument(_ trimmed: String) -> Bool {
-        guard trimmed.count <= JSONText.maxCharacters, trimmed.contains("\n"),
+        guard trimmed.utf8.count <= JSONText.maxCharacters * 4,
+              trimmed.count <= JSONText.maxCharacters, trimmed.contains("\n"),
               let headerRegex = tomlTableHeaderRegex, let kvRegex = tomlKeyValueRegex else { return false }
         var hasHeader = false
         var kvLines = 0
@@ -293,7 +296,8 @@ public enum ContentClassifier {
     /// Conservative YAML detector: requires `^---` + ≥2 clean `key: value` lines, or ≥3 clean `key: value` lines
     /// with at least one nested/scalar config entry and no prose/URL-scheme false positives.
     private static func isYAMLDocument(_ trimmed: String) -> Bool {
-        guard trimmed.count <= JSONText.maxCharacters, trimmed.contains("\n"),
+        guard trimmed.utf8.count <= JSONText.maxCharacters * 4,
+              trimmed.count <= JSONText.maxCharacters, trimmed.contains("\n"),
               let keyRegex = yamlKeyLineRegex, let listRegex = yamlListLineRegex else { return false }
         var hasDocumentMarker = false
         var keyLines = 0

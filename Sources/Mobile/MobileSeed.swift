@@ -51,6 +51,7 @@ enum MobileSeed {
     static func runIfAsked(state: MobileAppState, configuration: RuntimeConfiguration = .current) async {
         guard configuration.mode == .uiTest, configuration.seed != .empty,
               let service = state.storageService else { return }
+        #if DEBUG
         if configuration.seed == .marketing {
             await seedMarketing(state, service: service)
         } else if configuration.seed == .teaserDevices {
@@ -58,6 +59,11 @@ enum MobileSeed {
         } else if !isSeeded(state) {
             await seed(state, service: service)
         }
+        #else
+        if !isSeeded(state) {
+            await seed(state, service: service)
+        }
+        #endif
         if let copied = ProcessInfo.processInfo.environment["PESTO_UITEST_CLIPBOARD"] {
             MobileClipboard.simulateExternalCopy(copied)
             AppDefaults.store.set(-1, for: Setting.lastSeenPasteboardChange)
@@ -142,6 +148,7 @@ enum MobileSeed {
         UUID(uuidString: String(format: "F1110000-0000-0000-0000-%012d", number))
     }
 
+    #if DEBUG
     @MainActor
     private static func seedMarketing(_ state: MobileAppState, service: StorageService) async {
         let directory = AppPaths.supportDirectory
@@ -185,6 +192,7 @@ enum MobileSeed {
             )
         }
     }
+    #endif
 
     @MainActor
     private static func arrange(_ state: MobileAppState) async {
@@ -303,9 +311,10 @@ enum MobileSeed {
         }
     }
 
-    /// Populates `SourceAppCatalogStore` with real host Mac 48×48 PNG app icons when captured on macOS (exported at
-    /// capture time to a gitignored folder via `scripts/export-marketing-app-icons.swift`), falling back to drawn SF
-    /// Symbol tiles only when running without host icon files (e.g. headless CI or physical devices).
+    // Populates `SourceAppCatalogStore` with real host Mac 48×48 PNG app icons when captured on macOS (exported at
+    // capture time to a gitignored folder via `scripts/export-marketing-app-icons.swift`), falling back to drawn SF
+    // Symbol tiles only when running without host icon files (e.g. headless CI or physical devices).
+    #if DEBUG
     @MainActor
     static func seedMarketingSourceApps(into catalog: SourceAppCatalogStore) {
         let symbols: [String: String] = [
@@ -375,6 +384,7 @@ enum MobileSeed {
             }
         }
     }
+    #endif
 
     private static func picture(width: CGFloat, height: CGFloat) -> Data {
         let size = CGSize(width: width, height: height)

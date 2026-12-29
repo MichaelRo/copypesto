@@ -14,7 +14,7 @@ final class MobileScrollPerformanceTests: XCTestCase {
         continueAfterFailure = false
     }
 
-    private func launchBenchApp(seed: String = "large", extraClips: Int = 0) -> XCUIApplication {
+    private func launchBenchApp(seed: String = "large", extraClips: Int = 120) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-UITestMode", "-UITestMotion", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launchEnvironment["PESTO_UITEST_SESSION"] = "mobile-perf-\(UUID().uuidString)"

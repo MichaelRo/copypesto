@@ -745,6 +745,18 @@ schemes:
       config: Debug
       targets:
         - PestoMobileTests
+
+  PestoMobileBench:
+    build:
+      targets:
+        PestoMobile: all
+        PestoMobileUITests: [test]
+    run:
+      config: Profile
+    test:
+      config: Profile
+      targets:
+        - PestoMobileUITests
       environmentVariables:
         - variable: TZ
           value: UTC

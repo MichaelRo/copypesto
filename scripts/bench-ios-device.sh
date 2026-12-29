@@ -117,15 +117,13 @@ APPLE_TEAM_ID="$TEAM" make generate >/dev/null
 echo "Building PestoMobile + $TEST_FILTER in Profile (-O) configuration..."
 xcodebuild build-for-testing \
   -project Pesto.xcodeproj \
-  -scheme PestoMobile \
+  -scheme PestoMobileBench \
   -configuration Profile \
   -destination "platform=iOS,id=$UDID" \
   -derivedDataPath .build/xcode-ios-bench \
   -allowProvisioningUpdates \
   DEVELOPMENT_TEAM="$TEAM" \
   CODE_SIGN_STYLE=Automatic \
-  -only-testing:"$TEST_FILTER" \
-  -skip-testing:PestoMobileTests \
   | tee "$OUT_DIR/build.log"
 
 TRACE_PID=""
@@ -145,7 +143,7 @@ fi
 echo "Running $TEST_FILTER on $DEV_NAME..."
 xcodebuild test-without-building \
   -project Pesto.xcodeproj \
-  -scheme PestoMobile \
+  -scheme PestoMobileBench \
   -configuration Profile \
   -destination "platform=iOS,id=$UDID" \
   -derivedDataPath .build/xcode-ios-bench \

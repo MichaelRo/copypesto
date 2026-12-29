@@ -10,7 +10,8 @@ import SwiftData
 import UIKit
 
 /// Isolated, zero-personal-data benchmark of every stage `KeyboardViewController.open(_:)` executes on cold/warm
-/// launch, search, thumbnail predecode, and GIF playback against a real `QuickInsertFile` built from `RealisticSeed`.
+/// launch, search, thumbnail predecode, specimen evaluation, and GIF playback against a near-cap `QuickInsertFile`
+/// built from the 1,200-clip `RealisticSeed`.
 enum KeyboardBenchHarness {
     private static let logger = Logger(subsystem: AppIdentity.logSubsystem, category: "KeyboardBench")
 
@@ -23,10 +24,18 @@ enum KeyboardBenchHarness {
         var readAdditionsMs: [Double] = []
         var buildMenuMs: [Double] = []
         var predecodeThumbsMs: [Double] = []
+        var specimenSweepMs: [Double] = []
         var coldSearchMs: [Double] = []
         var warmSearchMs: [Double] = []
         var gifOpenAndFirstFrameMs: [Double] = []
         var peakFootprintDeltaMB: Double = 0
+    }
+
+    private struct FixtureInfo {
+        let fileBytes: Int
+        let entryCount: Int
+        let thumbCount: Int
+        let gifCount: Int
     }
 
     @MainActor
@@ -51,13 +60,6 @@ enum KeyboardBenchHarness {
             logger.error("\(failure, privacy: .public)")
             return failure
         }
-    }
-
-    private struct FixtureInfo {
-        let fileBytes: Int
-        let entryCount: Int
-        let thumbCount: Int
-        let gifCount: Int
     }
 
     @MainActor
@@ -106,7 +108,7 @@ enum KeyboardBenchHarness {
         let gifCount = (try? FileManager.default.contentsOfDirectory(atPath: gifs.directory.path).count) ?? 0
 
         var additions = KeyboardAdditions()
-        for itemIndex in 0..<12 {
+        for itemIndex in 0..<KeyboardAdditions.maxItems {
             let entry = QuickInsertEntry(
                 id: UUID(), section: .recent, kind: .text, title: "Added #\(itemIndex)",
                 text: "Quick keyboard addition #\(itemIndex) saved while typing in Messages.",
@@ -122,6 +124,7 @@ enum KeyboardBenchHarness {
         )
     }
 
+    // swiftlint:disable:next function_body_length
     private static func measureStages(
         fixture: FixtureInfo,
         root: URL,
@@ -143,6 +146,7 @@ enum KeyboardBenchHarness {
             let baseMB = currentFootprintMB()
 
             for _ in 0..<5 {
+                CardSpecimen.clearCache()
                 let beforeMB = currentFootprintMB()
                 let (set, readMs) = measureMs(clock) { try? file.read(with: key) }
                 metrics.readSetMs.append(readMs)
@@ -155,7 +159,8 @@ enum KeyboardBenchHarness {
                 let (menu, menuMs) = measureMs(clock) { KeyboardMenu(hasFullAccess: true, now: now) { shown } }
                 metrics.buildMenuMs.append(menuMs)
 
-                let firstWindow = menu.entries(for: .all)
+                let allEntries = menu.entries(for: .all)
+                let firstWindow = allEntries
                     .filter { $0.kind == .image && ($0.thumbnailRevision != nil || $0.thumbnail != nil) }
                     .prefix(6)
                 let (_, thumbMs) = measureMs(clock) {
@@ -167,13 +172,23 @@ enum KeyboardBenchHarness {
                 }
                 metrics.predecodeThumbsMs.append(thumbMs)
 
+                let (_, specimenMs) = measureMs(clock) {
+                    for entry in allEntries.prefix(60) {
+                        _ = CardFace.decide(CardFace.Input(
+                            type: entry.kind, text: entry.text, isConcealed: false,
+                            isTemplate: entry.expandsOnInsert, isAnimated: entry.isAnimated
+                        ))
+                    }
+                }
+                metrics.specimenSweepMs.append(specimenMs)
+
                 let (_, coldMs) = measureMs(clock) { menu.entries(matching: "pesto") }
                 metrics.coldSearchMs.append(coldMs)
 
                 let (_, warmMs) = measureMs(clock) { menu.entries(matching: "basil") }
                 metrics.warmSearchMs.append(warmMs)
 
-                if let gifEntry = menu.entries(for: .all).first(where: \.isAnimated) {
+                if let gifEntry = allEntries.first(where: \.isAnimated) {
                     let (_, gifMs) = measureMs(clock) {
                         if let data = gifs.open(id: gifEntry.id, revision: gifEntry.thumbnailRevision, key: key),
                            let source = CGImageSourceCreateWithData(data as CFData, nil)
@@ -249,10 +264,12 @@ enum KeyboardBenchHarness {
         return String(
             format: "KEYBOARD_BENCH file=%dKB entries=%d thumbs=%d gifs=%d | "
                 + "open_total=%.1fms (readSet=%.1fms additions=%.1fms menu=%.1fms predecode6=%.1fms) | "
-                + "search_cold=%.1fms search_warm=%.2fms | gif_open+frame=%.1fms | peak_delta=%.1fMB",
+                + "specimen60=%.1fms | search_cold=%.1fms search_warm=%.2fms | "
+                + "gif_open+frame=%.1fms | peak_delta=%.1fMB",
             metrics.fileBytes / 1024, metrics.entryCount, metrics.thumbCount, metrics.gifCount,
             totalOpen, median(metrics.readSetMs), median(metrics.readAdditionsMs), median(metrics.buildMenuMs),
-            median(metrics.predecodeThumbsMs), median(metrics.coldSearchMs), median(metrics.warmSearchMs),
+            median(metrics.predecodeThumbsMs), median(metrics.specimenSweepMs),
+            median(metrics.coldSearchMs), median(metrics.warmSearchMs),
             median(metrics.gifOpenAndFirstFrameMs), metrics.peakFootprintDeltaMB
         )
     }

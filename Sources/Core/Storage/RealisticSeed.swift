@@ -96,7 +96,7 @@ public enum RealisticSeed {
     }
 
     public static let macCount = 1200
-    public static let mobileCount = 300
+    public static let mobileCount = 1200
     public static let handoffDeviceID = "realistic-mac-studio"
 
     public static func resolvedCount(defaultCount: Int) -> Int {

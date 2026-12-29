@@ -8,5 +8,6 @@ description = "Fake secrets used as input by the sensitive-content detector, its
 paths = [
     '''Tests/PestoCoreTests/SensitiveContentDetectorTests\.swift''',
     '''Sources/Core/Runtime/SeedFixtures\.swift''',
+    '''Sources/Core/Storage/RealisticSeed\+Payloads\.swift''',
     '''Tests/.*Tests\.swift''',
 ]

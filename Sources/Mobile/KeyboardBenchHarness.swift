@@ -75,13 +75,14 @@ enum KeyboardBenchHarness {
             keyboardEnabled: true,
             autoFillEnabled: true
         )
-        let catalogColors = sourceApps.colorsByBundleID()
+        let catalogColors = sourceApps.colorsByBundleID
         let iconsByBundleID = Dictionary(
             uniqueKeysWithValues: RealisticSeed.sourceApps.map { ($0.bundleID, $0.iconData) }
         )
+        let device = CardFootLineView.device
         let rawSet = try QuickInsertSelection.set(
             in: ModelContext(container), now: .now, options: options,
-            source: { CardFootLine.source(CardFootLine.origin(of: $0, peerDeviceNames: peerNames), device: .iPhone) },
+            source: { CardFootLine.source(CardFootLine.origin(of: $0, peerDeviceNames: peerNames), device: device) },
             sourceApp: { item in
                 let look = item.sourceAppLook
                 guard look.colorHex == nil, let id = look.bundleID, let color = catalogColors[id] else { return look }
@@ -109,9 +110,10 @@ enum KeyboardBenchHarness {
             let entry = QuickInsertEntry(
                 id: UUID(), section: .recent, kind: .text, title: "Added #\(itemIndex)",
                 text: "Quick keyboard addition #\(itemIndex) saved while typing in Messages.",
+                expandsOnInsert: false,
                 date: .now.addingTimeInterval(Double(itemIndex + 1))
             )
-            additions = additions.adding(KeyboardAddition(inboxFile: "pending-\(itemIndex).inbox", entry: entry))
+            additions = additions.adding(KeyboardAddition(entry: entry, inboxFile: "pending-\(itemIndex).inbox"))
         }
         try KeyboardAdditionsFile(root: root).write(additions, setKey: key)
 

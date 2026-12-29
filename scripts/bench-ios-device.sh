@@ -26,7 +26,7 @@ if [[ ! "$TEAM" =~ ^[A-Z0-9]{10}$ ]]; then
 fi
 
 # Discover connected physical iOS/iPadOS devices via devicectl.
-JSON_TMP="$(mktemp /tmp/pesto-devices.XXXXXX.json)"
+JSON_TMP="$(mktemp "${TMPDIR:-/tmp}/pesto-devices.XXXXXX")"
 trap 'rm -f "$JSON_TMP"' EXIT
 xcrun devicectl list devices --json-output "$JSON_TMP" >/dev/null 2>&1 || true
 

@@ -51,7 +51,7 @@ Without the permission, Pesto still keeps your history, and pasting from the she
 press ⌘V yourself.
 
 ## Encryption
-The content of everything you copy (colors aside), its preview, and the titles, notes, tags and marks you add are encrypted with AES-256-GCM before it is written to disk. The
+The content of everything you copy, its preview (including color values and masked secret previews), and the titles, notes, tags and marks you add are encrypted with AES-256-GCM before it is written to disk. The
 key is random, created on first launch and kept in your login Keychain for this Mac only; it is never sent anywhere.
 To notice clips that look alike, Pesto keeps a small fingerprint of each ordinary text clip's words (never a secret, a clip that
 expires, or a picture) and the days it was pasted, sealed with the clip's titles and notes. It is not in a backup, it is
@@ -60,9 +60,9 @@ accept a suggestion. Nothing is sent anywhere, and no clip goes to the on-device
 template with its changing words removed.
 A clip's fingerprint, used to spot duplicates, is a keyed hash under that key, so it reveals nothing about the content.
 
-What is not encrypted, so you know: the names of the apps clips came from, when they were copied and how big they are (for a picture, its width and height in pixels); what kind each clip is (text, picture, link and so on), whether it is pinned, how often it was pasted and which collection it is in; which clips are secrets, their category and the masked preview the shelf shows (for a card its last four digits; for a key with a known prefix, such as `ghp_`, that prefix and how many characters it hides; for a JWT, a long random key or a password hash, how many characters it hides; other secrets show only dots or a label); its length in characters, the language of a code clip, its expiry and shortcut, and whether it is marked sensitive, flagged adult or came from another device (with the device's identifier and the number that orders it among that device's clips); the names, icons and rules of your collections; colors you copied; and a coarse fingerprint of each picture, used to spot near duplicates.
-While the history lock is off, the preview of your latest clip that holds no secret is also kept in a small file only
-your user account can read, so the `pesto` command and AppleScript can show it; turning the lock on removes it. If Pesto crashes, a short diagnostic line (up to 160 characters, never clip content) may be written to `last-exception.txt`, and Quick Look or dragging a clip out of the shelf writes a temporary file that is removed after use. Pesto
+What is not encrypted, so you know: the names of the apps clips came from, when they were copied and how big they are (for a picture, its width and height in pixels); what kind each clip is (text, picture, link and so on), whether it is pinned, how often it was pasted and which collection it is in; which clips are secrets and their category (their masked previews and colors are encrypted like every other preview); its length in characters, the language of a code clip, its expiry and shortcut, and whether it is marked sensitive, flagged adult or came from another device (with the device's identifier and the number that orders it among that device's clips); the names, icons and rules of your collections; and a coarse fingerprint of each picture, used to spot near duplicates.
+While the history lock is off and clip contents are not hidden, the preview of your latest clip that holds no secret is also kept in a small file only
+your user account can read, so the `pesto` command and AppleScript can show it; turning the lock on or choosing **Hide Clip Contents** removes it. If Pesto crashes, a short diagnostic line (up to 160 characters, never clip content) may be written to `last-exception.txt`, and Quick Look or dragging a clip out of the shelf writes a temporary file that is removed after use. Pesto
 puts nothing into Spotlight: a version that offered it left an index, and the first launch of this one removes it.
 When you add the Recent Clips desktop widget on macOS, Pesto keeps a small
 encrypted copy of your newest clips that are not secrets (short previews, small pictures, short texts whole, and the
@@ -190,9 +190,9 @@ clipboard after 30 seconds unless you copied something else by then. History can
 when you quit or when the screen locks (*Settings → Data*). Decrypted previews are removed from memory when the
 history locks.
 
-The lock stops someone at your unattended Mac. It does not stop another program running as you: those programs can read
-your files. Pesto encrypts what it stores, but a process running as you on an unlocked Mac is not a threat model any
-app can fully defend against.
+The lock stops someone at your unattended Mac. It defends against shoulder-surfing and unlocked-screen UI access, not
+another program running as you: a same-user process can edit preferences or query your login Keychain. Pesto encrypts
+what it stores, but a process running as you on an unlocked Mac is not a threat model any app can fully defend against.
 
 ### Locking one collection
 Right-click a collection chip (on iPhone and iPad, touch and hold it) and choose **Lock Collection** to put that
@@ -216,7 +216,7 @@ no clip-specific action.
 On iPhone and iPad, *Settings → Data → Export History (JSON)…* asks for Face ID, Touch ID, or your passcode each
 time when the History Lock is on. Bulk JSON exports leave out clips in collections locked on this device.
 
-*Settings → Data → Import and export → Text history → Export…* writes a plain, **unencrypted** JSON file of your text, code, link and color clips: the first 500 characters of each, the app it came from, the time, and any title, note, tags and pin you added. Clips containing secrets are masked in it. Pictures and files are left out (a picture's text and a file's path would otherwise be in it), but keep the file as private as you would the text it holds. On Mac, choose the destination before Pesto checks the History Lock and writes the file.
+*Settings → Data → Import and export → Text history → Export…* writes a plain, **unencrypted** JSON file of your text, code, link and color clips: the first 500 characters of each, the app it came from, the time, and any title, note, tags and pin you added. Clips containing secrets are masked in it. Pictures and files are left out (a picture's text and a file's path would otherwise be in it), but keep the file as private as you would the text it holds. On Mac, Pesto checks the History Lock before opening the Save panel and asks for Touch ID or your password before writing the file.
 
 *Export Collection…* writes a compact compressed `.pesto` file (**unencrypted**) with the whole text of each clip and its pictures, up to 4 MB a clip (and Pesto still opens earlier JSON `.pesto` and `.json` collection files). A clip with a secret, a hidden copy from a password manager, a file clip (its path would name your folders) and a clip over the limit are left out, never masked into the file, and the alert after saving says how many. It also carries each clip's source app and the time it was copied, and your titles, notes and tags. The file is for whoever you give it to, so share it as you would the clips themselves. Opening a `.pesto` file asks before importing, and asks for Touch ID or your password first when the History Lock is on.
 
@@ -242,8 +242,7 @@ To speak from your own numbers ("Pesto skipped 5 copies from your other devices 
   measured this on macOS 27: the encrypted text of deleted clips was still in the files after a clear). So after it has
   removed everything, Pesto replaces its encryption key with a new random one. What was encrypted under the old key can
   no longer be opened by anyone, including you. What it cannot reach is anything that was never encrypted: the names of
-  the apps clips came from, their times, sizes and kinds, collection names, the masked previews of secrets and color
-  values stay in those freed pages until they are reused. A backup file has its own key and is not touched (Clear
+  the apps clips came from, their times, sizes and kinds, and collection names stay in those freed pages until they are reused. A backup file has its own key and is not touched (Clear
   Everything pauses or removes it as you chose). An old copy of your login Keychain in a Time Machine backup or an APFS
   snapshot still holds the old key, and so can a Keychain item made by a copy of Pesto with another signature, which macOS
   opens only with your password and may not let Pesto change. If the key cannot be replaced, the clips are still removed and the old key stays.

@@ -12,7 +12,7 @@ struct ClipCard: View {
     var height: CGFloat?
     let collections: [Pinboard]
     var isFocused = false
-    var inCollection = false
+    var collectionBadge: CardCollectionBadge?
     var isSelected = false
     var isFlashed = false
     var nsfwMode: NSFWMode = .blur
@@ -62,7 +62,12 @@ struct ClipCard: View {
             type: item.type,
             text: text,
             isConcealed: concealment.isConcealed,
-            isSecret: item.sensitivityRaw != nil && !isCoveredForPrivacy,
+            isSecret: item.sensitivityRaw != nil
+                && !isCoveredForPrivacy
+                && !concealment.isNSFWBlurred
+                && !CardConcealment.waitsForVerdict(
+                    type: item.type, analysisPending: item.analysisPending, nsfwMode: nsfwMode
+                ),
             isTemplate: item.isTemplate,
             detectedLanguage: item.detectedLanguage,
             entityHint: item.type == .text ? item.metadata.entityHint : nil,
@@ -196,7 +201,7 @@ struct ClipCard: View {
                         isMenuPreview: isMenuPreview,
                         isConcealed: concealment.isConcealed, reduceMotion: Motion.reduceMotion
                     ),
-                    inCollection: inCollection,
+                    collectionBadge: collectionBadge,
                     showsPersonTitle: concealment.showsPersonTitle
                 )
                 .environment(\.clipRevision, revision ?? Revision(item))
@@ -345,12 +350,12 @@ struct ClipCard: View {
     func show() {
         let id = item.id
         if isCoveredForPrivacy { return appState.secretReveal.showUnderCover(id) }
-        if item.sensitivityRaw != nil {
-            Task { await appState.secretReveal.show(id, reason: String(localized: "Show the hidden clip")) }
+        if concealment.isNSFWBlurred {
+            appState.secretReveal.showNSFW(id)
             return
         }
-        if item.isNSFW {
-            appState.secretReveal.showNSFW(id)
+        if item.sensitivityRaw != nil {
+            Task { await appState.secretReveal.show(id, reason: String(localized: "Show the hidden clip")) }
         }
     }
 
@@ -389,6 +394,8 @@ struct ClipCard: View {
         let isPinned: Bool
         let pinnedHotkeyIndex: Int?
         let collectionID: UUID?
+        let isRemote: Bool
+        let syncOrigin: String?
         let timestamp: Date
         let expiresAt: Date?
         let analysisPending: Bool
@@ -405,6 +412,8 @@ struct ClipCard: View {
             isPinned = item.isPinned
             pinnedHotkeyIndex = item.pinnedHotkeyIndex
             collectionID = item.collectionID
+            isRemote = item.isRemote
+            syncOrigin = item.syncOrigin
             timestamp = item.timestamp
             expiresAt = item.expiresAt
             analysisPending = item.analysisPending
@@ -430,7 +439,7 @@ extension ClipCard: Equatable {
             && lhs.width == rhs.width
             && lhs.height == rhs.height
             && lhs.isFocused == rhs.isFocused
-            && lhs.inCollection == rhs.inCollection
+            && lhs.collectionBadge == rhs.collectionBadge
             && lhs.isSelected == rhs.isSelected
             && lhs.isFlashed == rhs.isFlashed
             && lhs.nsfwMode == rhs.nsfwMode

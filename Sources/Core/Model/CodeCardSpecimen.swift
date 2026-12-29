@@ -61,11 +61,21 @@ public enum CodeCardSpecimen: Equatable, Sendable {
     case errorTrace(headline: String, frames: [String])
     case highlighted(lines: [[SyntaxSpan]])
 
+    /// Compact type badge shown on structured JSON key-value/array lenses (`"{}"` / `"[]"`).
+    public var formatBadge: String? {
+        switch self {
+        case .jsonObject: "{}"
+        case .jsonArray: "[]"
+        default: nil
+        }
+    }
+
     public static let maxLines = 10
 
     public static func parse(_ raw: String, language: String? = nil) -> CodeCardSpecimen {
-        let bounded = raw.count > CardPreviewText.previewLength
-            ? String(raw.prefix(CardPreviewText.previewLength)) : raw
+        let cleaned = DisplayTextSanitizer.stripBidiOverrides(raw)
+        let bounded = cleaned.count > CardPreviewText.previewLength
+            ? String(cleaned.prefix(CardPreviewText.previewLength)) : cleaned
         let trimmed = bounded.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return .highlighted(lines: []) }
 
@@ -111,7 +121,7 @@ public enum CodeCardSpecimen: Equatable, Sendable {
         guard (trimmed.hasPrefix("{") && trimmed.hasSuffix("}"))
             || (trimmed.hasPrefix("[") && trimmed.hasSuffix("]")),
             let data = trimmed.data(using: .utf8),
-            let obj = try? JSONSerialization.jsonObject(with: data) else
+            let obj = try? JSONDepthGuard.jsonObject(with: data) else
         {
             return nil
         }
@@ -259,7 +269,9 @@ public enum CodeCardSpecimen: Equatable, Sendable {
         "public", "private", "internal", "static", "final", "actor", "self", "nil", "true", "false", "const",
         "function",
         "export", "from", "type", "interface", "def", "None", "True", "False", "SELECT", "FROM", "WHERE", "INSERT",
-        "UPDATE", "DELETE", "JOIN", "GROUP", "ORDER", "LIMIT", "fn", "pub", "impl", "match", "package"
+        "UPDATE", "DELETE", "JOIN", "GROUP", "ORDER", "LIMIT", "fn", "pub", "impl", "match", "package",
+        "RUN", "CMD", "ENTRYPOINT", "COPY", "ADD", "WORKDIR", "ENV", "EXPOSE", "ARG",
+        "query", "mutation", "subscription", "fragment", "on"
     ]
 
     static func tokenizeLine(_ line: String) -> [SyntaxSpan] {

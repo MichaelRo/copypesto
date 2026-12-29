@@ -8,13 +8,12 @@ import UIKit
 struct CardFootLineView: View {
     let line: CardFootLine
     var isPinned = false
-    var inCollection = false
+    var collectionBadge: CardCollectionBadge?
     var onPicture = false
     var ink: Color?
     var showsGIF = false
     var trailingMark: String?
     var trailingSymbol: String?
-    var onTrailingSymbolTap: (() -> Void)?
     /// The source app's icon, when this device knows it (ADR 0013); it takes the place of the line's symbol.
     var appIcon: UIImage?
     /// The person's mark (ADR 0015), drawn before the pin.
@@ -35,8 +34,7 @@ struct CardFootLineView: View {
             }
             marks.modifier(PillGround(isOn: onPicture && hasMarks))
         }
-        .font(.caption)
-        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        .scaledFont(size: 11.5, maxScale: 1.25)
         .foregroundStyle(ink ?? AdaptiveContrast.quiet(contrast))
         .lineLimit(1)
         .accessibilityHidden(true)
@@ -50,6 +48,10 @@ struct CardFootLineView: View {
                     .interpolation(.high)
                     .frame(width: 16, height: 16)
                     .clipShape(.rect(cornerRadius: 4, style: .continuous))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 4, style: .continuous)
+                            .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5)
+                    }
             } else if let symbol = line.symbol {
                 Image(systemName: symbol).imageScale(.small)
             }
@@ -61,7 +63,7 @@ struct CardFootLineView: View {
     }
 
     private var hasMarks: Bool {
-        isPinned || inCollection || trailingMark != nil || trailingSymbol != nil
+        isPinned || collectionBadge != nil || trailingMark != nil || trailingSymbol != nil
     }
 
     @ViewBuilder
@@ -70,22 +72,26 @@ struct CardFootLineView: View {
             HStack(spacing: 4) {
                 if let trailingMark { Text(trailingMark).font(.caption2.weight(.semibold)) }
                 if let trailingSymbol {
-                    if let onTrailingSymbolTap {
-                        Button(action: onTrailingSymbolTap) {
-                            Image(systemName: trailingSymbol)
-                                .imageScale(.small)
-                                .padding(6)
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .padding(-6)
-                    } else {
-                        Image(systemName: trailingSymbol).imageScale(.small)
-                    }
+                    Image(systemName: trailingSymbol).imageScale(.small)
                 }
-                if inCollection { Image(systemName: "folder.fill").imageScale(.small) }
                 if isPinned { Image(systemName: "pin.fill").imageScale(.small) }
+                if let badge = collectionBadge {
+                    collectionGlyph(badge)
+                }
             }
+        }
+    }
+
+    /// Quiet monochrome footer symbol (matching macOS card footers and keeping per-app glows & color marks
+    /// uncontested).
+    @ViewBuilder
+    private func collectionGlyph(_ badge: CardCollectionBadge) -> some View {
+        if CollectionSymbol.isEmoji(badge.symbol) {
+            CollectionIcon(symbol: badge.symbol)
+                .scaledFont(size: 12, maxScale: 1.2)
+        } else {
+            CollectionIcon(symbol: badge.symbol)
+                .scaledFont(size: 11, weight: .semibold, maxScale: 1.2)
         }
     }
 
@@ -97,6 +103,7 @@ struct CardFootLineView: View {
 private struct PillGround: ViewModifier {
     let isOn: Bool
     @Environment(\.pestoSurface) private var surface
+    @Environment(\.colorSchemeContrast) private var contrast
 
     func body(content: Content) -> some View {
         if isOn {
@@ -105,7 +112,10 @@ private struct PillGround: ViewModifier {
                 .padding(.horizontal, 7)
                 .padding(.vertical, 3)
                 .background(surface.opacity(PictureScrim.pillOpacity), in: .capsule)
-                .overlay(Capsule().strokeBorder(Color.primary.opacity(0.14), lineWidth: 0.5))
+                .overlay(Capsule().strokeBorder(
+                    Color.primary.opacity(contrast == .increased ? 0.32 : 0.14),
+                    lineWidth: contrast == .increased ? 1 : 0.5
+                ))
         } else {
             content
         }

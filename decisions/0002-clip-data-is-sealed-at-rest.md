@@ -73,8 +73,9 @@ delete the history. Now:
 (`BlobEncryption.associatedData`, `pesto.v2|<item id>|<field>`), so a ciphertext moved to another row or field does not
 open:
 - the clip's content, `ClipboardBlob.encryptedData` (`blob`);
-- its preview, `previewCiphertext` (`preview`): every preview except a real color's and a secret's masked one. Text
-  found in a picture (first 500 characters) is sealed too, after being scanned for secrets;
+- its preview, `previewCiphertext` (`preview`): every clip preview, including color values and masked secret previews
+  (sealed since `previewEncryptionVersion = 3`, with older plaintext color/masked columns migrated once at launch and
+  cleared). Text found in a picture (first 500 characters) is sealed too, after being scanned for secrets;
 - custom title, note, tags, color mark (`mark`), linked page title and site name, text signature, pasted days,
   last-typed snippet fill-in values (ADR 0016), first-copy timestamp `copiedAt` (ADR 0007), `alwaysCovered`,
   `shownByChoice`, `isConcealedCopy` and `concealedSourceBundleID` flags (ADRs 0003, 0004), device-local iOS
@@ -108,13 +109,12 @@ and `sealTombstoneHashes` run off the main actor in batches, versioned by `Setti
 decrypts the old form, seals and verifies the new one before replacing the row. `ClipboardBlob.aadBound` and
 `ClipboardItem.previewAADBound` mark bound rows; legacy rows without the flag open with no associated data.
 
-**A number is not a color.** A color's preview is the one preview kept in plaintext, so classification is strict
-(`ContentClassifier`): a bare hex string needs both a letter A–F and a digit; `#` with three differing digits (`#178`,
-`#404`) is a reference number, not a color; `rgb()`, `rgba()`, `hsl()`, `hsla()`, CSS Color 4 (`oklch()`, `oklab()`,
-`hwb()`, `color(srgb|srgb-linear|display-p3 ...)`) and `cmyk(C%, M%, Y%, K%)` (`%` mandatory) count only when
-`ColorLiteralParser.color(fromWholeString:)` reads the whole trimmed text. Whatever filed a clip as a color,
-`ColorPreviewPolicy` judges the preview again before storing it in the clear (`ColorClearTextGateTests`); storage code
-never checks `.color` directly.
+**A number is not a color.** Even though color previews are now sealed in `previewCiphertext`, color classification
+remains strict (`ContentClassifier`): a bare hex string needs both a letter A–F and a digit; `#` with three differing
+digits (`#178`, `#404`) is a reference number, not a color; `rgb()`, `rgba()`, `hsl()`, `hsla()`, CSS Color 4
+(`oklch()`, `oklab()`, `hwb()`, `color(srgb|srgb-linear|display-p3 ...)`) and `cmyk(C%, M%, Y%, K%)` (`%` mandatory)
+count only when `ColorLiteralParser.color(fromWholeString:)` reads the whole trimmed text. `ColorPreviewPolicy` keeps
+the strict color check so storage code never relies on `.color` alone (`ColorClearTextGateTests`).
 
 **Spotlight.** Pesto indexes nothing. First launch removes any index an older version left (`SpotlightCleanup`).
 
@@ -128,8 +128,9 @@ Backups and sync use separate keys and are unaffected (ADRs 0010, 0017).
 ## Consequences
 **Left in the clear, on purpose** (matching the privacy guide): the source app and its dominant color hex
 (`sourceDominantColorHex`), timestamps, size and pixel dimensions, kind, pin state, paste count, collection id, expiry,
-shortcut slot, character length, code language, sensitivity/filter/remote flags, the category and masked preview of a
-secret, real color values, a coarse 8×8 perceptual hash of each picture, and collection names, icons and smart rules. Plus one file on Mac: `last-item.json` in
+shortcut slot, character length, code language, sensitivity/filter/remote flags, the category of a secret (not its
+masked preview), a coarse 8×8 perceptual hash of each picture, and collection names, icons and smart rules. Plus one
+file on Mac: `last-item.json` in
 the support folder, owner-only (`0600`), holding the preview, kind, time and source app of the latest non-secret,
 unlocked, uncovered clip for the `pesto` CLI and AppleScript (ADR 0011), cleared by the History Lock, delete and wipe.
 - Nothing can filter by title, note, tag or vector inside SQLite; search and smart collections filter in memory.

@@ -57,14 +57,14 @@ Check each line against the build being submitted: a feature that is not in it c
 
 **What's New (4000):**
 
-> A tighter lid on the jar and a smoother ride on iPhone and iPad.
+> A lighter jar on iPhone and iPad, with every clip wearing its own label and every preview sealed on disk.
 >
-> • Faster launch and smoother scrolling
-> • One-tap .pesto collection import straight from the Share sheet, plus clearer icons for .pesto files
-> • Hide pictures with Treat as Secret, and if Pesto masks a clip by mistake, Not a Secret can show it after Face ID, Touch ID, or your passcode. Card numbers and known key formats ask you to confirm first, and later copies stay covered
-> • Ask Pesto understands more languages (including Hebrew), AutoFill’s All list shows newest first, and the Paste button hides once a copy is added
-> • Larger animated GIFs (up to 16 MB) and better reading of raised card numbers in pictures
-> • Stronger security: AutoFill and the keyboard now lock if the device clock is set back to before their list was last updated, and cached previews are removed as soon as you lock. Reset Sync recovers more cleanly
+> • Tailored clip cards across the library, keyboard, and widgets: smart links (GitHub, YouTube, Spotify, Apple Music, Zoom, Figma, Maps, and more), JSON tables with {} headers, diffs, error traces, CLI commands, and YAML, XML, Dockerfile, GraphQL, CSS, and TOML code clips, Markdown checklists, TSV/CSV tables, calendar tiles, addresses, tracking numbers, translucent color swatches, and big emoji glyphs
+> • Pick a collection right inside the Share sheet when saving a clip from another app, and act on phone numbers, emails, addresses, dates, coordinates, and tracking numbers with Open With
+> • Sidebar navigation in iPad Settings, hardware keyboard shortcuts active right from launch on iPad, improved Accessibility large-text layouts, and every pinned clip shown under Pinned
+> • Lighter app footprint, faster PestoKeyboard launch and scrolling, full-size keyboard pictures in light and dark mode, clearer tinted widgets, and newly added widgets that load your clips automatically
+> • Concurrent synced text edits are kept as conflict copies instead of overwriting each other, and Clear History and re-copies stay in sync across devices
+> • Stronger privacy and hardening: color values and masked secret previews are now encrypted on disk like every other preview, Pesto covers its screen before the app switcher takes a snapshot, purges decrypted caches on lock or clear, hardens link, JSON, and bidi parsing, and lets you Show or Hide multiple sensitive clips at once
 
 Going forward, write What's New following the "Release notes" section of `docs/copy-guide.md`: one subtle Pesto opener or closer, plain scannable bullets, no em dashes, and plain wording for security or privacy changes.
 

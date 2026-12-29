@@ -19,13 +19,15 @@ public enum StructuredPaste {
     public static func offered(for item: ClipboardItem) -> [TextTransform] {
         guard isEligible(item) else { return [] }
         var entries: [TextTransform] = []
-        if let text = plainText(of: item), qualifiesForJSON(text, item: item) { entries.append(.json) }
+        let plain = plainText(of: item)
+        if let plain, qualifiesForJSON(plain, item: item) { entries.append(.json) }
         if markdown(for: item) != nil { entries.append(.markdown) }
+        if let plain, ShellCommandCleaner.cleaned(plain) != nil { entries.append(.cleanedCommand) }
         return entries
     }
 
     /// The text to write for `transform`, nil when the clip does not qualify any more or the transform is not one of
-    /// these two.
+    /// these contextual transforms.
     public static func result(of transform: TextTransform, for item: ClipboardItem) -> String? {
         guard isEligible(item) else { return nil }
         switch transform {
@@ -33,6 +35,8 @@ public enum StructuredPaste {
             return plainText(of: item).flatMap { jsonText(from: $0, item: item) }
         case .markdown:
             return markdown(for: item)
+        case .cleanedCommand:
+            return plainText(of: item).flatMap { ShellCommandCleaner.cleaned($0) }
         default:
             return nil
         }

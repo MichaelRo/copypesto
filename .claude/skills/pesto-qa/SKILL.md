@@ -9,7 +9,7 @@ Behave like a person who has never seen the code. Judge what is on screen. Read 
 
 At a release, run three things in this order: `/fact-check-docs`, this skill, then the pictures and films ([docs/remaking-media.md](../../../docs/remaking-media.md)).
 
-Ask for a smaller run by naming it: "only the last report's bugs", "only macOS 26", "only the switcher". A full run takes about four hours.
+Ask for a smaller run by naming it: "only the last report's bugs", "only macOS 26", "only the switcher", or "adversarial" (personas 1 + 11–14). A full run takes about four hours.
 
 ## The walls
 
@@ -20,6 +20,7 @@ Ask for a smaller run by naming it: "only the last report's bugs", "only macOS 2
 - Never read or change `~/Library/Application Support/net.copypesto.pesto`, the `net.copypesto.pesto` preferences, or Pesto's Keychain items.
 - Never read this Mac's clipboard. Never set `PESTO_UITEST_REAL_PASTE` or `PESTO_UITEST_REAL_DEVICE`.
 - Never sign in to an Apple Account, and never run `make test-icloud-delivery`.
+- Never send hostile, fuzzed, or spoofed traffic to real external domains — keep all crafted URLs and payloads strictly local (`.test`, `localhost`, or local files).
 - Take pictures of one window or one Simulator, never of the whole screen.
 
 Check them before the first person and again at the end:
@@ -69,7 +70,7 @@ The beginner goes first, before you read the guide, because you can only be new 
 
 | # | Who | What they do | Where |
 |---|---|---|---|
-| 1 | **Beginner** | Installs, gets through the welcome, saves a first clip, finds it, pastes it. Writes down every "what now?" and every unknown word | all three |
+| 1 | **Clueless first-timer** | Non-technical user who has never used a clipboard manager and doesn't know what "menu bar utility", "Accessibility", "Keychain", "snippet", or "smart collection" mean. Runs FIRST before reading any guide, README, or code: installs, gets through setup, copies text/link/picture, figures out how to find/paste/pin/delete. Writes down every "what now?", wrong click, unexplained prompt, and moment they would uninstall | all three |
 | 2 | **Phone person** | One hand, always interrupted: Paste, Share, keyboard with and without Full Access, AutoFill, widgets, landscape, offline | iPhone, iPad |
 | 3 | **Keyboard user** | Never touches the mouse. Opens, searches, moves, pastes, pins, files, edits, deletes, undoes. Tries **every** shortcut on the first, middle and last clip, and checks *which* clip it acted on | Mac, iPad |
 | 4 | **VoiceOver user** | Turns VoiceOver on and reads its captions. Then the accessibility tree of each main screen: missing, doubled or misplaced labels. Largest text, Reduce Motion, Increase Contrast | all three |
@@ -79,6 +80,17 @@ The beginner goes first, before you read the guide, because you can only be new 
 | 8 | **Security reviewer** | Watches the network, the files on disk, the log and the clipboard markers, each with a control that proves the test can see something | Mac |
 | 9 | **Literal editor** | Does exactly what the guide and the website say, line by line. Can the reader know this? Is it true today? Do two pages agree? | guide, website |
 | 10 | **Designer** | Last, on the pictures of the others: spacing, cut text, measured contrast, icons, light and dark, the three devices side by side | all three |
+
+### Adversarial & chaos personas (optional — ask for "adversarial" or run personas 1 + 11–14)
+
+Keep all attacks strictly inside the throwaway VM, `-UITestMode` temp folder, and QA Simulators, using only local `.test` / `localhost` / synthetic files. Never write exploits or open bugs into the public `copypesto` repository.
+
+| # | Who | What they do | Where |
+|---|---|---|---|
+| 11 | **Chaotic / clumsy user** | Uses Pesto wrong on purpose (no guide): mashes shortcuts and right-clicks mid-drag, mid-rename, or mid-animation; opens Shelf, Floating Window, Clip Window, Settings, and Quick Look at once; `kill -9` mid-import or restore; yanks sync/backup folder permissions mid-write; feeds 50 MB text, 0-byte files, 500-char names, and extreme window/card/text sizes | all three |
+| 12 | **Hostile input & parser breaker** | Fuzzes card faces (`LinkShape`, JSON, CSV/TSV, CLI/HTTP, diffs, stack traces, entities, glyphs), media decoders (GIF, SVG, huge images), and `.pesto` / third-party importers with spoofed URLs (`user@host`, punycode, 100 KB URLs), 500-level JSON, 10k-column tables, NUL bytes, Unicode bidi overrides (`U+202E`), malformed/polyglot media, and path-traversal filenames | all three |
+| 13 | **Local attacker & lock-bypass snooper** | Tries to extract plaintext secrets, locked collections, or covered clips without Touch ID / Face ID / password via SQLite/blobs on disk, `last-item.json`, `learned-sensitivity.sealed`, `widget-snapshot.pestowidget`, `quick-insert*`, `share-collections.pestoshare`, `pesto://` URLs, CLI/AppleScript, drag-and-drop, Quick Look, Copy As, Export, Unified Logs, app-switcher snapshots, and tampered/replayed sync or backup files (or rolled-back clock) | all three |
+| 14 | **UI-spoofing tester** | Copies deceptive content (bidi overrides, hidden whitespace in CLI/`curl` cards, fake `{{placeholders}}` in ordinary clips, lookalike "Hidden" / "Locked" / "On another device" text) to check whether a card face can mislead a user about what will actually paste | all three |
 
 After the beginner, read the guide and the list of known bugs. Do not report those again.
 

@@ -19,6 +19,8 @@ struct CommandBarView: View {
     /// from a binding that only runs when something else happens to redraw the bar. It used to work only because
     /// `AppState` republished every second while the shelf was open.
     @State var showsRecentSearches = false
+    @State var suppressRecentSearches = false
+    @State var recentSearchesFocusTask: Task<Void, Never>?
     @State var dismissedTokenHints = false
     @State var highlightedTokenHintIndex = 0
     /// The command bar's width, which sets the Find field's (`ShelfHeight.searchFieldWidth`).
@@ -100,6 +102,7 @@ struct CommandBarView: View {
             appState.handleTokenAutocompleteKey = { keyCode in handleTokenHintKey(keyCode) }
         }
         .onDisappear {
+            resetSearchPopovers(dismissTokens: true)
             appState.handleTokenAutocompleteKey = nil
             suggestionsModel.stop()
         }
@@ -110,9 +113,7 @@ struct CommandBarView: View {
                     focusSearchField()
                 }
             } else {
-                searchFocused = false
-                showsRecentSearches = false
-                dismissedTokenHints = false
+                resetSearchPopovers(dismissTokens: false)
                 highlightedTokenHintIndex = 0
             }
         }
@@ -122,7 +123,7 @@ struct CommandBarView: View {
         }
         .onChange(of: appState.isHistoryLocked) { _, locked in
             if locked {
-                showsRecentSearches = false
+                resetSearchPopovers(dismissTokens: true)
                 searchFocused = false
             } else if appState.isOverlayVisible, appState.isSearchActive {
                 focusSearchField()
@@ -131,10 +132,11 @@ struct CommandBarView: View {
         }
         .onChange(of: appState.isSearchActive) { _, active in
             if active {
+                suppressRecentSearches = false
+                dismissedTokenHints = false
                 focusSearchField()
             } else {
-                searchFocused = false
-                showsRecentSearches = false
+                resetSearchPopovers(dismissTokens: true)
                 appState.showsCustomDateRange = false
                 appState.cancelAsk()
                 appState.searchText = ""
@@ -471,25 +473,34 @@ struct CommandBarView: View {
                 // The field is inserted in the same update that flips isSearchActive; focusing in that pass
                 // finds no field, so wait a beat.
                 try? await Task.sleep(for: .milliseconds(60))
+                guard !Task.isCancelled, appState.isSearchActive else { return }
                 searchFocused = true
                 try? await Task.sleep(for: .milliseconds(40))
+                guard !Task.isCancelled, appState.isSearchActive else { return }
                 SearchFieldCaret.placeAtEnd()
                 try? await Task.sleep(for: .milliseconds(110))
+                guard !Task.isCancelled, appState.isSearchActive else { return }
                 refreshRecentSearches()
             }
             .onSubmit { saveToHistory(appState.searchText) }
             .onChange(of: searchFocused) { _, focused in
+                recentSearchesFocusTask?.cancel()
+                recentSearchesFocusTask = nil
                 guard focused else { return refreshRecentSearches() }
                 // A popover asked for before its field is in a window is dropped, and asking again with the same
                 // value does nothing, so it is turned on only once the field has had a moment to attach.
-                Task {
+                recentSearchesFocusTask = Task {
                     try? await Task.sleep(for: .milliseconds(150))
+                    guard !Task.isCancelled, appState.isSearchActive, searchFocused else { return }
                     refreshRecentSearches()
                 }
             }
-            .onChange(of: appState.searchText) { _, newValue in
+            .onChange(of: appState.searchText) { oldValue, newValue in
                 if appState.programmaticSearchText != nil, newValue != appState.programmaticSearchText {
                     appState.programmaticSearchText = nil
+                }
+                if !oldValue.isEmpty, newValue.isEmpty {
+                    suppressRecentSearches = true
                 }
                 dismissedTokenHints = false
                 highlightedTokenHintIndex = 0
@@ -540,25 +551,6 @@ struct CommandBarView: View {
         .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(AccessibilityID.searchFieldFrame)
-    }
-
-    private var searchTrailingButtons: some View {
-        HStack(spacing: 8) {
-            if appState.offersAsk || appState.isAsking {
-                AskButton(isQuestion: looksLikeQuestion, isAsking: appState.isAsking) {
-                    Task { await ask() }
-                }
-            }
-
-            Button("Cancel") { deactivateSearch() }
-                .pestoQuiet()
-                .font(.subheadline)
-                .accessibilityIdentifier(AccessibilityID.searchCancelButton)
-        }
-    }
-
-    private var looksLikeQuestion: Bool {
-        AskHeuristic.looksLikeQuestion(appState.searchText)
     }
 
     func moveItem(id: UUID, toCollectionID collectionID: UUID?) {

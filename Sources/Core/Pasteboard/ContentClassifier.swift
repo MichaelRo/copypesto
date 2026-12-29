@@ -43,6 +43,19 @@ public enum ContentClassifier {
         ("go", #"\bfunc\s+\(\w+\s+\*?\w+\)\s+\w+\("#), // receiver func
         ("html", #"<!DOCTYPE\s+html"#),
         ("html", #"<(html|body|head|script|style)\b[^>]{0,200}>"#),
+        ("xml", #"^\s*<\?xml\b"#),
+        ("xml", #"<!DOCTYPE\s+plist\b"#),
+        (
+            "graphql",
+            #"^\s*(?:query|mutation|subscription|fragment)\s+[A-Za-z_]\w*"#
+                + #"(?:\s*\([^)]{0,200}\))?(?:\s+on\s+[A-Za-z_]\w*)?\s*\{"#
+        ),
+        (
+            "css",
+            #"^\s*(?:@media\s*\(|@keyframes\s+[A-Za-z_-]|"#
+                + #"(?::root|[.#]?[A-Za-z][A-Za-z0-9_-]*(?:\s*,\s*[.#]?[A-Za-z][A-Za-z0-9_-]*)*)\s*\{"#
+                + #"[^\}]{1,400}[a-z-]+\s*:\s*[^;\{\}]+;[^\}]{0,400}[a-z-]+\s*:\s*[^;\{\}]+;)"#
+        ),
         ("python", #"\bdef\s+\w+\s*\("#), // def foo(
         ("python", #"\bif\s+__name__\s*==\s*['\"]__main__"#),
         ("rust", #"\bpub\s+(fn|struct|enum)\b"#),
@@ -147,12 +160,26 @@ public enum ContentClassifier {
             return Result(type: .code, detectedLanguage: JSONText.language)
         }
 
+        let trimmedSample = String(trimmed.prefix(maxAnalysedCharacters))
+        if isDockerfileDocument(trimmedSample) {
+            return Result(type: .code, detectedLanguage: "dockerfile")
+        }
+
         // Code (heuristic): at least two distinct language groups OR an unambiguous shebang.
-        if let language = detectCodeLanguage(in: String(text.prefix(maxAnalysedCharacters))) {
+        let rawSample = String(text.prefix(maxAnalysedCharacters))
+        if let language = detectCodeLanguage(in: rawSample) {
             return Result(type: .code, detectedLanguage: language)
         }
 
-        if MarkdownDetector.isMarkdown(String(text.prefix(maxAnalysedCharacters))) {
+        if isTOMLDocument(trimmed) {
+            return Result(type: .code, detectedLanguage: "toml")
+        }
+
+        if isYAMLDocument(trimmed) {
+            return Result(type: .code, detectedLanguage: "yaml")
+        }
+
+        if MarkdownDetector.isMarkdown(rawSample) {
             return Result(type: .text, detectedLanguage: MarkdownDetector.language)
         }
 
@@ -164,7 +191,7 @@ public enum ContentClassifier {
 
         // Tier 1: a single strong anchor is enough. Markdown fences declare their
         // own language; fall through to weak-keyword matching to pick a label.
-        for (language, regex) in compiledStrongAnchors where regex.numberOfMatches(in: text, range: range) > 0 {
+        for (language, regex) in compiledStrongAnchors where regex.firstMatch(in: text, range: range) != nil {
             if language == "markdown-fence" {
                 // Fence opens; pick the dominant weak language inside or default to "text".
                 return dominantWeakLanguage(in: text, range: range) ?? "text"
@@ -181,6 +208,38 @@ public enum ContentClassifier {
         return hits.max { $0.value < $1.value }?.key
     }
 
+    /// Linear-time Dockerfile check (first 64 lines): requires a `FROM <image>` directive before or after
+    /// optional `ARG` / `#` comment lines, plus at least one concrete build instruction (`RUN`, `CMD`, `COPY`, etc.).
+    private static func isDockerfileDocument(_ text: String) -> Bool {
+        let lines = text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).prefix(64)
+        var sawFrom = false
+        var sawInstruction = false
+        let instructions: Set = [
+            "RUN", "CMD", "ENTRYPOINT", "COPY", "ADD", "WORKDIR",
+            "ENV", "EXPOSE", "LABEL", "USER", "VOLUME", "HEALTHCHECK", "SHELL", "STOPSIGNAL"
+        ]
+        for raw in lines {
+            let line = raw.trimmingCharacters(in: .whitespaces)
+            if line.isEmpty || line.hasPrefix("#") { continue }
+            let parts = line.split(maxSplits: 2, omittingEmptySubsequences: true, whereSeparator: \.isWhitespace)
+            guard parts.count >= 2 else { continue }
+            let keyword = parts[0].uppercased()
+            if !sawFrom {
+                if keyword == "ARG" { continue }
+                if keyword == "FROM" {
+                    sawFrom = true
+                    continue
+                }
+                return false
+            }
+            if instructions.contains(keyword) {
+                sawInstruction = true
+                break
+            }
+        }
+        return sawFrom && sawInstruction
+    }
+
     private static func weakLanguageHits(in text: String, range: NSRange) -> [String: Int] {
         var matches: [String: Int] = [:]
         for (language, regex) in compiledWeakKeywords {
@@ -194,5 +253,87 @@ public enum ContentClassifier {
 
     private static func dominantWeakLanguage(in text: String, range: NSRange) -> String? {
         weakLanguageHits(in: text, range: range).max { $0.value < $1.value }?.key
+    }
+
+    private static let tomlTableHeaderRegex = try? NSRegularExpression(
+        pattern: #"^\s*\[\[?[A-Za-z_][A-Za-z0-9_-]*(?:\.[A-Za-z0-9_-]+)*\]\]?\s*$"#
+    )
+    private static let tomlKeyValueRegex = try? NSRegularExpression(
+        pattern: #"^\s*[A-Za-z_][A-Za-z0-9_.-]{0,40}\s*=\s*"#
+            + #"(?:"[^"\n]*"|'[^'\n]*'|true|false|-?\d[\d._]*|\[[^\n]*\])\s*(?:#.*)?$"#
+    )
+
+    /// Strict TOML detector: requires at least one `[table]` / `[[array]]` header AND ≥2 typed `key = value` lines,
+    /// avoiding bare `key = value` `.env` files that belong to `SecretDetector`.
+    private static func isTOMLDocument(_ trimmed: String) -> Bool {
+        guard trimmed.utf8.count <= JSONText.maxCharacters * 4,
+              trimmed.count <= JSONText.maxCharacters, trimmed.contains("\n"),
+              let headerRegex = tomlTableHeaderRegex, let kvRegex = tomlKeyValueRegex else { return false }
+        var hasHeader = false
+        var kvLines = 0
+        for rawLine in trimmed.components(separatedBy: "\n").prefix(64) {
+            let t = rawLine.trimmingCharacters(in: .whitespaces)
+            if t.isEmpty || t.hasPrefix("#") { continue }
+            let range = NSRange(rawLine.startIndex..., in: rawLine)
+            if headerRegex.firstMatch(in: rawLine, range: range) != nil {
+                hasHeader = true
+            } else if kvRegex.firstMatch(in: rawLine, range: range) != nil {
+                kvLines += 1
+            } else {
+                return false
+            }
+        }
+        return hasHeader && kvLines >= 2
+    }
+
+    private static let yamlKeyLineRegex = try? NSRegularExpression(
+        pattern: #"^\s*[A-Za-z_][A-Za-z0-9_.-]{0,31}:(?:\s+\S.*|\s*)$"#
+    )
+    private static let yamlListLineRegex = try? NSRegularExpression(
+        pattern: #"^\s+-\s+\S.*$"#
+    )
+
+    /// Conservative YAML detector: requires `^---` + ≥2 clean `key: value` lines, or ≥3 clean `key: value` lines
+    /// with at least one nested/scalar config entry and no prose/URL-scheme false positives.
+    private static func isYAMLDocument(_ trimmed: String) -> Bool {
+        guard trimmed.utf8.count <= JSONText.maxCharacters * 4,
+              trimmed.count <= JSONText.maxCharacters, trimmed.contains("\n"),
+              let keyRegex = yamlKeyLineRegex, let listRegex = yamlListLineRegex else { return false }
+        var hasDocumentMarker = false
+        var keyLines = 0
+        var hasNonEmptyValue = false
+        var hasIndentation = false
+        var contentLines = 0
+        for rawLine in trimmed.components(separatedBy: "\n").prefix(64) {
+            let line = rawLine.trimmingCharacters(in: .whitespaces)
+            if line.isEmpty || line.hasPrefix("#") || line == "..." { continue }
+            if contentLines == 0, line == "---" {
+                hasDocumentMarker = true
+                continue
+            }
+            contentLines += 1
+            let nsRange = NSRange(rawLine.startIndex..., in: rawLine)
+            if keyRegex.firstMatch(in: rawLine, range: nsRange) != nil {
+                guard !isURLSchemeLine(line) else { return false }
+                keyLines += 1
+                hasIndentation = hasIndentation || rawLine.first == " "
+                hasNonEmptyValue = hasNonEmptyValue || yamlLineHasValue(line)
+            } else if listRegex.firstMatch(in: rawLine, range: nsRange) != nil {
+                hasIndentation = true
+            } else {
+                return false
+            }
+        }
+        guard hasNonEmptyValue else { return false }
+        return hasDocumentMarker ? keyLines >= 2 : (keyLines >= 3 && (hasIndentation || keyLines >= 4))
+    }
+
+    private static func isURLSchemeLine(_ line: String) -> Bool {
+        line.hasPrefix("http:") || line.hasPrefix("https:") || line.hasPrefix("mailto:")
+    }
+
+    private static func yamlLineHasValue(_ line: String) -> Bool {
+        guard let colon = line.firstIndex(of: ":") else { return false }
+        return !line[line.index(after: colon)...].trimmingCharacters(in: .whitespaces).isEmpty
     }
 }

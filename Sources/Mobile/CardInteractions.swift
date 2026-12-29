@@ -44,12 +44,14 @@ struct CardAccessibility: ViewModifier {
             sourceApp: card.appState.sourceApps.entry(for: item.sourceAppLook.bundleID)
         )
         let age = CardAge.spoken(interval: CardAge.interval(for: item, inCollection: false))
+        let hidesCollection = card.isCoveredForPrivacy || concealment.isNSFWBlurred || item.analysisPending
         content
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(CardSpeech.label(
                 kind: item.type.presentation.label, summary: ClipSummary.spokenTitle(summary, of: item),
                 source: summary.source, age: age,
-                isPinned: item.isPinned, mark: card.markDisplay?.spoken
+                isPinned: item.isPinned, mark: card.markDisplay?.spoken,
+                collectionName: hidesCollection ? nil : card.collectionBadge?.name
             ))
             .accessibilityHint(
                 Text(hint(selecting: selecting))

@@ -109,7 +109,7 @@ struct KeyboardCollectionsView: View {
     }
 
     private func label(_ collection: Pinboard) -> some View {
-        Label(collection.name, systemImage: collection.symbolName)
+        Label { Text(collection.name) } icon: { CollectionIcon(symbol: collection.symbolName) }
             .foregroundStyle(.primary)
     }
 

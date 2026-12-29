@@ -27,6 +27,9 @@ final class StoreScreenshotTests: XCTestCase {
         app.launchEnvironment["PESTO_UITEST_DEFAULT_appearanceMode"] = appearance
         app.launchEnvironment["PESTO_UITEST_MARKETING_OPENING"] = opening
         app.launchEnvironment["PESTO_UITEST_READ_PICTURES"] = "1"
+        if let iconsDir = ProcessInfo.processInfo.environment["PESTO_SOURCE_ICONS_DIR"] {
+            app.launchEnvironment["PESTO_UITEST_SOURCE_ICONS_DIR"] = iconsDir
+        }
         for (key, value) in environment {
             app.launchEnvironment[key] = value
         }

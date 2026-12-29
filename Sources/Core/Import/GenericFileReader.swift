@@ -261,7 +261,7 @@ public enum GenericFileReader {
     // MARK: JSON
 
     private static func json(_ text: String) throws -> GenericFile {
-        guard let value = try? JSONSerialization.jsonObject(with: Data(text.utf8)) else {
+        guard let value = try? JSONDepthGuard.jsonObject(with: Data(text.utf8)) else {
             throw ReadError.notRecognized
         }
         var list = value as? [Any]

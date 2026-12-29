@@ -11,6 +11,7 @@ struct ItemFootLineView: View {
     var showsTitleOnFace = false
     var hidesTitle = false
     var trailingMark: String?
+    var collectionBadge: CardCollectionBadge?
     /// A covered card (screen share, Hide Clip Contents, the content filter's blur) draws only what `CoverFacts`
     /// allows: its age, never the app's name or tile (ADR 0003).
     var covered = false
@@ -34,7 +35,7 @@ struct ItemFootLineView: View {
                     peerDeviceNames: peerDeviceNames, sourceApp: sourceApp
                 ),
             isPinned: !covered && (revision?.isPinned ?? item.isPinned),
-            inCollection: !covered && (revision.map(\.collectionID) ?? item.collectionID) != nil,
+            collectionBadge: Self.visibleCollectionBadge(collectionBadge, covered: covered),
             onPicture: onPicture,
             ink: ink,
             showsGIF: !covered && showsGIF,
@@ -51,6 +52,11 @@ struct ItemFootLineView: View {
 }
 
 extension ItemFootLineView {
+    /// ADR 0003: covered cards never expose collection symbol, emoji, or color metadata.
+    static func visibleCollectionBadge(_ badge: CardCollectionBadge?, covered: Bool) -> CardCollectionBadge? {
+        covered ? nil : badge
+    }
+
     @MainActor private static let icons = NSCache<NSString, UIImage>()
 
     /// An app's icon, decoded once per app and icon.

@@ -145,6 +145,9 @@ public enum CardMenuModel {
         let readable = !facts.isConcealed
         if !facts.isHiddenSecret, readable { open.append(.preview) }
         if facts.type == .url, facts.hasOpenableLink, readable { open.append(.openLink) }
+        if facts.hasEntityActions, facts.type == .text || facts.type == .code, readable, !facts.isHiddenSecret {
+            open.append(.openWith)
+        }
         if facts.type == .image, readable, !facts.isHiddenSecret { open.append(.barcode) }
         if hasCopyAs(facts) { open.append(.copyAs) }
         if facts.isHiddenSecret { open.append(.decodeJWT) }
@@ -210,14 +213,16 @@ public enum CardMenuModel {
     }
 
     private static func hasPasteAs(_ facts: CardMenuFacts) -> Bool {
-        !TextTransform.available(for: facts.type).isEmpty || facts.hasPasteSplit
+        guard !facts.isHiddenSecret, !facts.isConcealed else { return false }
+        return !TextTransform.available(for: facts.type).isEmpty || facts.hasPasteSplit
             || (facts.type != .color && canUseAsFile(facts))
     }
 
     private static func hasCopyAs(_ facts: CardMenuFacts) -> Bool {
-        facts.type == .color || !TextTransform.available(for: facts.type).isEmpty
+        guard !facts.isHiddenSecret, !facts.isConcealed else { return false }
+        return facts.type == .color || !TextTransform.available(for: facts.type).isEmpty
             || (facts.type == .image && facts.hasRecognizedText)
-            || (facts.type == .url && facts.hasLinkPreview && !facts.isConcealed && !facts.isHiddenSecret)
+            || (facts.type == .url && facts.hasLinkPreview)
             || canUseAsFile(facts)
     }
 

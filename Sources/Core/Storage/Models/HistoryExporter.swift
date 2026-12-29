@@ -421,10 +421,11 @@ public actor HistoryExporter {
         let preview = record.previewText
         let clipType = ContentClassifier.classify(text: preview).type
         let sensitivity = SensitiveContentDetector.detectAnywhere(in: preview)
-        var storedPreview = sensitivity?.maskedPreview ?? preview
+        let previewToSeal = sensitivity?.maskedPreview ?? preview
+        var storedPreview = previewToSeal
         var envelope: BlobEncryption.EncryptedEnvelope?
-        if sensitivity == nil, ColorPreviewPolicy.sealsPreview(of: clipType, preview: preview) {
-            guard let data = preview.data(using: .utf8), let sealed = try? sealPreview(data, id) else {
+        if !previewToSeal.isEmpty {
+            guard let data = previewToSeal.data(using: .utf8), let sealed = try? sealPreview(data, id) else {
                 return nil
             }
             envelope = sealed
@@ -439,7 +440,7 @@ public actor HistoryExporter {
             sourceDominantColorHex: nil,
             previewText: storedPreview,
             sensitivity: sensitivity?.category,
-            sensitivityMaskedPreview: sensitivity?.maskedPreview,
+            sensitivityMaskedPreview: envelope == nil ? sensitivity?.maskedPreview : nil,
             contentHash: ContentHash.stored(Self.contentHash(of: preview), key: key),
             perceptualHash: nil,
             byteSize: preview.utf8.count,

@@ -19,7 +19,8 @@ struct OnboardingView: View {
     @State private var isCreatingKey = false
     @State private var keyError: String?
     @State private var retry: (() -> Void)?
-    @State private var loginItemChange: LoginItemChange?
+    @State private var deferredLoginItem = false
+    @State private var offeredDeferredLoginItem = false
     @Environment(\.pestoSurface) private var surface
 
     static let windowSize = CGSize(width: 520, height: 690)
@@ -67,7 +68,10 @@ struct OnboardingView: View {
                     )
                 case .practice:
                     OnboardingPracticePage(
-                        appState: appState, loginItemChange: loginItemChange, back: stepBack, done: finish
+                        appState: appState,
+                        deferredLoginItem: $deferredLoginItem,
+                        back: stepBack,
+                        done: finish
                     )
                 }
             }
@@ -114,7 +118,16 @@ struct OnboardingView: View {
         }
         // Applied before the switches are drawn: one that changes as the page appears is drawn in the wrong color.
         OnboardingDefaults.applyOnce()
-        loginItemChange = LoginItemSetupDefault.applyOnce(service: LoginItemService())
+        // Defer SMAppService registration until Done so Page 1->2 never registers a login item before consent.
+        let service = LoginItemService()
+        let shouldOffer = LaunchMode.current.usesSystemIntegrations
+            && LoginItemSetupDefault.shouldEnable(
+                status: service.status,
+                alreadyOffered: AppDefaults.store.value(for: Setting.loginItemOffered),
+                hasOnboarded: AppDefaults.store.value(for: Setting.hasOnboarded)
+            )
+        deferredLoginItem = shouldOffer
+        offeredDeferredLoginItem = shouldOffer
         appState.prepareWelcomeSamples?()
         withAnimation(Motion.animation(.pestoMove)) { movedOn = true }
     }
@@ -131,6 +144,13 @@ struct OnboardingView: View {
     }
 
     private func finish() {
+        if offeredDeferredLoginItem {
+            if deferredLoginItem {
+                LoginItemSetupDefault.applyOnce(service: LoginItemService())
+            } else {
+                AppDefaults.store.set(true, for: Setting.loginItemOffered)
+            }
+        }
         AppDefaults.store.set(true, for: Setting.hasOnboarded)
         appState.onboardingCompleted?()
         closeWindow()

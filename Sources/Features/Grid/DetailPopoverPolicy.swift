@@ -29,12 +29,14 @@ enum DetailPopoverPolicy {
         isLocked || !isShelfVisible || voiceOverEnabled
     }
 
+    private static let uiTestVoiceOverForced = ProcessInfo.processInfo.environment["PESTO_UITEST_VOICEOVER"] == "1"
+
     /// UI tests must not inherit whatever VoiceOver setting the host Mac happens to have on, unless a test asks for
     /// it (`PESTO_UITEST_VOICEOVER=1`).
     static func effectiveVoiceOver(
         systemEnabled: Bool,
         isUITest: Bool = RuntimeConfiguration.current.mode == .uiTest,
-        forcedInUITest: Bool = ProcessInfo.processInfo.environment["PESTO_UITEST_VOICEOVER"] == "1"
+        forcedInUITest: Bool = uiTestVoiceOverForced
     )
     -> Bool {
         isUITest ? forcedInUITest : systemEnabled

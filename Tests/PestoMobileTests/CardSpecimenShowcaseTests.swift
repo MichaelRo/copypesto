@@ -233,7 +233,7 @@ private extension CardSpecimenShowcaseTests {
         ))
         return ClipCardFace(
             item: item, face: face, media: CardMediaState(), width: width,
-            revision: ClipCard.Revision(item), inCollection: false
+            revision: ClipCard.Revision(item)
         )
         .frame(width: width, height: height)
         .background(surface)

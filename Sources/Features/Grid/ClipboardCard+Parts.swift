@@ -112,7 +112,12 @@ extension ClipboardCard {
         } else if usesRichURLBody {
             urlRichBody
         } else if item.type == .file {
-            FileCardBody(text: item.displayPreviewText, animates: playsAnimations, cardDimensions: cardDimensions)
+            FileCardBody(
+                text: item.displayPreviewText,
+                animates: playsAnimations,
+                isRemote: item.isRemote || item.syncOrigin != nil,
+                cardDimensions: cardDimensions
+            )
         } else if !item.gridPreview.contains(where: { !$0.isWhitespace }) {
             emptyBodyPlaceholder
         } else if item.isTemplate {
@@ -298,7 +303,7 @@ extension ClipboardCard {
     private var secretPictureBody: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .top, spacing: 5) {
-                lockGlyph
+                lockGlyph.padding(.top, 2)
                 VStack(alignment: .leading, spacing: 2) {
                     Label("Picture", systemImage: "photo")
                         .scaledFont(size: 10, weight: .medium, maxScale: 1.3)
@@ -346,7 +351,6 @@ extension ClipboardCard {
         return Image(systemName: revealedSecret == nil ? hiddenSymbol : "lock.open.fill")
             .font(.system(size: 10))
             .foregroundStyle(Color.statusWarning)
-            .padding(.top, 2)
     }
 
     @ViewBuilder
@@ -560,6 +564,5 @@ extension ClipboardCard {
         // GlassChipModifier: that fallback renders `.clear` at rest, and this badge sits directly on arbitrary card
         // content and imagery, so it stays visibly frosted.
         .adaptiveMaterialBackground(in: Capsule())
-        .padding(5)
     }
 }

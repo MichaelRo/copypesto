@@ -7,6 +7,7 @@ import UIKit
 @main
 struct PestoMobileApp: App {
     @State private var appState: MobileAppState
+    @State private var commandRouter = LibraryCommandRouter()
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
@@ -27,6 +28,7 @@ struct PestoMobileApp: App {
         WindowGroup {
             LibraryRootView()
                 .environment(appState)
+                .environment(commandRouter)
                 .modifier(MobileAccent())
                 .task { await appState.activate() }
                 .defaultAppStorage(AppDefaults.store)
@@ -59,7 +61,7 @@ struct PestoMobileApp: App {
             default: break
             }
         }
-        .commands { LibraryCommands() }
+        .commands { LibraryCommands(router: commandRouter) }
     }
 
     private func refreshClipboard() {

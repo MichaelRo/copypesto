@@ -84,9 +84,8 @@ extension CommandBarView {
     }
 
     func refreshRecentSearches() {
-        let offered = appState.offersRecentSearches(
-            searchFocused, history: searchHistoryEntries
-        )
+        let offered = appState.isSearchActive && !suppressRecentSearches
+            && appState.offersRecentSearches(searchFocused, history: searchHistoryEntries)
         if offered != showsRecentSearches { showsRecentSearches = offered }
     }
 
@@ -95,7 +94,41 @@ extension CommandBarView {
         await appState.askPesto()
     }
 
+    var searchTrailingButtons: some View {
+        HStack(spacing: 8) {
+            if appState.offersAsk || appState.isAsking {
+                AskButton(
+                    isQuestion: AskHeuristic.looksLikeQuestion(appState.searchText),
+                    isAsking: appState.isAsking
+                ) {
+                    Task { await ask() }
+                }
+            } else if let feedback = appState.askFeedback {
+                Text(feedback)
+                    .font(.caption)
+                    .pestoQuiet()
+                    .lineLimit(1)
+                    .transition(.opacity)
+            }
+
+            Button("Cancel") { deactivateSearch() }
+                .pestoQuiet()
+                .font(.subheadline)
+                .accessibilityIdentifier(AccessibilityID.searchCancelButton)
+        }
+    }
+
+    func resetSearchPopovers(dismissTokens: Bool) {
+        recentSearchesFocusTask?.cancel()
+        recentSearchesFocusTask = nil
+        searchFocused = false
+        showsRecentSearches = false
+        suppressRecentSearches = false
+        dismissedTokenHints = dismissTokens
+    }
+
     func deactivateSearch() {
+        resetSearchPopovers(dismissTokens: true)
         saveToHistory(appState.searchText)
         appState.lastAsk = nil
         appState.isSearchActive = false

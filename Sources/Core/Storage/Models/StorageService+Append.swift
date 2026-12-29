@@ -122,12 +122,15 @@ extension StorageService {
         target.textLength = combined.count
         let detected = SensitiveContentDetector.detect(in: combined) ?? SensitiveContentDetector.detect(in: appended)
         if let detected {
+            let sealed = try storedPreview(
+                for: target.id, clipType: target.type, sensitivity: detected, preview: detected.maskedPreview
+            )
             target.sensitivityRaw = detected.category.rawValue
-            target.sensitivityMaskedPreview = detected.maskedPreview
-            target.previewText = detected.maskedPreview
-            target.previewCiphertext = nil
-            target.previewNonce = nil
-            target.previewAADBound = false
+            target.legacySensitivityMaskedPreview = sealed.envelope == nil ? detected.maskedPreview : nil
+            target.previewText = sealed.plain
+            target.previewCiphertext = sealed.envelope?.ciphertext
+            target.previewNonce = sealed.envelope?.nonce
+            target.previewAADBound = sealed.envelope != nil
         }
         if detected != nil || target.sensitivityRaw != nil {
             target.embeddingData = nil

@@ -60,8 +60,9 @@ struct StorageServiceAppendTests {
         let item = try #require(fetchItems().first)
         #expect(item.sensitivity == .creditCard)
         #expect(item.sensitivityMaskedPreview != nil)
-        #expect(!item.previewText.contains("4111"))
-        #expect(item.previewCiphertext == nil)
+        #expect(item.previewText.isEmpty && item.legacySensitivityMaskedPreview == nil)
+        #expect(item.previewCiphertext != nil)
+        #expect(!item.displayPreviewText.contains("4111"))
         #expect(lastItem.events.contains("clear \(id.uuidString)"))
     }
 

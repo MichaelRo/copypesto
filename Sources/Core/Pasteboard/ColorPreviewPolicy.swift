@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
 import Foundation
 
-/// The one place that decides whether a preview may be stored unencrypted. A colour's preview is the only one kept in
-/// the clear (ADR 0002), so what counts as a colour is judged again at the point of storing: whatever filed a clip
-/// under `.color` (an import, an old classifier), the text must still be a colour and nothing else.
+/// Validates color literals for widget/UI checks and controls preview sealing. As of v1.14.0 (ADR 0002), every
+/// non-empty preview — including parsed colors and masked secret previews — is sealed in `previewCiphertext` at rest.
 public enum ColorPreviewPolicy {
     public static let maximumLength = 64
 
+    /// True when `preview` is strictly a single valid color literal (`#RRGGBB`, `rgb(...)`, `oklch(...)`, etc.).
     public static func mayStoreInTheClear(_ preview: String) -> Bool {
         let trimmed = preview.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, trimmed.count <= maximumLength, !trimmed.contains(where: \.isNewline) else {
@@ -15,10 +15,9 @@ public enum ColorPreviewPolicy {
         return ContentClassifier.classify(text: trimmed).type == .color
     }
 
-    /// Whether a preview is stored as ciphertext. Every type is sealed except a real colour; a masked (sensitive)
-    /// preview is plain by construction and the caller checks that itself.
-    public static func sealsPreview(of type: ClipboardType, preview: String) -> Bool {
-        guard !preview.isEmpty else { return false }
-        return type != .color || !mayStoreInTheClear(preview)
+    /// Every non-empty preview is stored as ciphertext in `previewCiphertext`, leaving zero plaintext previews in
+    /// SQLite.
+    public static func sealsPreview(of _: ClipboardType, preview: String) -> Bool {
+        !preview.isEmpty
     }
 }

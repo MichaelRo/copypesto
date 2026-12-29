@@ -39,7 +39,15 @@ struct CardMenu: View {
         }
         facts.hasRecognizedText = offer.offersRecognizedText
         facts.hasLinkPreview = hasLinkParts
+        facts.hasEntityActions = !actionableEntities.isEmpty
         return facts
+    }
+
+    private var actionableEntities: [EntityDetector.Entity] {
+        guard !card.isCoveredForPrivacy, !card.concealment.isConcealed,
+              card.item.sensitivityRaw == nil, !card.item.analysisPending,
+              card.item.type == .text || card.item.type == .code else { return [] }
+        return Array(EntityDetector.detect(in: card.item.gridPreview).filter { $0.actionURL != nil }.prefix(4))
     }
 
     private var pageTitle: String? {
@@ -107,7 +115,7 @@ struct CardMenu: View {
     @ViewBuilder
     private func row(_ entry: CardMenuEntry, facts: CardMenuFacts) -> some View {
         switch entry {
-        case .preview, .openLink, .barcode, .copyAs, .decodeJWT, .aiActions, .saveToPhotos:
+        case .preview, .openLink, .openWith, .barcode, .copyAs, .decodeJWT, .aiActions, .saveToPhotos:
             openRow(entry)
         case .privacy:
             privacyMenu(facts)
@@ -121,13 +129,20 @@ struct CardMenu: View {
         let item = card.item
         switch entry {
         case .preview:
-            Button("Preview", systemImage: "eye") { card.library.preview(item.id) }
+            Button("Preview", systemImage: "eye") {
+                let id = item.id
+                card.library.presentAfterMenu { card.library.preview(id) }
+            }
         case .openLink:
             if case let .openInBrowser(url) = LinkOpenPolicy.action(for: item.displayPreviewText) {
                 Button("Open Link", systemImage: "safari") {
-                    if card.appState.canUseBeforeExpiry(item) { card.appState.openExternally(url) }
+                    if !card.appState.isHistoryLockedNow(), card.appState.canUseBeforeExpiry(item) {
+                        card.appState.openExternally(url)
+                    }
                 }
             }
+        case .openWith:
+            entityActionsMenu(item: item)
         case .barcode:
             BarcodeActionsMenu(item: item, isConcealed: card.concealment.isConcealed)
         case .copyAs:
@@ -154,7 +169,10 @@ struct CardMenu: View {
         case .mark:
             MarkMenu(item: item)
         case .showDetails:
-            Button("Details", systemImage: "info.circle") { card.library.open(item.id) }
+            Button("Details", systemImage: "info.circle") {
+                let id = item.id
+                card.library.presentAfterMenu { card.library.open(id) }
+            }
         case .setExpiry:
             ClipExpiryMenu(item: item)
         case .selectClips:
@@ -226,6 +244,30 @@ struct CardMenu: View {
         }
     }
 
+    @ViewBuilder
+    private func entityActionsMenu(item: ClipboardItem) -> some View {
+        let entities = actionableEntities
+        if entities.count == 1, let entity = entities.first, let url = entity.actionURL {
+            Button(entity.actionLabel, systemImage: entity.symbolName) {
+                if !card.appState.isHistoryLockedNow(), card.appState.canUseBeforeExpiry(item) {
+                    card.appState.openExternally(url)
+                }
+            }
+        } else if entities.count > 1 {
+            Menu("Open With", systemImage: "arrow.up.forward.app") {
+                ForEach(Array(entities.enumerated()), id: \.offset) { _, entity in
+                    if let url = entity.actionURL {
+                        Button(entity.actionLabel, systemImage: entity.symbolName) {
+                            if !card.appState.isHistoryLockedNow(), card.appState.canUseBeforeExpiry(item) {
+                                card.appState.openExternally(url)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     static func canPreview(item: ClipboardItem, isConcealed: Bool) -> Bool {
         item.sensitivityRaw == nil && !isConcealed
     }
@@ -250,9 +292,9 @@ struct AddToCollectionMenu: View {
     @Environment(MobileAppState.self) private var appState
     @Environment(LibraryModel.self) private var library
 
-    private var currentName: String? {
+    private var currentCollection: Pinboard? {
         guard namesCurrent, let id = item.collectionID else { return nil }
-        return collections.first { $0.id == id }?.name
+        return collections.first { $0.id == id }
     }
 
     var body: some View {
@@ -274,11 +316,14 @@ struct AddToCollectionMenu: View {
                 Button("Remove from Collection") { appState.moveToCollection(item, collectionID: nil) }
             }
             if !plain.isEmpty || item.collectionID != nil { Divider() }
-            Button("New Collection\u{2026}", systemImage: "plus") { library.beginNewCollection(with: [item.id]) }
-                .accessibilityIdentifier(MobileAccessibilityID.newCollectionMenuItem)
+            Button("New Collection\u{2026}", systemImage: "plus") {
+                let id = item.id
+                library.presentAfterMenu { library.beginNewCollection(with: [id]) }
+            }
+            .accessibilityIdentifier(MobileAccessibilityID.newCollectionMenuItem)
         } label: {
-            if let currentName {
-                Label(currentName, systemImage: "folder")
+            if let current = currentCollection {
+                Label { Text(current.name) } icon: { CollectionIcon(symbol: current.symbolName) }
             } else {
                 Label("Add to Collection", systemImage: "folder.badge.plus")
             }

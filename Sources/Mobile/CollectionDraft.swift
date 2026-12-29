@@ -46,7 +46,7 @@ struct CollectionDraft: Equatable {
     }
 
     var trimmedName: String {
-        name.trimmingCharacters(in: .whitespacesAndNewlines)
+        CollectionFilePolicy.sanitizedUserName(name)
     }
 
     /// A smart collection can be saved once every rule is filled in (and a plain one always can).

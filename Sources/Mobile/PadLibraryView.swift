@@ -31,7 +31,8 @@ struct PadLibraryView: View {
                 .background(SearchPromptHost())
                 .searchable(
                     text: $library.query, isPresented: $library.isSearching,
-                    placement: .toolbar, prompt: Text("Search or ask")
+                    placement: .toolbar,
+                    prompt: Text(appState.aiAvailability().isAvailable ? "Search or ask" : "Search clips")
                 )
                 .modifier(LibraryAskFromSearch())
             }

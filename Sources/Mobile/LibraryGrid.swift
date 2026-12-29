@@ -13,12 +13,14 @@ struct LibraryGrid: View {
 
     @Environment(MobileAppState.self) private var appState
     @Environment(LibraryModel.self) private var library
+    @Environment(LibraryCommandRouter.self) private var commandRouter: LibraryCommandRouter?
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.layoutDirection) private var layoutDirection
     @Environment(\.pestoSurface) private var ground
     @Query(sort: \Pinboard.sortOrder) private var collections: [Pinboard]
     @State private var rowWidth: CGFloat = 0
+    @State private var commandOwner = UUID()
     @FocusState private var focusedClip: UUID?
     /// The minute the cards' ages are read at. A `TimelineView` around the grid kept the grid from drawing any change
     /// until its next tick (an edited card kept its old text), so one task moves this instead.
@@ -42,7 +44,11 @@ struct LibraryGrid: View {
 
     var body: some View {
         let ids = listing.ids
-        let count = CardGridLayout.columnCount(width: rowWidth, isAccessibilitySize: typeSize.isAccessibilitySize)
+        let count = CardGridLayout.columnCount(
+            width: rowWidth,
+            isAccessibilitySize: typeSize.isAccessibilitySize,
+            isNarrowExtraLarge: typeSize >= .xxxLarge
+        )
         let cardWidth = CardGridLayout.cardWidth(rowWidth: rowWidth, columns: count)
         let showsChips = showsChipRow && (!store.items.isEmpty || !collections.isEmpty || library.isSearching)
         VStack(spacing: 0) {
@@ -90,6 +96,8 @@ struct LibraryGrid: View {
             .overlay {
                 if let locked = lockedScope {
                     LockedCollectionView(collectionID: locked)
+                } else if appState.isBootstrapping, store.items.isEmpty {
+                    ProgressView()
                 } else {
                     LibraryEmptyState(isEmpty: hasListed && ids.isEmpty, hasClips: !store.items.isEmpty)
                 }
@@ -128,77 +136,29 @@ struct LibraryGrid: View {
             return .handled
         }
         .focusedSceneValue(\.listCommands, listCommandActions)
-    }
-
-    private var listCommandActions: ListCommandActions {
-        let quickCopy = copyAtSlotClosure()
-        return ListCommandActions(
-            newNote: { library.isComposing = true },
-            search: { library.isSearching = true },
-            toggleDetail: toggleDetail,
-            copySelected: library.isSelecting ? copySelectedClosure() : nil,
-            copyAtSlot: quickCopy,
-            quickCopyCount: quickCopy == nil ? 0 : min(listing.ids.count, LibraryQuickCopy.slots.upperBound),
-            openSettings: openSettingsClosure()
-        )
-    }
-
-    private func openSettingsClosure() -> (() -> Void)? {
-        guard !appState.isHistoryLocked, appState.keyRecoveryState == nil,
-              !(library.openClipID != nil && horizontalSizeClass == .compact),
-              !LibraryQuickCopy.hasModalPresentation(library: library, appState: appState) else { return nil }
-        return {
-            guard !appState.isHistoryLockedNow(), appState.keyRecoveryState == nil,
-                  !(library.openClipID != nil && horizontalSizeClass == .compact),
-                  !LibraryQuickCopy.hasModalPresentation(library: library, appState: appState) else { return }
-            library.openSettings()
+        .onAppear { commandRouter?.register(listCommandActions, owner: commandOwner) }
+        .onChange(of: commandRouterSyncKey) { _, _ in
+            commandRouter?.register(listCommandActions, owner: commandOwner)
         }
+        .onDisappear { commandRouter?.unregister(owner: commandOwner) }
     }
 
-    private func copyAtSlotClosure() -> ((Int) -> Void)? {
-        guard !LibraryQuickCopy.isBlocked(library: library, appState: appState, lockedScope: lockedScope) else {
-            return nil
+    private var visibleCollectionBadgesByID: [UUID: CardCollectionBadge] {
+        let viewedStaticID: UUID? = if case let .collection(id) = library.filter.scope,
+                                       let board = collections.first(where: { $0.id == id }),
+                                       !board.isSmart
+        {
+            id
+        } else {
+            nil
         }
-        let topNine = Array(listing.ids.prefix(LibraryQuickCopy.slots.upperBound))
-        guard !topNine.isEmpty else { return nil }
-        let activeCollectionID: UUID? = if case let .collection(id) = library.filter.scope { id } else { nil }
-        return { slot in
-            guard !LibraryQuickCopy.isBlocked(library: library, appState: appState, lockedScope: lockedScope),
-                  let id = LibraryQuickCopy.clipID(forSlot: slot, in: topNine),
-                  let item = store.item(for: id) else { return }
-            let lock = appState.secretReveal.collectionLock(locked: lockedCollectionsStored)
-            guard lock.admits(collectionID: item.collectionID, in: activeCollectionID) else { return }
-            Task {
-                guard await appState.copyAsync(item) else { return }
-                library.didCopy(item.id)
-                Announcer.announce(String(localized: "Copied"))
-            }
+        let locked = LockedCollections.ids(from: lockedCollectionsStored)
+        var badges: [UUID: CardCollectionBadge] = [:]
+        badges.reserveCapacity(collections.count)
+        for board in collections where board.id != viewedStaticID && !locked.contains(board.id) {
+            badges[board.id] = CardCollectionBadge(symbol: board.symbolName, name: board.name)
         }
-    }
-
-    private func copySelectedClosure() -> (() -> Void)? {
-        guard !library.isSearching,
-              library.openClipID == nil,
-              library.textEdit == nil,
-              library.snippetEditor == nil else { return nil }
-        let listing = listing
-        return {
-            guard !library.selectedClipIDs.isEmpty else { return }
-            let textual: [ClipboardItem] = library.selectedClipIDs
-                .sorted { (listing.indexByID[$0] ?? .max) < (listing.indexByID[$1] ?? .max) }
-                .compactMap { id in
-                    guard let item = store.item(for: id),
-                          item.type == .text || item.type == .code else { return nil }
-                    return item
-                }
-            guard textual.count >= 2 else { return }
-            if appState.copyJoined(textual) { library.endSelection() }
-        }
-    }
-
-    private var inCollection: Bool {
-        if case .collection = library.filter.scope { return true }
-        return false
+        return badges
     }
 
     private func grid(_ ids: [UUID], columns count: Int, cardWidth: CGFloat) -> some View {
@@ -207,6 +167,7 @@ struct LibraryGrid: View {
         let compactHeight = CardMetrics.compactLibraryHeight(width: cardWidth, typeSize: typeSize)
         let cardHeight = compactHeight ?? CardGridLayout.cardHeight(forWidth: cardWidth)
         let reorderableCollection = reorderableCollectionID
+        let badgesByID = visibleCollectionBadgesByID
         let currentNSFWMode = NSFWMode(rawValue: nsfwModeRaw) ?? .blur
         return LazyVGrid(columns: columns, spacing: CardGridLayout.spacing) {
             ForEach(ids, id: \.self) { id in
@@ -215,7 +176,7 @@ struct LibraryGrid: View {
                         item: item, width: cardWidth, height: compactHeight,
                         collections: collections,
                         isFocused: focusedClip == id,
-                        inCollection: inCollection,
+                        collectionBadge: item.collectionID.flatMap { badgesByID[$0] },
                         isFlashed: library.flashedClipID == id,
                         nsfwMode: currentNSFWMode,
                         revision: ClipCard.Revision(item)
@@ -436,6 +397,120 @@ struct LibraryGrid: View {
     }
 }
 
+private extension LibraryGrid {
+    var commandRouterSyncKey: [Int] {
+        [
+            listing.ids.prefix(LibraryQuickCopy.slots.upperBound).hashValue,
+            library.isSelecting ? 1 : 0,
+            library.isSearching ? 1 : 0,
+            library.openClipID?.hashValue ?? 0,
+            focusedClip?.hashValue ?? 0,
+            LibraryQuickCopy.hasModalPresentation(library: library, appState: appState) ? 1 : 0,
+            appState.isHistoryLocked ? 1 : 0,
+            appState.keyRecoveryState != nil ? 1 : 0,
+            appState.secretReveal.isContentCovered ? 1 : 0,
+            lockedScope?.hashValue ?? 0,
+            horizontalSizeClass == .compact ? 1 : 0
+        ]
+    }
+
+    var listCommandActions: ListCommandActions {
+        let quickCopy = copyAtSlotClosure()
+        return ListCommandActions(
+            newNote: newNoteClosure(),
+            search: searchClosure(),
+            toggleDetail: toggleDetailClosure(),
+            copySelected: library.isSelecting ? copySelectedClosure() : nil,
+            copyAtSlot: quickCopy,
+            quickCopyCount: quickCopy == nil ? 0 : min(listing.ids.count, LibraryQuickCopy.slots.upperBound),
+            openSettings: openSettingsClosure()
+        )
+    }
+
+    func canRunGridCommand(allowingCompactDetail: Bool = false) -> Bool {
+        guard !appState.isHistoryLocked, appState.keyRecoveryState == nil,
+              !LibraryQuickCopy.hasModalPresentation(library: library, appState: appState) else { return false }
+        if !allowingCompactDetail, library.openClipID != nil, horizontalSizeClass == .compact {
+            return false
+        }
+        return true
+    }
+
+    func newNoteClosure() -> (() -> Void)? {
+        guard canRunGridCommand() else { return nil }
+        return {
+            guard !appState.isHistoryLockedNow(), canRunGridCommand() else { return }
+            library.isComposing = true
+        }
+    }
+
+    func searchClosure() -> (() -> Void)? {
+        guard canRunGridCommand() else { return nil }
+        return {
+            guard !appState.isHistoryLockedNow(), canRunGridCommand() else { return }
+            library.isSearching = true
+        }
+    }
+
+    func toggleDetailClosure() -> (() -> Void)? {
+        guard canRunGridCommand(allowingCompactDetail: true),
+              library.openClipID != nil || focusedClip != nil else { return nil }
+        return {
+            guard !appState.isHistoryLockedNow(), canRunGridCommand(allowingCompactDetail: true) else { return }
+            toggleDetail()
+        }
+    }
+
+    func openSettingsClosure() -> (() -> Void)? {
+        guard canRunGridCommand() else { return nil }
+        return {
+            guard !appState.isHistoryLockedNow(), canRunGridCommand() else { return }
+            library.openSettings()
+        }
+    }
+
+    func copyAtSlotClosure() -> ((Int) -> Void)? {
+        guard !LibraryQuickCopy.isBlocked(library: library, appState: appState, lockedScope: lockedScope) else {
+            return nil
+        }
+        let topNine = Array(listing.ids.prefix(LibraryQuickCopy.slots.upperBound))
+        guard !topNine.isEmpty else { return nil }
+        let activeCollectionID: UUID? = if case let .collection(id) = library.filter.scope { id } else { nil }
+        return { slot in
+            guard !LibraryQuickCopy.isBlocked(library: library, appState: appState, lockedScope: lockedScope),
+                  let id = LibraryQuickCopy.clipID(forSlot: slot, in: topNine),
+                  let item = store.item(for: id) else { return }
+            let lock = appState.secretReveal.collectionLock(locked: lockedCollectionsStored)
+            guard lock.admits(collectionID: item.collectionID, in: activeCollectionID) else { return }
+            Task {
+                guard await appState.copyAsync(item) else { return }
+                library.didCopy(item.id)
+                Announcer.announce(String(localized: "Copied"))
+            }
+        }
+    }
+
+    func copySelectedClosure() -> (() -> Void)? {
+        guard !library.isSearching,
+              library.openClipID == nil,
+              library.textEdit == nil,
+              library.snippetEditor == nil else { return nil }
+        let listing = listing
+        return {
+            guard !library.selectedClipIDs.isEmpty else { return }
+            let textual: [ClipboardItem] = library.selectedClipIDs
+                .sorted { (listing.indexByID[$0] ?? .max) < (listing.indexByID[$1] ?? .max) }
+                .compactMap { id in
+                    guard let item = store.item(for: id),
+                          item.type == .text || item.type == .code else { return nil }
+                    return item
+                }
+            guard textual.count >= 2 else { return }
+            if appState.copyJoined(textual) { library.endSelection() }
+        }
+    }
+}
+
 /// A card's identity in the grid: its clip and that clip's content, so an edited card is a new view.
 private struct SelectionAwareCard: View {
     let item: ClipboardItem
@@ -443,7 +518,7 @@ private struct SelectionAwareCard: View {
     let height: CGFloat?
     let collections: [Pinboard]
     let isFocused: Bool
-    let inCollection: Bool
+    let collectionBadge: CardCollectionBadge?
     let isFlashed: Bool
     let nsfwMode: NSFWMode
     let revision: ClipCard.Revision
@@ -456,7 +531,7 @@ private struct SelectionAwareCard: View {
             height: height,
             collections: collections,
             isFocused: isFocused,
-            inCollection: inCollection,
+            collectionBadge: collectionBadge,
             isSelected: library.isSelecting && library.selectedClipIDs.contains(item.id),
             isFlashed: isFlashed,
             nsfwMode: nsfwMode,

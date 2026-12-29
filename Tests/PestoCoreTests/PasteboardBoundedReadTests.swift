@@ -53,8 +53,8 @@ struct PasteboardBoundedReadTests {
 
         let capture = collector.first
         #expect(
-            capture?.payload.count == huge.count,
-            "the capture still reaches ingest, which refuses it with the message"
+            capture?.oversizedByteCount == huge.count && capture?.payload.isEmpty == true,
+            "the capture carries only the oversized byte count without retaining the huge Data buffer"
         )
         #expect(capture?.payloadString == nil)
         #expect(capture?.richPayload == nil)

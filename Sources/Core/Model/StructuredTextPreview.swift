@@ -30,8 +30,10 @@ public struct StructuredTextPreview: Equatable, Sendable {
     }
 
     /// Returns a structured preview only when the text contains recognizable Markdown/list/quote/inline cues.
-    /// Plain prose returns `nil` so cards take the standard fast path.
+    /// Plain prose returns `nil` so cards take the standard fast path. Bare carriage returns (`\r` not followed by
+    /// `\n`) reject structural parsing so CR overwrite payloads cannot spoof Markdown headings.
     public static func parse(_ raw: String) -> StructuredTextPreview? {
+        guard !containsBareCarriageReturn(raw) else { return nil }
         let display = CardPreviewText.display(raw)
         guard !display.isEmpty else { return nil }
         let bounded = display.count > CardPreviewText.previewLength
@@ -41,33 +43,53 @@ public struct StructuredTextPreview: Equatable, Sendable {
         var blocks: [Block] = []
         blocks.reserveCapacity(min(lines.count, maxBlocks))
         var hasStructure = false
+        var previousWasBlankOrStructured = true
 
         for line in lines {
             guard blocks.count < maxBlocks else { break }
             let trimmed = line.trimmingCharacters(in: .whitespaces)
-            if trimmed.isEmpty { continue }
+            if trimmed.isEmpty {
+                previousWasBlankOrStructured = true
+                continue
+            }
 
-            if let heading = parseHeading(trimmed) {
+            if previousWasBlankOrStructured, let heading = parseHeading(trimmed) {
                 blocks.append(heading)
                 hasStructure = true
+                previousWasBlankOrStructured = true
             } else if let checklist = parseChecklist(trimmed) {
                 blocks.append(checklist)
                 hasStructure = true
+                previousWasBlankOrStructured = true
             } else if let bullet = parseBullet(trimmed) {
                 blocks.append(bullet)
                 hasStructure = true
+                previousWasBlankOrStructured = true
             } else if let quote = parseQuote(trimmed) {
                 blocks.append(quote)
                 hasStructure = true
+                previousWasBlankOrStructured = true
             } else {
                 let (spans, styled) = parseInlineSpans(trimmed)
                 if styled { hasStructure = true }
                 blocks.append(.paragraph(spans: spans))
+                previousWasBlankOrStructured = false
             }
         }
 
         guard hasStructure, !blocks.isEmpty else { return nil }
         return StructuredTextPreview(blocks: blocks, hasStructure: true)
+    }
+
+    private static func containsBareCarriageReturn(_ text: String) -> Bool {
+        let bytes = Array(text.utf8)
+        for index in bytes.indices where bytes[index] == 0x0D {
+            let next = index + 1
+            if next >= bytes.count || bytes[next] != 0x0A {
+                return true
+            }
+        }
+        return false
     }
 
     private static func parseHeading(_ line: String) -> Block? {

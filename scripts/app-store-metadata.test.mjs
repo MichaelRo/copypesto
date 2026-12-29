@@ -43,6 +43,19 @@ test("whenWhatsNewExceedsLimitOrHasEmDash_thenValidationFails", () => {
   assert.equal(errors.length, 2);
 });
 
+test("whenWhatsNewHasExclamationOrStartsWithBullet_thenValidationFails", () => {
+  const base = parseEnglishDoc(docPath);
+  const errors = [];
+  validateAll(
+    { ...base, whatsNew: "• Exciting update!" },
+    {},
+    msg => errors.push(msg)
+  );
+  assert.equal(errors.length, 2);
+  assert.ok(errors.some(e => e.includes("exclamation mark")));
+  assert.ok(errors.some(e => e.includes("short prose sentence")));
+});
+
 test("whenFirstVersionVsUpdateVersion_thenWhatsNewGatedProperly", () => {
   const base = parseEnglishDoc(docPath);
   const initialAttrs = buildVersionLocalizationAttributes(base, { isUpdate: false, overrideWhatsNew: "Custom notes" });

@@ -32,7 +32,7 @@ enum PasteItemsDecoder {
     }
 
     private static func json(_ data: Data) -> NSArray? {
-        (try? JSONSerialization.jsonObject(with: data)) as? NSArray
+        (try? JSONDepthGuard.jsonObject(with: data)) as? NSArray
     }
 
     private static func item(_ entry: Any, only wanted: String?, bytesLeft: inout Int) -> PastePasteboardItem? {

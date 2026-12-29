@@ -19,12 +19,12 @@ struct MobileEntitySpecimenView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     if !metrics.isShortCard { eyebrow(symbol: "envelope", label: "Email") }
                     Text(local)
-                        .scaledFont(size: metrics.points(18), weight: .semibold, maxScale: 1.2)
+                        .scaledFont(size: metrics.points(18), weight: .semibold, maxScale: 1.4)
                         .foregroundStyle(.primary.opacity(0.94))
                         .lineLimit(1)
                         .minimumScaleFactor(0.75)
                     Text("@\(domain)")
-                        .scaledFont(size: metrics.points(12), weight: .medium, maxScale: 1.15)
+                        .scaledFont(size: metrics.points(12), weight: .medium, maxScale: 1.4)
                         .foregroundStyle(AdaptiveContrast.quiet(contrast))
                         .lineLimit(1)
                         .truncationMode(.middle)
@@ -63,7 +63,7 @@ struct MobileEntitySpecimenView: View {
                                 size: metrics.points(16.5),
                                 weight: .semibold,
                                 design: .monospaced,
-                                maxScale: 1.2
+                                maxScale: 1.4
                             )
                             .foregroundStyle(.primary.opacity(0.94))
                             .monospacedDigit()
@@ -77,12 +77,12 @@ struct MobileEntitySpecimenView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     if !metrics.isShortCard { eyebrow(symbol: "location", label: "Coordinates") }
                     Text(latitude)
-                        .scaledFont(size: metrics.points(14), weight: .semibold, design: .monospaced, maxScale: 1.15)
+                        .scaledFont(size: metrics.points(14), weight: .semibold, design: .monospaced, maxScale: 1.4)
                         .monospacedDigit()
                         .foregroundStyle(.primary.opacity(0.94))
                         .lineLimit(1)
                     Text(longitude)
-                        .scaledFont(size: metrics.points(14), weight: .semibold, design: .monospaced, maxScale: 1.15)
+                        .scaledFont(size: metrics.points(14), weight: .semibold, design: .monospaced, maxScale: 1.4)
                         .monospacedDigit()
                         .foregroundStyle(AdaptiveContrast.quiet(contrast))
                         .lineLimit(1)
@@ -99,12 +99,12 @@ struct MobileEntitySpecimenView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     if !metrics.isShortCard { eyebrow(symbol: "mappin.and.ellipse", label: "Address") }
                     Text(street)
-                        .scaledFont(size: metrics.points(14), weight: .semibold, maxScale: 1.2)
+                        .scaledFont(size: metrics.points(14), weight: .semibold, maxScale: 1.4)
                         .foregroundStyle(.primary.opacity(0.94))
                         .lineLimit(metrics.isShortCard ? 1 : 2)
                     if let locality {
                         Text(locality)
-                            .scaledFont(size: metrics.points(12), maxScale: 1.15)
+                            .scaledFont(size: metrics.points(12), maxScale: 1.4)
                             .foregroundStyle(AdaptiveContrast.quiet(contrast))
                             .lineLimit(1)
                     }
@@ -129,7 +129,7 @@ struct MobileEntitySpecimenView: View {
                     .joined(separator: " \u{00B7} ")
                 eyebrow(symbol: "calendar", label: dateEyebrow)
                 Text(title)
-                    .scaledFont(size: metrics.points(13.5), weight: .semibold, maxScale: 1.2)
+                    .scaledFont(size: metrics.points(13.5), weight: .semibold, maxScale: 1.4)
                     .foregroundStyle(.primary.opacity(0.94))
                     .lineLimit(metrics.isShortCard ? 1 : 2)
             }
@@ -162,7 +162,7 @@ struct MobileEntitySpecimenView: View {
                 )
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title)
-                        .scaledFont(size: metrics.points(13), weight: .semibold, maxScale: 1.2)
+                        .scaledFont(size: metrics.points(13), weight: .semibold, maxScale: 1.4)
                         .foregroundStyle(.primary.opacity(0.94))
                         .lineLimit(2)
                     if !subtitle.isEmpty {
@@ -180,10 +180,10 @@ struct MobileEntitySpecimenView: View {
 
     private func trackingAttributed(grouped: String, lastFour: String) -> AttributedString {
         let groupedSize = MobileCardSpecimenPalette.dynamicPoints(
-            max(10, metrics.points(12.5)), for: typeSize, maxScale: 1.3
+            max(10, metrics.points(12.5)), for: typeSize, maxScale: 1.4
         )
         let tailSize = MobileCardSpecimenPalette.dynamicPoints(
-            max(10, metrics.points(14)), for: typeSize, maxScale: 1.35
+            max(10, metrics.points(14)), for: typeSize, maxScale: 1.45
         )
         var result = AttributedString(grouped + " ")
         result.font = .system(size: groupedSize, weight: .regular, design: .monospaced)
@@ -224,7 +224,7 @@ struct MobileSnippetSpecimenView: View {
         let resolved = CardBodyText.direction(for: .text, text: plainDirection)
         let lineSpacing: CGFloat = metrics.isShortCard ? 1.5 : 3
         let baseSize = MobileCardSpecimenPalette.dynamicPoints(
-            max(10, metrics.points(13.5)), for: typeSize, maxScale: 1.35
+            max(10, metrics.points(13.5)), for: typeSize, maxScale: 1.45
         )
         let lineCap = metrics.rowBudget(rowHeight: baseSize * 1.3 + lineSpacing, hasTitle: hasTitle)
         Text(attributedSnippet(from: segments))
@@ -239,37 +239,40 @@ struct MobileSnippetSpecimenView: View {
 
     private func attributedSnippet(from segments: [SnippetCardText.Segment]) -> AttributedString {
         let baseSize = MobileCardSpecimenPalette.dynamicPoints(
-            max(10, metrics.points(13.5)), for: typeSize, maxScale: 1.35
+            max(10, metrics.points(13.5)), for: typeSize, maxScale: 1.45
         )
         let chipSize = max(10, baseSize - 1)
         var out = AttributedString()
         for segment in segments {
+            let safeText = DisplayTextSanitizer.stripBidiOverrides(segment.text)
+            let nonBreakingLabel = safeText.count <= 24 ? safeText
+                .replacingOccurrences(of: " ", with: "\u{00A0}") : safeText
             switch segment.kind {
             case .plain:
-                var part = AttributedString(segment.text)
+                var part = AttributedString(safeText)
                 part.font = .system(size: baseSize, weight: .regular)
                 part.foregroundColor = Color.primary.opacity(0.92)
                 out.append(part)
             case .prompt:
-                var part = AttributedString("\u{2005}\(segment.text)\u{2005}")
+                var part = AttributedString("\u{202F}\(nonBreakingLabel)\u{202F}")
                 part.font = .system(size: chipSize, weight: .semibold)
                 part.foregroundColor = accent
                 part.backgroundColor = accent.opacity(contrast == .increased ? 0.22 : 0.14)
                 out.append(part)
             case .choice:
-                var part = AttributedString("\u{2005}\(segment.text)\u{202F}\u{25BE}\u{2005}")
+                var part = AttributedString("\u{202F}\(nonBreakingLabel)\u{202F}\u{25BE}\u{202F}")
                 part.font = .system(size: chipSize, weight: .semibold)
                 part.foregroundColor = accent
                 part.backgroundColor = accent.opacity(contrast == .increased ? 0.22 : 0.14)
                 out.append(part)
             case .autoFill:
-                var part = AttributedString("\u{2005}\(segment.text)\u{2005}")
+                var part = AttributedString("\u{202F}\(nonBreakingLabel)\u{202F}")
                 part.font = .system(size: chipSize, weight: .medium, design: .monospaced)
                 part.foregroundColor = Color.primary.opacity(0.84)
                 part.backgroundColor = Color.primary.opacity(contrast == .increased ? 0.16 : 0.08)
                 out.append(part)
             case .optionalText:
-                var part = AttributedString(segment.text)
+                var part = AttributedString(safeText)
                 part.font = .system(size: baseSize, weight: .regular)
                 part.foregroundColor = Color.primary.opacity(contrast == .increased ? 0.78 : 0.56)
                 out.append(part)

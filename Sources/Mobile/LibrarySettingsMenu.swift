@@ -7,13 +7,13 @@ struct LibrarySettingsMenu: View {
     var body: some View {
         Menu {
             Button("Keyboard & AutoFill", systemImage: "keyboard") {
-                library.openSettings(at: .keyboard)
+                library.presentAfterMenu { library.openSettings(at: .keyboard) }
             }
             Button("Set Up Keyboard & AutoFill\u{2026}", systemImage: "text.badge.checkmark") {
-                library.showsQuickInsertSetup = true
+                library.presentAfterMenu { library.showsQuickInsertSetup = true }
             }
             Button("Sync", systemImage: "arrow.triangle.2.circlepath") {
-                library.openSettings(at: .sync)
+                library.presentAfterMenu { library.openSettings(at: .sync) }
             }
         } label: {
             Label("Settings", systemImage: "gearshape")

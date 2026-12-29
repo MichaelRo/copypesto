@@ -234,6 +234,7 @@ def main(argv=None):
     receipt_path = build_dir / "verify-receipt.json"
     timestamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     full_gate = bool(meta.get("full_gate", False)) and not bool(meta.get("scoped", False))
+    local_gate = bool(meta.get("local_gate", False)) and not bool(meta.get("scoped", False))
     payload = {
         "tree": current_tree,
         "commit": current_commit,
@@ -246,8 +247,10 @@ def main(argv=None):
         "run": str(meta.get("run", "")),
         "timestamp": timestamp,
     }
+    if local_gate:
+        payload["local_gate"] = True
     receipt_path.write_text(json.dumps(payload, indent=2) + "\n")
-    if full_gate and current_commit:
+    if (full_gate or local_gate) and current_commit:
         subprocess.run(
             ["git", "notes", "--ref=verify", "add", "-f", "-F", str(receipt_path), "HEAD"],
             cwd=repo,

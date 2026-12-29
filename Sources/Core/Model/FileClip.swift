@@ -34,12 +34,17 @@ public enum FileClip {
 
     public static func summary(of text: String) -> Summary {
         let urls = urls(from: text)
-        guard let first = urls.first else { return Summary(title: text, subtitle: "", count: 0) }
-        if urls.count == 1 {
-            let folder = first.deletingLastPathComponent().lastPathComponent
-            return Summary(title: first.lastPathComponent, subtitle: folder, count: 1)
+        guard let first = urls.first else {
+            return Summary(title: DisplayTextSanitizer.stripBidiOverrides(text), subtitle: "", count: 0)
         }
-        let shown = urls.prefix(2).map(\.lastPathComponent).joined(separator: ", ")
+        if urls.count == 1 {
+            let title = DisplayTextSanitizer.stripBidiOverrides(first.lastPathComponent)
+            let folder = DisplayTextSanitizer.stripBidiOverrides(first.deletingLastPathComponent().lastPathComponent)
+            return Summary(title: title, subtitle: folder, count: 1)
+        }
+        let shown = urls.prefix(2)
+            .map { DisplayTextSanitizer.stripBidiOverrides($0.lastPathComponent) }
+            .joined(separator: ", ")
         let subtitle = urls.count <= 2 ? shown : String(localized: "\(shown) and \(urls.count - 2) more")
         return Summary(title: String(localized: "\(urls.count) files"), subtitle: subtitle, count: urls.count)
     }
@@ -99,7 +104,7 @@ public enum FileClip {
         if url.hasDirectoryPath { return "folder.fill" }
         let ext = url.pathExtension.lowercased()
         if videoExtensions.contains(ext) { return "film.fill" }
-        if ext == "pdf" { return "doc.richtext.fill" }
+        if ext == "pdf" { return "doc.text.fill" }
         if audioExtensions.contains(ext) { return "waveform" }
         if archiveExtensions.contains(ext) { return "doc.zipper" }
         return "doc.fill"

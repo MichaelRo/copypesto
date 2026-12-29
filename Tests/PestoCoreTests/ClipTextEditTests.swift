@@ -211,8 +211,9 @@ struct ClipTextEditTests {
         try await service.updateText(id: id, text: "4111 1111 1111 1111")
         var edited = try clip(id)
         #expect(edited.sensitivity == .creditCard)
-        #expect(edited.previewCiphertext == nil)
-        #expect(!edited.previewText.contains("4111"))
+        #expect(edited.previewText.isEmpty && edited.legacySensitivityMaskedPreview == nil)
+        #expect(edited.previewCiphertext != nil)
+        #expect(!edited.displayPreviewText.contains("4111"))
         #expect(edited.sensitivityMaskedPreview?.contains("4111") == false)
         #expect(edited.embeddingData == nil)
 
@@ -234,7 +235,8 @@ struct ClipTextEditTests {
         try await service.updateText(id: id, text: "#3A7BD5")
         let color = try clip(id)
         #expect(color.type == .color)
-        #expect(color.previewText == "#3A7BD5", "a color's preview is the one kept in the clear")
+        #expect(color.previewText.isEmpty && color.previewCiphertext != nil)
+        #expect(color.displayPreviewText == "#3A7BD5", "a color's preview is sealed on disk and decrypts cleanly")
 
         try await service.updateText(id: id, text: "{\"name\": \"Pesto\", \"items\": [1, 2, 3]}")
         let code = try clip(id)

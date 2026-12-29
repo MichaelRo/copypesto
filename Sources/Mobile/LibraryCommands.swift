@@ -4,9 +4,9 @@ import SwiftUI
 /// What the library page and the focused card can do, for the keyboard shortcuts and the iPad's menu bar (and the
 /// list a held ⌘ shows).
 struct ListCommandActions {
-    let newNote: () -> Void
-    let search: () -> Void
-    let toggleDetail: () -> Void
+    var newNote: (() -> Void)?
+    var search: (() -> Void)?
+    var toggleDetail: (() -> Void)?
     var copySelected: (() -> Void)?
     var copyAtSlot: ((Int) -> Void)?
     var quickCopyCount = 0
@@ -85,35 +85,40 @@ extension FocusedValues {
 }
 
 struct LibraryCommands: Commands {
+    let router: LibraryCommandRouter
     @FocusedValue(\.listCommands) private var list
     @FocusedValue(\.clipCommands) private var clip
 
+    private var activeList: ListCommandActions? {
+        list ?? router.listActions
+    }
+
     var body: some Commands {
         CommandGroup(replacing: .appSettings) {
-            Button("Settings\u{2026}") { list?.openSettings?() }
+            Button("Settings\u{2026}") { activeList?.openSettings?() }
                 .keyboardShortcut(",", modifiers: .command)
-                .disabled(list?.openSettings == nil)
+                .disabled(activeList?.openSettings == nil)
         }
         CommandGroup(replacing: .newItem) {
-            Button("New Note") { list?.newNote() }
+            Button("New Note") { activeList?.newNote?() }
                 .keyboardShortcut("n", modifiers: .command)
-                .disabled(list == nil)
+                .disabled(activeList?.newNote == nil)
         }
         CommandGroup(after: .pasteboard) {
-            Button(list?.copySelected != nil ? "Copy Selected" : "Copy Clip") {
-                if let copySelected = list?.copySelected {
+            Button(activeList?.copySelected != nil ? "Copy Selected" : "Copy Clip") {
+                if let copySelected = activeList?.copySelected {
                     copySelected()
                 } else {
                     clip?.copy()
                 }
             }
             .keyboardShortcut("c", modifiers: [.shift, .command])
-            .disabled(list?.copySelected == nil && clip == nil)
+            .disabled(activeList?.copySelected == nil && clip == nil)
             Menu("Copy Clip by Number") {
                 ForEach(LibraryQuickCopy.slots, id: \.self) { slot in
-                    Button("Copy Clip \(slot)") { list?.copyAtSlot?(slot) }
+                    Button("Copy Clip \(slot)") { activeList?.copyAtSlot?(slot) }
                         .keyboardShortcut(KeyEquivalent(Character("\(slot)")), modifiers: .command)
-                        .disabled(list?.copyAtSlot == nil || (list?.quickCopyCount ?? 0) < slot)
+                        .disabled(activeList?.copyAtSlot == nil || (activeList?.quickCopyCount ?? 0) < slot)
                 }
             }
             Button(clip?.isPinned == true ? "Unpin" : "Pin") { clip?.togglePin() }
@@ -124,14 +129,14 @@ struct LibraryCommands: Commands {
                 .disabled(clip == nil)
         }
         CommandGroup(replacing: .textEditing) {
-            Button("Search") { list?.search() }
+            Button("Search") { activeList?.search?() }
                 .keyboardShortcut("f", modifiers: .command)
-                .disabled(list == nil)
+                .disabled(activeList?.search == nil)
         }
         CommandGroup(after: .sidebar) {
-            Button("Show Details") { list?.toggleDetail() }
+            Button("Show Details") { activeList?.toggleDetail?() }
                 .keyboardShortcut("i", modifiers: .command)
-                .disabled(list == nil)
+                .disabled(activeList?.toggleDetail == nil)
         }
     }
 }

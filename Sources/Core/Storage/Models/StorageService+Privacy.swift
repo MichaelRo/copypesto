@@ -4,8 +4,30 @@ import os
 import SwiftData
 
 public extension StorageService {
+    /// The last-item file is readable without the lock, so it is not written while the lock or content cover is on.
+    func mirrorToLastItemFile(_ item: ClipboardItem) {
+        if AppDefaults.store.value(for: Setting.biometricLockEnabled) || isContentCovered {
+            lastItemStore.clear()
+        } else if keepsOutOfLastItemFile(item) {
+            lastItemStore.clear(ifItemID: item.id)
+        } else if item.sensitivityRaw == nil {
+            lastItemStore.write(
+                id: item.id,
+                preview: item.displayPreviewText,
+                type: item.typeRaw,
+                timestamp: item.timestamp,
+                sourceApp: item.sourceAppName
+            )
+        }
+    }
+
     func updateRules(_ rules: ClipboardRules) {
         self.rules = rules
+    }
+
+    func setContentCovered(_ covered: Bool) {
+        isContentCovered = covered
+        if covered { lastItemStore.clear() }
     }
 
     private static let privacyLogger = Logger(subsystem: AppIdentity.logSubsystem, category: "Privacy")

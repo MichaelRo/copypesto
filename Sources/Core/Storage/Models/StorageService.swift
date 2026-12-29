@@ -116,6 +116,9 @@ public actor StorageService: ModelActor {
     /// Ingest rules applied to text content before storage. Update via `updateRules(_:)`.
     public var rules: ClipboardRules
 
+    /// True while Hide Clip Contents or screen-sharing cover is active; prevents `last-item.json` writes.
+    var isContentCovered = false
+
     // swiftlint:disable:next function_body_length cyclomatic_complexity
     func insert(
         _ incoming: PasteboardCapture,
@@ -125,9 +128,10 @@ public actor StorageService: ModelActor {
     ) async throws
     -> InsertedClip? {
         let generation = historyWipeGeneration
-        if ClipSizePolicy.isTooLarge(byteCount: incoming.payload.count, typeIdentifier: incoming.typeIdentifier) {
+        let incomingBytes = incoming.oversizedByteCount ?? incoming.payload.count
+        if ClipSizePolicy.isTooLarge(byteCount: incomingBytes, typeIdentifier: incoming.typeIdentifier) {
             throw ClipSizePolicy.TooLarge(message: ClipSizePolicy.message(
-                byteCount: incoming.payload.count, typeIdentifier: incoming.typeIdentifier
+                byteCount: incomingBytes, typeIdentifier: incoming.typeIdentifier
             ))
         }
         let capture = try await verifiedLocalCapture(incoming, screensExplicitLinks: options.screensExplicitLinks)
@@ -353,7 +357,7 @@ public actor StorageService: ModelActor {
             sourceDominantColorHex: appRecord?.dominantColorHex,
             previewText: storedPreview,
             sensitivity: sensitivity?.category,
-            sensitivityMaskedPreview: sensitivity?.maskedPreview,
+            sensitivityMaskedPreview: previewEnvelope == nil ? sensitivity?.maskedPreview : nil,
             contentHash: hash,
             perceptualHash: perceptualHash,
             byteSize: effectivePayload.count,
@@ -423,32 +427,13 @@ public actor StorageService: ModelActor {
         trackBackgroundTask(taskID, for: idToEmbed, in: &pendingEmbeddings, task: task)
     }
 
-    /// The last-item file is readable without the lock, so it is not written while the lock is on.
-    func mirrorToLastItemFile(_ item: ClipboardItem) {
-        if AppDefaults.store.value(for: Setting.biometricLockEnabled) {
-            lastItemStore.clear()
-        } else if keepsOutOfLastItemFile(item) {
-            lastItemStore.clear(ifItemID: item.id)
-        } else if item.sensitivityRaw == nil {
-            lastItemStore.write(
-                id: item.id,
-                preview: item.displayPreviewText,
-                type: item.typeRaw,
-                timestamp: item.timestamp,
-                sourceApp: item.sourceAppName
-            )
-        }
-    }
-
-    /// The preview as it is stored. It IS the content for short items (and OCR text, URLs and file paths can carry
-    /// secrets), so every type except a parsed colour stores it only as ciphertext: the local store on disk carries
-    /// nothing readable. Masked (sensitive) previews are safe by construction and stay plain. See ADR 0002.
+    /// Every non-empty preview — including colors and masked secret previews — is stored as AES-GCM ciphertext bound
+    /// to `itemID`, leaving zero plaintext previews in the SQLite store (ADR 0002).
     func storedPreview(
-        for itemID: UUID, clipType: ClipboardType, sensitivity: SensitiveContentDetector.Result?, preview: String
+        for itemID: UUID, clipType _: ClipboardType, sensitivity _: SensitiveContentDetector.Result?, preview: String
     ) throws
     -> (plain: String, envelope: BlobEncryption.EncryptedEnvelope?) {
-        let shouldEncrypt = sensitivity == nil && ColorPreviewPolicy.sealsPreview(of: clipType, preview: preview)
-        if shouldEncrypt, let data = preview.data(using: .utf8) {
+        if !preview.isEmpty, let data = preview.data(using: .utf8) {
             return try ("", sealPreview(data, itemID: itemID))
         }
         return (preview, nil)

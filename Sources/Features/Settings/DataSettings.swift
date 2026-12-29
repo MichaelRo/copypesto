@@ -228,7 +228,13 @@ struct DataSettings: View {
     }
 
     private func exportHistory() {
+        guard !appState.isHistoryLockedNow() else {
+            return flash(.exportHistory, "Unlock your history first.")
+        }
         guard let destination = chooseJSONExportDestination() else { return }
+        guard !appState.isHistoryLockedNow() else {
+            return flash(.exportHistory, "Unlock your history first.")
+        }
         let container = modelContext.container
         Task {
             guard !appState.isHistoryLockedNow(),
@@ -256,13 +262,24 @@ struct DataSettings: View {
     }
 
     private func importHistory() {
+        guard !appState.isHistoryLockedNow() else {
+            return flash(.importHistory, "Unlock your history first.")
+        }
         guard let url = chooseJSONFile() else { return }
+        guard !appState.isHistoryLockedNow() else {
+            return flash(.importHistory, "Unlock your history first.")
+        }
         let container = modelContext.container
         Task {
-            guard await ProtectedAction.permitted(reason: "Import clips into your history") else {
+            guard !appState.isHistoryLockedNow(),
+                  await ProtectedAction.permitted(reason: "Import clips into your history") else
+            {
                 return flash(.importHistory, "Not imported.")
             }
             do {
+                guard !appState.isHistoryLockedNow() else {
+                    return flash(.importHistory, "Not imported.")
+                }
                 let count = try await HistoryExporter(modelContainer: container).importRecords(
                     fromFile: url,
                     screensExplicitLinks: AppDefaults.store.value(for: Setting.skipSensitiveMedia),
@@ -276,10 +293,18 @@ struct DataSettings: View {
     }
 
     private func importSnippetsFile() {
+        guard !appState.isHistoryLockedNow() else {
+            return flash(.importSnippets, "Unlock your history first.")
+        }
         guard let url = chooseJSONFile() else { return }
+        guard !appState.isHistoryLockedNow() else {
+            return flash(.importSnippets, "Unlock your history first.")
+        }
         let service = appState.storageService ?? StorageService(modelContainer: modelContext.container)
         Task {
-            guard await ProtectedAction.permitted(reason: "Import snippets") else {
+            guard !appState.isHistoryLockedNow(),
+                  await ProtectedAction.permitted(reason: "Import snippets") else
+            {
                 return flash(.importSnippets, "Not imported.")
             }
             flash(.importSnippets, "Importing\u{2026}", seconds: 60)
@@ -300,6 +325,9 @@ struct DataSettings: View {
             }
             let entries = (pack.snippets + pack.plainText).map { snippet -> (text: String, title: String?) in
                 (snippet.text, snippet.name)
+            }
+            guard !appState.isHistoryLockedNow() else {
+                return flash(.importSnippets, "Not imported.")
             }
             let added = await service.addSnippets(entries)
             flash(.importSnippets, snippetImportSummary(pack, added: added), seconds: 8)
@@ -322,11 +350,17 @@ struct DataSettings: View {
 
 private extension DataSettings {
     func rebuildSemanticIndex() {
+        guard !appState.isHistoryLockedNow() else {
+            return flash(.rebuildIndex, "Unlock your history first.")
+        }
         isRebuildingIndex = true
         let container = modelContext.container
         let start = Date()
         Task {
             defer { isRebuildingIndex = false }
+            guard !appState.isHistoryLockedNow() else {
+                return flash(.rebuildIndex, "Unlock your history first.")
+            }
             do {
                 let count = try await StorageWork.offMain {
                     try await StorageService(modelContainer: container).rebuildSemanticIndex()

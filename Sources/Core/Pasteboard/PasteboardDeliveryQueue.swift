@@ -56,3 +56,36 @@ struct PasteboardDeliveryQueue {
         }
     }
 }
+
+#if os(macOS)
+extension PasteboardWatcher {
+    func enqueueDelivery(_ capture: PasteboardCapture, completion: CheckedContinuation<Void, Never>?) {
+        if !deliveryQueue.enqueue(capture, completion: completion) {
+            Self.logger.warning("Dropped oldest queued clipboard capture to stay within delivery queue budget")
+        }
+        guard activeDrainID == nil else { return }
+        let drainID = UUID()
+        let previous = inFlightDrain
+        activeDrainID = drainID
+        inFlightDrainID = drainID
+        inFlightDrain = Task { await self.drainDeliveries(id: drainID, after: previous) }
+    }
+
+    func drainDeliveries(id: UUID, after previous: Task<Void, Never>?) async {
+        await previous?.value
+        defer {
+            if activeDrainID == id { activeDrainID = nil }
+            if inFlightDrainID == id {
+                inFlightDrainID = nil
+                inFlightDrain = nil
+            }
+        }
+        while !Task.isCancelled, let next = deliveryQueue.dequeue() {
+            if let handler = captureHandler {
+                await handler(next.capture)
+            }
+            next.completion?.resume()
+        }
+    }
+}
+#endif

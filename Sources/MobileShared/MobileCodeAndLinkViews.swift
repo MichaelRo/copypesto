@@ -10,6 +10,7 @@ struct MobileCodeSpecimenView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     let specimen: CodeCardSpecimen
     let metrics: CardMetrics
+    var hasTitle = false
 
     var body: some View {
         Group {
@@ -37,29 +38,32 @@ struct MobileCodeSpecimenView: View {
     private func jsonObjectBody(pairs: [CodeCardSpecimen.JSONPair], totalKeys: Int) -> some View {
         let size = max(10, metrics.points(11.5))
         let spacing: CGFloat = metrics.isShortCard ? 1.5 : 3
-        let rowHeight = MobileCardSpecimenPalette.dynamicPoints(size, for: typeSize, maxScale: 1.2) * 1.35 + spacing
-        let reserve: CGFloat = !metrics.isShortCard && totalKeys > 1 ? 15 : 0
-        let maxPairs = min(8, metrics.rowBudget(rowHeight: rowHeight, reserve: reserve))
-        return VStack(alignment: .leading, spacing: spacing) {
-            ForEach(Array(pairs.prefix(maxPairs).enumerated()), id: \.offset) { _, pair in
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text(pair.key)
-                        .scaledFont(size: size, weight: .medium, design: .monospaced, maxScale: 1.2)
-                        .foregroundStyle(accent)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                    Spacer(minLength: 4)
-                    Text(pair.value)
-                        .scaledFont(size: size, weight: .regular, design: .monospaced, maxScale: 1.2)
-                        .foregroundStyle(.primary.opacity(0.90))
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                }
+        let rowHeight = MobileCardSpecimenPalette.dynamicPoints(size, for: typeSize, maxScale: 1.4) * 1.35 + spacing
+        let eyebrowReserve: CGFloat = metrics.isShortCard ? 0 : 17
+        let maxPairs = min(8, metrics.rowBudget(rowHeight: rowHeight, reserve: eyebrowReserve, hasTitle: hasTitle))
+        let visible = Array(pairs.prefix(maxPairs))
+        let overflowLabel = totalKeys > visible.count ? "JSON \u{00B7} \(totalKeys) keys" : "JSON"
+        return VStack(alignment: .leading, spacing: metrics.isShortCard ? 1.5 : 4) {
+            if !metrics.isShortCard {
+                jsonEyebrow(sigil: "{}", label: overflowLabel)
             }
-            if totalKeys > maxPairs, !metrics.isShortCard {
-                Text("{ \(totalKeys) keys }")
-                    .scaledFont(size: 10, weight: .medium, design: .monospaced, maxScale: 1.15)
-                    .foregroundStyle(AdaptiveContrast.quiet(contrast))
+            VStack(alignment: .leading, spacing: spacing) {
+                ForEach(Array(visible.enumerated()), id: \.offset) { _, pair in
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text(pair.key)
+                            .scaledFont(size: size, weight: .medium, design: .monospaced, maxScale: 1.4)
+                            .foregroundStyle(accent)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                        Spacer(minLength: 8)
+                        Text(pair.value)
+                            .scaledFont(size: size, weight: .regular, design: .monospaced, maxScale: 1.4)
+                            .monospacedDigit()
+                            .foregroundStyle(.primary.opacity(0.90))
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                    }
+                }
             }
         }
         .clipped()
@@ -68,30 +72,50 @@ struct MobileCodeSpecimenView: View {
     private func jsonArrayBody(items: [String], totalCount: Int) -> some View {
         let size = max(10, metrics.points(11.5))
         let spacing: CGFloat = metrics.isShortCard ? 1.5 : 3
-        let rowHeight = MobileCardSpecimenPalette.dynamicPoints(size, for: typeSize, maxScale: 1.2) * 1.35 + spacing
-        let reserve: CGFloat = !metrics.isShortCard && totalCount > 1 ? 15 : 0
-        let maxItems = min(8, metrics.rowBudget(rowHeight: rowHeight, reserve: reserve))
-        return VStack(alignment: .leading, spacing: spacing) {
-            ForEach(Array(items.prefix(maxItems).enumerated()), id: \.offset) { idx, item in
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text("\(idx)")
-                        .scaledFont(size: 10, weight: .medium, design: .monospaced, maxScale: 1.15)
-                        .foregroundStyle(AdaptiveContrast.quiet(contrast))
-                        .frame(minWidth: 12, alignment: .trailing)
-                    Text(item)
-                        .scaledFont(size: size, weight: .regular, design: .monospaced, maxScale: 1.2)
-                        .foregroundStyle(.primary.opacity(0.90))
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                }
+        let rowHeight = MobileCardSpecimenPalette.dynamicPoints(size, for: typeSize, maxScale: 1.4) * 1.35 + spacing
+        let eyebrowReserve: CGFloat = metrics.isShortCard ? 0 : 17
+        let maxItems = min(8, metrics.rowBudget(rowHeight: rowHeight, reserve: eyebrowReserve, hasTitle: hasTitle))
+        let visible = Array(items.prefix(maxItems))
+        let overflowLabel = totalCount > visible.count ? "JSON \u{00B7} \(totalCount) values" : "JSON"
+        return VStack(alignment: .leading, spacing: metrics.isShortCard ? 1.5 : 4) {
+            if !metrics.isShortCard {
+                jsonEyebrow(sigil: "[]", label: overflowLabel)
             }
-            if totalCount > maxItems, !metrics.isShortCard {
-                Text("[ \(totalCount) ]")
-                    .scaledFont(size: 10, weight: .medium, design: .monospaced, maxScale: 1.15)
-                    .foregroundStyle(AdaptiveContrast.quiet(contrast))
+            VStack(alignment: .leading, spacing: spacing) {
+                ForEach(Array(visible.enumerated()), id: \.offset) { idx, item in
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text("\(idx)")
+                            .scaledFont(size: 10, weight: .medium, design: .monospaced, maxScale: 1.2)
+                            .monospacedDigit()
+                            .foregroundStyle(AdaptiveContrast.quiet(contrast))
+                            .frame(minWidth: 12, alignment: .trailing)
+                        Text(item)
+                            .scaledFont(size: size, weight: .regular, design: .monospaced, maxScale: 1.4)
+                            .monospacedDigit()
+                            .foregroundStyle(.primary.opacity(0.90))
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                    }
+                }
             }
         }
         .clipped()
+    }
+
+    private func jsonEyebrow(sigil: String, label: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
+            Text(sigil)
+                .scaledFont(size: 10, weight: .bold, design: .monospaced, maxScale: 1.2)
+                .foregroundStyle(accent)
+                .fixedSize()
+                .accessibilityHidden(true)
+            Text(label)
+                .scaledFont(size: 10, weight: .semibold, maxScale: 1.2)
+                .monospacedDigit()
+                .foregroundStyle(AdaptiveContrast.quiet(contrast))
+                .lineLimit(1)
+                .truncationMode(.tail)
+        }
     }
 
     private func httpRequestBody(method: String, host: String, path: String?, summary: String?) -> some View {
@@ -119,7 +143,7 @@ struct MobileCodeSpecimenView: View {
                     size: max(10, metrics.points(13.5)),
                     weight: .semibold,
                     design: .monospaced,
-                    maxScale: 1.35
+                    maxScale: 1.45
                 )
                 .foregroundStyle(.primary.opacity(0.94))
                 .lineLimit(1)
@@ -131,7 +155,7 @@ struct MobileCodeSpecimenView: View {
                         size: max(10, metrics.points(11.5)),
                         weight: .regular,
                         design: .monospaced,
-                        maxScale: 1.15
+                        maxScale: 1.4
                     )
                     .foregroundStyle(AdaptiveContrast.quiet(contrast))
                     .lineLimit(metrics.isShortCard ? 1 : 2)
@@ -143,14 +167,14 @@ struct MobileCodeSpecimenView: View {
     private func cliBody(commands: [CodeCardSpecimen.CLICommand]) -> some View {
         let size = max(10, metrics.points(12))
         let spacing: CGFloat = metrics.isShortCard ? 2 : 4
-        let rowHeight = MobileCardSpecimenPalette.dynamicPoints(size, for: typeSize, maxScale: 1.3) * 1.35 + spacing
+        let rowHeight = MobileCardSpecimenPalette.dynamicPoints(size, for: typeSize, maxScale: 1.4) * 1.35 + spacing
         let maxCmds = min(6, metrics.rowBudget(rowHeight: rowHeight))
         let singleCmdLines = max(1, min(6, metrics.rowBudget(rowHeight: rowHeight)))
         return VStack(alignment: .leading, spacing: spacing) {
             ForEach(Array(commands.prefix(maxCmds).enumerated()), id: \.offset) { _, cmd in
                 HStack(alignment: .firstTextBaseline, spacing: 5) {
                     Text("\u{276F}")
-                        .scaledFont(size: size, weight: .semibold, design: .monospaced, maxScale: 1.15)
+                        .scaledFont(size: size, weight: .semibold, design: .monospaced, maxScale: 1.4)
                         .foregroundStyle(accent)
                     Text(cliAttributed(cmd, size: size))
                         .lineLimit(metrics.isShortCard ? 1 : (commands.count == 1 ? singleCmdLines : 2))
@@ -162,7 +186,7 @@ struct MobileCodeSpecimenView: View {
     }
 
     private func cliAttributed(_ cmd: CodeCardSpecimen.CLICommand, size: CGFloat) -> AttributedString {
-        let scaled = MobileCardSpecimenPalette.dynamicPoints(size, for: typeSize, maxScale: 1.3)
+        let scaled = MobileCardSpecimenPalette.dynamicPoints(size, for: typeSize, maxScale: 1.4)
         var out = AttributedString(cmd.binary)
         out.font = .system(size: scaled, weight: .semibold, design: .monospaced)
         out.foregroundColor = Color.primary.opacity(0.94)
@@ -180,7 +204,7 @@ struct MobileCodeSpecimenView: View {
         let isDark = colorScheme == .dark
         let added = MobileCardSpecimenPalette.diffAdded(dark: isDark)
         let removed = MobileCardSpecimenPalette.diffRemoved(dark: isDark)
-        let rowHeight = MobileCardSpecimenPalette.dynamicPoints(size, for: typeSize, maxScale: 1.15) * 1.35 + 4
+        let rowHeight = MobileCardSpecimenPalette.dynamicPoints(size, for: typeSize, maxScale: 1.4) * 1.35 + 4
         let maxLines = min(10, metrics.rowBudget(rowHeight: rowHeight))
         return VStack(alignment: .leading, spacing: 2) {
             ForEach(Array(lines.prefix(maxLines).enumerated()), id: \.offset) { _, line in
@@ -190,11 +214,11 @@ struct MobileCodeSpecimenView: View {
                         .frame(width: 2)
                     if let prefix = diffPrefix(line.kind) {
                         Text(prefix)
-                            .scaledFont(size: size, weight: .semibold, design: .monospaced, maxScale: 1.15)
+                            .scaledFont(size: size, weight: .semibold, design: .monospaced, maxScale: 1.4)
                             .foregroundStyle(diffColor(line.kind, added: added, removed: removed, isBar: false))
                     }
                     Text(line.text)
-                        .scaledFont(size: size, weight: .regular, design: .monospaced, maxScale: 1.15)
+                        .scaledFont(size: size, weight: .regular, design: .monospaced, maxScale: 1.4)
                         .foregroundStyle(diffColor(line.kind, added: added, removed: removed, isBar: false))
                         .lineLimit(1)
                         .truncationMode(.tail)
@@ -244,9 +268,9 @@ struct MobileCodeSpecimenView: View {
     private func errorTraceBody(headline: String, frames: [String]) -> some View {
         let errColor = MobileCardSpecimenPalette.diffRemoved(dark: colorScheme == .dark)
         let frameSize = max(10, metrics.points(10.5))
-        let frameRow = MobileCardSpecimenPalette.dynamicPoints(frameSize, for: typeSize, maxScale: 1.15) * 1.35 + 3
+        let frameRow = MobileCardSpecimenPalette.dynamicPoints(frameSize, for: typeSize, maxScale: 1.4) * 1.35 + 3
         let headlineReserve = MobileCardSpecimenPalette.dynamicPoints(
-            max(10, metrics.points(11.5)), for: typeSize, maxScale: 1.2
+            max(10, metrics.points(11.5)), for: typeSize, maxScale: 1.4
         ) * 2.6 + 6
         let maxFrames = min(6, metrics.rowBudget(rowHeight: frameRow, reserve: headlineReserve))
         return VStack(alignment: .leading, spacing: 3) {
@@ -257,7 +281,7 @@ struct MobileCodeSpecimenView: View {
                         size: max(10, metrics.points(11.5)),
                         weight: .semibold,
                         design: .monospaced,
-                        maxScale: 1.2
+                        maxScale: 1.4
                     )
                     .foregroundStyle(errColor)
                     .lineLimit(metrics.isShortCard ? 1 : 2)
@@ -267,7 +291,7 @@ struct MobileCodeSpecimenView: View {
             if !metrics.isShortCard {
                 ForEach(Array(frames.prefix(maxFrames).enumerated()), id: \.offset) { _, frame in
                     Text(frame)
-                        .scaledFont(size: frameSize, design: .monospaced, maxScale: 1.15)
+                        .scaledFont(size: frameSize, design: .monospaced, maxScale: 1.4)
                         .foregroundStyle(AdaptiveContrast.quiet(contrast))
                         .lineLimit(1)
                         .truncationMode(.middle)
@@ -281,7 +305,7 @@ struct MobileCodeSpecimenView: View {
         let size = max(10, metrics.points(11.5))
         let isDark = colorScheme == .dark
         let inc = contrast == .increased
-        let rowHeight = MobileCardSpecimenPalette.dynamicPoints(size, for: typeSize, maxScale: 1.3) * 1.35 + 2
+        let rowHeight = MobileCardSpecimenPalette.dynamicPoints(size, for: typeSize, maxScale: 1.4) * 1.35 + 2
         let maxLines = min(10, metrics.rowBudget(rowHeight: rowHeight))
         return VStack(alignment: .leading, spacing: 2) {
             ForEach(Array(lines.prefix(maxLines).enumerated()), id: \.offset) { _, line in
@@ -298,7 +322,7 @@ struct MobileCodeSpecimenView: View {
     )
     -> AttributedString {
         if line.isEmpty { return AttributedString(" ") }
-        let scaled = MobileCardSpecimenPalette.dynamicPoints(size, for: typeSize, maxScale: 1.3)
+        let scaled = MobileCardSpecimenPalette.dynamicPoints(size, for: typeSize, maxScale: 1.4)
         var out = AttributedString()
         for span in line {
             var part = AttributedString(span.text)
@@ -339,13 +363,13 @@ struct MobileSmartLinkView: View {
             case let .mapPlace(provider, place):
                 eyebrowRow(symbol: "map", label: provider)
                 Text(place)
-                    .scaledFont(size: metrics.points(15.5), weight: .semibold, maxScale: 1.2)
+                    .scaledFont(size: metrics.points(15.5), weight: .semibold, maxScale: 1.4)
                     .foregroundStyle(.primary.opacity(0.94))
                     .lineLimit(metrics.isShortCard ? 1 : 2)
             case let .meeting(provider, host, roomCode):
                 eyebrowRow(symbol: "video", label: provider)
                 Text(roomCode)
-                    .scaledFont(size: metrics.points(15), weight: .semibold, design: .monospaced, maxScale: 1.2)
+                    .scaledFont(size: metrics.points(15), weight: .semibold, design: .monospaced, maxScale: 1.4)
                     .monospacedDigit()
                     .foregroundStyle(.primary.opacity(0.94))
                     .lineLimit(1)
@@ -371,7 +395,7 @@ struct MobileSmartLinkView: View {
                             size: metrics.points(14),
                             weight: .semibold,
                             design: itemHint.hasPrefix("@") ? .default : .monospaced,
-                            maxScale: 1.2
+                            maxScale: 1.4
                         )
                         .foregroundStyle(.primary.opacity(0.94))
                         .lineLimit(1)
@@ -379,7 +403,7 @@ struct MobileSmartLinkView: View {
                     if !metrics.isShortCard { hostCaption(host) }
                 } else {
                     Text(host)
-                        .scaledFont(size: metrics.points(15), weight: .semibold, maxScale: 1.2)
+                        .scaledFont(size: metrics.points(15), weight: .semibold, maxScale: 1.4)
                         .foregroundStyle(.primary.opacity(0.94))
                         .lineLimit(1)
                 }
@@ -387,7 +411,7 @@ struct MobileSmartLinkView: View {
                 let eyebrow = [provider, breadcrumb].compactMap(\.self).joined(separator: " \u{00B7} ")
                 eyebrowRow(symbol: "doc.text", label: eyebrow)
                 Text(title ?? display.host)
-                    .scaledFont(size: metrics.points(15), weight: .semibold, maxScale: 1.2)
+                    .scaledFont(size: metrics.points(15), weight: .semibold, maxScale: 1.4)
                     .foregroundStyle(.primary.opacity(0.94))
                     .lineLimit(metrics.isShortCard ? 1 : 2)
             case let .breadcrumb(host, segments):
@@ -416,7 +440,7 @@ struct MobileSmartLinkView: View {
         VStack(alignment: .leading, spacing: 3) {
             eyebrowRow(symbol: shape.symbolName, label: "\(owner) /")
             Text(repo)
-                .scaledFont(size: metrics.points(16), weight: .semibold, maxScale: 1.2)
+                .scaledFont(size: metrics.points(16), weight: .semibold, maxScale: 1.4)
                 .foregroundStyle(.primary.opacity(0.94))
                 .lineLimit(1)
                 .minimumScaleFactor(0.78)
@@ -445,7 +469,7 @@ struct MobileSmartLinkView: View {
                     .scaledFont(size: 10.5, weight: .semibold, maxScale: 1.15)
                     .foregroundStyle(accent)
                 Text(host)
-                    .scaledFont(size: metrics.points(15.5), weight: .semibold, design: .monospaced, maxScale: 1.2)
+                    .scaledFont(size: metrics.points(15.5), weight: .semibold, design: .monospaced, maxScale: 1.4)
                     .foregroundStyle(.primary.opacity(0.94))
                     .lineLimit(1)
                     .minimumScaleFactor(0.75)

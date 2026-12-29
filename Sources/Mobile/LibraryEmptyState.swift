@@ -27,6 +27,11 @@ struct LibraryEmptyState: View {
                             )
                         }
                     }
+                    Button("New Note", systemImage: "square.and.pencil") {
+                        library.noteSavesToAll = false
+                        library.isComposing = true
+                    }
+                    .buttonStyle(.bordered)
                 }
             } else if library.isAsking {
                 ContentUnavailableView {

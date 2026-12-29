@@ -96,8 +96,9 @@ print(sorted(found)[-1] if found else "")')"
   local clock="9:41"
   [[ "$fallback_runtime_family" == iphone ]] || clock="2026-09-15T09:41:00.000$(date -j -f %Y-%m-%d 2026-09-15 +%z | sed -E 's/([0-9]{2})$/:\1/')"
   xcrun simctl status_bar "$udid" override --time "$clock" || true
+  swift scripts/export-marketing-app-icons.swift "$PWD/$raw/source-icons" >/dev/null 2>&1 || true
   local code=0
-  xcodebuild -project Pesto.xcodeproj -scheme PestoMobile -derivedDataPath .build/xcode-ios-app \
+  TEST_RUNNER_PESTO_SOURCE_ICONS_DIR="$PWD/$raw/source-icons" xcodebuild -project Pesto.xcodeproj -scheme PestoMobile -derivedDataPath .build/xcode-ios-app \
     -destination "platform=iOS Simulator,id=$udid" -only-testing:PestoMobileUITests/StoreScreenshotTests \
     -resultBundlePath "$result" test >"$raw/store-$fallback_runtime_family.log" 2>&1 || code=$?
   xcrun simctl status_bar "$udid" clear || true

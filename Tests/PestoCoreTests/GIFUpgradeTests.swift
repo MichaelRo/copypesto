@@ -157,16 +157,24 @@ struct GIFUpgradeTests {
     @Test("when upgraded to GIF, thumbnail service returns animated thumbnail instead of stale still cache")
     func whenUpgradedToGIF_thenThumbnailServiceReturnsAnimated() async throws {
         let gif = animatedGIF()
-        let service = Self.makeService(container: container, fetching: { _ in gif })
+        let (releaseStream, releaseFetch) = AsyncStream<Void>.makeStream()
+        let service = Self.makeService(container: container, fetching: { _ in
+            var iterator = releaseStream.makeAsyncIterator()
+            _ = await iterator.next()
+            return gif
+        })
         let thumbnailService = ThumbnailService(modelContainer: container)
 
         try await service.ingest(capture(source: address))
         let item = try onlyItem()
 
-        // Prewarm or load still thumbnail while still a PNG
+        // Prewarm and load the still thumbnail strictly before the background GIF fetch completes.
         await ThumbnailService.prewarm(id: item.id, imageData: stillPNG(), maxPixel: 480)
         let initialThumb = await thumbnailService.thumbnail(for: item.id, maxPixel: 480)
         #expect(initialThumb?.isAnimated == false)
+
+        releaseFetch.yield()
+        releaseFetch.finish()
 
         // Wait for background GIF upgrade
         await service.waitForBackgroundWork()

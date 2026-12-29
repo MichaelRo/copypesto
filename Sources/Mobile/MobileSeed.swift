@@ -145,6 +145,9 @@ enum MobileSeed {
     @MainActor
     private static func seedMarketing(_ state: MobileAppState, service: StorageService) async {
         let directory = AppPaths.supportDirectory
+        if state.sourceApps.isEmpty || ProcessInfo.processInfo.environment["PESTO_UITEST_SOURCE_ICONS_DIR"] != nil {
+            seedMarketingSourceApps(into: state.sourceApps)
+        }
         guard let container = state.historyContainer, UITestSupport.readyMarker(in: directory) == nil else { return }
         do {
             let count = try await MarketingSeed.install(
@@ -163,6 +166,9 @@ enum MobileSeed {
     @MainActor
     private static func seedTeaserDevices(_ state: MobileAppState, service: StorageService) async {
         let directory = AppPaths.supportDirectory
+        if state.sourceApps.isEmpty || ProcessInfo.processInfo.environment["PESTO_UITEST_SOURCE_ICONS_DIR"] != nil {
+            seedMarketingSourceApps(into: state.sourceApps)
+        }
         guard let container = state.historyContainer, UITestSupport.readyMarker(in: directory) == nil else { return }
         do {
             let count = try await TeaserDevicesSeed.install(
@@ -293,6 +299,79 @@ enum MobileSeed {
             ]
             for (row, line) in ["4242 4242", "4242 4242"].enumerated() {
                 line.draw(at: CGPoint(x: 48, y: 60 + CGFloat(row) * 150), withAttributes: attributes)
+            }
+        }
+    }
+
+    /// Populates `SourceAppCatalogStore` with real host Mac 48×48 PNG app icons when captured on macOS (exported at
+    /// capture time to a gitignored folder via `scripts/export-marketing-app-icons.swift`), falling back to drawn SF
+    /// Symbol tiles only when running without host icon files (e.g. headless CI or physical devices).
+    @MainActor
+    static func seedMarketingSourceApps(into catalog: SourceAppCatalogStore) {
+        let symbols: [String: String] = [
+            "com.apple.Safari": "safari",
+            "com.apple.Notes": "note.text",
+            "com.apple.MobileSMS": "message.fill",
+            "com.apple.ColorSyncUtility": "paintpalette.fill",
+            "com.apple.dt.Xcode": "hammer.fill",
+            "com.apple.Terminal": "terminal.fill",
+            "com.apple.finder": "folder.fill",
+            "com.apple.Preview": "photo.fill",
+            "com.apple.mail": "envelope.fill"
+        ]
+        let entries = TeaserDevicesSeed.sourceApps.map { record -> SyncAppCatalog.Entry in
+            let colorHex = record.dominantColorHex
+            let symbol = symbols[record.bundleID] ?? "app.fill"
+            let icon = loadRealHostAppIcon(bundleID: record.bundleID)
+                ?? renderSourceAppIcon(symbol: symbol, colorHex: colorHex)
+            return SyncAppCatalog.Entry(
+                bundleID: record.bundleID,
+                name: record.displayName,
+                colorHex: colorHex,
+                icon: icon
+            )
+        }
+        catalog.merge(entries)
+    }
+
+    private static func loadRealHostAppIcon(bundleID: String) -> Data? {
+        var searchDirs: [URL] = []
+        if let envDir = ProcessInfo.processInfo.environment["PESTO_UITEST_SOURCE_ICONS_DIR"], !envDir.isEmpty {
+            searchDirs.append(URL(fileURLWithPath: envDir, isDirectory: true))
+        }
+        let repoRoot = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        searchDirs.append(repoRoot.appendingPathComponent(".build/marketing-source-icons", isDirectory: true))
+        for dir in searchDirs {
+            let fileURL = dir.appendingPathComponent("\(bundleID).png")
+            if let data = BoundedRegularFile.data(at: fileURL, maxBytes: SyncAppCatalog.maxIconBytes),
+               SourceAppIcons.isIcon(data)
+            {
+                return data
+            }
+        }
+        return nil
+    }
+
+    private static func renderSourceAppIcon(symbol: String, colorHex: String) -> Data {
+        let size = CGSize(width: 32, height: 32)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let parsed = HexColorParser.parse(colorHex)
+        let fill = parsed.map { UIColor(red: $0.red, green: $0.green, blue: $0.blue, alpha: 1) } ?? UIColor.systemGray
+        return UIGraphicsImageRenderer(size: size, format: format).pngData { _ in
+            let rect = CGRect(origin: .zero, size: size)
+            fill.setFill()
+            UIBezierPath(roundedRect: rect, cornerRadius: 8).fill()
+            let config = UIImage.SymbolConfiguration(pointSize: 16, weight: .semibold)
+            if let image = UIImage(systemName: symbol, withConfiguration: config)?
+                .withTintColor(.white, renderingMode: .alwaysOriginal)
+            {
+                let drawSize = image.size
+                let origin = CGPoint(x: (size.width - drawSize.width) / 2, y: (size.height - drawSize.height) / 2)
+                image.draw(in: CGRect(origin: origin, size: drawSize))
             }
         }
     }

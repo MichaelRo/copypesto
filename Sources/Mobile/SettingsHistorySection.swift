@@ -23,7 +23,7 @@ struct SettingsHistorySection: View {
                 }
             if addsCopiesOnOpen {
                 AutomaticCaptureStatusRow(status: appState.automaticCaptureStatus)
-                Button("Open iOS Paste Settings", systemImage: "arrow.up.right") {
+                Button("Open \(MobileOSName.current) Paste Settings", systemImage: "arrow.up.right") {
                     if let url = URL(string: UIApplication.openSettingsURLString) {
                         appState.openExternally(url)
                     }
@@ -61,16 +61,17 @@ struct SettingsHistorySection: View {
         } header: {
             SettingsSectionHeader(title: "History & Capture", symbol: "clock.arrow.circlepath")
         } footer: {
+            let os = MobileOSName.current
             if manualCollections.isEmpty {
                 Text(
-                    "Pinned clips are always kept. To skip the iOS paste prompt when Pesto opens, set Paste from " +
-                        "Other Apps to Allow in iOS Settings."
+                    "Pinned clips are always kept. To skip the \(os) paste prompt when Pesto opens, set Paste from " +
+                        "Other Apps to Allow in \(os) Settings."
                 )
             } else {
                 Text(
                     "Pinned clips and clips in a collection are never removed by retention or Clear History. " +
-                        "To skip the iOS paste prompt when Pesto opens, set Paste from Other Apps to Allow in " +
-                        "iOS Settings."
+                        "To skip the \(os) paste prompt when Pesto opens, set Paste from Other Apps to Allow in " +
+                        "\(os) Settings."
                 )
             }
         }

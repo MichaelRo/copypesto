@@ -158,7 +158,7 @@ struct KeyboardSettingsView: View {
             Toggle("Save automatically", isOn: savesAutomaticallyBinding)
                 .onChange(of: keyboardCapture) { appState.writeQuickInsert() }
             if savesAutomatically {
-                Button("Open iOS Settings") {
+                Button("Open \(MobileOSName.current) Settings") {
                     if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
                 }
             }
@@ -167,9 +167,10 @@ struct KeyboardSettingsView: View {
         } footer: {
             if savesAutomatically {
                 Text(
-                    "Saves each copy as you make it. In iOS Settings, set Pesto's Paste from Other Apps to Allow, " +
-                        "or iOS asks each time. Passwords and anything an app marks private are never saved. " +
-                        "Copied pictures appear in the keyboard after Pesto opens and checks them."
+                    "Saves each copy as you make it. In \(MobileOSName.current) Settings, set Pesto's Paste from " +
+                        "Other Apps to Allow, or \(MobileOSName.current) asks each time. Passwords and anything " +
+                        "an app marks private are never saved. Copied pictures appear in the keyboard after Pesto " +
+                        "opens and checks them."
                 )
             } else {
                 Text(

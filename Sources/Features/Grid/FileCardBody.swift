@@ -4,25 +4,24 @@ import PestoCore
 import QuickLookThumbnailing
 import SwiftUI
 
-/// What a file clip shows on its card: the file's icon or a preview of it, its name, and where it lives. Pesto keeps
-/// only the path, so a file that has moved or been deleted says so.
+/// What a file clip shows on its card: a real QuickLook thumbnail or Pesto's bespoke tactile stationery icon, its
+/// name, and where it lives. Pesto keeps only the path, so a remote file or one that moved/was deleted says so.
 struct FileCardBody: View {
-    @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.colorSchemeContrast) private var contrast
     let text: String
     /// Whether an animated picture plays (the card is in focus or under the pointer, or auto-play is allowed).
     var animates = false
+    var isRemote = false
     var cardDimensions = CGSize(width: 200, height: 180)
     /// A GIF file is read at most this big from disk; its card preview is further bounded to `maxCardAnimatedBytes`.
     private nonisolated static let maxAnimatedBytes = 32 * 1024 * 1024
     private nonisolated static let maxCardAnimatedBytes = 12 * 1024 * 1024
     @State private var animatedPicture: NSImage?
     @State private var thumbnail: NSImage?
-    /// Which files are gone and the icon of a single file: both are read off the main thread by `.task`, never while
-    /// the
-    /// card draws, because a file on a stalled network volume would freeze the shelf.
+    /// Which files are gone and the icon of a local `.app` bundle: both are read off the main thread by `.task`,
+    /// never while the card draws, because a file on a stalled network volume would freeze the shelf.
     @State private var missing: [URL] = []
-    @State private var fileIcon: NSImage?
+    @State private var appBundleIcon: NSImage?
+    @State private var isLocalDirectory = false
 
     private var urls: [URL] {
         FileClip.urls(from: text)
@@ -30,6 +29,12 @@ struct FileCardBody: View {
 
     private var summary: FileClip.Summary {
         FileClip.summary(of: text)
+    }
+
+    private var iconSize: FileSpecimenIcon.Size {
+        if cardDimensions.width < 175 { return .compact }
+        if cardDimensions.width >= 230 { return .large }
+        return .regular
     }
 
     var body: some View {
@@ -42,7 +47,7 @@ struct FileCardBody: View {
         }
         // On the wrapper, not on a branch: a task on the branch restarts whenever the branch swaps in, which reset
         // the picture it had just loaded.
-        .task(id: text) { await loadThumbnail() }
+        .task(id: "\(isRemote):\(text)") { await loadThumbnail() }
     }
 
     private func animatedBody(_ picture: NSImage) -> some View {
@@ -60,15 +65,14 @@ struct FileCardBody: View {
     private var plainBody: some View {
         let isNarrow = cardDimensions.width < 175
         let isLarge = cardDimensions.width >= 230
-        let iconWidth: CGFloat = isNarrow ? 36 : (isLarge ? 52 : 46)
-        let iconHeight: CGFloat = isNarrow ? 40 : (isLarge ? 56 : 50)
+        let dims = iconSize.dimensions
         let maxListedFiles = isLarge ? 3 : 2
-        return HStack(alignment: .center, spacing: isNarrow ? 7 : (isLarge ? 12 : 10)) {
-            iconSpecimen
-                .frame(width: iconWidth, height: iconHeight)
-                .opacity(missing.isEmpty ? 1 : 0.4)
+        let resolvedURLs = urls
+        let resolvedSummary = summary
+        return HStack(alignment: .top, spacing: isNarrow ? 7 : (isLarge ? 12 : 10)) {
+            iconSpecimen(dims: dims, urls: resolvedURLs)
             VStack(alignment: .leading, spacing: 3) {
-                Text(stemPreservingTitle)
+                Text(resolvedSummary.title)
                     // Text size capped: fills a fixed-size card.
                         .scaledFont(
                             size: CardTextScale.size(12.5, cardWidth: cardDimensions.width),
@@ -77,30 +81,35 @@ struct FileCardBody: View {
                         )
                         .lineLimit(2)
                         .truncationMode(.middle)
-                if urls.count > 1 {
+                if resolvedURLs.count > 1 {
                     VStack(alignment: .leading, spacing: 1.5) {
-                        ForEach(Array(urls.prefix(maxListedFiles).enumerated()), id: \.offset) { _, url in
-                            Text(url.lastPathComponent)
+                        ForEach(Array(resolvedURLs.prefix(maxListedFiles).enumerated()), id: \.offset) { _, url in
+                            Text(DisplayTextSanitizer.stripBidiOverrides(url.lastPathComponent))
                                 .font(.caption2)
                                 .pestoQuiet()
                                 .lineLimit(1)
                                 .truncationMode(.middle)
                         }
-                        if urls.count > maxListedFiles {
-                            Text("+\(urls.count - maxListedFiles) more")
+                        if resolvedURLs.count > maxListedFiles {
+                            Text("+\(resolvedURLs.count - maxListedFiles) more")
                                 .font(.caption2.weight(.medium))
                                 .pestoQuiet()
                         }
                     }
+                } else if isRemote {
+                    Text("On another device")
+                        .font(.caption2)
+                        .pestoQuiet()
+                        .lineLimit(1)
                 } else {
-                    Text(summary.subtitle)
+                    Text(resolvedSummary.subtitle)
                         .font(.caption2)
                         .pestoQuiet()
                         .lineLimit(1)
                         .truncationMode(.tail)
                 }
-                if !missing.isEmpty {
-                    Label(missingLabel, systemImage: "exclamationmark.triangle")
+                if !isRemote, !missing.isEmpty {
+                    Label(missingLabel(urlCount: resolvedURLs.count), systemImage: "exclamationmark.triangle")
                         .font(.caption2)
                         .foregroundStyle(Color.statusWarning)
                 }
@@ -109,102 +118,62 @@ struct FileCardBody: View {
         }
     }
 
-    /// Single-file names truncate in the middle of the stem while preserving the extension.
-    private var stemPreservingTitle: String {
-        summary.title
-    }
-
-    private var missingLabel: String {
-        guard urls.count > 1 else { return String(localized: "Moved or deleted") }
+    private func missingLabel(urlCount: Int) -> String {
+        guard urlCount > 1 else { return String(localized: "Moved or deleted") }
         return String(localized: "\(missing.count) moved or deleted")
     }
 
-    private var singleExtensionTag: String? {
-        guard urls.count == 1, let first = urls.first, !first.hasDirectoryPath else { return nil }
-        let ext = first.pathExtension.uppercased()
-        return ext.isEmpty || ext.count > 5 ? nil : ext
-    }
-
-    private var iconSpecimen: some View {
-        ZStack(alignment: .bottom) {
-            if let thumbnail {
-                Image(nsImage: thumbnail)
-                    .resizable()
-                    .aspectRatio(contentMode: .fit)
-                    .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 5, style: .continuous)
-                            .strokeBorder(Color.primary.opacity(0.14), lineWidth: 0.5)
-                    )
-                    .shadow(color: .black.opacity(0.12), radius: 2, y: 1)
-            } else if urls.count > 1 {
-                let fanW: CGFloat = cardDimensions.width < 175 ? 26 : 32
-                let fanH: CGFloat = cardDimensions.width < 175 ? 32 : 38
-                ZStack {
+    @ViewBuilder
+    private func iconSpecimen(dims: CGSize, urls: [URL]) -> some View {
+        if let thumbnail {
+            Image(nsImage: thumbnail)
+                .resizable()
+                .aspectRatio(contentMode: .fit)
+                .frame(width: dims.width, height: dims.height)
+                .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+                .overlay(
                     RoundedRectangle(cornerRadius: 5, style: .continuous)
-                        .fill(Color.primary.opacity(colorScheme == .dark ? 0.10 : 0.06))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 5, style: .continuous)
-                                .strokeBorder(Color.primary.opacity(0.14), lineWidth: 0.5)
-                        )
-                        .frame(width: fanW, height: fanH)
-                        .rotationEffect(.degrees(-7))
-                        .offset(x: -4, y: 1)
-                    RoundedRectangle(cornerRadius: 5, style: .continuous)
-                        .fill(Color.primary.opacity(colorScheme == .dark ? 0.14 : 0.09))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 5, style: .continuous)
-                                .strokeBorder(Color.primary.opacity(0.18), lineWidth: 0.5)
-                        )
-                        .frame(width: fanW, height: fanH)
-                        .rotationEffect(.degrees(5))
-                        .offset(x: 4, y: -1)
-                        .overlay {
-                            Image(systemName: "doc.on.doc.fill")
-                                .font(.system(size: 16))
-                                .pestoQuiet()
-                        }
-                }
-            } else if let fileIcon {
-                Image(nsImage: fileIcon)
-                    .resizable()
-                    .aspectRatio(contentMode: .fit)
-                    .padding(.bottom, singleExtensionTag == nil ? 0 : 6)
-            } else {
-                Image(systemName: "doc").font(.system(size: 26)).pestoQuiet()
-                    .padding(.bottom, singleExtensionTag == nil ? 0 : 6)
-            }
-
-            if let ext = singleExtensionTag {
-                let tint = CardSpecimenPalette.fileExtensionTint(for: ext, dark: colorScheme == .dark)
-                Text(ext)
-                    .scaledFont(size: 10, weight: .bold, design: .monospaced, maxScale: 1.05)
-                    .foregroundStyle(contrast == .increased ? Color.primary : tint)
-                    .padding(.horizontal, 4)
-                    .padding(.vertical, 1)
-                    .background(
-                        RoundedRectangle(cornerRadius: 3.5, style: .continuous)
-                            .fill(colorScheme == .dark ? Color(white: 0.16) : Color.white)
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 3.5, style: .continuous)
-                                    .fill(tint.opacity(colorScheme == .dark ? 0.22 : 0.15))
-                            )
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 3.5, style: .continuous)
-                            .strokeBorder(
-                                tint.opacity(contrast == .increased ? 0.65 : 0.32),
-                                lineWidth: contrast == .increased ? 1 : 0.5
-                            )
-                    )
-                    .offset(y: 4)
-            }
+                        .strokeBorder(Color.primary.opacity(0.14), lineWidth: 0.5)
+                )
+                .shadow(color: .black.opacity(0.12), radius: 2, y: 1)
+                .opacity(!isRemote && !missing.isEmpty ? 0.45 : 1)
+        } else if let appBundleIcon {
+            Image(nsImage: appBundleIcon)
+                .resizable()
+                .aspectRatio(contentMode: .fit)
+                .frame(width: dims.width, height: dims.height)
+                .opacity(!isRemote && !missing.isEmpty ? 0.45 : 1)
+        } else {
+            FileSpecimenIcon(
+                kind: resolvedIconKind(for: urls),
+                size: iconSize,
+                isDimmed: !isRemote && !missing.isEmpty
+            )
         }
     }
 
-    private static func icon(for url: URL, exists: Bool) -> NSImage {
-        if exists { return NSWorkspace.shared.icon(forFile: url.path) }
-        return NSWorkspace.shared.icon(for: .init(filenameExtension: url.pathExtension) ?? .data)
+    private func resolvedIconKind(for urls: [URL]) -> FileSpecimenIcon.Kind {
+        let visual: FileVisualKind = if urls.count == 1, let first = urls.first {
+            FileClip.visualKind(for: first, isDirectory: isLocalDirectory || first.hasDirectoryPath)
+        } else if urls.count > 1 {
+            .stack(count: urls.count)
+        } else {
+            FileClip.visualKind(forText: text)
+        }
+        return Self.specimenKind(from: visual)
+    }
+
+    static func specimenKind(from visual: FileVisualKind) -> FileSpecimenIcon.Kind {
+        switch visual {
+        case .folder:
+            return .folder
+        case let .stack(count):
+            return .stack(count: count)
+        case let .single(family, label, variant):
+            let mappedFamily = FileSpecimenIcon.Family(rawValue: family.rawValue) ?? .generic
+            let mappedVariant = FileSpecimenIcon.MotifVariant(rawValue: variant.rawValue) ?? .standard
+            return .single(family: mappedFamily, extensionLabel: label, variant: mappedVariant)
+        }
     }
 
     /// Read off the main thread via `BoundedRegularFile` (regular file only, no symlink/FIFO TOCTOU): a file on a
@@ -225,22 +194,35 @@ struct FileCardBody: View {
 
     private func loadThumbnail() async {
         thumbnail = nil
-        missing = await FileClip.missing(inText: text)
+        appBundleIcon = nil
         animatedPicture = nil
+        isLocalDirectory = false
+        if isRemote {
+            missing = []
+            return
+        }
+        missing = await FileClip.missing(inText: text)
         if missing.isEmpty, let gif = FileClip.animatedPictureURL(inText: text) {
             animatedPicture = await Self.loadAnimated(gif)
             if animatedPicture != nil { return }
         }
-        if urls.count == 1, let url = urls.first {
-            fileIcon = Self.icon(for: url, exists: missing.isEmpty)
-        }
         guard urls.count == 1, let url = urls.first, missing.isEmpty else { return }
-        guard await !Task.detached(priority: .utility, operation: { FileClip.isFolder(url) }).value else { return }
+        if url.pathExtension.lowercased() == "app" {
+            let path = url.path
+            let tiff = await Task.detached(priority: .utility) {
+                NSWorkspace.shared.icon(forFile: path).tiffRepresentation
+            }.value
+            if let tiff { appBundleIcon = NSImage(data: tiff) }
+            return
+        }
+        let isDir = await Task.detached(priority: .utility, operation: { FileClip.isFolder(url) }).value
+        isLocalDirectory = isDir
+        guard !isDir else { return }
         let request = QLThumbnailGenerator.Request(
-            fileAt: url, size: CGSize(width: 44, height: 44), scale: 2, representationTypes: .thumbnail
+            fileAt: url, size: CGSize(width: 48, height: 55), scale: 2, representationTypes: .thumbnail
         )
         if let representation = try? await QLThumbnailGenerator.shared.generateBestRepresentation(for: request) {
-            thumbnail = NSImage(cgImage: representation.cgImage, size: CGSize(width: 44, height: 44))
+            thumbnail = NSImage(cgImage: representation.cgImage, size: CGSize(width: 48, height: 55))
         }
     }
 }

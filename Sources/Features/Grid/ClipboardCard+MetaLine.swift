@@ -10,6 +10,7 @@ struct MetaLineStyle {
     var onPicture = false
     var showsGIF = false
     var wholeClip = false
+    var suppressesCodeLanguage = false
 
     var withoutGIFLabel: MetaLineStyle {
         var style = self
@@ -37,8 +38,8 @@ extension ClipboardCard {
         )
     }
 
-    private var codeLanguageLabel: String? {
-        guard item.type == .code, item.sensitivityRaw == nil, !item.analysisPending,
+    private func codeLanguageLabel(suppressed: Bool) -> String? {
+        guard !suppressed, item.type == .code, item.sensitivityRaw == nil, !item.analysisPending,
               let raw = detectedLanguage ?? item.detectedLanguage, !raw.isEmpty else { return nil }
         return CardSpecimenPalette.languageLabel(raw)
     }
@@ -57,7 +58,7 @@ extension ClipboardCard {
         let nameOnlyFixture = false
         #endif
         var texts = CardMetaLine.candidates(facts, preferSourceWhenCompact: nameOnlyFixture)
-        if let lang = codeLanguageLabel {
+        if let lang = codeLanguageLabel(suppressed: style.suppressesCodeLanguage) {
             var withLangFacts = facts
             withLangFacts.source = facts.source.map { "\($0) \u{00B7} \(lang)" } ?? lang
             let langCandidates = CardMetaLine.candidates(withLangFacts, preferSourceWhenCompact: nameOnlyFixture)

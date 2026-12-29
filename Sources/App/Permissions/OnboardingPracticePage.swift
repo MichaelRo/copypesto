@@ -4,7 +4,7 @@ import SwiftUI
 
 struct OnboardingPracticePage: View {
     var appState: AppState
-    let loginItemChange: LoginItemChange?
+    @Binding var deferredLoginItem: Bool
     let back: () -> Void
     let done: () -> Void
     @State private var showsMoreOptions = false
@@ -155,7 +155,7 @@ struct OnboardingPracticePage: View {
                     LoginItemToggle(
                         title: "Launch Pesto at login",
                         caption: String(localized: "Pesto keeps only what you copy while it runs."),
-                        change: loginItemChange
+                        deferredDefault: $deferredLoginItem
                     )
                 }
                 .padding(.horizontal, 14)
@@ -163,7 +163,7 @@ struct OnboardingPracticePage: View {
                 Divider().padding(.horizontal, 14)
                 moreOptionsRow
             }
-            .toggleStyle(.switch)
+            .pestoSwitchToggleStyle()
             .controlSize(.small)
             .welcomeCard()
         }

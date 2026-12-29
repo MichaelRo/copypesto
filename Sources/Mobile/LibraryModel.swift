@@ -88,6 +88,7 @@ final class LibraryModel {
     private(set) var activeAskSentence: String?
     private(set) var lastAppliedAskKeywords: String?
     private(set) var askGeneration = 0
+    @ObservationIgnored private var menuPresentationGeneration = 0
     @ObservationIgnored var visibleResultCount = 0
     var visibleResultIDs: [UUID] = []
     @ObservationIgnored private var askTask: Task<Void, Never>?
@@ -335,6 +336,7 @@ final class LibraryModel {
 
     /// The history locked: nothing it had open, typed or was about to delete comes back with the unlock.
     func closeEverything() {
+        menuPresentationGeneration &+= 1
         query = ""
         isSearching = false
         filter.endSearch()
@@ -361,12 +363,6 @@ final class LibraryModel {
         sharing = nil
         cancelAsk()
         endSelection()
-    }
-
-    /// New Collection…: the editor opens, and the clips go into the collection it makes.
-    func beginNewCollection(with ids: [UUID]) {
-        pendingCollectionClipIDs = ids
-        isNamingCollection = true
     }
 
     func didCopy(_ id: UUID) {
@@ -494,5 +490,25 @@ final class LibraryModel {
         guard !isLocked, isSearching, self.query == sentence else { return false }
         apply(query)
         return true
+    }
+}
+
+extension LibraryModel {
+    /// Defers sheet/modal state flips one main-actor turn so UIKit's `UIContextMenuInteraction` finishes dismissing
+    /// before presenting a sheet (prevents dropped sheets from Menu/contextMenu taps on iOS 26/27).
+    func presentAfterMenu(_ change: @escaping @MainActor () -> Void) {
+        menuPresentationGeneration &+= 1
+        let expected = menuPresentationGeneration
+        Task { @MainActor [weak self] in
+            await Task.yield()
+            guard let self, menuPresentationGeneration == expected else { return }
+            change()
+        }
+    }
+
+    /// New Collection…: the editor opens, and the clips go into the collection it makes.
+    func beginNewCollection(with ids: [UUID]) {
+        pendingCollectionClipIDs = ids
+        isNamingCollection = true
     }
 }

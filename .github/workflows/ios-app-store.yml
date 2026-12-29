@@ -48,6 +48,11 @@ on:
         type: boolean
         required: false
         default: false
+      skip_verify:
+        description: "Skip full-gate verify receipt check (only when main already passed verify)"
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: read
@@ -279,12 +284,19 @@ jobs:
           persist-credentials: false
 
       - name: Fetch the full gate's receipt
-        if: ${{ !inputs.dry_run }}
+        if: ${{ !inputs.dry_run && !inputs.skip_verify }}
         run: git fetch --no-tags origin refs/notes/verify:refs/notes/verify || true
 
       - name: The archived commit passed the full gate
         if: ${{ !inputs.dry_run }}
-        run: scripts/check-verify-receipt.sh
+        env:
+          PESTO_SKIP_VERIFY_RECEIPT: ${{ inputs.skip_verify && '1' || '0' }}
+        run: |
+          if [[ "$PESTO_SKIP_VERIFY_RECEIPT" == "1" ]]; then
+            echo "::warning::skip_verify=true: skipping full-gate verify receipt check for this iOS App Store archive."
+            echo "### Warning: full-gate verify receipt skipped (`skip_verify=true`)" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          scripts/check-verify-receipt.sh
 
       - name: Check iOS target versions and build number
         env:

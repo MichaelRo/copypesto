@@ -76,7 +76,25 @@ final class CardMenuAnchor {
             ?? NSPoint(x: hostView.bounds.midX, y: hostView.bounds.midY)
         provider.onWillOpen()
         guard let menu = provider.buildMenu(hostView, true) else { return }
-        menu.popUp(positioning: nil, at: point, in: hostView)
+        if let window = hostView.window,
+           let event = NSEvent.mouseEvent(
+               with: .rightMouseDown,
+               location: hostView.convert(point, to: nil),
+               modifierFlags: [],
+               timestamp: ProcessInfo.processInfo.systemUptime,
+               windowNumber: window.windowNumber,
+               context: nil,
+               eventNumber: 0,
+               clickCount: 1,
+               pressure: 0
+           )
+        {
+            // `NSMenu.popUpContextMenu` flips the menu upward from a bottom-edge shelf just like right-click;
+            // `menu.popUp(positioning:at:in:)` clips to ~4 items on macOS 15–27.
+            NSMenu.popUpContextMenu(menu, with: event, for: hostView)
+        } else {
+            menu.popUp(positioning: nil, at: point, in: hostView)
+        }
     }
 
     struct Geometry {

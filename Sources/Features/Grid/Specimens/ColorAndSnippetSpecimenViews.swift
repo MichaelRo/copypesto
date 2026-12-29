@@ -125,32 +125,35 @@ struct SnippetSpecimenBody: View {
         let chipSize = max(10, baseSize - 1)
         var out = AttributedString()
         for segment in segments {
+            let safeText = DisplayTextSanitizer.stripBidiOverrides(segment.text)
+            let nonBreakingLabel = safeText.count <= 24 ? safeText
+                .replacingOccurrences(of: " ", with: "\u{00A0}") : safeText
             switch segment.kind {
             case .plain:
-                var part = AttributedString(segment.text)
+                var part = AttributedString(safeText)
                 part.font = .system(size: baseSize, weight: .regular)
                 part.foregroundColor = Color.primary.opacity(0.92)
                 out.append(part)
             case .prompt:
-                var part = AttributedString("\u{2005}\(segment.text)\u{2005}")
+                var part = AttributedString("\u{202F}\(nonBreakingLabel)\u{202F}")
                 part.font = .system(size: chipSize, weight: .semibold)
                 part.foregroundColor = accent
                 part.backgroundColor = accent.opacity(contrast == .increased ? 0.22 : 0.14)
                 out.append(part)
             case .choice:
-                var part = AttributedString("\u{2005}\(segment.text)\u{202F}\u{25BE}\u{2005}")
+                var part = AttributedString("\u{202F}\(nonBreakingLabel)\u{202F}\u{25BE}\u{202F}")
                 part.font = .system(size: chipSize, weight: .semibold)
                 part.foregroundColor = accent
                 part.backgroundColor = accent.opacity(contrast == .increased ? 0.22 : 0.14)
                 out.append(part)
             case .autoFill:
-                var part = AttributedString("\u{2005}\(segment.text)\u{2005}")
+                var part = AttributedString("\u{202F}\(nonBreakingLabel)\u{202F}")
                 part.font = .system(size: chipSize, weight: .medium, design: .monospaced)
                 part.foregroundColor = Color.primary.opacity(0.84)
                 part.backgroundColor = Color.primary.opacity(contrast == .increased ? 0.16 : 0.08)
                 out.append(part)
             case .optionalText:
-                var part = AttributedString(segment.text)
+                var part = AttributedString(safeText)
                 part.font = .system(size: baseSize, weight: .regular)
                 part.foregroundColor = Color.primary.opacity(contrast == .increased ? 0.78 : 0.56)
                 out.append(part)

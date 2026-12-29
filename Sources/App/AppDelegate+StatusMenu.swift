@@ -175,8 +175,22 @@ extension AppDelegate: NSMenuDelegate {
             bringToFront(onboardingWindow)
             return false
         }
-        if !menuBarIconIsOnScreen { openSettingsWindow() }
-        return true
+        if !menuBarIconIsOnScreen {
+            openSettingsWindow()
+            return true
+        }
+        let regularWindows: [NSWindow?] = [
+            settingsWindow, aboutWindow, textEditController.window,
+            newClipController.window, appState.keyRecoveryWindow?.0
+        ]
+        if let visibleWindow = regularWindows.compactMap(\.self).first(where: \.isVisible) {
+            bringToFront(visibleWindow)
+            return false
+        }
+        if !appState.isOverlayVisible {
+            showOverlay(from: .internalRoute)
+        }
+        return false
     }
 
     /// The glyph carries a pause badge while capture is paused and says so to VoiceOver, which otherwise learns it only

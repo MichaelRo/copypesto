@@ -14,12 +14,14 @@ final class AppState {
         didSet {
             historyStore?.setVisible((isOverlayVisible || isPinnedWindowVisible) && !isHistoryLocked)
             if !isOverlayVisible {
-                if oldValue { shelfClosedAt = .now }
+                if oldValue {
+                    shelfClosedAt = .now
+                    dismissUserError()
+                }
                 if !isPinnedWindowVisible { appChipFilter = [] }
                 cancelHardSecretConfirmation(for: .shelf)
                 // A pointer that was on a banner when the shelf closed never reports leaving it.
                 dismissUndoOffer()
-                releaseUserError()
                 onOverlayHidden?()
                 onShelfClosedForShare?()
             }
@@ -38,6 +40,7 @@ final class AppState {
     @ObservationIgnored var onClipStored: (() -> Void)?
 
     func clipWasStored() {
+        dismissUserError()
         onClipStored?()
     }
 
@@ -78,7 +81,7 @@ final class AppState {
     var suppressAutomaticUnlockPrompt = false
     /// Whether this Mac can ask for Touch ID or a password. Refreshed at launch, every 15 s by the lock watchdog and
     /// when Settings opens, so a view never calls LocalAuthentication itself.
-    private(set) var authenticationAvailability = AuthenticationAvailability.available
+    var authenticationAvailability = AuthenticationAvailability.available
     @ObservationIgnored var lastBiometricUnlock: Date?
     @ObservationIgnored var lockWatchdog: Task<Void, Never>?
     @ObservationIgnored let similarityBackfill = SimilarityBackfill()
@@ -314,7 +317,9 @@ final class AppState {
     /// The chips on screen, in order, as the keyboard can act on them. Set by the command bar.
     @ObservationIgnored var filterChipActions: [FilterChipAction] = []
     @ObservationIgnored var askTask: Task<Void, Never>?
+    @ObservationIgnored var askFeedbackTask: Task<Void, Never>?
     var isAsking = false
+    var askFeedback: String?
     var lastAsk: AskPestoQuery? // Ask is put away while what it applied is still in place (`offersAsk`).
     @ObservationIgnored var askGeneration = 0
 
@@ -570,27 +575,11 @@ final class AppState {
     }
 
     isolated deinit {
+        askFeedbackTask?.cancel()
         pinboardDragWatchdog.task?.cancel()
         hardSecretConfirmationContinuation?.resume(returning: false)
         hardSecretConfirmationContinuation = nil
         shelfAuthenticationContinuation?.resume(returning: false)
         shelfAuthenticationContinuation = nil
-    }
-
-    /// Observation notifies on every assignment, equal value or not, and this runs on a timer while the shelf is
-    /// open: only a change may be assigned.
-    func recheckAccessibility() {
-        let trusted = AccessibilityAccess.isTrusted
-        guard trusted != hasAccessibilityPermission else { return }
-        hasAccessibilityPermission = trusted
-        if trusted { AppDefaults.store.set(true, for: Setting.hadAccessibility) }
-    }
-
-    /// Refreshes biometric availability off the main thread (`canAuthenticate()` is synchronous, ~15 ms).
-    func refreshAuthenticationAvailability(
-        using authenticator: any UserAuthenticating = UserAuthenticator.current
-    ) async {
-        let current = await Task.detached(priority: .utility) { authenticator.availability }.value
-        if current != authenticationAvailability { authenticationAvailability = current }
     }
 }

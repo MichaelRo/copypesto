@@ -65,37 +65,27 @@ extension GridView {
         }
     }
 
+    struct CardRowContext {
+        let collections: [CollectionRef]
+        let showsFirstCopyTime: Bool
+        let isBlurred: Bool
+        let detailSuppressed: Bool
+    }
+
     /// One card. What it can ask the shelf to do arrives through `cardActions` in the environment, built once for the
     /// whole row; only the values that differ per card are parameters.
     @ViewBuilder
-    func cardView(
-        for item: ClipboardItem,
-        at idx: Int,
-        collections: [CollectionRef],
-        showsFirstCopyTime: Bool,
-        isBlurred: Bool
-    )
-    -> some View {
+    func cardView(for item: ClipboardItem, at idx: Int, context: CardRowContext) -> some View {
         if detail.isLight {
             LightCard(item: item, isFocused: idx == focusedIndex)
         } else {
-            fullCard(
-                for: item, at: idx, collections: collections, showsFirstCopyTime: showsFirstCopyTime,
-                isBlurred: isBlurred
-            )
+            fullCard(for: item, at: idx, context: context)
         }
     }
 
-    private func fullCard(
-        for item: ClipboardItem,
-        at idx: Int,
-        collections: [CollectionRef],
-        showsFirstCopyTime: Bool,
-        isBlurred: Bool
-    )
-    -> some View {
+    private func fullCard(for item: ClipboardItem, at idx: Int, context: CardRowContext) -> some View {
         let isSuggested = appState.shelfSuggestion?.targetClipID == item.id
-            && !isBlurred
+            && !context.isBlurred
             && !appState.isHistoryLocked
         return ClipboardCard(
             item: item,
@@ -103,14 +93,14 @@ extension GridView {
             focusAnchor: focusAnchor,
             shortcutNumber: idx < 9 ? idx + 1 : nil,
             revealsDetail: DetailPopoverPolicy.keyboardReveals(itemID: item.id, revealedID: keyboardRevealedID),
-            detailSuppressed: detailSuppressed,
+            detailSuppressed: context.detailSuppressed,
             scrollState: scrollState,
             isSelected: selection.contains(item.id),
             showRequest: showRequest,
             isFlashing: flashedID == item.id,
             unavailableHotkeySlots: appState.hotkeyController.unavailableSlots,
-            isPrivacyBlurred: isBlurred,
-            availableCollections: collections,
+            isPrivacyBlurred: context.isBlurred,
+            availableCollections: context.collections,
             revealedFromOutside: revealedIDs.contains(item.id),
             secretRevealedFromOutside: appState.revealedSecretIDs.contains(item.id),
             previewsAllowed: !appState.isHistoryLocked,
@@ -118,9 +108,9 @@ extension GridView {
             hideSecretsGeneration: hideSecretsGeneration,
             canRevealHidden: appState.authenticationAvailability == .available,
             isSuggested: isSuggested,
-            showsFirstCopyTime: showsFirstCopyTime,
+            showsFirstCopyTime: context.showsFirstCopyTime,
             inCollection: appState.selectedCollectionID != nil,
-            isPinned: item.isPinned,
+            isPinned: item.isPinned, isRemote: item.isRemote || item.syncOrigin != nil,
             analysisPending: item.analysisPending,
             byteSize: item.byteSize,
             detectedLanguage: item.detectedLanguage
@@ -147,7 +137,7 @@ extension GridView {
                     appState: appState,
                     targetID: item.id,
                     cardWidth: cardDimensions.width,
-                    canReorder: showsFirstCopyTime,
+                    canReorder: context.showsFirstCopyTime,
                     insertionBar: $cardInsertionBar,
                     onReorder: { sourceID, side in
                         reorderItem(from: sourceID, relativeTo: item.id, side: side)
@@ -326,24 +316,21 @@ extension GridView {
         _ = appState.historyStore?.mediaRevision
         let actions = cardActions
         let editor = clipEditor
-        let collections = cachedCollections
-        let showsFirstCopy = cachedIsStaticCollectionSelected
-        let blurred = isPrivacyBlurred
+        let rowContext = CardRowContext(
+            collections: cachedCollections,
+            showsFirstCopyTime: cachedIsStaticCollectionSelected,
+            isBlurred: isPrivacyBlurred,
+            detailSuppressed: detailSuppressed
+        )
         let indexByID = displayedIndexByID
         return LazyHStack(spacing: 8) {
             ForEach(displayedItems, id: \.id) { item in
                 let idx = indexByID[item.id] ?? 0
-                cardView(
-                    for: item,
-                    at: idx,
-                    collections: collections,
-                    showsFirstCopyTime: showsFirstCopy,
-                    isBlurred: blurred
-                )
-                // A new text is a new card: the main context's merge alone does not redraw it (ADR 0016).
-                .id(TextArrival.drawnKey(of: item))
-                    .id(item.id)
-                    .transition(cardTransition)
+                cardView(for: item, at: idx, context: rowContext)
+                    // A new text is a new card: the main context's merge alone does not redraw it (ADR 0016).
+                        .id(TextArrival.drawnKey(of: item))
+                        .id(item.id)
+                        .transition(cardTransition)
             }
             if cachedFilteredItems.count > displayedItems.count {
                 Color.clear

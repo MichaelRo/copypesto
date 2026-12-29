@@ -12,10 +12,16 @@ struct WidgetMessage: View {
 
     var body: some View {
         VStack(alignment: compact ? .leading : .center, spacing: 6) {
-            Image(systemName: symbol)
-                .font(compact ? .title2 : .title)
-                .foregroundStyle(.tint)
-                .accessibilityHidden(true)
+            Group {
+                if CollectionSymbol.isEmoji(symbol) {
+                    Text(symbol)
+                } else {
+                    Image(systemName: symbol)
+                        .foregroundStyle(.tint)
+                }
+            }
+            .font(compact ? .title2 : .title)
+            .accessibilityHidden(true)
             Text(title)
                 .font(.headline)
                 .multilineTextAlignment(compact ? .leading : .center)

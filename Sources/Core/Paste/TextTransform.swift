@@ -50,11 +50,18 @@ public enum TextTransform: String, CaseIterable, Sendable {
     /// Offered only when the clip kept HTML or RTF with structure. The conversion needs the stored formatting, so
     /// `StructuredPaste` makes it; `apply` has only the plain text, which is already as plain as it gets.
     case markdown = "Markdown"
+    /// Offered only when the clip is a shell command with leading prompts (`$ `, `% `, `❯ `) or `\` line continuations.
+    case cleanedCommand = "Clean Command"
 
-    /// The always-offered entries of Paste As and Copy As for a kind of clip. JSON and Markdown are not here: they
-    /// depend on what the clip holds and come from `StructuredPaste`.
+    /// True for contextual transforms decided on demand by `StructuredPaste` rather than always offered.
+    public var isStructuredOnly: Bool {
+        self == .json || self == .markdown || self == .cleanedCommand
+    }
+
+    /// The always-offered entries of Paste As and Copy As for a kind of clip. Contextual transforms (JSON, Markdown,
+    /// Clean Command) depend on what the clip holds and come from `StructuredPaste`.
     public static func available(for type: ClipboardType) -> [TextTransform] {
-        let general = allCases.filter { ![.urlMarkdownLink, .markdownCodeBlock, .json, .markdown].contains($0) }
+        let general = allCases.filter { ![.urlMarkdownLink, .markdownCodeBlock].contains($0) && !$0.isStructuredOnly }
         switch type {
         case .url:
             return [.urlMarkdownLink, .removeTrackingParams, .urlEncode, .urlDecode, .stripFormatting, .trimWhitespace]
@@ -93,7 +100,7 @@ public enum TextTransform: String, CaseIterable, Sendable {
 
     public var group: Group {
         switch self {
-        case .stripFormatting, .cleanAIFormatting, .markdownCodeBlock, .urlMarkdownLink:
+        case .stripFormatting, .cleanAIFormatting, .markdownCodeBlock, .urlMarkdownLink, .cleanedCommand:
             .plainText
         case .uppercase, .lowercase, .titleCase, .sentenceCase, .slugCase, .camelCase, .pascalCase:
             .caseAndNaming
@@ -154,6 +161,7 @@ public enum TextTransform: String, CaseIterable, Sendable {
         case .urlMarkdownLink: "link.badge.plus"
         case .markdownCodeBlock: "chevron.left.forwardslash.chevron.right"
         case .markdown: "doc.richtext"
+        case .cleanedCommand: "terminal"
         }
     }
 
@@ -183,6 +191,8 @@ public enum TextTransform: String, CaseIterable, Sendable {
             "```\n\(text)\n```"
         case .markdown:
             text
+        case .cleanedCommand:
+            ShellCommandCleaner.cleaned(text) ?? text
         }
     }
 
@@ -227,7 +237,7 @@ public enum TextTransform: String, CaseIterable, Sendable {
         case .json: return JSONDocument.formatted(text) ?? text
         case .jsonMinify:
             guard let data = text.data(using: .utf8),
-                  let obj = try? JSONSerialization.jsonObject(with: data),
+                  let obj = try? JSONDepthGuard.jsonObject(with: data),
                   let minified = try? JSONSerialization.data(
                       withJSONObject: obj, options: [.sortedKeys, .withoutEscapingSlashes]
                   ),

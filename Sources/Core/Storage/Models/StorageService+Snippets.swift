@@ -144,20 +144,17 @@ public extension StorageService {
         let sensitivity = LearnedSensitivityJudge.secret(
             in: text, contentHash: contentHash, rules: learnedRules.applied()
         )
+        let preview = sensitivity?.maskedPreview ?? String(text.prefix(500))
+        let sealed = try storedPreview(
+            for: item.id, clipType: classified.type == .code ? .code : .text,
+            sensitivity: sensitivity, preview: preview
+        )
         item.sensitivityRaw = sensitivity?.category.rawValue
-        item.sensitivityMaskedPreview = sensitivity?.maskedPreview
-        if let sensitivity {
-            item.previewText = sensitivity.maskedPreview
-            item.previewCiphertext = nil
-            item.previewNonce = nil
-            item.previewAADBound = false
-        } else {
-            let sealed = try sealPreview(Data(String(text.prefix(500)).utf8), itemID: item.id)
-            item.previewText = ""
-            item.previewCiphertext = sealed.ciphertext
-            item.previewNonce = sealed.nonce
-            item.previewAADBound = true
-        }
+        item.legacySensitivityMaskedPreview = sealed.envelope == nil ? sensitivity?.maskedPreview : nil
+        item.previewText = sealed.plain
+        item.previewCiphertext = sealed.envelope?.ciphertext
+        item.previewNonce = sealed.envelope?.nonce
+        item.previewAADBound = sealed.envelope != nil
     }
 
     /// Pins the clip if it is not pinned and unpins it if it is. A shortcut only works for a pinned clip, so unpinning

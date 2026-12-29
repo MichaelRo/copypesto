@@ -69,7 +69,7 @@ public enum JWTDecoder {
 
     private static func jsonObject(_ part: String) -> [String: Any]? {
         guard let data = base64URLDecode(part), data.count <= maxPartBytes else { return nil }
-        return (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+        return (try? JSONDepthGuard.jsonObject(with: data)) as? [String: Any]
     }
 
     private static func base64URLDecode(_ part: String) -> Data? {

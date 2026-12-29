@@ -111,7 +111,11 @@ struct MobileSelectionBar: View {
                     appState.moveToCollection(selected, collectionID: board.id)
                     library.endSelection()
                 } label: {
-                    Label(board.name, systemImage: board.symbolName)
+                    if CollectionSymbol.isEmoji(board.symbolName) {
+                        Text("\(board.symbolName) \(board.name)")
+                    } else {
+                        Label(board.name, systemImage: board.symbolName)
+                    }
                 }
             }
             Divider()

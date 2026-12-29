@@ -61,9 +61,14 @@ struct LockScreenClipsView: View {
             let notice = message(for: model)
             ZStack {
                 AccessoryWidgetBackground()
-                Image(systemName: notice.symbol)
-                    .font(.title3.weight(.semibold))
-                    .widgetAccentable()
+                if CollectionSymbol.isEmoji(notice.symbol) {
+                    Text(notice.symbol)
+                        .font(.title3)
+                } else {
+                    Image(systemName: notice.symbol)
+                        .font(.title3.weight(.semibold))
+                        .widgetAccentable()
+                }
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("\(notice.title). \(notice.detail)")
@@ -100,9 +105,14 @@ struct LockScreenClipsView: View {
             let notice = message(for: model)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 4) {
-                    Image(systemName: notice.symbol)
-                        .widgetAccentable()
-                        .accessibilityHidden(true)
+                    if CollectionSymbol.isEmoji(notice.symbol) {
+                        Text(notice.symbol)
+                            .accessibilityHidden(true)
+                    } else {
+                        Image(systemName: notice.symbol)
+                            .widgetAccentable()
+                            .accessibilityHidden(true)
+                    }
                     Text(notice.title)
                         .font(.subheadline.weight(.semibold))
                         .lineLimit(2)
@@ -127,8 +137,13 @@ struct LockScreenClipsView: View {
                 .accessibilityHint(clipVoiceOverHint)
         } else {
             let notice = message(for: model)
-            Label(notice.inlineText, systemImage: notice.symbol)
-                .accessibilityHint(noticeHint(for: model))
+            if CollectionSymbol.isEmoji(notice.symbol) {
+                Text("\(notice.symbol) \(notice.inlineText)")
+                    .accessibilityHint(noticeHint(for: model))
+            } else {
+                Label(notice.inlineText, systemImage: notice.symbol)
+                    .accessibilityHint(noticeHint(for: model))
+            }
         }
     }
 

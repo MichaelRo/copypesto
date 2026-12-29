@@ -24,6 +24,9 @@ class MobileUITestCase: XCTestCase {
         app.launchArguments = ["-UITestMode", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"] + arguments
         app.launchEnvironment["PESTO_UITEST_SESSION"] = session
         app.launchEnvironment["PESTO_UITEST_SEED"] = seed
+        if let iconsDir = ProcessInfo.processInfo.environment["PESTO_SOURCE_ICONS_DIR"] {
+            app.launchEnvironment["PESTO_UITEST_SOURCE_ICONS_DIR"] = iconsDir
+        }
         app.quietsInProcessLogging()
         for (key, value) in environment {
             app.launchEnvironment[key] = value

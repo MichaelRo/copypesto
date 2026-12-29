@@ -10,9 +10,10 @@ enum CardGridLayout {
     static let autoScrollEdgeZone: CGFloat = 72
     static let autoScrollMaxSpeed: CGFloat = 620
 
-    static func columnCount(width: CGFloat, isAccessibilitySize: Bool) -> Int {
+    static func columnCount(width: CGFloat, isAccessibilitySize: Bool, isNarrowExtraLarge: Bool = false) -> Int {
         guard !isAccessibilitySize else { return 1 }
         guard width.isFinite, width > 0 else { return 2 }
+        if isNarrowExtraLarge, width < 400 { return 1 }
         return max(2, Int((width + spacing) / (minimumCardWidth + spacing)))
     }
 

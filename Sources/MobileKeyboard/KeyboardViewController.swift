@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: MIT
 import CryptoKit
+#if DEBUG || PESTO_TEST_HOOKS
+import Darwin
+#endif
 import os
 import PestoCore
 import SwiftUI
@@ -11,36 +14,42 @@ import UniformTypeIdentifiers
 /// its own field. It never opens the store, the history key or the inbox's private key and makes no network request.
 /// Only `KeyboardClipboardCapture` reads the general pasteboard, and only what the person chose to save (ADR 0022).
 final class KeyboardViewController: UIInputViewController {
-    private nonisolated static let logger = Logger(subsystem: AppIdentity.logSubsystem, category: "Keyboard")
+    nonisolated static let logger = Logger(subsystem: AppIdentity.logSubsystem, category: "Keyboard")
 
-    private let model = KeyboardModel()
+    let model = KeyboardModel()
     private var appearance = KeyboardAppearanceStyle()
     private var heightConstraint: NSLayoutConstraint?
-    private let capture = KeyboardClipboardCapture()
-    private var openedSet: QuickInsertSet?
+    let capture = KeyboardClipboardCapture()
+    var openedSet: QuickInsertSet?
     /// What the keyboard saved that Pesto has not taken yet, and the set's key it is sealed under (ADR 0022).
-    private var additions = KeyboardAdditions()
+    var additions = KeyboardAdditions()
     /// The selection just saved, so its chip does not come back for the same text.
-    private var savedSelection: String?
-    private var setKey: SymmetricKey?
+    var savedSelection: String?
+    var setKey: SymmetricKey?
     private var noticeTask: Task<Void, Never>?
     /// The last write of the additions file; each write waits for the one before, so an older list never lands last.
-    private var additionsWrite: Task<Void, Never>?
-    private var isAppearing = false
+    var additionsWrite: Task<Void, Never>?
+    var isAppearing = false
     private var isShown = false
     private var isObservingSetUpdates = false
     private var loadingStamp: Date??
     private var loadTask: Task<Void, Never>?
-    private var preloadTask: Task<Opened?, Never>?
-    private var preloadStamp: Date??
-    private var preloadWatchdog: Task<Void, Never>?
+    var preloadTask: Task<Opened?, Never>?
+    var preloadStamp: Date??
+    var preloadWatchdog: Task<Void, Never>?
     private var lockExpiryTask: Task<Void, Never>?
     /// Cached size override read on appearance / set reload rather than on every text change (ADR 0022).
     private var cachedSizeRecord: KeyboardSizeStore.Record?
     var loadSizeRecord: () -> KeyboardSizeStore.Record? = { KeyboardSizeStore.current?.load() }
     /// The file's modification date when the set was last opened: the outer optional says whether it was opened at
     /// all since the keyboard appeared.
-    private var openedStamp: Date??
+    var openedStamp: Date??
+    #if DEBUG || PESTO_TEST_HOOKS
+    static var benchOpenCount = 0
+    var benchViewDidLoadMs: Double = 0
+    var benchAppearStartNanos: UInt64 = 0
+    var benchFirstRenderInterval: PerfInterval?
+    #endif
 
     override func loadView() {
         let keyboardView = KeyboardInputView(frame: .zero, inputViewStyle: .keyboard)
@@ -49,6 +58,9 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     override func viewDidLoad() {
+        #if DEBUG || PESTO_TEST_HOOKS
+        let loadStart = clock_gettime_nsec_np(CLOCK_UPTIME_RAW)
+        #endif
         super.viewDidLoad()
         if hasFullAccess {
             cachedSizeRecord = loadSizeRecord()
@@ -87,9 +99,17 @@ final class KeyboardViewController: UIInputViewController {
         registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (controller: Self, _) in
             controller.followHostAppearance()
         }
+        #if DEBUG || PESTO_TEST_HOOKS
+        benchViewDidLoadMs = Double(clock_gettime_nsec_np(CLOCK_UPTIME_RAW) - loadStart) / 1_000_000.0
+        #endif
     }
 
     override func viewWillAppear(_ animated: Bool) {
+        #if DEBUG || PESTO_TEST_HOOKS
+        benchFirstRenderInterval?.end()
+        benchAppearStartNanos = clock_gettime_nsec_np(CLOCK_UPTIME_RAW)
+        benchFirstRenderInterval = PerfSignposts.keyboard.begin("firstRender")
+        #endif
         super.viewWillAppear(animated)
         isAppearing = true
         preloadWatchdog?.cancel()
@@ -127,6 +147,11 @@ final class KeyboardViewController: UIInputViewController {
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
+        #if DEBUG || PESTO_TEST_HOOKS
+        benchFirstRenderInterval?.end()
+        benchFirstRenderInterval = nil
+        benchAppearStartNanos = 0
+        #endif
         isAppearing = false
         isShown = false
         unregisterForQuickInsertUpdates()
@@ -145,7 +170,12 @@ final class KeyboardViewController: UIInputViewController {
 
     private func purgeDecryptedCaches(clearKey: Bool = false) {
         KeyboardThumbnails.shared.removeAll()
-        if clearKey { KeyboardThumbnails.shared.setKey = nil }
+        if clearKey {
+            KeyboardThumbnails.shared.setKey = nil
+            #if DEBUG || PESTO_TEST_HOOKS
+            KeyboardThumbnails.shared.benchRoot = nil
+            #endif
+        }
         AppIconImages.removeAll()
         CardSpecimen.clearCache()
     }
@@ -240,13 +270,19 @@ final class KeyboardViewController: UIInputViewController {
             return
         }
         if checkSetFile {
+            #if DEBUG || PESTO_TEST_HOOKS
+            let benchRoot = KeyboardBenchSandbox.activeDirectory
+            let file = benchRoot.map(QuickInsertFile.init(root:)) ?? QuickInsertFile.current
+            #else
+            let benchRoot: URL? = nil
             let file = QuickInsertFile.current
+            #endif
             let stamp = file?.modificationDate
             if openedStamp != .some(stamp), loadingStamp != .some(stamp) {
                 if cachedSizeRecord == nil || openedStamp != nil {
                     cachedSizeRecord = loadSizeRecord()
                 }
-                loadClips(file, stamp: stamp)
+                loadClips(file, stamp: stamp, benchRoot: benchRoot)
             } else if openedSet?.isLockedAt(.now) == true, model.menu.state != .locked {
                 handleLockExpired()
             }
@@ -256,7 +292,7 @@ final class KeyboardViewController: UIInputViewController {
         applyMenu()
     }
 
-    private func loadClips(_ file: QuickInsertFile?, stamp: Date?) {
+    private func loadClips(_ file: QuickInsertFile?, stamp: Date?, benchRoot: URL? = nil) {
         cancelLoad()
         let hadClips = openedSet != nil
         model.isLoadingClips = !hadClips
@@ -279,7 +315,9 @@ final class KeyboardViewController: UIInputViewController {
                 }
             } else {
                 await pendingWrite?.value
-                let detached = Task.detached(priority: .userInitiated) { file.flatMap(Self.open) }
+                let detached = Task.detached(priority: .userInitiated) {
+                    file.flatMap { Self.open($0, benchRoot: benchRoot) }
+                }
                 opened = await withTaskCancellationHandler {
                     await detached.value
                 } onCancel: {
@@ -313,7 +351,7 @@ final class KeyboardViewController: UIInputViewController {
         model.isLoadingClips = false
     }
 
-    private func applyMenu() {
+    func applyMenu() {
         let resolvedSize: KeyboardSize = if let record = cachedSizeRecord,
                                             model.menu.setCreatedAt.map({ record.updatedAt >= $0 }) ?? true
         {
@@ -349,7 +387,7 @@ final class KeyboardViewController: UIInputViewController {
         updateHeightIfNeeded()
     }
 
-    private func scheduleLockExpiryIfNeeded(at now: Date) {
+    func scheduleLockExpiryIfNeeded(at now: Date) {
         lockExpiryTask?.cancel()
         lockExpiryTask = nil
         guard let expiresAt = openedSet?.expiresAt, openedSet?.isLockedAt(now) == false else { return }
@@ -361,7 +399,7 @@ final class KeyboardViewController: UIInputViewController {
         }
     }
 
-    private func showSet() {
+    func showSet() {
         let now = Date.now
         if openedSet?.isLockedAt(now) == true {
             additions = KeyboardAdditions()
@@ -392,39 +430,16 @@ final class KeyboardViewController: UIInputViewController {
         }
     }
 
-    /// Saved once: the chip goes until the person selects something else.
-    private func saveSelection(_ text: String) {
-        guard hasFullAccess else { return }
-        savedSelection = text
-        model.selection = nil
-        capture.save(selection: text)
-    }
-
-    /// Shown at once and kept in the sealed additions file, so a switch to another keyboard and back still shows it.
-    /// Under the History Lock the keyboard saves into the inbox but keeps and shows nothing.
-    private func add(_ addition: KeyboardAddition) {
-        guard isAppearing, let openedSet, !openedSet.isLockedAt(.now), let setKey else { return }
-        additions = additions.adding(addition)
-        showSet()
-        applyMenu()
-        let snapshot = additions
-        let previous = additionsWrite
-        additionsWrite = Task.detached(priority: .utility) {
-            await previous?.value
-            do {
-                try KeyboardAdditionsFile.current?.write(snapshot, setKey: setKey)
-            } catch {
-                Self.logger.error("Keeping a saved copy failed: \(String(describing: error), privacy: .public)")
-            }
-        }
-    }
-
-    fileprivate struct Opened {
+    struct Opened {
         let set: QuickInsertSet?
         let additions: KeyboardAdditions
         let key: SymmetricKey?
         let menu: KeyboardMenu
         let predecodedThumbnails: [(UUID, KeyboardThumbnails.Picture)]
+        #if DEBUG || PESTO_TEST_HOOKS
+        var benchRoot: URL?
+        var stageTimings: OpenStageTimings?
+        #endif
     }
 }
 
@@ -465,107 +480,6 @@ private extension KeyboardViewController {
             documentID: { [weak self] in self?.textDocumentProxy.documentIdentifier ?? UUID() },
             didExpireLock: { [weak self] in self?.handleLockExpired() }
         )
-    }
-
-    nonisolated static func open(_ file: QuickInsertFile) -> Opened? {
-        let now = Date.now
-        do {
-            guard let key = try QuickInsertKeyStore.shared().key() else {
-                let emptyMenu = KeyboardMenu(hasFullAccess: true, now: now) { nil }
-                return Opened(set: nil, additions: .init(), key: nil, menu: emptyMenu, predecodedThumbnails: [])
-            }
-            let set: QuickInsertSet?
-            do {
-                set = try file.read(with: key)
-            } catch QuickInsertError.missing {
-                set = nil
-            }
-            let isLocked = set?.isLockedAt(now) == true
-            let additions = readAdditions(set: set, isLocked: isLocked, key: key)
-            let shown = set?.showing(additions.items, at: now)
-            let menu = KeyboardMenu(hasFullAccess: true, now: now) { shown }
-            let predecoded: [(UUID, KeyboardThumbnails.Picture)] = isLocked
-                ? []
-                : KeyboardThumbnails.predecodePictures(for: menu.entries(for: .all), key: key)
-            return Opened(
-                set: set, additions: additions, key: isLocked ? nil : key,
-                menu: menu, predecodedThumbnails: predecoded
-            )
-        } catch {
-            logger.error("The keyboard's set did not open: \(String(describing: error), privacy: .public)")
-            return nil
-        }
-    }
-
-    nonisolated static func readAdditions(
-        set: QuickInsertSet?,
-        isLocked: Bool,
-        key: SymmetricKey
-    )
-    -> KeyboardAdditions {
-        guard !isLocked, let additionsFile = KeyboardAdditionsFile.current, additionsFile.exists else {
-            return KeyboardAdditions()
-        }
-        do {
-            let raw = try additionsFile.read(setKey: key)
-            guard !raw.items.isEmpty else { return KeyboardAdditions() }
-            let pending = Set(SharedInbox.current?.pendingFiles().map(\.lastPathComponent) ?? [])
-            return raw.current(pendingInboxFiles: pending, setCreatedAt: set?.createdAt)
-        } catch {
-            logger.error("The keyboard's additions did not open: \(String(describing: error), privacy: .public)")
-            return KeyboardAdditions()
-        }
-    }
-
-    /// Overlaps Keychain XPC + file decrypt/decode + first-screen thumbnail decode with UIHostingController setup
-    /// without mutating controller/model state until `viewWillAppear` verifies `isAppearing && hasFullAccess`.
-    func startPreloadIfPossible() {
-        guard hasFullAccess, let file = QuickInsertFile.current else { return }
-        let stamp = file.modificationDate
-        preloadStamp = .some(stamp)
-        preloadTask = Task.detached(priority: .userInitiated) {
-            Self.open(file)
-        }
-        preloadWatchdog?.cancel()
-        preloadWatchdog = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(2))
-            guard !Task.isCancelled, let self, !isAppearing else { return }
-            cancelPreload()
-        }
-    }
-
-    func cancelPreload() {
-        preloadTask?.cancel()
-        preloadTask = nil
-        preloadStamp = nil
-        preloadWatchdog?.cancel()
-        preloadWatchdog = nil
-    }
-
-    func commitOpened(_ opened: Opened?, stamp: Date?) {
-        let now = Date.now
-        let set = opened?.set
-        let isLockedNow = set?.isLockedAt(now) == true
-        openedStamp = .some(stamp)
-        openedSet = set
-        additions = isLockedNow ? KeyboardAdditions() : (opened?.additions ?? KeyboardAdditions())
-        let activeKey = isLockedNow ? nil : opened?.key
-        setKey = activeKey
-        KeyboardThumbnails.shared.removeAll()
-        KeyboardThumbnails.shared.setKey = activeKey
-        let generation = KeyboardThumbnails.shared.currentGeneration
-        if !isLockedNow, let opened {
-            KeyboardThumbnails.shared.installPredecoded(opened.predecodedThumbnails, expectedGeneration: generation)
-            model.loadingTheme = opened.menu.accent
-            model.menu = opened.menu
-            scheduleLockExpiryIfNeeded(at: now)
-        } else {
-            showSet()
-        }
-        model.mediaReloadRevision &+= 1
-        model.isLoadingClips = false
-        applyMenu()
-        capture.start(settings: isLockedNow ? .off : (set?.capture ?? .off))
     }
 
     func registerForQuickInsertUpdates() {

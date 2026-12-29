@@ -23,6 +23,22 @@ struct TestHooksConfigurationTests {
         }
     }
 
+    @Test("PESTO_TEST_HOOKS compilation condition is enabled only in Profile, never base or Release")
+    func pestoTestHooksConditionIsProfileOnly() throws {
+        let url = SourceTree.repositoryRoot.appendingPathComponent("Pesto.yml")
+        let lines = try String(contentsOf: url, encoding: .utf8).components(separatedBy: "\n")
+        let matching = lines.indices.filter { lines[$0].contains("PESTO_TEST_HOOKS") }
+        #expect(!matching.isEmpty, "expected PESTO_TEST_HOOKS under Profile")
+
+        for index in matching {
+            let config = lines[..<index].last { line in
+                line.hasPrefix("    ") && !line.hasPrefix("     ") && line.hasSuffix(":")
+            }
+            let name = config?.trimmingCharacters(in: .whitespaces) ?? ""
+            #expect(name == "Profile:", "PESTO_TEST_HOOKS must only appear under Profile:, found under '\(name)'")
+        }
+    }
+
     @Test("the Info.plist reads the flag from the build setting")
     func infoPlistUsesTheBuildSetting() throws {
         let url = SourceTree.sources.appendingPathComponent("Resources/Info.plist")

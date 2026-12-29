@@ -308,7 +308,23 @@ share routing).
 - Live VoiceOver sweep on hardware (`scripts/test-voiceover.sh` drives `VoiceOver.sdef` on the shelf; `VoiceOverContractUITests`, `LostKeyAXTreeUITests`, `CardAccessibilityTests`, and `NoResultsAdviceUITests.test_tabThroughTheChips_reachesClearFiltersAndReturnPressesIt` cover AX contracts). Spot-check Settings with live VoiceOver (`PopUpMenuButton`, "Options for …", Privacy disclosure, "Filters cleared" / "Search cleared" announcements, and lost-key restore window).
 
 **Data and performance**
-- `make bench-latency open 7` three times, `make bench-latency all 7`, `make bench-scroll`, `make bench-undo`, `make bench-sync`, and `scripts/soak-memory.sh` (steady-state `footprint` under 150 MB).
+- `make bench-latency open 7` three times, `make bench-latency all 7`, `make bench-scroll`, `make bench-undo`, `make bench-sync`, `make bench-ios-device` (on a plugged-in iPhone or iPad, see below), and `scripts/soak-memory.sh` (steady-state `footprint` under 150 MB).
+
+### Physical iPhone and iPad smoothness (`make bench-ios-device`)
+Simulator hides real 120 Hz ProMotion frame drops and GPU blur cost. `make bench-ios-device` (`scripts/bench-ios-device.sh`) builds `PestoMobile` in **`Profile`** (`-O`, whole-module optimization) and runs `MobileScrollPerformanceTests` on a plugged-in, unlocked iPhone or iPad against the 1,200-clip `RealisticSeed` history (`-UITestMotion`), covering ballistic fast flicks, aggressive interrupted high-velocity flicks, continuous thumb drag, tap-to-copy burst, collection switching, live search + scroll, Ask Pesto, multi-select, Clip Details, Edit Clip, on-device AI Actions, Delete + Undo, Snippet fill-in, warm/cold launch, orientation reflow, and the isolated near-cap `PestoKeyboard` stage breakdown.
+
+- **Data and iCloud isolation:** Runs in `-UITestMode` with a fresh temporary directory (`PESTO_UITEST_SESSION`), isolated `UserDefaults`, in-memory secret keys, disabled link-preview fetches, and zero iCloud Drive sync folder access. Your personal clips and sync folder are never read or modified.
+- **Personal device note:** Because iOS identifies apps by bundle ID (`net.copypesto.pesto`), installing a `Profile` build onto a device that already has the App Store copy of Pesto replaces the app binary (or may require uninstalling the App Store copy first — ensure iCloud sync or a backup is current before uninstalling so un-synced local history is not lost). Reinstalling from the App Store afterward restores it cleanly; prefer a spare device if you have one.
+- **Usage:**
+  ```bash
+  # Plug in and unlock your iPhone or iPad, then:
+  make bench-ios-device
+  # Or target a specific device and also record an Instruments Animation Hitches trace:
+  DEVICE="Alex's iPhone" TRACE=1 make bench-ios-device
+  # Run a single gesture benchmark:
+  TESTS="PestoMobileUITests/MobileScrollPerformanceTests/test_01_whenScrollingRealisticGridFast_thenDecelerationHitchesAndMemoryAreMeasured" make bench-ios-device
+  ```
+- **Results:** Prints hitch/deceleration, CPU, memory, and clock metrics to the terminal and saves `.xcresult` (plus `AnimationHitches.trace` when `TRACE=1`) under `.build/ios-device-bench/<timestamp>/`. Open them in Xcode (`open <path>.xcresult`) or Instruments (`open <path>.trace`) to inspect frame drops.
 
 **Undo** (ADR 0008)
 - `TopShelfUndoUITests` verifies the banner fits inside the top shelf and is reachable after deleting a clip or collection.

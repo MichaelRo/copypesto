@@ -25,6 +25,10 @@ final class KeyboardThumbnails {
     /// The key the set was opened with (`KeyboardViewController`), so each card's sidecar opens without its own
     /// Keychain query.
     var setKey: SymmetricKey?
+    #if DEBUG || PESTO_TEST_HOOKS
+    /// Snapshot of the bench sandbox root resolved at open time so TTL expiry mid-session never mixes real & bench.
+    var benchRoot: URL?
+    #endif
 
     /// About 30 decoded 240-pixel thumbnails, keeping the keyboard extension well within its tight memory budget.
     private static let costLimit = 8 * 1024 * 1024
@@ -55,10 +59,37 @@ final class KeyboardThumbnails {
         return cache
     }()
 
+    private nonisolated static func thumbStore(benchRoot: URL?) -> QuickInsertThumbStore? {
+        #if DEBUG || PESTO_TEST_HOOKS
+        if let benchRoot { return QuickInsertThumbStore(root: benchRoot) }
+        #endif
+        return QuickInsertThumbStore.current
+    }
+
+    private nonisolated static func gifStore(benchRoot: URL?) -> QuickInsertGIFStore? {
+        #if DEBUG || PESTO_TEST_HOOKS
+        if let benchRoot { return QuickInsertGIFStore(root: benchRoot) }
+        #endif
+        return QuickInsertGIFStore.current
+    }
+
     /// A clip's playing GIF, opened with the key the set was opened with, else with the Keychain's.
-    nonisolated static func openGIF(id: UUID, revision: String?, setKey: SymmetricKey?) -> Data? {
-        if let setKey { return QuickInsertGIFStore.current?.open(id: id, revision: revision, key: setKey) }
-        return QuickInsertGIFStore.current?.open(id: id, revision: revision, keys: .shared())
+    nonisolated static func openGIF(
+        id: UUID,
+        revision: String?,
+        setKey: SymmetricKey?,
+        benchRoot: URL? = nil
+    )
+    -> Data? {
+        let store = gifStore(benchRoot: benchRoot)
+        if let setKey { return store?.open(id: id, revision: revision, key: setKey) }
+        #if DEBUG || PESTO_TEST_HOOKS
+        if benchRoot != nil {
+            guard let benchKey = try? KeyboardBenchSandbox.keyStore().key() else { return nil }
+            return store?.open(id: id, revision: revision, key: benchKey)
+        }
+        #endif
+        return store?.open(id: id, revision: revision, keys: .shared())
     }
 
     func cachedPicture(for id: UUID) -> Picture? {
@@ -88,8 +119,13 @@ final class KeyboardThumbnails {
     func loadSidecarPicture(for entry: QuickInsertEntry, key: SymmetricKey?) async -> Picture? {
         if let cached = cachedPicture(for: entry.id) { return cached }
         let generation = self.generation
+        #if DEBUG || PESTO_TEST_HOOKS
+        let activeBenchRoot = benchRoot
+        #else
+        let activeBenchRoot: URL? = nil
+        #endif
         let decoded = await Task.detached(priority: .userInitiated) {
-            guard let data = QuickInsertThumbStore.current?.thumbnail(for: entry, key: key)
+            guard let data = Self.thumbStore(benchRoot: activeBenchRoot)?.thumbnail(for: entry, key: key)
                 ?? entry.thumbnail else { return nil as Picture? }
             return Self.decodePicture(data: data)
         }.value
@@ -103,6 +139,7 @@ final class KeyboardThumbnails {
     nonisolated static func predecodePictures(
         for entries: [QuickInsertEntry],
         key: SymmetricKey,
+        benchRoot: URL? = nil,
         windowCount: Int = 8,
         maxCount: Int = 6
     )
@@ -111,7 +148,7 @@ final class KeyboardThumbnails {
             .filter { $0.kind == .image && ($0.thumbnailRevision != nil || $0.thumbnail != nil) }
             .prefix(maxCount)
         guard !candidates.isEmpty else { return [] }
-        let store = QuickInsertThumbStore.current
+        let store = Self.thumbStore(benchRoot: benchRoot)
         var decoded: [(UUID, Picture)] = []
         decoded.reserveCapacity(candidates.count)
         for entry in candidates {
@@ -138,7 +175,12 @@ final class KeyboardThumbnails {
         if let cached = cachedSmallImage(for: entry.id) { return cached }
         let generation = self.generation
         let key = setKey
-        let store = QuickInsertThumbStore.current
+        #if DEBUG || PESTO_TEST_HOOKS
+        let activeBenchRoot = benchRoot
+        #else
+        let activeBenchRoot: URL? = nil
+        #endif
+        let store = Self.thumbStore(benchRoot: activeBenchRoot)
         let decoded = await Task.detached(priority: .userInitiated) {
             guard let data = store?.thumbnail(for: entry, key: key) ?? entry.thumbnail else { return nil as UIImage? }
             return Self.downsampled(data: data, longestSide: Self.pillPixels)

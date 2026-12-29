@@ -59,6 +59,11 @@ final class MobileAppState: ClipboardShortcutHandling {
     let sourceApps = SourceAppCatalogStore()
     var peerDeviceNames: [String: String] {
         guard !isHistoryLocked else { return [:] }
+        #if DEBUG || PESTO_TEST_HOOKS
+        if RuntimeConfiguration.current.mode == .uiTest, RuntimeConfiguration.current.seed == .realistic {
+            return [RealisticSeed.handoffDeviceID: "Mac Studio"]
+        }
+        #endif
         #if DEBUG
         if MobileSeed.showsMarketingHandoff { return [MarketingSeed.handoffDeviceID: "Mac"] }
         if MobileSeed.showsTeaserHandoff { return [TeaserDevicesSeed.handoffDeviceID: "Mac"] }
@@ -70,6 +75,10 @@ final class MobileAppState: ClipboardShortcutHandling {
     let historyLock: MobileHistoryLock
     /// A widget link that arrived while the history was locked, opened once it is unlocked.
     @ObservationIgnored var heldLink: URL?
+    #if DEBUG || PESTO_TEST_HOOKS
+    /// Isolated real-hardware keyboard stage-timing report populated when `PESTO_UITEST_BENCH_KEYBOARD=1`.
+    var keyboardBenchReport: String?
+    #endif
     /// The launch migrations, so a test can wait for them before it removes its store.
     @ObservationIgnored private(set) var launchWork: Task<Void, Never>?
     @ObservationIgnored var noticeDismissal: Task<Void, Never>?
@@ -345,9 +354,8 @@ final class MobileAppState: ClipboardShortcutHandling {
             Self.clearImportStaging()
             HangDiagnostics.shared.start()
         }
-        startQuickInsert(container: container)
-        startWidget(container: container)
-        startShareCollections(container: container)
+        Self.migrateQuickInsertSettingsIfNeeded()
+        Self.migrateKeyboardSizeIfNeeded()
         isBootstrapping = true
         launchWork = Task(priority: .utility) {
             defer { self.isBootstrapping = false }
@@ -360,9 +368,14 @@ final class MobileAppState: ClipboardShortcutHandling {
                 try? await service.ensureSnippetsCollection()
             }
             await self.pruneHistory(force: true)
-            #if DEBUG
+            #if DEBUG || PESTO_TEST_HOOKS
             await MobileSeed.runIfAsked(state: self)
             #endif
+            // Start background snapshot readers only after migrations, retention pruning, and seeding settle so
+            // SwiftData never faults a row on a concurrent context while startup pruning deletes it.
+            self.startQuickInsert(container: container)
+            self.startWidget(container: container)
+            self.startShareCollections(container: container)
         }
     }
 

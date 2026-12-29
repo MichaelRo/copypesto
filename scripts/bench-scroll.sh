@@ -13,9 +13,11 @@ IDENTITY="Pesto Development"
 OUT=$(mktemp -d)
 export PROFILE_OUT="$OUT"
 
-make generate > /dev/null
-xcodebuild -project Pesto.xcodeproj -scheme Pesto -configuration Profile -destination 'platform=macOS' \
-  -derivedDataPath .build/xcode-profile CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build > "$OUT/build.log" 2>&1
+if [[ "${PESTO_SKIP_PROFILE_BUILD:-0}" != "1" ]]; then
+  make generate > /dev/null
+  xcodebuild -project Pesto.xcodeproj -scheme Pesto -configuration Profile -destination 'platform=macOS' \
+    -derivedDataPath .build/xcode-profile CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build > "$OUT/build.log" 2>&1
+fi
 APP="$OUT/Pesto.app"
 ditto .build/xcode-profile/Build/Products/Profile/Pesto.app "$APP"
 rm -rf "$APP"/Contents/PlugIns/*.xctest "$APP"/Contents/PlugIns/*.xctest.dSYM
@@ -32,8 +34,8 @@ FAILED=0
 PASS=0
 for seed in ${SEEDS:-mixed large pictures}; do
   PASS=$((PASS + 1))
-  # A seed named twice (SEEDS="large large") gets its own trace; xctrace refuses to record over an existing one.
-  NAME="$LABEL-$seed"; [ -e "$OUT/$NAME.trace" ] && NAME="$NAME-$PASS"
+  # A seed named twice (SEEDS="large large") gets its own run name even when KEEP_TRACE=0 deletes the trace bundle.
+  NAME="$LABEL-$seed"; [ -e "$OUT/$NAME.trace" ] || [ -e "$OUT/$NAME.app.log" ] && NAME="$NAME-$PASS"
   RESULT=$(scripts/profile-scroll.sh "$NAME" "$APP" "$seed" | grep -v "^trace and logs") || {
     echo "== $NAME: the pass failed or hung (message above); going on to the next history" >&2
     FAILED=1

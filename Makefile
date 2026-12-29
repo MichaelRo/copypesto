@@ -560,6 +560,10 @@ bench-shelf: ## [Benchmarks] Measure an arrow press, a held arrow and a collecti
 bench-scroll: ## [Benchmarks] Measure shelf scrolling (hitches) on a mixed history and a long text history; the Mac must be unlocked
 	scripts/bench-scroll.sh
 
+.PHONY: bench-ios-device
+bench-ios-device: ## [Benchmarks] Run isolated Profile (-O) smoothness & hitch benchmarks on a connected physical iPhone/iPad (DEVICE="name" or DEVICE_ID=<udid>; TRACE=1 records Animation Hitches)
+	scripts/bench-ios-device.sh
+
 .PHONY: soak-memory
 soak-memory: ## [Benchmarks] Run multi-cycle Profile soak test (footprint < 150 MB, 0 leaks, flat slope, MallocLargeCache=0)
 	scripts/soak-memory.sh

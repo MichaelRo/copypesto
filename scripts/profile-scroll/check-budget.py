@@ -35,9 +35,10 @@ def parse(text):
 
 def main():
     seed = sys.argv[1]
-    if seed not in BASELINE:
-        raise SystemExit(f"check-budget: no baseline for '{seed}'")
     hitches, ms = parse(sys.stdin.read())
+    if seed not in BASELINE:
+        print(f"scroll report ({seed}): {hitches} hitches / {ms} ms (no historical baseline yet)")
+        return
     max_hitches, max_ms = limits(seed)
     print(f"scroll budget ({seed}): {hitches} hitches / {ms} ms against {max_hitches} / {max_ms}")
     if hitches > max_hitches or ms > max_ms:

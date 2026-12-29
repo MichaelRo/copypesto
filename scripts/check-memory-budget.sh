@@ -32,6 +32,7 @@ else
 fi
 SEED=large
 [ "$SHELF" = pictures ] && SEED=pictures
+[ "$SHELF" = realistic ] && SEED=realistic
 DERIVED=.build/xcode-profile
 APP="$DERIVED/Build/Products/Profile/Pesto.app"
 OUT="$(mktemp -d)"
@@ -80,6 +81,7 @@ fi
 [ -f "$WORK/ready.json" ] || { echo "check-memory-budget: the app never became ready" >&2; exit 1; }
 expected_count=5000
 [ "$SEED" = pictures ] && expected_count=300
+[ "$SEED" = realistic ] && expected_count=1200
 seeded_count="$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["seededCount"])' "$WORK/ready.json")"
 [ "$seeded_count" = "$expected_count" ] || {
   echo "check-memory-budget: seeded $seeded_count of $expected_count clips" >&2
@@ -98,12 +100,67 @@ if [ "$IDLE_CPU_MODE" = "1" ]; then
       else print $1;
     }'
   }
+  sample_wkups() {
+    python3 - "$1" <<'PY'
+import ctypes, sys
+lib = ctypes.CDLL("/usr/lib/libSystem.B.dylib")
+class RUsageV4(ctypes.Structure):
+    _fields_ = [
+        ("ri_uuid", ctypes.c_uint8 * 16),
+        ("ri_user_time", ctypes.c_uint64),
+        ("ri_system_time", ctypes.c_uint64),
+        ("ri_pkg_idle_wkups", ctypes.c_uint64),
+        ("ri_interrupt_wkups", ctypes.c_uint64),
+        ("ri_pageins", ctypes.c_uint64),
+        ("ri_wired_size", ctypes.c_uint64),
+        ("ri_resident_size", ctypes.c_uint64),
+        ("ri_phys_footprint", ctypes.c_uint64),
+        ("ri_proc_start_abstime", ctypes.c_uint64),
+        ("ri_proc_exit_abstime", ctypes.c_uint64),
+        ("ri_child_user_time", ctypes.c_uint64),
+        ("ri_child_system_time", ctypes.c_uint64),
+        ("ri_child_pkg_idle_wkups", ctypes.c_uint64),
+        ("ri_child_interrupt_wkups", ctypes.c_uint64),
+        ("ri_child_pageins", ctypes.c_uint64),
+        ("ri_child_elapsed_abstime", ctypes.c_uint64),
+        ("ri_diskio_bytesread", ctypes.c_uint64),
+        ("ri_diskio_byteswritten", ctypes.c_uint64),
+        ("ri_cpu_time_qos_default", ctypes.c_uint64),
+        ("ri_cpu_time_qos_maintenance", ctypes.c_uint64),
+        ("ri_cpu_time_qos_background", ctypes.c_uint64),
+        ("ri_cpu_time_qos_utility", ctypes.c_uint64),
+        ("ri_cpu_time_qos_legacy", ctypes.c_uint64),
+        ("ri_cpu_time_qos_user_initiated", ctypes.c_uint64),
+        ("ri_cpu_time_qos_user_interactive", ctypes.c_uint64),
+        ("ri_billed_system_time", ctypes.c_uint64),
+        ("ri_serviced_system_time", ctypes.c_uint64),
+        ("ri_logical_writes", ctypes.c_uint64),
+        ("ri_lifetime_max_phys_footprint", ctypes.c_uint64),
+        ("ri_instructions", ctypes.c_uint64),
+        ("ri_cycles", ctypes.c_uint64),
+        ("ri_billed_energy", ctypes.c_uint64),
+        ("ri_serviced_energy", ctypes.c_uint64),
+        ("ri_interval_max_phys_footprint", ctypes.c_uint64),
+        ("ri_runnable_time", ctypes.c_uint64),
+    ]
+ru = RUsageV4()
+if lib.proc_pid_rusage(int(sys.argv[1]), 4, ctypes.byref(ru)) == 0:
+    print(f"{ru.ri_pkg_idle_wkups} {ru.ri_interrupt_wkups} {ru.ri_logical_writes}")
+else:
+    print("0 0 0")
+PY
+  }
   T0=$(parse_cputime)
+  read -r PKG0 INT0 WR0 <<< "$(sample_wkups "$PID")"
   sleep 30
   T1=$(parse_cputime)
+  read -r PKG1 INT1 WR1 <<< "$(sample_wkups "$PID")"
   [ -n "$T0" ] && [ -n "$T1" ] || { echo "check-memory-budget: could not sample app CPU" >&2; exit 1; }
   CPU_PCT=$(awk -v t0="$T0" -v t1="$T1" 'BEGIN { printf "%.3f", ((t1 - t0) / 30.0) * 100.0 }')
-  echo "idle-cpu: ${CPU_PCT}% over 30s with SyncFolderWatcher active (budget < ${IDLE_CPU_BUDGET}%)"
+  PKG_RATE=$(awk -v a="$PKG0" -v b="$PKG1" 'BEGIN { printf "%.2f", (b - a) / 30.0 }')
+  INT_RATE=$(awk -v a="$INT0" -v b="$INT1" 'BEGIN { printf "%.2f", (b - a) / 30.0 }')
+  WR_KB=$(awk -v a="$WR0" -v b="$WR1" 'BEGIN { printf "%.1f", (b - a) / 1024.0 }')
+  echo "idle-cpu: ${CPU_PCT}% over 30s with SyncFolderWatcher active (budget < ${IDLE_CPU_BUDGET}%) | pkg_idle_wkups=${PKG_RATE}/s interrupt_wkups=${INT_RATE}/s logical_writes=${WR_KB} KB"
   awk -v cpu="$CPU_PCT" -v budget="$IDLE_CPU_BUDGET" 'BEGIN { exit (cpu + 0 < budget + 0) ? 0 : 1 }' \
     || { echo "check-memory-budget: idle CPU ${CPU_PCT}% >= ${IDLE_CPU_BUDGET}%" >&2; exit 1; }
   exit 0
@@ -111,23 +168,46 @@ fi
 if [ "$SHELF" != closed ]; then
   command_file showOverlay
 fi
-if [ "$SHELF" = pictures ]; then
+if [ "$SHELF" = pictures ] || [ "$SHELF" = realistic ]; then
   sleep 5
   command_file walkShelfToEnd
   for _ in $(seq 1 300); do [ -f "$WORK/walk-done" ] && break; sleep 1; done
   [ -f "$WORK/walk-done" ] || { echo "check-memory-budget: the shelf never reached its last clip" >&2; exit 1; }
 fi
-# Wait up to 40 s for background thumbnail decoding and runtime caches to settle.
+# Wait up to 40 s for background thumbnail decoding and runtime caches to settle; require 2 consecutive samples under
+# budget so a transient dip cannot mask a rebound.
 MB=""
+PEAK_MB="0"
+PASS_STREAK=0
 for _ in $(seq 1 20); do
   sleep 2
   LINE="$(footprint "$PID" 2>/dev/null | grep -m1 -E 'Footprint:' || true)"
   [ -n "$LINE" ] || continue
-  MB="$(echo "$LINE" | sed -E 's/.*Footprint: *([0-9.]+) *([KMG]B).*/\1 \2/' | awk '{ if ($2=="KB") print $1/1024; else if ($2=="GB") print $1*1024; else print $1 }')"
+  PARSED="$(echo "$LINE" | sed -nE 's/.*Footprint: *([0-9.]+) *([KMG]?B).*/\1 \2/p' | awk '{ if ($2=="B") print $1/1048576; else if ($2=="KB") print $1/1024; else if ($2=="GB") print $1*1024; else if ($2=="MB") print $1 }')"
+  [ -n "$PARSED" ] || continue
+  MB="$PARSED"
+  PEAK_MB=$(awk -v cur="$MB" -v pk="$PEAK_MB" 'BEGIN { print (cur + 0 > pk + 0) ? cur : pk }')
   if awk -v mb="$MB" -v budget="$BUDGET_MB" 'BEGIN { exit (mb + 0 < budget + 0) ? 0 : 1 }'; then
-    break
+    PASS_STREAK=$((PASS_STREAK + 1))
+    [ "$PASS_STREAK" -ge 2 ] && break
+  else
+    PASS_STREAK=0
   fi
 done
+XPC_MB="0"
+for helper in PestoImageDecoder PestoMediaHelper; do
+  for hpid in $(pgrep -x "$helper" 2>/dev/null || true); do
+    HLINE="$(footprint "$hpid" 2>/dev/null | grep -m1 -E 'Footprint:' || true)"
+    if [ -n "$HLINE" ]; then
+      HMB="$(echo "$HLINE" | sed -nE 's/.*Footprint: *([0-9.]+) *([KMG]?B).*/\1 \2/p' | awk '{ if ($2=="B") print $1/1048576; else if ($2=="KB") print $1/1024; else if ($2=="GB") print $1*1024; else if ($2=="MB") print $1 }')"
+      if [ -n "$HMB" ]; then
+        XPC_MB=$(awk -v a="$XPC_MB" -v b="$HMB" 'BEGIN { printf "%.1f", a + b }')
+        echo "xpc-helper: ${helper} (pid ${hpid}) ${HMB} MB"
+      fi
+    fi
+  done
+done
+TOTAL_MB=$(awk -v a="${MB:-0}" -v b="$XPC_MB" 'BEGIN { printf "%.1f", a + b }')
 
 [ -n "$MB" ] || { echo "check-memory-budget: footprint printed nothing for pid $PID" >&2; exit 1; }
 if [ "$SHELF" != closed ]; then
@@ -141,6 +221,6 @@ if [ "$SHELF" != closed ]; then
     exit 1
   }
 fi
-echo "memory: ${MB} MB footprint on the ${SEED} history, shelf ${SHELF} (budget ${BUDGET_MB} MB)"
+echo "memory: ${MB} MB footprint on the ${SEED} history, shelf ${SHELF} (budget ${BUDGET_MB} MB; peak ${PEAK_MB} MB, xpc ${XPC_MB} MB, total ${TOTAL_MB} MB)"
 awk -v mb="$MB" -v budget="$BUDGET_MB" 'BEGIN { exit (mb + 0 < budget + 0) ? 0 : 1 }' \
   || { echo "check-memory-budget: over the budget" >&2; exit 1; }

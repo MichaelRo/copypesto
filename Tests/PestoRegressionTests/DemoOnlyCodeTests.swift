@@ -21,7 +21,14 @@ struct DemoOnlyCodeTests {
         "Sources/Core/Storage/TeaserDevicesSeed+Install.swift",
         "Sources/Mobile/UITestLayout.swift",
         "Sources/Features/Marketing/MarketingPage.swift",
-        "Sources/Core/Storage/Sync/SyncUITestSeed.swift"
+        "Sources/Core/Storage/Sync/SyncUITestSeed.swift",
+        "Sources/Core/Crypto/QuickInsert/KeyboardBenchSandbox.swift",
+        "Sources/Mobile/KeyboardBenchHarness.swift",
+        "Sources/MobileKeyboard/KeyboardViewController+Bench.swift",
+        "Sources/Core/Storage/RealisticSeed.swift",
+        "Sources/Core/Storage/RealisticSeed+Install.swift",
+        "Sources/Core/Storage/RealisticSeed+Payloads.swift",
+        "Sources/Core/Storage/RealisticSeedArt.swift"
     ]
 
     private let callers = [
@@ -35,12 +42,31 @@ struct DemoOnlyCodeTests {
         try String(contentsOf: SourceTree.repositoryRoot.appendingPathComponent(path), encoding: .utf8)
     }
 
+    /// Files also needed by `-configuration Profile` physical-device benchmarks (`PESTO_TEST_HOOKS` is unset in
+    /// Release).
+    private let profileBenchFiles: Set<String> = [
+        "Sources/Mobile/MobileSeed.swift",
+        "Sources/Mobile/MobileSeedArt.swift",
+        "Sources/Core/Crypto/QuickInsert/KeyboardBenchSandbox.swift",
+        "Sources/Mobile/KeyboardBenchHarness.swift",
+        "Sources/MobileKeyboard/KeyboardViewController+Bench.swift",
+        "Sources/Core/Storage/RealisticSeed.swift",
+        "Sources/Core/Storage/RealisticSeed+Install.swift",
+        "Sources/Core/Storage/RealisticSeed+Payloads.swift",
+        "Sources/Core/Storage/RealisticSeedArt.swift"
+    ]
+
     @Test("the demo video's clips and drawings are compiled out of a Release build, so the disk image has none")
     func whenReleaseIsBuilt_thenTheDemoVideoCodeIsNotInIt() throws {
         for path in files {
             let lines = try text(path).split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
             #expect(lines.first?.hasPrefix("// SPDX-License-Identifier") == true, "\(path)")
-            #expect(lines.dropFirst().first == "#if DEBUG", "\(path) must start with #if DEBUG")
+            let guardLine = lines.dropFirst().first
+            let allowed = profileBenchFiles.contains(path)
+                ? ["#if DEBUG", "#if DEBUG || PESTO_TEST_HOOKS"]
+                : ["#if DEBUG"]
+            let expectedDesc = allowed.joined(separator: " or ")
+            #expect(guardLine.map(allowed.contains) == true, "\(path) must start with \(expectedDesc)")
             #expect(lines.last(where: { !$0.isEmpty }) == "#endif", "\(path) must end with #endif")
         }
     }

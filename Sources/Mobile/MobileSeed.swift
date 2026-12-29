@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-#if DEBUG
+#if DEBUG || PESTO_TEST_HOOKS
 import Foundation
 import os
 import PestoCore
@@ -51,12 +51,22 @@ enum MobileSeed {
     static func runIfAsked(state: MobileAppState, configuration: RuntimeConfiguration = .current) async {
         guard configuration.mode == .uiTest, configuration.seed != .empty,
               let service = state.storageService else { return }
-        if configuration.seed == .marketing {
-            await seedMarketing(state, service: service)
-        } else if configuration.seed == .teaserDevices {
-            await seedTeaserDevices(state, service: service)
-        } else if !isSeeded(state) {
-            await seed(state, service: service)
+        if configuration.seed == .realistic {
+            await seedRealistic(state, service: service)
+        } else {
+            #if DEBUG
+            if configuration.seed == .marketing {
+                await seedMarketing(state, service: service)
+            } else if configuration.seed == .teaserDevices {
+                await seedTeaserDevices(state, service: service)
+            } else if !isSeeded(state) {
+                await seed(state, service: service)
+            }
+            #else
+            if !isSeeded(state) {
+                await seed(state, service: service)
+            }
+            #endif
         }
         if let copied = ProcessInfo.processInfo.environment["PESTO_UITEST_CLIPBOARD"] {
             MobileClipboard.simulateExternalCopy(copied)
@@ -143,6 +153,50 @@ enum MobileSeed {
     }
 
     @MainActor
+    private static func seedRealistic(_ state: MobileAppState, service: StorageService) async {
+        let directory = AppPaths.supportDirectory
+        if state.sourceApps.isEmpty {
+            let entries = RealisticSeed.sourceApps.map { record in
+                SyncAppCatalog.Entry(
+                    bundleID: record.bundleID,
+                    name: record.displayName,
+                    colorHex: record.dominantColorHex,
+                    icon: record.iconData
+                )
+            }
+            state.sourceApps.merge(entries)
+        }
+        AppDefaults.store.set(false, for: Setting.linkPreviews)
+        if let container = state.historyContainer, UITestSupport.readyMarker(in: directory) == nil {
+            do {
+                let count = RealisticSeed.resolvedCount(defaultCount: RealisticSeed.mobileCount)
+                let seeded = try await RealisticSeed.install(
+                    container: container, service: service, count: count, showsRemoteOrigin: true
+                )
+                state.dismissAutoFillTip()
+                AppDefaults.store.set(false, for: Setting.autoFillTipShown)
+                state.historyStore?.refresh()
+                try UITestSupport.markReady(seededCount: seeded, in: directory)
+            } catch {
+                logger.error(
+                    "The realistic history could not be seeded: \(error.localizedDescription, privacy: .public)"
+                )
+            }
+        } else {
+            state.dismissAutoFillTip()
+            state.historyStore?.refresh()
+        }
+        if ProcessInfo.processInfo.environment["PESTO_UITEST_BENCH_KEYBOARD"] == "1" {
+            state.keyboardBenchReport = await KeyboardBenchHarness.run(state: state)
+        } else if ProcessInfo.processInfo.environment["PESTO_UITEST_KEYBOARD_SANDBOX"] == "1" {
+            state.keyboardBenchReport = await KeyboardBenchHarness.prepareLiveSandbox(state: state)
+        } else if ProcessInfo.processInfo.environment["PESTO_UITEST_KEYBOARD_SANDBOX_READ"] == "1" {
+            state.keyboardBenchReport = KeyboardBenchHarness.readAndCleanupLiveSandbox()
+        }
+    }
+
+    #if DEBUG
+    @MainActor
     private static func seedMarketing(_ state: MobileAppState, service: StorageService) async {
         let directory = AppPaths.supportDirectory
         if state.sourceApps.isEmpty || ProcessInfo.processInfo.environment["PESTO_UITEST_SOURCE_ICONS_DIR"] != nil {
@@ -185,6 +239,7 @@ enum MobileSeed {
             )
         }
     }
+    #endif
 
     @MainActor
     private static func arrange(_ state: MobileAppState) async {
@@ -303,9 +358,10 @@ enum MobileSeed {
         }
     }
 
-    /// Populates `SourceAppCatalogStore` with real host Mac 48×48 PNG app icons when captured on macOS (exported at
-    /// capture time to a gitignored folder via `scripts/export-marketing-app-icons.swift`), falling back to drawn SF
-    /// Symbol tiles only when running without host icon files (e.g. headless CI or physical devices).
+    // Populates `SourceAppCatalogStore` with real host Mac 48×48 PNG app icons when captured on macOS (exported at
+    // capture time to a gitignored folder via `scripts/export-marketing-app-icons.swift`), falling back to drawn SF
+    // Symbol tiles only when running without host icon files (e.g. headless CI or physical devices).
+    #if DEBUG
     @MainActor
     static func seedMarketingSourceApps(into catalog: SourceAppCatalogStore) {
         let symbols: [String: String] = [
@@ -375,6 +431,7 @@ enum MobileSeed {
             }
         }
     }
+    #endif
 
     private static func picture(width: CGFloat, height: CGFloat) -> Data {
         let size = CGSize(width: width, height: height)

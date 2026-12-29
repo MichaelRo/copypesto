@@ -20,6 +20,9 @@ public enum SeedProfile: String, Equatable, Sendable {
     /// `make bench-shelf` compare runs over time on exactly this history: never change what it holds, add a profile
     /// for a different look (`MixedSeedTests` fails if it drifts).
     case mixed
+    /// Heavy, realistic v1.14.0 history exercising every card specimen face, large noisy screenshots, animated GIFs,
+    /// files/stacks, snippets, secrets, and collections across both macOS and iOS (`RealisticSeed`).
+    case realistic
     /// What a real clipboard holds, a dozen clips of every kind, for judging how the shelf looks (`EverydaySeed`).
     case everyday
     /// A copied animated GIF between two text clips, to check that the shelf plays it (`SeedFixtures`).

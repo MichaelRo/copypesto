@@ -48,7 +48,7 @@ enum MobileClipboard {
         return pasteboard.contains(pasteboardTypes: [lastWrite.type])
     }
 
-    #if DEBUG
+    #if DEBUG || PESTO_TEST_HOOKS
     @MainActor
     static func simulateExternalCopy(_ text: String) {
         AppPasteboard.general.setItems(items(for: .text(text)), options: [:])

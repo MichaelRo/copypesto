@@ -188,6 +188,10 @@ enum MobileSeed {
         }
         if ProcessInfo.processInfo.environment["PESTO_UITEST_BENCH_KEYBOARD"] == "1" {
             state.keyboardBenchReport = await KeyboardBenchHarness.run(state: state)
+        } else if ProcessInfo.processInfo.environment["PESTO_UITEST_KEYBOARD_SANDBOX"] == "1" {
+            state.keyboardBenchReport = await KeyboardBenchHarness.prepareLiveSandbox(state: state)
+        } else if ProcessInfo.processInfo.environment["PESTO_UITEST_KEYBOARD_SANDBOX_READ"] == "1" {
+            state.keyboardBenchReport = KeyboardBenchHarness.readAndCleanupLiveSandbox()
         }
     }
 

@@ -35,8 +35,13 @@ struct KeyboardClipKey: View {
                 let id = entry.id
                 let revision = entry.thumbnailRevision
                 let key = KeyboardThumbnails.shared.setKey
+                #if DEBUG || PESTO_TEST_HOOKS
+                let benchRoot = KeyboardThumbnails.shared.benchRoot
+                #else
+                let benchRoot: URL? = nil
+                #endif
                 loadedGIF = await Task.detached(priority: .userInitiated) {
-                    KeyboardThumbnails.openGIF(id: id, revision: revision, setKey: key)
+                    KeyboardThumbnails.openGIF(id: id, revision: revision, setKey: key, benchRoot: benchRoot)
                 }.value
             } else {
                 loadedGIF = nil

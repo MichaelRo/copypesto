@@ -39,6 +39,45 @@ enum KeyboardBenchHarness {
     }
 
     @MainActor
+    static func prepareLiveSandbox(state: MobileAppState) async -> String {
+        guard let container = state.historyContainer else { return "LIVE_KB_SANDBOX ERROR: no container" }
+        do {
+            let (root, key) = try KeyboardBenchSandbox.prepare()
+            let fixture = try await buildFixture(
+                container: container, sourceApps: state.sourceApps, peerNames: state.peerDeviceNames,
+                root: root, key: key
+            )
+            try KeyboardBenchSandbox.markActive(in: root, ttlSeconds: 240)
+            return "LIVE_KB_SANDBOX_READY file=\(fixture.fileBytes / 1024)KB "
+                + "clips=\(fixture.entryCount) thumbs=\(fixture.thumbCount) gifs=\(fixture.gifCount)"
+        } catch {
+            KeyboardBenchSandbox.cleanup()
+            return "LIVE_KB_SANDBOX ERROR: \(error.localizedDescription)"
+        }
+    }
+
+    @MainActor
+    static func readAndCleanupLiveSandbox() -> String {
+        let metrics = KeyboardBenchSandbox.readMetrics()
+        KeyboardBenchSandbox.cleanup()
+        guard !metrics.isEmpty else {
+            return "LIVE_KB_APPEX_EMPTY (0 appearances recorded)"
+        }
+        let lines = metrics.enumerated().map { idx, metric in
+            String(
+                format: "open#%d(cold=%d age=%.0fms didLoad=%.1fms key=%.1fms file=%.1fms "
+                    + "add=%.1fms menu=%.1fms pre6=%.1fms open=%.1fms firstRender=%.1fms "
+                    + "ram=%.1fMB avail=%.1fMB clips=%d)",
+                idx + 1, metric.isCold ? 1 : 0, metric.procAgeMs, metric.viewDidLoadMs,
+                metric.keyFetchMs, metric.fileOpenMs, metric.additionsOpenMs, metric.menuBuildMs,
+                metric.predecode6Ms, metric.totalOpenMs, metric.firstRenderMs,
+                metric.physFootprintMB, metric.availableMemoryMB, metric.entryCount
+            )
+        }
+        return "LIVE_KB_APPEX count=\(metrics.count) | " + lines.joined(separator: " ; ")
+    }
+
+    @MainActor
     static func run(state: MobileAppState) async -> String {
         guard let container = state.historyContainer else { return "KEYBOARD_BENCH ERROR: no container" }
         let benchRoot = FileManager.default.temporaryDirectory
@@ -283,7 +322,7 @@ enum KeyboardBenchHarness {
         let totalOpen = median(metrics.readSetMs) + median(metrics.readAdditionsMs)
             + median(metrics.buildMenuMs) + median(metrics.predecodeThumbsMs)
         return String(
-            format: "KEYBOARD_BENCH file=%dKB entries=%d thumbs=%d gifs=%d | "
+            format: "KEYBOARD_BENCH file=%dKB clips=%d thumbs=%d gifs=%d | "
                 + "open_total=%.1fms (readSet=%.1fms additions=%.1fms menu=%.1fms predecode6=%.1fms) | "
                 + "specimen60=%.1fms | search_cold=%.1fms search_warm=%.2fms | "
                 + "gif_open+frame=%.1fms | peak_delta=%.1fMB",

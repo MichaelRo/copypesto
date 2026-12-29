@@ -14,7 +14,7 @@ public final class SourceIconCache {
 
     public init() {}
 
-    #if DEBUG
+    #if DEBUG || PESTO_TEST_HOOKS
     private var nameOnlyFixtures: Set<String> = []
 
     /// With `drawingIcons`, an app that this Mac has shows its own icon, and keeps the fixture's name and color.

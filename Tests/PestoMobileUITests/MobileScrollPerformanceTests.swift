@@ -60,6 +60,43 @@ final class MobileScrollPerformanceTests: XCTestCase {
         return app.scrollViews.containing(.any, identifier: MobileAccessibilityID.clipGrid).firstMatch
     }
 
+    func screenDragPoints(
+        for grid: XCUIElement,
+        in app: XCUIApplication,
+        lowFraction: Double = 0.84,
+        highFraction: Double = 0.16
+    )
+    -> (bottom: XCUICoordinate, top: XCUICoordinate) {
+        let appFrame = app.frame
+        let gridFrame = grid.frame
+        guard appFrame.width > 0, appFrame.height > 0, gridFrame.height > 0 else {
+            return (
+                app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: lowFraction)),
+                app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: highFraction))
+            )
+        }
+        let midX = (gridFrame.midX - appFrame.minX) / appFrame.width
+        let lowY = (gridFrame.minY + gridFrame.height * lowFraction - appFrame.minY) / appFrame.height
+        let highY = (gridFrame.minY + gridFrame.height * highFraction - appFrame.minY) / appFrame.height
+        return (
+            app.coordinate(withNormalizedOffset: CGVector(dx: midX, dy: lowY)),
+            app.coordinate(withNormalizedOffset: CGVector(dx: midX, dy: highY))
+        )
+    }
+
+    func logDeviceContext(_ tag: String) {
+        let thermal = switch ProcessInfo.processInfo.thermalState {
+        case .nominal: "nominal"
+        case .fair: "fair"
+        case .serious: "serious"
+        case .critical: "critical"
+        @unknown default: "unknown"
+        }
+        let maxFPS = UIScreen.main.maximumFramesPerSecond
+        let lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
+        NSLog("IOS_BENCH_CONTEXT[%@] thermal=%@ maxFPS=%ld lowPower=%d", tag, thermal, maxFPS, lowPower ? 1 : 0)
+    }
+
     func withoutIdleAnimationWait(in app: XCUIApplication, _ work: () -> Void) {
         let key = "idleAnimationWaitEnabled"
         let setter = NSSelectorFromString("setIdleAnimationWaitEnabled:")
@@ -126,13 +163,14 @@ final class MobileScrollPerformanceTests: XCTestCase {
     }
 
     /// Aggressive rapid thumb flicks that interrupt prior deceleration mid-flight (`idleAnimationWaitEnabled = false`).
+    /// Uses screen-space `app.coordinate` computed once from `grid.frame` to avoid XCUITest accessibility IPC overhead.
     func test_02_whenFlickingAggressivelyInterrupted_thenHighVelocityScrollHitchesAreMeasured() {
+        logDeviceContext("test_02_interrupted_light")
         let app = launchBenchApp()
         let grid = mainGrid(in: app)
         XCTAssertTrue(grid.waitForExistence(timeout: 10))
-        let bottom = grid.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.84))
-        let top = grid.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.16))
-        let fastFlick = XCUIGestureVelocity(4500)
+        let points = screenDragPoints(for: grid, in: app, lowFraction: 0.85, highFraction: 0.15)
+        let fastFlick = XCUIGestureVelocity(5500)
 
         let options = XCTMeasureOptions()
         options.iterationCount = 5
@@ -146,11 +184,17 @@ final class MobileScrollPerformanceTests: XCTestCase {
             options: options
         ) {
             withoutIdleAnimationWait(in: app) {
-                for _ in 0..<6 {
-                    bottom.press(forDuration: 0.01, thenDragTo: top, withVelocity: fastFlick, thenHoldForDuration: 0.0)
+                for _ in 0..<8 {
+                    points.bottom.press(
+                        forDuration: 0.005, thenDragTo: points.top,
+                        withVelocity: fastFlick, thenHoldForDuration: 0.0
+                    )
                 }
-                for _ in 0..<6 {
-                    top.press(forDuration: 0.01, thenDragTo: bottom, withVelocity: fastFlick, thenHoldForDuration: 0.0)
+                for _ in 0..<8 {
+                    points.top.press(
+                        forDuration: 0.005, thenDragTo: points.bottom,
+                        withVelocity: fastFlick, thenHoldForDuration: 0.0
+                    )
                 }
             }
         }

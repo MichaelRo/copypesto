@@ -320,7 +320,7 @@ Simulator hides real 120 Hz ProMotion frame drops and GPU blur cost. `make bench
   # Plug in and unlock your iPhone or iPad, then:
   make bench-ios-device
   # Or target a specific device and also record an Instruments Animation Hitches trace:
-  DEVICE="Michael's iPhone" TRACE=1 make bench-ios-device
+  DEVICE="Alex's iPhone" TRACE=1 make bench-ios-device
   # Run a single gesture benchmark:
   TESTS="PestoMobileUITests/MobileScrollPerformanceTests/test_01_whenScrollingRealisticGridFast_thenDecelerationHitchesAndMemoryAreMeasured" make bench-ios-device
   ```

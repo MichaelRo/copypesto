@@ -70,6 +70,7 @@ extension MobileScrollPerformanceTests {
     }
 
     func test_11_whenRunningOnDeviceAIAction_thenModelResponseAndSheetAreMeasured() throws {
+        logDeviceContext("test_11_ai_summarize")
         let app = launchBenchApp()
         let searchField = app.searchFields.firstMatch
         XCTAssertTrue(searchField.waitForExistence(timeout: 10))
@@ -78,20 +79,19 @@ extension MobileScrollPerformanceTests {
         let card = app.descendants(matching: .any)[MobileAccessibilityID.clipCard].firstMatch
         XCTAssertTrue(card.waitForExistence(timeout: 8))
 
-        let safeCorner = app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.05))
+        // Open Clip Details once to probe whether on-device Summarize is enabled on this device.
+        openDetails(of: card, in: app)
+        let probeAI = app.buttons["AI Actions"].firstMatch
         var canSummarize = false
-        withoutIdleAnimationWait(in: app) {
-            card.press(forDuration: 0.9)
-            let aiMenu = app.buttons["AI Actions"].firstMatch
-            if aiMenu.waitForExistence(timeout: 3) {
-                aiMenu.tap()
-                let summarize = app.buttons["Summarize"].firstMatch
-                canSummarize = summarize.waitForExistence(timeout: 3) && summarize.isEnabled
+        if probeAI.waitForExistence(timeout: 3) {
+            probeAI.tap()
+            let summarize = app.buttons["Summarize"].firstMatch
+            canSummarize = summarize.waitForExistence(timeout: 3) && summarize.isEnabled
+            if canSummarize {
+                app.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.1)).tap()
             }
-            safeCorner.tap()
-            _ = aiMenu.waitForNonExistence(timeout: 3)
-            RunLoop.current.run(until: Date().addingTimeInterval(0.4))
         }
+        dismissDetails(in: app)
         guard canSummarize else {
             throw XCTSkip("On-device Summarize AI action unavailable or disabled on this device")
         }
@@ -106,20 +106,19 @@ extension MobileScrollPerformanceTests {
             ],
             options: options
         ) {
-            withoutIdleAnimationWait(in: app) {
-                card.press(forDuration: 1.0)
-                let menu = app.buttons["AI Actions"].firstMatch
-                XCTAssertTrue(menu.waitForExistence(timeout: 5), "Expected AI Actions menu")
-                menu.tap()
-                let action = app.buttons["Summarize"].firstMatch
-                XCTAssertTrue(action.waitForExistence(timeout: 5), "Expected Summarize inside AI Actions")
-                action.tap()
-            }
+            openDetails(of: card, in: app)
+            let menu = app.buttons["AI Actions"].firstMatch
+            XCTAssertTrue(menu.waitForExistence(timeout: 5), "Expected AI Actions menu in Clip Details")
+            menu.tap()
+            let action = app.buttons["Summarize"].firstMatch
+            XCTAssertTrue(action.waitForExistence(timeout: 5), "Expected Summarize inside AI Actions")
+            action.tap()
             let answer = app.descendants(matching: .any)[MobileAccessibilityID.aiAnswer].firstMatch
             XCTAssertTrue(answer.waitForExistence(timeout: 20), "Expected on-device AI Summarize answer")
             let done = app.buttons[MobileAccessibilityID.aiDone].firstMatch
             if done.waitForExistence(timeout: 2) { done.tap() }
             _ = answer.waitForNonExistence(timeout: 4)
+            dismissDetails(in: app)
         }
     }
 
@@ -252,15 +251,15 @@ extension MobileScrollPerformanceTests {
         add(attachment)
     }
 
-    /// Deep marathon scroll: 24 consecutive downward 5,000 pt/s flicks without waiting for settle (loading hundreds
-    /// of mixed photo/GIF/code/file/OCR cards well past every in-memory cache cap), then 24 rapid flicks back up.
+    /// Deep marathon scroll: 24 consecutive downward 6,500 pt/s flicks without waiting for settle (using screen-space
+    /// `app.coordinate` so zero accessibility IPC slows the flicks), then 24 rapid flicks back up.
     func test_18_whenDeepScrollingCrazyFastAcrossHundredsOfCards_thenMemoryCPUAndHitchesAreMeasured() {
+        logDeviceContext("test_18_deep_marathon_light")
         let app = launchBenchApp()
         let grid = mainGrid(in: app)
         XCTAssertTrue(grid.waitForExistence(timeout: 10))
-        let bottom = grid.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.86))
-        let top = grid.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.14))
-        let marathonFlick = XCUIGestureVelocity(5000)
+        let points = screenDragPoints(for: grid, in: app, lowFraction: 0.86, highFraction: 0.14)
+        let marathonFlick = XCUIGestureVelocity(6500)
 
         let options = XCTMeasureOptions()
         options.iterationCount = 3
@@ -275,18 +274,170 @@ extension MobileScrollPerformanceTests {
         ) {
             withoutIdleAnimationWait(in: app) {
                 for _ in 0..<24 {
-                    bottom.press(
-                        forDuration: 0.01, thenDragTo: top,
+                    points.bottom.press(
+                        forDuration: 0.005, thenDragTo: points.top,
                         withVelocity: marathonFlick, thenHoldForDuration: 0.0
                     )
                 }
                 for _ in 0..<24 {
-                    top.press(
-                        forDuration: 0.01, thenDragTo: bottom,
+                    points.top.press(
+                        forDuration: 0.005, thenDragTo: points.bottom,
                         withVelocity: marathonFlick, thenHoldForDuration: 0.0
                     )
                 }
             }
         }
+    }
+
+    /// Dark Mode interrupted scroll parity: exercises translucent Dark Mode card fills + shadows + glass chrome on 120
+    /// Hz.
+    func test_19_whenScrollingDarkModeRealisticGrid_thenDarkShadowAndGlassHitchesAreMeasured() {
+        logDeviceContext("test_19_dark_mode_interrupted")
+        let app = launchBenchApp(extraEnv: ["PESTO_UITEST_DEFAULT_appearanceMode": "dark"])
+        let grid = mainGrid(in: app)
+        XCTAssertTrue(grid.waitForExistence(timeout: 10))
+        let points = screenDragPoints(for: grid, in: app, lowFraction: 0.85, highFraction: 0.15)
+        let fastFlick = XCUIGestureVelocity(5500)
+
+        let options = XCTMeasureOptions()
+        options.iterationCount = 3
+        measure(
+            metrics: [
+                XCTOSSignpostMetric.scrollDecelerationMetric,
+                XCTOSSignpostMetric.scrollDraggingMetric,
+                XCTCPUMetric(application: app),
+                XCTMemoryMetric(application: app)
+            ],
+            options: options
+        ) {
+            withoutIdleAnimationWait(in: app) {
+                for _ in 0..<8 {
+                    points.bottom.press(
+                        forDuration: 0.005, thenDragTo: points.top,
+                        withVelocity: fastFlick, thenHoldForDuration: 0.0
+                    )
+                }
+                for _ in 0..<8 {
+                    points.top.press(
+                        forDuration: 0.005, thenDragTo: points.bottom,
+                        withVelocity: fastFlick, thenHoldForDuration: 0.0
+                    )
+                }
+            }
+        }
+    }
+
+    /// Heavy JSON card long-press context menu: exercises synchronous `StructuredPaste` + `EntityDetector` +
+    /// `AIAvailability`.
+    func test_20_whenLongPressingHeavyJSONCard_thenIOSContextMenuLatencyIsMeasured() {
+        logDeviceContext("test_20_heavy_json_context_menu")
+        let app = launchBenchApp()
+        let searchField = app.searchFields.firstMatch
+        XCTAssertTrue(searchField.waitForExistence(timeout: 10))
+        searchField.tap()
+        searchField.typeText("hitchMs")
+        let card = app.descendants(matching: .any)[MobileAccessibilityID.clipCard].firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 8), "Expected heavy JSON clip card")
+        let safeDismiss = app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.08))
+
+        let options = XCTMeasureOptions()
+        options.iterationCount = 3
+        measure(
+            metrics: [
+                XCTClockMetric(),
+                XCTCPUMetric(application: app),
+                XCTMemoryMetric(application: app)
+            ],
+            options: options
+        ) {
+            withoutIdleAnimationWait(in: app) {
+                card.press(forDuration: 0.9)
+                let details = app.buttons["Details"].firstMatch
+                XCTAssertTrue(details.waitForExistence(timeout: 5), "Expected context menu on heavy JSON card")
+                safeDismiss.tap()
+                _ = details.waitForNonExistence(timeout: 3)
+            }
+        }
+    }
+
+    private func switchToPestoKeyboard(in app: XCUIApplication) -> Bool {
+        let globePred = NSPredicate(format: "label ==[c] 'next keyboard'")
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let appGlobe = app.buttons.matching(globePred).firstMatch
+        let sbGlobe = springboard.buttons.matching(globePred).firstMatch
+        let globe: XCUIElement? = if appGlobe.waitForExistence(timeout: 3) {
+            appGlobe
+        } else if sbGlobe.waitForExistence(timeout: 3) {
+            sbGlobe
+        } else {
+            nil
+        }
+        guard let globe else { return false }
+        globe.press(forDuration: 0.9)
+        let pestoChoicePred = NSPredicate(format: "label BEGINSWITH[c] 'Pesto'")
+        let hostChoice = app.descendants(matching: .any).matching(pestoChoicePred).firstMatch
+        let sbChoice = springboard.descendants(matching: .any).matching(pestoChoicePred).firstMatch
+        if hostChoice.waitForExistence(timeout: 3) {
+            hostChoice.tap()
+            return true
+        }
+        if sbChoice.waitForExistence(timeout: 3) {
+            sbChoice.tap()
+            return true
+        }
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).tap()
+        return false
+    }
+
+    /// Live `PestoKeyboard.appex` benchmark inside Pesto's isolated `-UITestMode` text editor using the auto-expiring
+    /// sibling `bench-quick-insert/` sandbox + separate Keychain account (zero personal data read or modified).
+    func test_21_whenOpeningLivePestoKeyboardInTextEditor_thenRealExtensionLaunchIsMeasured() {
+        logDeviceContext("test_21_live_keyboard")
+        let app = launchBenchApp(extraEnv: ["PESTO_UITEST_KEYBOARD_SANDBOX": "1"])
+        let readyEl = app.descendants(matching: .any)[MobileAccessibilityID.keyboardBenchSummary].firstMatch
+        XCTAssertTrue(readyEl.waitForExistence(timeout: 60), "Expected live keyboard sandbox to initialize")
+        let setupReport = readyEl.label
+        XCTAssertTrue(setupReport.contains("LIVE_KB_SANDBOX_READY"), "Sandbox setup failed: \(setupReport)")
+        NSLog("%@", setupReport)
+        var cleanedUp = false
+        addTeardownBlock { [weak self] in
+            guard !cleanedUp, let self else { return }
+            app.terminate()
+            let cleaner = self.launchBenchApp(extraEnv: ["PESTO_UITEST_KEYBOARD_SANDBOX_READ": "1"])
+            _ = cleaner.descendants(matching: .any)[MobileAccessibilityID.keyboardBenchSummary]
+                .firstMatch.waitForExistence(timeout: 20)
+            cleaner.terminate()
+        }
+
+        let searchField = app.searchFields.firstMatch
+        XCTAssertTrue(searchField.waitForExistence(timeout: 10))
+        searchField.tap()
+        searchField.typeText("Release 5 Checklist")
+        let card = app.descendants(matching: .any)[MobileAccessibilityID.clipCard].firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 8))
+
+        var switchedToPesto = false
+        for cycle in 0..<3 {
+            openDetails(of: card, in: app)
+            let editor = app.textViews[MobileAccessibilityID.textEditor].firstMatch
+            XCTAssertTrue(editor.waitForExistence(timeout: 5))
+            editor.tap()
+            if cycle == 0 { switchedToPesto = switchToPestoKeyboard(in: app) }
+            RunLoop.current.run(until: Date().addingTimeInterval(2.0))
+            dismissDetails(in: app)
+            RunLoop.current.run(until: Date().addingTimeInterval(0.8))
+        }
+
+        app.terminate()
+        let readerApp = launchBenchApp(extraEnv: ["PESTO_UITEST_KEYBOARD_SANDBOX_READ": "1"])
+        cleanedUp = true
+        let metricsEl = readerApp.descendants(matching: .any)[MobileAccessibilityID.keyboardBenchSummary].firstMatch
+        XCTAssertTrue(metricsEl.waitForExistence(timeout: 30), "Expected live keyboard metrics readout")
+        let metricsReport = metricsEl.label
+        NSLog("LIVE_KB_REPORT (switched=%d): %@", switchedToPesto ? 1 : 0, metricsReport)
+        let attachment = XCTAttachment(string: "\(setupReport)\n\(metricsReport)")
+        attachment.name = "LiveKeyboardAppexBench"
+        attachment.lifetime = .keepAlways
+        add(attachment)
     }
 }

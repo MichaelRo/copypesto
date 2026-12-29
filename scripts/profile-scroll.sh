@@ -14,11 +14,25 @@ W="$OUT/pesto-work-$LABEL"            # the app only accepts a work directory wh
 mkdir -p "$W/commands"
 swiftc -O "$HERE/profile-scroll/scroll.swift" -o "$OUT/scroll"
 
-PESTO_UITEST_SESSION="prof-$LABEL" PESTO_UITEST_DIR="$W" PESTO_UITEST_SEED="$SEED" PESTO_UITEST_ACCESSIBILITY=trusted \
-  PESTO_UITEST_DEFAULT_hasOnboarded=true PESTO_UITEST_DEFAULT_linkPreviewsEnabled=false PESTO_UITEST_PERF_TIMELINE=1 \
-  "$APP/Contents/MacOS/Pesto" -UITestMode > "$OUT/$LABEL.app.log" 2>&1 &
+APP_ENV=(
+  "PESTO_UITEST_SESSION=prof-$LABEL"
+  "PESTO_UITEST_DIR=$W"
+  "PESTO_UITEST_SEED=$SEED"
+  "PESTO_UITEST_ACCESSIBILITY=trusted"
+  "PESTO_UITEST_DEFAULT_hasOnboarded=true"
+  "PESTO_UITEST_DEFAULT_linkPreviewsEnabled=${LINK_PREVIEWS:-false}"
+  "PESTO_UITEST_PERF_TIMELINE=1"
+)
+if [[ -n "${APPEARANCE:-}" ]]; then
+  APP_ENV+=("PESTO_UITEST_DEFAULT_appearanceMode=$APPEARANCE")
+fi
+if [[ "${LINK_PREVIEWS:-false}" == "true" ]]; then
+  APP_ENV+=("PESTO_UITEST_LINK_STUB_MS=${LINK_STUB_MS:-250}")
+fi
+env "${APP_ENV[@]}" "$APP/Contents/MacOS/Pesto" -UITestMode > "$OUT/$LABEL.app.log" 2>&1 &
 PID=$!
-trap 'kill $PID 2>/dev/null || true; rm -rf "$W"' EXIT
+TRACE=""
+trap '[[ -n "$TRACE" ]] && kill -INT "$TRACE" 2>/dev/null || true; kill $PID 2>/dev/null || true; rm -rf "$W"' EXIT
 for _ in $(seq 1 900); do [ -f "$W/ready.json" ] && break; sleep 1; done
 [ -f "$W/ready.json" ] || { echo "the app never became ready" >&2; exit 1; }
 printf showOverlay > "$W/commands/$(printf '%020d' "$(python3 -c 'import time;print(time.monotonic_ns())')")-$(uuidgen).cmd"
@@ -71,4 +85,7 @@ for table in hitches hitches-frame-lifetimes; do
 done
 echo "== $LABEL ($SEED)"
 python3 "$HERE/profile-scroll/hitches.py" "$OUT/$LABEL"
+if [[ "${KEEP_TRACE:-0}" != "1" ]]; then
+  rm -rf "$OUT/$LABEL.trace"
+fi
 echo "trace and logs: $OUT"

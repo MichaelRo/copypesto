@@ -5,7 +5,7 @@
 #
 # Usage:
 #   scripts/bench-ios-device.sh                         # lists connected devices, or runs on the only connected device
-#   DEVICE="Michael's iPhone" scripts/bench-ios-device.sh
+#   DEVICE="Alex's iPhone" scripts/bench-ios-device.sh
 #   DEVICE_ID=<udid> TRACE=1 scripts/bench-ios-device.sh
 #
 # Environment variables:
@@ -146,6 +146,7 @@ for filter in $TEST_FILTER; do
 done
 
 echo "Running $TEST_FILTER on $DEV_NAME..."
+TEST_STATUS=0
 xcodebuild test-without-building \
   -project Pesto.xcodeproj \
   -scheme PestoMobileBench \
@@ -154,7 +155,7 @@ xcodebuild test-without-building \
   -derivedDataPath .build/xcode-ios-bench \
   "${ONLY_TESTING_ARGS[@]}" \
   -resultBundlePath "$RESULT_BUNDLE" \
-  2>&1 | tee "$OUT_DIR/xcodebuild.log"
+  2>&1 | tee "$OUT_DIR/xcodebuild.log" || TEST_STATUS=$?
 
 if [[ -n "$TRACE_PID" ]]; then
   kill -INT "$TRACE_PID" 2>/dev/null || true
@@ -172,7 +173,7 @@ fi
 
 echo ""
 echo "=== Smoothness Summary ($DEV_NAME, $DEV_MODEL, iOS $DEV_OS) ==="
-grep -E "Test Case '-\[PestoMobileUITests\.MobileScrollPerformanceTests|measured \[|KEYBOARD_BENCH" "$OUT_DIR/xcodebuild.log" \
+grep -E "Test Case '-\[PestoMobileUITests\.MobileScrollPerformanceTests|measured \[|KEYBOARD_BENCH|LIVE_KB_|IOS_BENCH_CONTEXT" "$OUT_DIR/xcodebuild.log" \
   | tee "$OUT_DIR/summary.txt" || true
 echo ""
 echo "Full artifacts saved in: $OUT_DIR"
@@ -180,3 +181,4 @@ echo "Open .xcresult in Xcode: open $RESULT_BUNDLE"
 if [[ "${TRACE:-0}" == "1" ]]; then
   echo "Open Instruments trace:  open $OUT_DIR/AnimationHitches.trace"
 fi
+exit "$TEST_STATUS"

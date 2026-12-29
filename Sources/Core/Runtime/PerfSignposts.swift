@@ -13,6 +13,8 @@ public enum PerfSignposts {
     public static let shelf = PerfChannel(category: "Shelf")
     /// The keyboard's Ask (ADR 0022): how long a question takes to become filters. Its name is all it carries.
     public static let ask = PerfChannel(category: "Ask")
+    /// Real `PestoKeyboard.appex` lifecycle and open stages (ADR 0022).
+    public static let keyboard = PerfChannel(category: "Keyboard")
 }
 
 public struct PerfChannel: Sendable {

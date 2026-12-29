@@ -48,12 +48,23 @@ FAILED=0
 for seed in ${SEEDS:-imported mixed large}; do
   W="$OUT/pesto-work-$LABEL-$seed"
   mkdir -p "$W/commands"
-  PESTO_UITEST_SESSION="shelf-$LABEL-$seed" PESTO_UITEST_DIR="$W" PESTO_UITEST_SEED="$seed" \
-    PESTO_UITEST_ACCESSIBILITY=trusted PESTO_UITEST_DEFAULT_hasOnboarded=true \
-    PESTO_UITEST_DEFAULT_linkPreviewsEnabled=true PESTO_UITEST_LINK_STUB_MS="${LINK_STUB_MS:-250}" \
-    PESTO_UITEST_PERF_TIMELINE=1 "$APP/Contents/MacOS/Pesto" -UITestMode > "$OUT/$seed.app.log" 2>&1 &
+  SHELF_ENV=(
+    "PESTO_UITEST_SESSION=shelf-$LABEL-$seed"
+    "PESTO_UITEST_DIR=$W"
+    "PESTO_UITEST_SEED=$seed"
+    "PESTO_UITEST_ACCESSIBILITY=trusted"
+    "PESTO_UITEST_DEFAULT_hasOnboarded=true"
+    "PESTO_UITEST_DEFAULT_linkPreviewsEnabled=true"
+    "PESTO_UITEST_LINK_STUB_MS=${LINK_STUB_MS:-250}"
+    "PESTO_UITEST_PERF_TIMELINE=1"
+  )
+  if [[ -n "${APPEARANCE:-}" ]]; then
+    SHELF_ENV+=("PESTO_UITEST_DEFAULT_appearanceMode=$APPEARANCE")
+  fi
+  env "${SHELF_ENV[@]}" "$APP/Contents/MacOS/Pesto" -UITestMode > "$OUT/$seed.app.log" 2>&1 &
   PID=$!
-  trap 'kill $PID 2>/dev/null || true' EXIT
+  TRACE_PID=""
+  trap '[[ -n "${TRACE_PID:-}" ]] && kill -INT "$TRACE_PID" 2>/dev/null || true; kill $PID 2>/dev/null || true; rm -rf "$W"' EXIT
   for _ in $(seq 1 900); do [ -f "$W/ready.json" ] && break; sleep 1; done
   [ -f "$W/ready.json" ] || { echo "== $seed: the app never became ready" >&2; FAILED=1; kill $PID 2>/dev/null || true; continue; }
   enqueue "$W" showOverlay
@@ -99,6 +110,9 @@ for seed in ${SEEDS:-imported mixed large}; do
           < /dev/null > "$OUT/$LABEL-$seed-$drive.tp.xml" 2>/dev/null || true
         echo "-- main-thread profile of $drive"
         python3 "$HERE/profile-scroll/top_frames.py" "$OUT/$LABEL-$seed-$drive.tp.xml" --top "${PROFILE_TOP:-30}" || true
+        if [[ "${KEEP_TRACE:-0}" != "1" ]]; then
+          rm -rf "$TRACE"
+        fi
       fi
       tail -n +"$((START + 1))" "$W/perf-timeline.tsv" > "$OUT/$LABEL-$seed-$drive.tsv"
       echo "== $LABEL / $seed / $drive (attempt $ATTEMPT/$MAX_ATTEMPTS)"

@@ -147,8 +147,9 @@ private extension FileSpecimenIcon {
             } else if isDark {
                 shape.fill(paperGradient)
             } else {
+                // Flat offset edge instead of custom-path `.shadow` avoids offscreen CoreAnimation rasterization (X4).
+                shape.fill(Color.black.opacity(0.045)).offset(y: 1)
                 shape.fill(paperGradient)
-                    .shadow(color: Color.black.opacity(0.06), radius: 1.5, y: 1)
             }
             VStack(spacing: 0) {
                 motifCanvas(
@@ -443,15 +444,11 @@ private extension FileSpecimenIcon {
         let backPath = folderBackPath(width: folderW, height: folderH, tabHeight: tabH, radius: rad)
         let strokeWidth: CGFloat = isHighContrast ? 1.25 : 0.75
         return ZStack(alignment: .bottom) {
-            Group {
-                if !isFlattened, !isDark {
-                    backPath.fill(backFill)
-                        .shadow(color: Color.black.opacity(0.06), radius: 1.5, y: 1)
-                } else {
-                    backPath.fill(backFill)
-                }
+            if !isFlattened, !isDark {
+                backPath.fill(Color.black.opacity(0.045)).offset(y: 1)
             }
-            .overlay { backPath.stroke(strokeColor, lineWidth: strokeWidth) }
+            backPath.fill(backFill)
+                .overlay { backPath.stroke(strokeColor, lineWidth: strokeWidth) }
             if !isFlattened {
                 RoundedRectangle(cornerRadius: 2, style: .continuous)
                     .fill(isDark ? Self.rgb(0.847, 0.824, 0.753).opacity(0.35) : Self.rgb(0.980, 0.969, 0.933))
@@ -533,7 +530,8 @@ private extension FileSpecimenIcon {
             } else if isDark {
                 shape.fill(paperGradient)
             } else {
-                shape.fill(paperGradient).shadow(color: Color.black.opacity(0.08), radius: 1.5, y: 1)
+                shape.fill(Color.black.opacity(0.055)).offset(y: 1)
+                shape.fill(paperGradient)
             }
             VStack(alignment: .leading, spacing: 2.5) {
                 Capsule().fill(Color.primary.opacity(isHighContrast ? 0.45 : (isDark ? 0.28 : 0.22)))

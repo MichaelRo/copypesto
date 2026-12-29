@@ -62,8 +62,10 @@ public enum ShortTextSpecimen: Equatable, Sendable {
     }
 
     private static func looksLikeDenseCodeExpression(_ text: String) -> Bool {
-        if text.contains("{{") || text.contains("}}") { return true }
         if text.contains("{\"") || text.contains("\":") { return true }
+        if text.contains("{{") || text.contains("}}") {
+            return !SnippetSyntax.containsValidPlaceholder(in: text)
+        }
         let codePunctCount = text.count(where: { "{}[]();=<>".contains($0) })
         return codePunctCount >= 4
     }

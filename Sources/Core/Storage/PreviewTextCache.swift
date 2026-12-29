@@ -47,9 +47,16 @@ public final class PreviewTextCache: Sendable {
 
         mutating func remove(ids: Set<UUID>) {
             guard !ids.isEmpty, !values.isEmpty else { return }
-            for key in values.keys where ids.contains(key.id) {
+            let doomed = values.keys.filter { ids.contains($0.id) }
+            guard !doomed.isEmpty else { return }
+            for key in doomed {
                 values[key] = nil
             }
+            if oldest > 0 {
+                order.removeFirst(min(oldest, order.count))
+                oldest = 0
+            }
+            order.removeAll { ids.contains($0.id) }
             generation &+= 1
         }
 

@@ -23,16 +23,27 @@ struct CardFootLineView: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            lead(line).modifier(PillGround(isOn: onPicture))
+            lead(line)
+                .modifier(PillGround(isOn: onPicture))
+                .layoutPriority(0)
             Spacer(minLength: 4)
             if showsGIF {
-                Text(verbatim: "GIF").font(.caption2.weight(.semibold)).modifier(PillGround(isOn: onPicture))
+                Text(verbatim: "GIF")
+                    .font(.caption2.weight(.semibold))
+                    .fixedSize(horizontal: true, vertical: false)
+                    .modifier(PillGround(isOn: onPicture))
+                    .layoutPriority(1)
             }
             if let mark {
                 CardMarkDot(display: mark, ring: onPicture ? surface : ink ?? surface)
+                    .fixedSize(horizontal: true, vertical: false)
                     .modifier(PillGround(isOn: onPicture))
+                    .layoutPriority(1)
             }
-            marks.modifier(PillGround(isOn: onPicture && hasMarks))
+            marks
+                .fixedSize(horizontal: true, vertical: false)
+                .modifier(PillGround(isOn: onPicture && hasMarks))
+                .layoutPriority(1)
         }
         .scaledFont(size: 11.5, maxScale: 1.25)
         .foregroundStyle(ink ?? AdaptiveContrast.quiet(contrast))
@@ -55,10 +66,21 @@ struct CardFootLineView: View {
             } else if let symbol = line.symbol {
                 Image(systemName: symbol).imageScale(.small)
             }
-            ViewThatFits(in: .horizontal) {
-                ForEach(line.texts, id: \.self) { Text($0) }
-                Text(verbatim: "")
+            footText(line.texts)
+        }
+    }
+
+    @ViewBuilder
+    private func footText(_ texts: [String]) -> some View {
+        if texts.count == 1, let only = texts.first, !only.isEmpty {
+            Text(only).truncationMode(.tail)
+        } else if !texts.isEmpty {
+            FootTextLayout {
+                ForEach(Array(texts.enumerated()), id: \.offset) { _, candidate in
+                    Text(candidate).truncationMode(.tail)
+                }
             }
+            .clipped()
         }
     }
 
@@ -119,5 +141,58 @@ private struct PillGround: ViewModifier {
         } else {
             content
         }
+    }
+}
+
+/// Single-pass footer text picker (X3): measures each candidate once, picks the first that fits `bounds.width`, and
+/// truncates `texts.last` inside `bounds.width` if none fits—avoiding `ViewThatFits`, horizontal overflow, and
+/// orphaned ` · ` separators.
+private struct FootTextLayout: Layout {
+    struct Cache {
+        var sizes: [CGSize] = []
+    }
+
+    func makeCache(subviews: Subviews) -> Cache {
+        Cache(sizes: subviews.map { $0.sizeThatFits(.unspecified) })
+    }
+
+    func updateCache(_ cache: inout Cache, subviews: Subviews) {
+        cache.sizes = subviews.map { $0.sizeThatFits(.unspecified) }
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) -> CGSize {
+        if cache.sizes.count != subviews.count { updateCache(&cache, subviews: subviews) }
+        guard !subviews.isEmpty else { return .zero }
+        let available = proposal.width ?? .infinity
+        if let match = chosenIndex(availableWidth: available, sizes: cache.sizes) {
+            return cache.sizes[match]
+        }
+        return subviews[subviews.count - 1].sizeThatFits(
+            ProposedViewSize(width: available.isFinite ? max(0, available) : nil, height: proposal.height)
+        )
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal _: ProposedViewSize, subviews: Subviews, cache: inout Cache) {
+        if cache.sizes.count != subviews.count { updateCache(&cache, subviews: subviews) }
+        guard !subviews.isEmpty else { return }
+        let offscreen = CGPoint(x: bounds.maxX + 10_000, y: bounds.midY)
+        let match = chosenIndex(availableWidth: bounds.width, sizes: cache.sizes)
+        let winner = match ?? (subviews.count - 1)
+        for idx in subviews.indices {
+            if idx == winner {
+                let proposal: ProposedViewSize = match != nil
+                    ? ProposedViewSize(cache.sizes[idx])
+                    : ProposedViewSize(width: max(0, bounds.width), height: bounds.height)
+                let placedSize = subviews[idx].sizeThatFits(proposal)
+                let y = bounds.midY - placedSize.height / 2
+                subviews[idx].place(at: CGPoint(x: bounds.minX, y: y), proposal: proposal)
+            } else {
+                subviews[idx].place(at: offscreen, proposal: .zero)
+            }
+        }
+    }
+
+    private func chosenIndex(availableWidth: CGFloat, sizes: [CGSize]) -> Int? {
+        sizes.indices.first { sizes[$0].width <= availableWidth + 0.5 }
     }
 }

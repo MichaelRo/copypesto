@@ -4,7 +4,7 @@ import Foundation
 extension SensitiveContentDetector {
     static func lineMayMatchSecret(_ line: Substring, checkStructured: Bool) -> Bool {
         let bytes = line.utf8
-        guard bytes.count >= 8 else { return false }
+        guard bytes.count >= (checkStructured ? 5 : 8) else { return false }
         var hasColonOrEquals = false
         var firstNonSpace: UInt8 = 0
         var hasInternalSpace = false
@@ -37,7 +37,7 @@ extension SensitiveContentDetector {
         guard count >= 8 else { return false }
         let first = bytes[bytes.startIndex]
         if first == 36 { return true } // `$2a$`, `$2b$`, `$2y$`, `$argon2`
-        if first == 101, count >= 16 { // `eyJ` JWT
+        if first == 101 { // `eyJ` JWT (min 8 bytes already checked above)
             let idx1 = bytes.index(after: bytes.startIndex)
             let idx2 = bytes.index(after: idx1)
             if bytes[idx1] == 121, bytes[idx2] == 74 { return true }
@@ -64,7 +64,7 @@ extension SensitiveContentDetector {
     }
 
     private static func oauthPrefixCandidate(_ bytes: Substring.UTF8View) -> Bool {
-        guard bytes.count >= 14 else { return false }
+        guard bytes.count >= 13 else { return false }
         let idx0 = bytes.startIndex
         let idx1 = bytes.index(after: idx0)
         let idx2 = bytes.index(after: idx1)

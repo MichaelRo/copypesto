@@ -16,7 +16,8 @@ public enum ShellCommandCleaner {
         if trimmedWhole.count >= 4,
            !trimmedWhole.contains("\n"),
            trimmedWhole.hasPrefix("`"), trimmedWhole.hasSuffix("`"),
-           !trimmedWhole.hasPrefix("```")
+           !trimmedWhole.hasPrefix("```"),
+           ShellCommandClassifier.isShellCommand(trimmedWhole)
         {
             let inner = String(trimmedWhole.dropFirst().dropLast()).trimmingCharacters(in: .whitespaces)
             if !inner.isEmpty, !inner.contains("`") {

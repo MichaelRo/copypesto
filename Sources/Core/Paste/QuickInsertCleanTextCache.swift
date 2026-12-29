@@ -15,6 +15,7 @@ public final class QuickInsertCleanTextCache: Sendable {
     private struct CachedImage {
         let contentHash: String
         let byteSize: Int
+        let previewNonce: Data?
         let previewLength: Int
         let ocrText: String?
         let isClean: Bool
@@ -54,6 +55,7 @@ public final class QuickInsertCleanTextCache: Sendable {
             guard let hit = map[item.id],
                   hit.contentHash == item.contentHash,
                   hit.byteSize == item.byteSize,
+                  hit.previewNonce == item.previewNonce,
                   hit.previewLength == previewLength else { return nil }
             return (hit.isClean, hit.ocrText)
         }
@@ -61,10 +63,14 @@ public final class QuickInsertCleanTextCache: Sendable {
 
     func storeImageOCR(isClean: Bool, ocrText: String?, previewLength: Int, for item: ClipboardItem) {
         guard !item.contentHash.isEmpty else { return }
+        // Avoid caching a clean nil OCR when the preview is full-length: `finishAnalysis` commits the preview before
+        // writing the full recognized-text file, so a concurrent rebuild must re-check once the file lands.
+        if isClean, ocrText == nil, previewLength >= CardPreviewText.previewLength { return }
         imageStorage.withLock {
             $0[item.id] = CachedImage(
                 contentHash: item.contentHash,
                 byteSize: item.byteSize,
+                previewNonce: item.previewNonce,
                 previewLength: previewLength,
                 ocrText: ocrText,
                 isClean: isClean
@@ -72,12 +78,12 @@ public final class QuickInsertCleanTextCache: Sendable {
         }
     }
 
-    func retain(only ids: Set<UUID>) {
+    func retain(only ids: Set<UUID>, keepingImages imageIDs: Set<UUID> = []) {
         storage.withLock { map in
             map = map.filter { ids.contains($0.key) }
         }
         imageStorage.withLock { map in
-            map = map.filter { ids.contains($0.key) }
+            map = map.filter { ids.contains($0.key) || imageIDs.contains($0.key) }
         }
     }
 

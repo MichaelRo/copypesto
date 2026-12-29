@@ -60,7 +60,7 @@ public enum TemplateExpander {
     }
 
     public static func containsPlaceholders(_ text: String) -> Bool {
-        text.contains("{{")
+        SnippetSyntax.containsValidPlaceholder(in: text)
     }
 
     /// Whether every placeholder in `text` is one Pesto fills alone, without the person, the clipboard or the target

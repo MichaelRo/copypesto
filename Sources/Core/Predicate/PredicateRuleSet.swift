@@ -123,7 +123,11 @@ public struct PredicateRuleSet: Codable, Sendable, Equatable {
                 }
             default:
                 if let lang = item.detectedLanguage, !lang.isEmpty, lang != ClipboardType.markdownLanguage {
-                    (lang == "json" ? "json" : "code") == target
+                    if lang == "shell", target == "curl" || target == "code" {
+                        nil
+                    } else {
+                        (lang == "json" ? "json" : "code") == target
+                    }
                 } else if target != "curl", target != "text" {
                     false
                 } else {
@@ -150,12 +154,24 @@ public struct PredicateRuleSet: Codable, Sendable, Equatable {
         default:
             if let lang = item.detectedLanguage, !lang.isEmpty, lang != ClipboardType.markdownLanguage {
                 if lang == "json" { return "json" }
+                if lang == "shell", isCurlPreview(item.displayPreviewText) { return "curl" }
                 return "code"
             }
-            let preview = item.displayPreviewText.lowercased()
-            if preview.hasPrefix("curl ") { return "curl" }
+            if isCurlPreview(item.displayPreviewText) { return "curl" }
             return "text"
         }
+    }
+
+    private static func isCurlPreview(_ preview: String) -> Bool {
+        var trimmed = preview.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.hasPrefix("`"), trimmed.hasSuffix("`"), trimmed.count >= 4 {
+            trimmed = String(trimmed.dropFirst().dropLast()).trimmingCharacters(in: .whitespaces)
+        }
+        for prompt in ["$ ", "% ", "\u{276F} "] where trimmed.hasPrefix(prompt) {
+            trimmed = String(trimmed.dropFirst(prompt.count)).trimmingCharacters(in: .whitespaces)
+            break
+        }
+        return trimmed.lowercased().hasPrefix("curl ")
     }
 
     private static func stringOp(_ op: PredicateRule.Operator, lhs: String, rhs: String) -> Bool {

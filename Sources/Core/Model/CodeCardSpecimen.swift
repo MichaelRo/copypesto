@@ -414,7 +414,8 @@ private extension CodeCardSpecimen {
         for raw in trimmed.components(separatedBy: "\n") {
             let line = raw.trimmingCharacters(in: .whitespaces)
             guard !line.isEmpty, !line.hasPrefix("#") else { continue }
-            if line.hasSuffix("\\") {
+            let trailingSlashes = line.reversed().prefix { $0 == "\\" }.count
+            if trailingSlashes % 2 == 1 {
                 buffer += String(line.dropLast()).trimmingCharacters(in: .whitespaces) + " "
             } else {
                 joined.append((buffer + line).trimmingCharacters(in: .whitespaces))
@@ -477,15 +478,12 @@ private extension CodeCardSpecimen {
             } else if c == "\"", !inSingle {
                 inDouble.toggle()
             } else if !inSingle {
-                if c == "`" || (c == "$" && i + 1 < chars.count && chars[i + 1] == "(") { return true }
-                if !inDouble, c == "|" || c == ";" || c == ">" || c == "<"
-                    || (c == "&" && i + 1 < chars.count && chars[i + 1] == "&")
-                {
-                    return true
-                }
+                let next = i + 1 < chars.count ? chars[i + 1] : nil
+                if c == "`" || (c == "$" && (next == "(" || next == "'")) { return true }
+                if !inDouble, c == "|" || c == ";" || c == ">" || c == "<" || c == "&" { return true }
             }
         }
-        return false
+        return inSingle || inDouble || escaped
     }
 
     static func parseSafeHTTPURL(_ raw: String) -> (host: String, path: String?)? {

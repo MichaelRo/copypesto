@@ -85,6 +85,9 @@ public enum CollectionOrder {
         guard count > 0 else { return [] }
         let descriptor = FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.collectionID == collectionID })
         let existing = (try? context.fetch(descriptor)) ?? []
+        if existing.count >= 8 {
+            warmMetadata(for: existing)
+        }
         var minOrder: Int?
         for item in existing where !movingIDs.contains(item.id) {
             if let order = item.collectionOrder {
@@ -94,7 +97,11 @@ public enum CollectionOrder {
         guard let floor = minOrder else {
             return Array(repeating: nil, count: count)
         }
-        let start = floor - count
-        return (0..<count).map { start + $0 }
+        let (rawStart, overflowed) = floor.subtractingReportingOverflow(count)
+        if overflowed {
+            // Re-baseline safely if an imported/synced clip ever carried an extreme negative order.
+            return (0..<count).map { Int.min + $0 }
+        }
+        return (0..<count).map { rawStart + $0 }
     }
 }

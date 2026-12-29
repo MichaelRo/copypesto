@@ -376,8 +376,9 @@ public actor StorageService: ModelActor {
         coverIfAppRuleApplies(to: item, capture: capture, rules: analysisInput.learned, knownNSFW: options.knownNSFW)
         item.analysisPending = judgedLater
         item.collectionID = resolvedCollectionID
-        if let resolvedCollectionID,
-           let nextOrder = CollectionOrder.ordersForNewlyAdded(
+        if options.commit,
+           let resolvedCollectionID,
+           case let .some(nextOrder?) = CollectionOrder.ordersForNewlyAdded(
                count: 1, into: resolvedCollectionID, in: modelContext
            ).first
         {

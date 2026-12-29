@@ -319,6 +319,7 @@ public enum WidgetSnapshotSelection {
                 if smartWindow == nil {
                     var newest = FetchDescriptor<ClipboardItem>(sortBy: [SortDescriptor(\.timestamp, order: .reverse)])
                     newest.fetchLimit = WidgetSnapshotPolicy.smartScanLimit
+                    newest.relationshipKeyPathsForPrefetching = [\.blob]
                     smartWindow = try context.fetch(newest)
                 }
                 items = smartMatches(
@@ -363,6 +364,7 @@ public enum WidgetSnapshotSelection {
             sortBy: [SortDescriptor(\.timestamp, order: .reverse)]
         )
         newest.fetchLimit = limit
+        newest.relationshipKeyPathsForPrefetching = [\.blob]
         return try context.fetch(newest).filter { isEligible($0, locked: locked) }
     }
 

@@ -14,6 +14,7 @@ enum StorageCachePurge {
             return
         }
         PreviewTextCache.shared.remove(ids: ids)
+        CardSpecimen.clearCache()
     }
 
     /// Nonisolated purge of every plaintext string/specimen memo — called on History Lock, Clear History,

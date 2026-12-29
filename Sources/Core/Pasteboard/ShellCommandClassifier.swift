@@ -145,9 +145,17 @@ enum ShellCommandClassifier {
         return hasStructuralEvidence(binary: binary, args: args, rawLine: line)
     }
 
+    private static func stripOuterQuotes(_ token: String) -> String {
+        guard token.count >= 2,
+              let first = token.first,
+              first == "\"" || first == "'",
+              token.last == first else { return token }
+        return String(token.dropFirst().dropLast())
+    }
+
     private static func isValidCD(_ args: [String]) -> Bool {
         guard args.count == 1 else { return false }
-        let target = args[0]
+        let target = stripOuterQuotes(args[0])
         if target == "-" || target == "~" || target == ".." { return true }
         if target.hasPrefix("/") || target.hasPrefix("./") || target.hasPrefix("../") || target.hasPrefix("~/") {
             return true
@@ -174,8 +182,9 @@ enum ShellCommandClassifier {
         guard !args.isEmpty else { return false }
         if let subs = knownSubcommands[binary], subs.contains(args[0]) { return true }
         if hasUnquotedOperator(rawLine) { return true }
-        for arg in args {
-            if isShortOrLongFlag(arg) { return true }
+        for rawArg in args {
+            let arg = stripOuterQuotes(rawArg)
+            if isShortOrLongFlag(rawArg) { return true }
             if arg.hasPrefix("/") || arg.hasPrefix("./") || arg.hasPrefix("../") || arg.hasPrefix("~/") {
                 return true
             }

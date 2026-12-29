@@ -35,27 +35,56 @@ enum ClipContent: Equatable {
         return make(type: item.type, payload: payload, mimeType: item.mimeType)
     }
 
-    /// The clip opened on a context of its own, off the main actor, so a large clip does not hold up the sheet.
+    /// The clip opened on an ephemeral context under `StoreMutationGate`, off the main actor, so a large clip never
+    /// holds up the sheet or races with concurrent deletions.
     @concurrent
     static func load(itemID: UUID, container: ModelContainer) async -> ClipContent? {
-        guard let item = clip(itemID, in: ModelContext(container)),
-              item.timedExpiry.map({ $0 > .now }) != false,
-              let payload = item.blob?.decryptedData() else { return nil }
-        return make(type: item.type, payload: payload, mimeType: item.mimeType)
+        guard let dto = fetchSealedClipDTO(itemID, in: container),
+              let payload = try? BlobEncryption().decrypt(
+                  .init(ciphertext: dto.ciphertext, nonce: dto.nonce),
+                  associatedData: dto.aad
+              ) else { return nil }
+        return make(type: dto.type, payload: payload, mimeType: dto.mimeType)
     }
 
     /// The clip's decrypted bytes, for the text a shown secret reveals.
     @concurrent
     static func payload(itemID: UUID, container: ModelContainer) async -> Data? {
-        guard let item = clip(itemID, in: ModelContext(container)),
-              item.timedExpiry.map({ $0 > .now }) != false else { return nil }
-        return item.blob?.decryptedData()
+        guard let dto = fetchSealedClipDTO(itemID, in: container) else { return nil }
+        return try? BlobEncryption().decrypt(
+            .init(ciphertext: dto.ciphertext, nonce: dto.nonce),
+            associatedData: dto.aad
+        )
     }
 
-    private nonisolated static func clip(_ id: UUID, in context: ModelContext) -> ClipboardItem? {
-        var descriptor = FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.id == id })
-        descriptor.fetchLimit = 1
-        return try? context.fetch(descriptor).first
+    private struct SealedClipDTO {
+        let type: ClipboardType
+        let mimeType: String?
+        let ciphertext: Data
+        let nonce: Data
+        let aad: Data?
+    }
+
+    private nonisolated static func fetchSealedClipDTO(_ id: UUID, in container: ModelContainer) -> SealedClipDTO? {
+        StoreMutationGate.withReadLock(for: container) {
+            autoreleasepool {
+                let context = ModelContext(container)
+                var descriptor = FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.id == id })
+                descriptor.fetchLimit = 1
+                descriptor.relationshipKeyPathsForPrefetching = [\.blob]
+                guard let item = try? context.fetch(descriptor).first,
+                      item.timedExpiry.map({ $0 > .now }) != false,
+                      let blob = item.blob,
+                      !blob.aadBound || blob.item != nil else { return nil }
+                return SealedClipDTO(
+                    type: item.type,
+                    mimeType: item.mimeType,
+                    ciphertext: StoreMutationGate.copyDetached(blob.encryptedData),
+                    nonce: StoreMutationGate.copyDetached(blob.nonceData),
+                    aad: blob.associatedData
+                )
+            }
+        }
     }
 
     var plainText: String? {

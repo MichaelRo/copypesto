@@ -11,7 +11,7 @@ struct PestoMobileApp: App {
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
-        #if DEBUG
+        #if DEBUG || PESTO_TEST_HOOKS
         if LaunchMode.current == .uiTest, !CommandLine.arguments.contains("-UITestMotion") {
             Motion.reduceMotionOverride = true
             UIView.setAnimationsEnabled(false)

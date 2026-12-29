@@ -59,7 +59,7 @@ final class MobileAppState: ClipboardShortcutHandling {
     let sourceApps = SourceAppCatalogStore()
     var peerDeviceNames: [String: String] {
         guard !isHistoryLocked else { return [:] }
-        #if DEBUG
+        #if DEBUG || PESTO_TEST_HOOKS
         if MobileSeed.showsMarketingHandoff { return [MarketingSeed.handoffDeviceID: "Mac"] }
         if MobileSeed.showsTeaserHandoff { return [TeaserDevicesSeed.handoffDeviceID: "Mac"] }
         #endif
@@ -326,7 +326,7 @@ final class MobileAppState: ClipboardShortcutHandling {
                 await MainActor.run { self?.isHistoryLockedNow() ?? true }
             })
         )
-        #if DEBUG
+        #if DEBUG || PESTO_TEST_HOOKS
         let launch = RuntimeConfiguration.current
         if launch.mode == .uiTest, launch.seed == .marketing, environment == nil {
             storageEnvironment.sourceApps = MarketingSeed.SourceResolver()
@@ -360,7 +360,7 @@ final class MobileAppState: ClipboardShortcutHandling {
                 try? await service.ensureSnippetsCollection()
             }
             await self.pruneHistory(force: true)
-            #if DEBUG
+            #if DEBUG || PESTO_TEST_HOOKS
             await MobileSeed.runIfAsked(state: self)
             #endif
         }

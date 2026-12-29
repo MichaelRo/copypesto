@@ -76,7 +76,7 @@ struct MobileCodeSpecimenView: View {
         let eyebrowReserve: CGFloat = metrics.isShortCard ? 0 : 17
         let maxItems = min(8, metrics.rowBudget(rowHeight: rowHeight, reserve: eyebrowReserve, hasTitle: hasTitle))
         let visible = Array(items.prefix(maxItems))
-        let overflowLabel = totalCount > visible.count ? "JSON \u{00B7} \(totalCount) items" : "JSON"
+        let overflowLabel = totalCount > visible.count ? "JSON \u{00B7} \(totalCount) values" : "JSON"
         return VStack(alignment: .leading, spacing: metrics.isShortCard ? 1.5 : 4) {
             if !metrics.isShortCard {
                 jsonEyebrow(sigil: "[]", label: overflowLabel)

@@ -75,7 +75,7 @@ struct CodeSpecimenView: View {
     private func jsonArrayBody(items: [String], totalCount: Int, maxRows: Int) -> some View {
         let size = max(10, scaled(11.5))
         let visible = Array(items.prefix(maxRows))
-        let overflowLabel = totalCount > visible.count ? "JSON \u{00B7} \(totalCount) items" : "JSON"
+        let overflowLabel = totalCount > visible.count ? "JSON \u{00B7} \(totalCount) values" : "JSON"
         return VStack(alignment: .leading, spacing: 4) {
             jsonEyebrow(sigil: "[]", label: overflowLabel)
             VStack(alignment: .leading, spacing: 3) {

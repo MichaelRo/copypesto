@@ -177,7 +177,7 @@ extension AppDelegate: NSMenuDelegate {
         }
         if !menuBarIconIsOnScreen {
             openSettingsWindow()
-            return false
+            return true
         }
         let regularWindows: [NSWindow?] = [
             settingsWindow, aboutWindow, textEditController.window,

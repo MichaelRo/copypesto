@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 import CryptoKit
+#if DEBUG || PESTO_TEST_HOOKS
 import Darwin
+#endif
 import os
 import PestoCore
 import SwiftUI
@@ -43,7 +45,7 @@ final class KeyboardViewController: UIInputViewController {
     /// all since the keyboard appeared.
     var openedStamp: Date??
     #if DEBUG || PESTO_TEST_HOOKS
-    var benchOpenCount = 0
+    static var benchOpenCount = 0
     var benchViewDidLoadMs: Double = 0
     var benchAppearStartNanos: UInt64 = 0
     var benchFirstRenderInterval: PerfInterval?

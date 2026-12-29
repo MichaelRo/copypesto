@@ -32,7 +32,7 @@ fi
 env "${APP_ENV[@]}" "$APP/Contents/MacOS/Pesto" -UITestMode > "$OUT/$LABEL.app.log" 2>&1 &
 PID=$!
 TRACE=""
-trap '[[ -n "$TRACE" ]] && kill -INT "$TRACE" 2>/dev/null || true; kill $PID 2>/dev/null || true; rm -rf "$W"' EXIT
+trap 'if [[ -n "$TRACE" ]]; then rec=$(pgrep -P "$TRACE" -x xctrace || true); [[ -n "$rec" ]] && kill -INT "$rec" 2>/dev/null || true; kill -TERM "$TRACE" 2>/dev/null || true; fi; kill $PID 2>/dev/null || true; rm -rf "$W"' EXIT
 for _ in $(seq 1 900); do [ -f "$W/ready.json" ] && break; sleep 1; done
 [ -f "$W/ready.json" ] || { echo "the app never became ready" >&2; exit 1; }
 printf showOverlay > "$W/commands/$(printf '%020d' "$(python3 -c 'import time;print(time.monotonic_ns())')")-$(uuidgen).cmd"
@@ -59,6 +59,7 @@ else
 fi
 TRACE_STATUS=0
 wait "$TRACE" || TRACE_STATUS=$?
+TRACE=""
 [ "$TRACE_STATUS" -eq 0 ] || {
   echo "profile-scroll: xctrace record failed (status $TRACE_STATUS, 124 means it hung past $DEADLINE s): $OUT/$LABEL.xctrace.log" >&2
   exit 4

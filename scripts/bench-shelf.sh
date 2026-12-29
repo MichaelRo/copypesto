@@ -100,12 +100,18 @@ for seed in ${SEEDS:-imported mixed large}; do
       for _ in $(seq 1 120); do [ -f "$W/bench-done" ] && break; sleep 1; done
       if [ ! -f "$W/bench-done" ]; then
         echo "== $seed/$drive: did not finish in 120 s" >&2
+        if [ -n "${TRACE_PID:-}" ]; then
+          kill -INT "$TRACE_PID" 2>/dev/null || true
+          wait "$TRACE_PID" 2>/dev/null || true
+          TRACE_PID=""
+        fi
         FAILED=1
         break
       fi
       sleep 1
       if [ -n "$TRACE" ]; then
         wait "$TRACE_PID" || true
+        TRACE_PID=""
         xcrun xctrace export --input "$TRACE" --xpath '/trace-toc/run/data/table[@schema="time-profile"]' \
           < /dev/null > "$OUT/$LABEL-$seed-$drive.tp.xml" 2>/dev/null || true
         echo "-- main-thread profile of $drive"

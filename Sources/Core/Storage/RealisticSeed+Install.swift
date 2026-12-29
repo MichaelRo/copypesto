@@ -226,7 +226,7 @@ public extension RealisticSeed {
         })
         let appsByBundleID = Dictionary(uniqueKeysWithValues: sourceApps.map { ($0.bundleID, $0) })
         let ogJPEG = RealisticSeedArt.linkPreviewJPEG()
-        let ocrStore = RecognizedTextStore()
+        let ocrStore = service.recognizedTexts
 
         for entry in entries {
             guard let item = items[entry.id] else { continue }

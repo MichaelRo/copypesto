@@ -354,6 +354,8 @@ final class MobileAppState: ClipboardShortcutHandling {
             Self.clearImportStaging()
             HangDiagnostics.shared.start()
         }
+        Self.migrateQuickInsertSettingsIfNeeded()
+        Self.migrateKeyboardSizeIfNeeded()
         isBootstrapping = true
         launchWork = Task(priority: .utility) {
             defer { self.isBootstrapping = false }

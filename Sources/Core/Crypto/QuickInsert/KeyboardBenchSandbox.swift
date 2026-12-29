@@ -88,7 +88,13 @@ public enum KeyboardBenchSandbox {
         let markerURL = root.appendingPathComponent(markerName)
         guard let data = FileManager.default.contents(atPath: markerURL.path),
               let marker = try? JSONDecoder().decode(Marker.self, from: data),
-              marker.expiresAt > .now else { return nil }
+              marker.expiresAt > .now else
+        {
+            if FileManager.default.fileExists(atPath: root.path) {
+                cleanup()
+            }
+            return nil
+        }
         return root
     }
 

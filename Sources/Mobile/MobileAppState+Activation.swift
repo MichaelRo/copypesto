@@ -30,7 +30,9 @@ extension MobileAppState {
         await Task.yield()
         await syncDidBecomeActiveAsync()
         inboxDidBecomeActive()
-        await refreshWidgetPresence()
+        if !isBootstrapping {
+            await refreshWidgetPresence()
+        }
         await pruneHistory()
         startSimilarityWork()
     }

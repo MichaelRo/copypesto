@@ -66,7 +66,7 @@ extension KeyboardViewController {
 
     private nonisolated static func resolveBenchAndKey(benchRoot: URL?) throws -> (URL?, SymmetricKey?) {
         #if DEBUG || PESTO_TEST_HOOKS
-        let resolvedBench = benchRoot ?? KeyboardBenchSandbox.activeDirectory
+        let resolvedBench = benchRoot
         let key = resolvedBench != nil
             ? try KeyboardBenchSandbox.keyStore().key()
             : try QuickInsertKeyStore.shared().key()

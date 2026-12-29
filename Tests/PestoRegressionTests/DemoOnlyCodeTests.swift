@@ -21,7 +21,14 @@ struct DemoOnlyCodeTests {
         "Sources/Core/Storage/TeaserDevicesSeed+Install.swift",
         "Sources/Mobile/UITestLayout.swift",
         "Sources/Features/Marketing/MarketingPage.swift",
-        "Sources/Core/Storage/Sync/SyncUITestSeed.swift"
+        "Sources/Core/Storage/Sync/SyncUITestSeed.swift",
+        "Sources/Core/Crypto/QuickInsert/KeyboardBenchSandbox.swift",
+        "Sources/Mobile/KeyboardBenchHarness.swift",
+        "Sources/MobileKeyboard/KeyboardViewController+Bench.swift",
+        "Sources/Core/Storage/RealisticSeed.swift",
+        "Sources/Core/Storage/RealisticSeed+Install.swift",
+        "Sources/Core/Storage/RealisticSeed+Payloads.swift",
+        "Sources/Core/Storage/RealisticSeedArt.swift"
     ]
 
     private let callers = [
@@ -39,7 +46,14 @@ struct DemoOnlyCodeTests {
     /// Release).
     private let profileBenchFiles: Set<String> = [
         "Sources/Mobile/MobileSeed.swift",
-        "Sources/Mobile/MobileSeedArt.swift"
+        "Sources/Mobile/MobileSeedArt.swift",
+        "Sources/Core/Crypto/QuickInsert/KeyboardBenchSandbox.swift",
+        "Sources/Mobile/KeyboardBenchHarness.swift",
+        "Sources/MobileKeyboard/KeyboardViewController+Bench.swift",
+        "Sources/Core/Storage/RealisticSeed.swift",
+        "Sources/Core/Storage/RealisticSeed+Install.swift",
+        "Sources/Core/Storage/RealisticSeed+Payloads.swift",
+        "Sources/Core/Storage/RealisticSeedArt.swift"
     ]
 
     @Test("the demo video's clips and drawings are compiled out of a Release build, so the disk image has none")

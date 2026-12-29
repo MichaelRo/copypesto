@@ -19,7 +19,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
-TEAM="${APPLE_TEAM_ID:-$(security find-identity -v -p codesigning 2>/dev/null | sed -n 's/.*(\([A-Z0-9]\{10\}\)).*/\1/p' | head -n 1)}"
+TEAM="${APPLE_TEAM_ID:-$(security find-identity -v -p codesigning 2>/dev/null | awk 'match($0, /\([A-Z0-9]{10}\)/) { print substr($0, RSTART+1, 10); exit }' || true)}"
 if [[ ! "$TEAM" =~ ^[A-Z0-9]{10}$ ]]; then
   echo "error: APPLE_TEAM_ID is missing or invalid ('$TEAM'). Pass APPLE_TEAM_ID=XXXXXXXXXX." >&2
   exit 1
@@ -92,9 +92,11 @@ echo ""
 echo "Data & iCloud safety:"
 echo "  - Runs in -UITestMode with a throwaway temp directory, isolated UserDefaults, in-memory keys,"
 echo "    and zero iCloud Drive / sync folder access. Your personal clips and iCloud sync are NOT touched."
-echo "  - Note: because iOS identifies apps by bundle ID (net.copypesto.pesto), installing this Profile"
-echo "    build onto a device that already has the App Store copy of Pesto replaces the app binary"
-echo "    (reinstalling Pesto from the App Store afterward restores it cleanly)."
+echo "  - test_21 (live PestoKeyboard) uses a separate, auto-expiring (240 s) bench-quick-insert/ folder"
+echo "    and distinct non-syncing bench Keychain item (quickInsertBenchKey) cleaned up in teardown."
+echo "  - Note: because iOS identifies apps by bundle ID (net.copypesto.pesto), replacing an App Store"
+echo "    install with a Development-signed Profile build may require uninstalling the App Store copy"
+echo "    first (make sure iCloud sync or a backup is current before uninstalling, then reinstall after)."
 echo ""
 if [[ "${PESTO_BENCH_CONFIRM:-0}" != "1" ]]; then
   if [[ -t 0 ]]; then
@@ -141,7 +143,8 @@ if [[ "${TRACE:-0}" == "1" ]]; then
 fi
 
 ONLY_TESTING_ARGS=()
-for filter in $TEST_FILTER; do
+read -ra FILTERS <<< "$TEST_FILTER"
+for filter in "${FILTERS[@]}"; do
   ONLY_TESTING_ARGS+=("-only-testing:$filter")
 done
 
@@ -168,6 +171,7 @@ if [[ -n "$TRACE_PID" ]]; then
     kill -TERM "$TRACE_PID" 2>/dev/null || true
   fi
   wait "$TRACE_PID" 2>/dev/null || true
+  TRACE_PID=""
   echo "Saved Instruments trace: $OUT_DIR/AnimationHitches.trace"
 fi
 

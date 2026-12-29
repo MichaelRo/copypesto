@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT
 #if DEBUG || PESTO_TEST_HOOKS
-import CryptoKit
 import Darwin
 import Foundation
 import os
@@ -16,27 +15,6 @@ extension KeyboardViewController {
         let totalOpenMs: Double
     }
 
-    nonisolated static func activeQuickInsertFile() -> QuickInsertFile? {
-        if let bench = KeyboardBenchSandbox.activeDirectory {
-            return QuickInsertFile(root: bench)
-        }
-        return QuickInsertFile.current
-    }
-
-    nonisolated static func activeQuickInsertKey() throws -> SymmetricKey? {
-        if KeyboardBenchSandbox.activeDirectory != nil {
-            return try KeyboardBenchSandbox.keyStore().key()
-        }
-        return try QuickInsertKeyStore.shared().key()
-    }
-
-    nonisolated static func activeAdditionsFile() -> KeyboardAdditionsFile? {
-        if let bench = KeyboardBenchSandbox.activeDirectory {
-            return KeyboardAdditionsFile(root: bench)
-        }
-        return KeyboardAdditionsFile.current
-    }
-
     func recordBenchOpenIfNeeded(opened: Opened?) {
         let interval = benchFirstRenderInterval
         benchFirstRenderInterval = nil
@@ -46,8 +24,8 @@ extension KeyboardViewController {
             interval?.end()
             return
         }
-        let isCold = benchOpenCount == 0
-        benchOpenCount += 1
+        let isCold = Self.benchOpenCount == 0
+        Self.benchOpenCount += 1
         let didLoadMs = benchViewDidLoadMs
         let timings = opened?.stageTimings
         let entryCount = opened?.set?.entries.count ?? 0

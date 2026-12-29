@@ -221,6 +221,6 @@ if [ "$SHELF" != closed ]; then
     exit 1
   }
 fi
-echo "memory: ${MB} MB footprint (peak ${PEAK_MB} MB, xpc ${XPC_MB} MB, total ${TOTAL_MB} MB) on the ${SEED} history, shelf ${SHELF} (budget ${BUDGET_MB} MB)"
+echo "memory: ${MB} MB footprint on the ${SEED} history, shelf ${SHELF} (budget ${BUDGET_MB} MB; peak ${PEAK_MB} MB, xpc ${XPC_MB} MB, total ${TOTAL_MB} MB)"
 awk -v mb="$MB" -v budget="$BUDGET_MB" 'BEGIN { exit (mb + 0 < budget + 0) ? 0 : 1 }' \
   || { echo "check-memory-budget: over the budget" >&2; exit 1; }

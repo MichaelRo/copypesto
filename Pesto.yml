@@ -745,6 +745,12 @@ schemes:
       config: Debug
       targets:
         - PestoMobileTests
+      environmentVariables:
+        - variable: TZ
+          value: UTC
+      commandLineArguments:
+        "-AppleLocale en_US": true
+        "-AppleLanguages (en)": true
 
   PestoMobileBench:
     build:

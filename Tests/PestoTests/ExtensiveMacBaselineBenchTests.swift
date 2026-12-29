@@ -325,10 +325,20 @@ final class ExtensiveMacBaselineBenchTests: XCTestCase {
         let container = try ModelContainerSetup.makeInMemory()
         let clock = ContinuousClock()
         let seedStart = clock.now
-        let storage = StorageService(modelContainer: container)
         let seedDir = FileManager.default.temporaryDirectory
             .appendingPathComponent("pesto-seed-files-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: seedDir) }
+        let savedLockedCollections = AppDefaults.store.value(for: Setting.lockedCollections)
+        defer { AppDefaults.store.set(savedLockedCollections, for: Setting.lockedCollections) }
+        let env = StorageEnvironment.testing { config in
+            config.linkPreviews = LinkPreviewImageStore(
+                directory: seedDir.appendingPathComponent("link-previews", isDirectory: true)
+            )
+            config.recognizedTexts = RecognizedTextStore(
+                directory: seedDir.appendingPathComponent("recognized-text", isDirectory: true)
+            )
+        }
+        let storage = StorageService(modelContainer: container, environment: env)
         let seededCount = try await RealisticSeed.install(
             container: container, service: storage, count: RealisticSeed.macCount,
             showsRemoteOrigin: false, fileRoot: seedDir

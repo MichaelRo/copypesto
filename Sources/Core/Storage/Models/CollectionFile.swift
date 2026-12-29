@@ -11,7 +11,7 @@ public enum CollectionFilePolicy {
     public static let maxClips = 1000
     public static let maxNameLength = 100
     /// Maximum length for user-created or renamed collection names so menus and chip strips stay legible.
-    public static let maxUserNameLength = 60
+    public static let maxUserNameLength = 80
 
     public static func sanitizedUserName(_ name: String) -> String {
         sanitizedName(name, maxLength: maxUserNameLength)

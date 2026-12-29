@@ -101,6 +101,24 @@ struct LibraryGrid: View {
                 } else {
                     LibraryEmptyState(isEmpty: hasListed && ids.isEmpty, hasClips: !store.items.isEmpty)
                 }
+                #if DEBUG || PESTO_TEST_HOOKS
+                if RuntimeConfiguration.current.mode == .uiTest, !appState.isBootstrapping, hasListed, !ids.isEmpty {
+                    Color.clear
+                        .frame(width: 1, height: 1)
+                        .allowsHitTesting(false)
+                        .accessibilityElement()
+                        .accessibilityIdentifier(MobileAccessibilityID.benchReady)
+                        .accessibilityValue("\(ids.count)")
+                }
+                if let report = appState.keyboardBenchReport {
+                    Color.clear
+                        .frame(width: 1, height: 1)
+                        .allowsHitTesting(false)
+                        .accessibilityElement()
+                        .accessibilityIdentifier(MobileAccessibilityID.keyboardBenchSummary)
+                        .accessibilityLabel(report)
+                }
+                #endif
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {

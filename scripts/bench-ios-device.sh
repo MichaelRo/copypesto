@@ -134,7 +134,7 @@ if [[ "${TRACE:-0}" == "1" ]]; then
     --template 'Animation Hitches' \
     --device "$UDID" \
     --all-processes \
-    --time-limit 180s \
+    --time-limit "${TRACE_LIMIT:-90s}" \
     --output "$TRACE_PATH" >"$OUT_DIR/xctrace.log" 2>&1 &
   TRACE_PID=$!
   trap '[[ -n "$TRACE_PID" ]] && kill -INT "$TRACE_PID" 2>/dev/null || true; rm -f "$JSON_TMP"' EXIT
@@ -153,13 +153,21 @@ xcodebuild test-without-building \
 
 if [[ -n "$TRACE_PID" ]]; then
   kill -INT "$TRACE_PID" 2>/dev/null || true
+  for _ in $(seq 1 20); do
+    kill -0 "$TRACE_PID" 2>/dev/null || break
+    sleep 1
+  done
+  if kill -0 "$TRACE_PID" 2>/dev/null; then
+    echo "warning: xctrace did not finalize within 20s; terminating (known DTServiceHub hang)" >&2
+    kill -TERM "$TRACE_PID" 2>/dev/null || true
+  fi
   wait "$TRACE_PID" 2>/dev/null || true
   echo "Saved Instruments trace: $OUT_DIR/AnimationHitches.trace"
 fi
 
 echo ""
 echo "=== Smoothness Summary ($DEV_NAME, $DEV_MODEL, iOS $DEV_OS) ==="
-grep -E "Test Case '-\[PestoMobileUITests\.MobileScrollPerformanceTests|measured \[" "$OUT_DIR/xcodebuild.log" \
+grep -E "Test Case '-\[PestoMobileUITests\.MobileScrollPerformanceTests|measured \[|KEYBOARD_BENCH" "$OUT_DIR/xcodebuild.log" \
   | tee "$OUT_DIR/summary.txt" || true
 echo ""
 echo "Full artifacts saved in: $OUT_DIR"

@@ -44,6 +44,9 @@ extension AppDelegate {
         let measuresSyncIdle = ProcessInfo.processInfo.environment["PESTO_UITEST_MEASURE_SYNC_IDLE"] == "1"
         showMarketingBackdropIfRequested()
         if !measuresSyncIdle { startUITestCommandPolling() }
+        if configuration.seed == .realistic {
+            SourceIconCache.shared.installFixtureRecords(RealisticSeed.sourceApps)
+        }
         #if DEBUG
         if configuration.seed == .marketing {
             SourceIconCache.shared.installFixtureRecords(MarketingSeed.sourceApps, drawingIcons: true)
@@ -91,9 +94,15 @@ extension AppDelegate {
         }
     }
 
-    #if DEBUG
     private func installSharedSeed(_ profile: SeedProfile, service: StorageService) async throws -> Int? {
         guard let container = appState.historyContainer else { return nil }
+        if profile == .realistic {
+            let count = RealisticSeed.resolvedCount(defaultCount: RealisticSeed.macCount)
+            return try await RealisticSeed.install(
+                container: container, service: service, count: count, showsRemoteOrigin: false
+            )
+        }
+        #if DEBUG
         switch profile {
         case .marketing:
             return try await MarketingSeed.install(opening: .asked, container: container, service: service)
@@ -102,14 +111,14 @@ extension AppDelegate {
         default:
             return nil
         }
+        #else
+        return nil
+        #endif
     }
-    #endif
 
     private func seedForUITest(_ profile: SeedProfile) async throws -> Int {
         guard let service = storageService else { return 0 }
-        #if DEBUG
         if let seeded = try await installSharedSeed(profile, service: service) { return seeded }
-        #endif
         var seeded = 0
         if profile == .pictures {
             for index in 0..<300 {

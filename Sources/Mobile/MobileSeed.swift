@@ -51,19 +51,23 @@ enum MobileSeed {
     static func runIfAsked(state: MobileAppState, configuration: RuntimeConfiguration = .current) async {
         guard configuration.mode == .uiTest, configuration.seed != .empty,
               let service = state.storageService else { return }
-        #if DEBUG
-        if configuration.seed == .marketing {
-            await seedMarketing(state, service: service)
-        } else if configuration.seed == .teaserDevices {
-            await seedTeaserDevices(state, service: service)
-        } else if !isSeeded(state) {
-            await seed(state, service: service)
+        if configuration.seed == .realistic {
+            await seedRealistic(state, service: service)
+        } else {
+            #if DEBUG
+            if configuration.seed == .marketing {
+                await seedMarketing(state, service: service)
+            } else if configuration.seed == .teaserDevices {
+                await seedTeaserDevices(state, service: service)
+            } else if !isSeeded(state) {
+                await seed(state, service: service)
+            }
+            #else
+            if !isSeeded(state) {
+                await seed(state, service: service)
+            }
+            #endif
         }
-        #else
-        if !isSeeded(state) {
-            await seed(state, service: service)
-        }
-        #endif
         if let copied = ProcessInfo.processInfo.environment["PESTO_UITEST_CLIPBOARD"] {
             MobileClipboard.simulateExternalCopy(copied)
             AppDefaults.store.set(-1, for: Setting.lastSeenPasteboardChange)
@@ -146,6 +150,45 @@ enum MobileSeed {
 
     private static func fillerID(_ number: Int) -> UUID? {
         UUID(uuidString: String(format: "F1110000-0000-0000-0000-%012d", number))
+    }
+
+    @MainActor
+    private static func seedRealistic(_ state: MobileAppState, service: StorageService) async {
+        let directory = AppPaths.supportDirectory
+        if state.sourceApps.isEmpty {
+            let entries = RealisticSeed.sourceApps.map { record in
+                SyncAppCatalog.Entry(
+                    bundleID: record.bundleID,
+                    name: record.displayName,
+                    colorHex: record.dominantColorHex,
+                    icon: record.iconData
+                )
+            }
+            state.sourceApps.merge(entries)
+        }
+        AppDefaults.store.set(false, for: Setting.linkPreviews)
+        if let container = state.historyContainer, UITestSupport.readyMarker(in: directory) == nil {
+            do {
+                let count = RealisticSeed.resolvedCount(defaultCount: RealisticSeed.mobileCount)
+                let seeded = try await RealisticSeed.install(
+                    container: container, service: service, count: count, showsRemoteOrigin: true
+                )
+                state.dismissAutoFillTip()
+                AppDefaults.store.set(false, for: Setting.autoFillTipShown)
+                state.historyStore?.refresh()
+                try UITestSupport.markReady(seededCount: seeded, in: directory)
+            } catch {
+                logger.error(
+                    "The realistic history could not be seeded: \(error.localizedDescription, privacy: .public)"
+                )
+            }
+        } else {
+            state.dismissAutoFillTip()
+            state.historyStore?.refresh()
+        }
+        if ProcessInfo.processInfo.environment["PESTO_UITEST_BENCH_KEYBOARD"] == "1" {
+            state.keyboardBenchReport = await KeyboardBenchHarness.run(state: state)
+        }
     }
 
     #if DEBUG

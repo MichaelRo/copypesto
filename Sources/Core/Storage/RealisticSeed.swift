@@ -177,6 +177,7 @@ public enum RealisticSeed {
         sourceApp("com.apple.MobileSMS", "Messages", "#37B44A"),
         sourceApp("com.apple.mail", "Mail", "#2C82E0"),
         sourceApp("com.apple.Preview", "Preview", "#4A90D9"),
+        sourceApp("com.apple.screencaptureui", "Screenshot", "#5856D6"),
         sourceApp("com.apple.iWork.Numbers", "Numbers", "#3AA655"),
         sourceApp("com.apple.ColorSyncUtility", "ColorSync Utility", "#A855C7"),
         sourceApp("com.figma.Desktop", "Figma", "#A259FF"),
@@ -210,7 +211,7 @@ public enum RealisticSeed {
         case 0..<12: Double(index) * 90 + 30
         case 12..<40: 1200 + Double(index - 12) * 900
         case 40..<120: 27_000 + Double(index - 40) * 3600
-        default: 315_000 + Double(index - 120) * 14_400
+        default: min(25 * 86_400, 315_000 + Double(index - 120) * 1650)
         }
         return now.addingTimeInterval(-offsetSeconds)
     }
@@ -239,8 +240,28 @@ public enum RealisticSeed {
         return "\(prefix)\(check)"
     }
 
+    static func validCreditCard(seed: Int) -> String {
+        let base = String(format: "42424242424%04d", 1000 + seed % 8999)
+        let digits = base.utf8.map { Int($0 - 0x30) }
+        var sum = 0
+        for (offset, digit) in digits.reversed().enumerated() {
+            if offset.isMultiple(of: 2) {
+                let doubled = digit * 2
+                sum += doubled > 9 ? doubled - 9 : doubled
+            } else {
+                sum += digit
+            }
+        }
+        let check = (10 - (sum % 10)) % 10
+        let full = "\(base)\(check)"
+        let idx4 = full.index(full.startIndex, offsetBy: 4)
+        let idx8 = full.index(idx4, offsetBy: 4)
+        let idx12 = full.index(idx8, offsetBy: 4)
+        return "\(full[..<idx4]) \(full[idx4..<idx8]) \(full[idx8..<idx12]) \(full[idx12...])"
+    }
+
     static func receiptOCRText(at index: Int) -> String {
-        """
+        let base = """
         MERCATO ORIENTALE GENOVA — RECEIPT #\(1000 + index)
         Basilico Genovese DOP (3 bunches) .......... €6.90
         Pinoli Italiani 150g ....................... €9.40
@@ -254,6 +275,7 @@ public enum RealisticSeed {
         TOTAL PAID (Contactless) ................... €56.98
         Thank you for shopping local — Batch \(index)
         """
+        return Array(repeating: base, count: 8).joined(separator: "\n")
     }
 
     static func realisticTitle(at index: Int) -> String {

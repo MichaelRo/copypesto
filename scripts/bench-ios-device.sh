@@ -124,7 +124,7 @@ xcodebuild build-for-testing \
   -allowProvisioningUpdates \
   DEVELOPMENT_TEAM="$TEAM" \
   CODE_SIGN_STYLE=Automatic \
-  | tee "$OUT_DIR/build.log"
+  2>&1 | tee "$OUT_DIR/build.log"
 
 TRACE_PID=""
 if [[ "${TRACE:-0}" == "1" ]]; then
@@ -149,7 +149,7 @@ xcodebuild test-without-building \
   -derivedDataPath .build/xcode-ios-bench \
   -only-testing:"$TEST_FILTER" \
   -resultBundlePath "$RESULT_BUNDLE" \
-  | tee "$OUT_DIR/xcodebuild.log"
+  2>&1 | tee "$OUT_DIR/xcodebuild.log"
 
 if [[ -n "$TRACE_PID" ]]; then
   kill -INT "$TRACE_PID" 2>/dev/null || true

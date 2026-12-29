@@ -51,7 +51,7 @@ enum KeyboardBenchHarness {
                 container: container, sourceApps: state.sourceApps, peerNames: state.peerDeviceNames,
                 root: benchRoot, key: key
             )
-            let metrics = await measureStages(fixture: fixture, root: benchRoot, key: key)
+            let metrics = try await measureStages(fixture: fixture, root: benchRoot, key: key)
             let summary = formatSummary(metrics)
             logger.notice("\(summary, privacy: .public)")
             return summary
@@ -129,9 +129,9 @@ enum KeyboardBenchHarness {
         fixture: FixtureInfo,
         root: URL,
         key: SymmetricKey
-    ) async
+    ) async throws
     -> StageMetrics {
-        await Task.detached(priority: .userInitiated) {
+        try await Task.detached(priority: .userInitiated) {
             var metrics = StageMetrics(
                 fileBytes: fixture.fileBytes,
                 entryCount: fixture.entryCount,
@@ -148,14 +148,14 @@ enum KeyboardBenchHarness {
             for _ in 0..<5 {
                 CardSpecimen.clearCache()
                 let beforeMB = currentFootprintMB()
-                let (set, readMs) = measureMs(clock) { try? file.read(with: key) }
+                let (set, readMs) = try measureThrowingMs(clock) { try file.read(with: key) }
                 metrics.readSetMs.append(readMs)
 
-                let (additions, addMs) = measureMs(clock) { (try? additionsFile.read(setKey: key)) ?? .init() }
+                let (additions, addMs) = try measureThrowingMs(clock) { try additionsFile.read(setKey: key) }
                 metrics.readAdditionsMs.append(addMs)
 
                 let now = Date.now
-                let shown = set?.showing(additions.items, at: now)
+                let shown = set.showing(additions.items, at: now)
                 let (menu, menuMs) = measureMs(clock) { KeyboardMenu(hasFullAccess: true, now: now) { shown } }
                 metrics.buildMenuMs.append(menuMs)
 
@@ -172,11 +172,22 @@ enum KeyboardBenchHarness {
                 }
                 metrics.predecodeThumbsMs.append(thumbMs)
 
+                let cardSize = CGSize(width: 152, height: 110)
                 let (_, specimenMs) = measureMs(clock) {
                     for entry in allEntries.prefix(60) {
+                        let signals = entry.pictureSignals
                         _ = CardFace.decide(CardFace.Input(
-                            type: entry.kind, text: entry.text, isConcealed: false,
-                            isTemplate: entry.expandsOnInsert, isAnimated: entry.isAnimated
+                            type: entry.kind,
+                            text: entry.text,
+                            isConcealed: false,
+                            isTemplate: entry.expandsOnInsert,
+                            detectedLanguage: entry.detectedLanguage,
+                            entityHint: entry.entityHint,
+                            pictureAspect: entry.pictureAspect,
+                            isAnimated: entry.isAnimated,
+                            isScreenCapture: signals?.isScreenCapture ?? false,
+                            hasTransparency: signals?.hasTransparency ?? false,
+                            cardSize: cardSize
                         ))
                     }
                 }
@@ -229,6 +240,15 @@ enum KeyboardBenchHarness {
         ]
         _ = CGImageSourceCreateThumbnailAtIndex(source, 0, backdropOpts as CFDictionary)
         return UIImage(cgImage: cg).preparingForDisplay()
+    }
+
+    private static func measureThrowingMs<T>(_ clock: ContinuousClock, _ body: () throws -> T) throws -> (T, Double) {
+        let start = clock.now
+        let value = try body()
+        let elapsed = start.duration(to: clock.now)
+        let ms = Double(elapsed.components.seconds) * 1000.0
+            + Double(elapsed.components.attoseconds) / 1_000_000_000_000_000.0
+        return (value, ms)
     }
 
     private static func measureMs<T>(_ clock: ContinuousClock, _ body: () -> T) -> (T, Double) {

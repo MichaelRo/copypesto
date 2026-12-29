@@ -33,7 +33,7 @@ public extension RealisticSeed {
                 let captures = slice.map { entry in
                     (
                         entry: entry,
-                        capture: makeCapture(for: entry, files: files, showsRemoteOrigin: showsRemoteOrigin)
+                        capture: makeCapture(for: entry, files: files, showsRemoteOrigin: showsRemoteOrigin, now: now)
                     )
                 }
                 try await service.insertRealisticBatch(captures)
@@ -149,7 +149,8 @@ public extension RealisticSeed {
     private static func makeCapture(
         for entry: Entry,
         files: LocalFiles,
-        showsRemoteOrigin: Bool
+        showsRemoteOrigin: Bool,
+        now: Date
     )
     -> PasteboardCapture {
         let isRemote = entry.isUniversalClipboard && showsRemoteOrigin
@@ -165,7 +166,7 @@ public extension RealisticSeed {
                 contentHash: sha256Hex(data),
                 isRemote: isRemote,
                 isConcealed: entry.isConcealedCopy,
-                concealedUntil: entry.isConcealedCopy ? entry.timestamp.addingTimeInterval(3600) : nil,
+                concealedUntil: entry.isConcealedCopy ? now.addingTimeInterval(7200) : nil,
                 concealedSourceBundleID: entry.isConcealedCopy ? entry.appBundleID : nil
             )
             capture.captureMethod = entry.captureMethod
@@ -260,7 +261,8 @@ public extension RealisticSeed {
         if entry.pasteCount > 0 { item.pasteCount = entry.pasteCount }
         if let ttl = entry.expiresInSeconds, !entry.isPinned { item.expiresAt = now.addingTimeInterval(ttl) }
         if entry.isNSFW { item.isNSFW = true }
-        if showsRemoteOrigin, entry.isRemoteSync {
+        let isRemoteFile = if case .file(.remoteMac) = entry.payload { true } else { false }
+        if (showsRemoteOrigin && entry.isRemoteSync) || isRemoteFile {
             item.syncOrigin = handoffDeviceID
             item.syncArrived = true
         }

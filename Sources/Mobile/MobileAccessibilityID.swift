@@ -4,6 +4,7 @@
 enum MobileAccessibilityID {
     static let clipCard = "clip-card"
     static let clipGrid = "clip-grid"
+    static let clipScrollView = "clip-scroll-view"
     static let benchReady = "bench-ready"
     static let keyboardBenchSummary = "keyboard-bench-summary"
     static let chipRow = "chip-row"

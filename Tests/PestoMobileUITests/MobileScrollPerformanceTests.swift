@@ -2,7 +2,7 @@
 import UIKit
 import XCTest
 
-/// Isolated full-coverage iOS/iPadOS smoothness and hitch benchmarks (`-UITestMode -UITestMotion`, `RealisticSeed`).
+/// Full-coverage isolated iOS/iPadOS smoothness and latency benchmarks (`-UITestMode -UITestMotion`, `RealisticSeed`).
 ///
 /// Seeds 1,200 realistic power-user clips ONCE into a throwaway session (`UITestSupport.readyMarker`), exceeding both
 /// `PreviewTextCache` (1,024) and `CardSpecimen.textMemo` (512) capacities so cache-eviction decrypt/re-parse churn
@@ -22,7 +22,7 @@ final class MobileScrollPerformanceTests: XCTestCase {
         try await super.tearDown()
     }
 
-    private func makeBenchApp(
+    func makeBenchApp(
         seed: String = "realistic",
         extraEnv: [String: String] = [:]
     )
@@ -39,7 +39,7 @@ final class MobileScrollPerformanceTests: XCTestCase {
         return app
     }
 
-    private func launchBenchApp(
+    func launchBenchApp(
         seed: String = "realistic",
         extraEnv: [String: String] = [:]
     )
@@ -54,10 +54,49 @@ final class MobileScrollPerformanceTests: XCTestCase {
         return app
     }
 
-    private func mainGrid(in app: XCUIApplication) -> XCUIElement {
-        app.scrollViews
-            .matching(NSPredicate(format: "identifier != %@", MobileAccessibilityID.chipRow))
-            .firstMatch
+    func mainGrid(in app: XCUIApplication) -> XCUIElement {
+        let vertical = app.scrollViews[MobileAccessibilityID.clipScrollView].firstMatch
+        if vertical.exists { return vertical }
+        return app.scrollViews.containing(.any, identifier: MobileAccessibilityID.clipGrid).firstMatch
+    }
+
+    func withoutIdleAnimationWait(in app: XCUIApplication, _ work: () -> Void) {
+        let key = "idleAnimationWaitEnabled"
+        let setter = NSSelectorFromString("setIdleAnimationWaitEnabled:")
+        let previous = app.responds(to: setter) ? (app.value(forKey: key) as? Bool) : nil
+        if previous != nil { app.setValue(false, forKey: key) }
+        defer {
+            if let previous { app.setValue(previous, forKey: key) }
+        }
+        work()
+    }
+
+    func dismissSearch(in app: XCUIApplication) {
+        let btn = app.buttons.matching(NSPredicate(format: "label IN %@", ["close", "Cancel"])).firstMatch
+        if btn.exists { btn.tap() }
+    }
+
+    func dismissDetails(in app: XCUIApplication) {
+        let detail = app.descendants(matching: .any)[MobileAccessibilityID.clipDetail].firstMatch
+        let done = app.buttons[MobileAccessibilityID.clipDetailDone].firstMatch
+        if done.waitForExistence(timeout: 2) {
+            done.tap()
+        } else {
+            let fallback = app.buttons["Done"].firstMatch
+            if fallback.exists { fallback.tap() } else { app.swipeDown() }
+        }
+        _ = detail.waitForNonExistence(timeout: 5)
+    }
+
+    func openDetails(of card: XCUIElement, in app: XCUIApplication) {
+        withoutIdleAnimationWait(in: app) {
+            card.press(forDuration: 0.9)
+            let detailsItem = app.buttons["Details"].firstMatch
+            XCTAssertTrue(detailsItem.waitForExistence(timeout: 5), "Expected Details in card context menu")
+            detailsItem.tap()
+        }
+        let detail = app.descendants(matching: .any)[MobileAccessibilityID.clipDetail].firstMatch
+        XCTAssertTrue(detail.waitForExistence(timeout: 5), "Expected Clip Details sheet to open")
     }
 
     func test_01_whenScrollingRealisticGridFast_thenDecelerationHitchesAndMemoryAreMeasured() {
@@ -86,12 +125,44 @@ final class MobileScrollPerformanceTests: XCTestCase {
         }
     }
 
-    func test_02_whenDraggingRealisticGridContinuously_thenDragSmoothnessAndCPUAreMeasured() {
+    /// Aggressive rapid thumb flicks that interrupt prior deceleration mid-flight (`idleAnimationWaitEnabled = false`).
+    func test_02_whenFlickingAggressivelyInterrupted_thenHighVelocityScrollHitchesAreMeasured() {
         let app = launchBenchApp()
         let grid = mainGrid(in: app)
         XCTAssertTrue(grid.waitForExistence(timeout: 10))
-        let low = grid.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.78))
-        let high = grid.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.22))
+        let bottom = grid.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.84))
+        let top = grid.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.16))
+        let fastFlick = XCUIGestureVelocity(4500)
+
+        let options = XCTMeasureOptions()
+        options.iterationCount = 5
+        measure(
+            metrics: [
+                XCTOSSignpostMetric.scrollDecelerationMetric,
+                XCTOSSignpostMetric.scrollDraggingMetric,
+                XCTCPUMetric(application: app),
+                XCTMemoryMetric(application: app)
+            ],
+            options: options
+        ) {
+            withoutIdleAnimationWait(in: app) {
+                for _ in 0..<6 {
+                    bottom.press(forDuration: 0.01, thenDragTo: top, withVelocity: fastFlick, thenHoldForDuration: 0.0)
+                }
+                for _ in 0..<6 {
+                    top.press(forDuration: 0.01, thenDragTo: bottom, withVelocity: fastFlick, thenHoldForDuration: 0.0)
+                }
+            }
+        }
+    }
+
+    func test_03_whenDraggingRealisticGridContinuously_thenDragSmoothnessAndCPUAreMeasured() {
+        let app = launchBenchApp()
+        let grid = mainGrid(in: app)
+        XCTAssertTrue(grid.waitForExistence(timeout: 10))
+        let low = grid.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.80))
+        let high = grid.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.20))
+        let thumbDrag = XCUIGestureVelocity(650)
 
         let options = XCTMeasureOptions()
         options.iterationCount = 5
@@ -103,17 +174,19 @@ final class MobileScrollPerformanceTests: XCTestCase {
             ],
             options: options
         ) {
-            low.press(forDuration: 0.05, thenDragTo: high)
-            low.press(forDuration: 0.05, thenDragTo: high)
-            high.press(forDuration: 0.05, thenDragTo: low)
-            high.press(forDuration: 0.05, thenDragTo: low)
+            low.press(forDuration: 0.02, thenDragTo: high, withVelocity: thumbDrag, thenHoldForDuration: 0.05)
+            low.press(forDuration: 0.02, thenDragTo: high, withVelocity: thumbDrag, thenHoldForDuration: 0.05)
+            high.press(forDuration: 0.02, thenDragTo: low, withVelocity: thumbDrag, thenHoldForDuration: 0.05)
+            high.press(forDuration: 0.02, thenDragTo: low, withVelocity: thumbDrag, thenHoldForDuration: 0.05)
         }
     }
 
-    func test_03_whenTappingToCopyBurst_thenCopyFlashAndGridInvalidationAreMeasured() {
+    func test_04_whenTappingToCopyBurst_thenCopyFlashAndGridInvalidationAreMeasured() {
         let app = launchBenchApp()
         let cards = app.descendants(matching: .any).matching(identifier: MobileAccessibilityID.clipCard)
         XCTAssertTrue(cards.firstMatch.waitForExistence(timeout: 10))
+        // Skip index 3 (.file) so copy taps stay on copyable picture/link/JSON/diff cards in the top rows.
+        let indices = [0, 1, 2, 4]
 
         let options = XCTMeasureOptions()
         options.iterationCount = 5
@@ -125,14 +198,13 @@ final class MobileScrollPerformanceTests: XCTestCase {
             ],
             options: options
         ) {
-            let count = min(5, cards.count)
-            for idx in 0..<count {
+            for idx in indices where idx < cards.count {
                 cards.element(boundBy: idx).tap()
             }
         }
     }
 
-    func test_04_whenSwitchingCollections_thenTransitionLatencyAndMemoryAreMeasured() {
+    func test_05_whenSwitchingCollections_thenTransitionLatencyAndMemoryAreMeasured() {
         let app = launchBenchApp()
         let all = app.buttons["All"].firstMatch
         let pinned = app.buttons["Pinned"].firstMatch
@@ -161,7 +233,7 @@ final class MobileScrollPerformanceTests: XCTestCase {
         }
     }
 
-    func test_05_whenSearchingAndScrollingResults_thenLiveFilterAndScrollAreMeasured() {
+    func test_06_whenSearchingAndScrollingResults_thenLiveFilterAndScrollAreMeasured() {
         let app = launchBenchApp()
         let grid = mainGrid(in: app)
         let searchField = app.searchFields.firstMatch
@@ -185,14 +257,55 @@ final class MobileScrollPerformanceTests: XCTestCase {
             grid.swipeUp(velocity: .fast)
             let clear = searchField.buttons["Clear text"].firstMatch
             if clear.waitForExistence(timeout: 2) { clear.tap() }
+            searchField.tap()
             searchField.typeText("basil")
             if clear.waitForExistence(timeout: 2) { clear.tap() }
-            let cancel = app.buttons["Cancel"].firstMatch
-            if cancel.exists { cancel.tap() }
+            dismissSearch(in: app)
         }
     }
 
-    func test_06_whenTogglingMultiSelect_thenSelectionCycleIsMeasured() {
+    func test_07_whenAskingPestoInSearch_thenNaturalLanguageFilterLatencyIsMeasured() throws {
+        let app = launchBenchApp()
+        let searchField = app.searchFields.firstMatch
+        guard searchField.waitForExistence(timeout: 10) else {
+            XCTFail("Expected search field")
+            return
+        }
+        searchField.tap()
+        searchField.typeText("code from last week")
+        let probeAsk = app.buttons[MobileAccessibilityID.askChip].firstMatch
+        let hasAskChip = probeAsk.waitForExistence(timeout: 3)
+        let clear = searchField.buttons["Clear text"].firstMatch
+        if clear.exists { clear.tap() }
+        dismissSearch(in: app)
+        guard hasAskChip else {
+            throw XCTSkip("Ask Pesto chip unavailable on this device")
+        }
+
+        let options = XCTMeasureOptions()
+        options.iterationCount = 3
+        measure(
+            metrics: [
+                XCTClockMetric(),
+                XCTCPUMetric(application: app),
+                XCTMemoryMetric(application: app)
+            ],
+            options: options
+        ) {
+            searchField.tap()
+            searchField.typeText("code from last week")
+            let askChip = app.buttons[MobileAccessibilityID.askChip].firstMatch
+            XCTAssertTrue(askChip.waitForExistence(timeout: 3))
+            askChip.tap()
+            let askedChip = app.buttons[MobileAccessibilityID.askedChip].firstMatch
+            XCTAssertTrue(askedChip.waitForExistence(timeout: 15), "Expected Ask Pesto filter chip to apply")
+            askedChip.tap()
+            if clear.exists { clear.tap() }
+            dismissSearch(in: app)
+        }
+    }
+
+    func test_08_whenTogglingMultiSelect_thenSelectionCycleIsMeasured() {
         let app = launchBenchApp()
         let selectButton = app.buttons[MobileAccessibilityID.selectClipsButton].firstMatch
         guard selectButton.waitForExistence(timeout: 10) else {
@@ -213,7 +326,7 @@ final class MobileScrollPerformanceTests: XCTestCase {
             options: options
         ) {
             selectButton.tap()
-            let pickCount = min(5, cards.count)
+            let pickCount = min(4, cards.count)
             for idx in 0..<pickCount {
                 cards.element(boundBy: idx).tap()
             }
@@ -224,106 +337,5 @@ final class MobileScrollPerformanceTests: XCTestCase {
                 selectButton.tap()
             }
         }
-    }
-
-    func test_07_whenOpeningAndClosingClipDetails_thenContextMenuAndSheetAreMeasured() {
-        let app = launchBenchApp()
-        let firstCard = app.descendants(matching: .any)[MobileAccessibilityID.clipCard].firstMatch
-        XCTAssertTrue(firstCard.waitForExistence(timeout: 10))
-
-        let options = XCTMeasureOptions()
-        options.iterationCount = 3
-        measure(
-            metrics: [
-                XCTClockMetric(),
-                XCTCPUMetric(application: app),
-                XCTMemoryMetric(application: app)
-            ],
-            options: options
-        ) {
-            firstCard.press(forDuration: 0.7)
-            let detailsItem = app.buttons["Details"].firstMatch
-            XCTAssertTrue(detailsItem.waitForExistence(timeout: 5), "Expected Details in card context menu")
-            detailsItem.tap()
-            let detail = app.descendants(matching: .any)[MobileAccessibilityID.clipDetail].firstMatch
-            XCTAssertTrue(detail.waitForExistence(timeout: 5), "Expected Clip Details sheet to open")
-            let done = app.buttons["Done"].firstMatch
-            if done.waitForExistence(timeout: 2) {
-                done.tap()
-            } else {
-                app.swipeDown()
-            }
-            XCTAssertTrue(firstCard.waitForExistence(timeout: 5))
-        }
-    }
-
-    func test_08_whenWarmResumingFromBackground_thenForegroundActivationIsMeasured() {
-        let app = launchBenchApp()
-        let grid = mainGrid(in: app)
-        XCTAssertTrue(grid.waitForExistence(timeout: 10))
-
-        let options = XCTMeasureOptions()
-        options.iterationCount = 3
-        measure(
-            metrics: [
-                XCTClockMetric(),
-                XCTCPUMetric(application: app),
-                XCTMemoryMetric(application: app)
-            ],
-            options: options
-        ) {
-            XCUIDevice.shared.press(.home)
-            app.activate()
-            XCTAssertTrue(grid.waitForExistence(timeout: 10))
-        }
-    }
-
-    func test_09_whenColdLaunchingSeededApp_thenLaunchResponsivenessIsMeasured() {
-        // Ensure the 1,200-clip session exists before measuring cold launch responsiveness.
-        let primer = launchBenchApp()
-        primer.terminate()
-
-        let app = makeBenchApp()
-        let options = XCTMeasureOptions()
-        options.iterationCount = 3
-        measure(metrics: [XCTApplicationLaunchMetric(waitUntilResponsive: true)], options: options) {
-            app.launch()
-        }
-    }
-
-    func test_10_whenRotatingOrientation_thenGridReflowIsMeasured() {
-        let app = launchBenchApp()
-        let grid = mainGrid(in: app)
-        XCTAssertTrue(grid.waitForExistence(timeout: 10))
-
-        let options = XCTMeasureOptions()
-        options.iterationCount = 3
-        measure(
-            metrics: [
-                XCTClockMetric(),
-                XCTCPUMetric(application: app),
-                XCTMemoryMetric(application: app)
-            ],
-            options: options
-        ) {
-            XCUIDevice.shared.orientation = .landscapeLeft
-            XCTAssertTrue(grid.waitForExistence(timeout: 5))
-            XCUIDevice.shared.orientation = .portrait
-            XCTAssertTrue(grid.waitForExistence(timeout: 5))
-        }
-    }
-
-    func test_11_whenBenchmarkingKeyboardOpenAndSearch_thenNearCapStagesAreMeasured() {
-        let app = launchBenchApp(extraEnv: ["PESTO_UITEST_BENCH_KEYBOARD": "1"])
-        let summaryEl = app.descendants(matching: .any)[MobileAccessibilityID.keyboardBenchSummary].firstMatch
-        XCTAssertTrue(summaryEl.waitForExistence(timeout: 60), "Expected keyboard stage benchmark report")
-        let report = summaryEl.label
-        XCTAssertTrue(report.contains("KEYBOARD_BENCH file="), "Unexpected keyboard report: \(report)")
-        XCTAssertFalse(report.contains("ERROR"), "Keyboard benchmark failed: \(report)")
-        NSLog("%@", report)
-        let attachment = XCTAttachment(string: report)
-        attachment.name = "KeyboardStageBench"
-        attachment.lifetime = .keepAlways
-        add(attachment)
     }
 }

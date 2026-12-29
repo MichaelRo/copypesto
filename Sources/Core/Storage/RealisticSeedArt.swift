@@ -99,12 +99,10 @@ public enum RealisticSeedArt {
         if spec.hasAlpha {
             context.clear(rect)
             let isLight = archetype == .transparentLightLogo
-            let shade: CGFloat = isLight ? 0.96 : 0.14
-            context.setFillColor(red: shade, green: shade, blue: shade, alpha: 0.95)
-            let inset = CGFloat(min(width, height)) * 0.22
+            let shade: CGFloat = isLight ? 0.96 : 0.08
+            context.setFillColor(red: shade, green: shade, blue: shade, alpha: 0.96)
+            let inset = CGFloat(min(width, height)) * 0.20
             context.fillEllipse(in: rect.insetBy(dx: inset, dy: inset))
-            context.setFillColor(red: 0.24, green: 0.56, blue: 0.36, alpha: 0.9)
-            context.fill(rect.insetBy(dx: inset * 1.45, dy: inset * 1.45))
             return
         }
 

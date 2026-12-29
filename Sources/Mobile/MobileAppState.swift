@@ -354,9 +354,6 @@ final class MobileAppState: ClipboardShortcutHandling {
             Self.clearImportStaging()
             HangDiagnostics.shared.start()
         }
-        startQuickInsert(container: container)
-        startWidget(container: container)
-        startShareCollections(container: container)
         isBootstrapping = true
         launchWork = Task(priority: .utility) {
             defer { self.isBootstrapping = false }
@@ -372,6 +369,11 @@ final class MobileAppState: ClipboardShortcutHandling {
             #if DEBUG || PESTO_TEST_HOOKS
             await MobileSeed.runIfAsked(state: self)
             #endif
+            // Start background snapshot readers only after migrations, retention pruning, and seeding settle so
+            // SwiftData never faults a row on a concurrent context while startup pruning deletes it.
+            self.startQuickInsert(container: container)
+            self.startWidget(container: container)
+            self.startShareCollections(container: container)
         }
     }
 

@@ -72,6 +72,7 @@ struct LibraryGrid: View {
                     .padding(.top, 8)
                     .padding(.bottom, 32)
                 }
+                .accessibilityIdentifier(MobileAccessibilityID.clipScrollView)
                 .softBottomScrollEdge()
                 .scrollPosition(id: $position, anchor: .top)
                 .onScrollGeometryChange(

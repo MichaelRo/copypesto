@@ -32,6 +32,7 @@ else
 fi
 SEED=large
 [ "$SHELF" = pictures ] && SEED=pictures
+[ "$SHELF" = realistic ] && SEED=realistic
 DERIVED=.build/xcode-profile
 APP="$DERIVED/Build/Products/Profile/Pesto.app"
 OUT="$(mktemp -d)"
@@ -80,6 +81,7 @@ fi
 [ -f "$WORK/ready.json" ] || { echo "check-memory-budget: the app never became ready" >&2; exit 1; }
 expected_count=5000
 [ "$SEED" = pictures ] && expected_count=300
+[ "$SEED" = realistic ] && expected_count=1200
 seeded_count="$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["seededCount"])' "$WORK/ready.json")"
 [ "$seeded_count" = "$expected_count" ] || {
   echo "check-memory-budget: seeded $seeded_count of $expected_count clips" >&2
@@ -111,7 +113,7 @@ fi
 if [ "$SHELF" != closed ]; then
   command_file showOverlay
 fi
-if [ "$SHELF" = pictures ]; then
+if [ "$SHELF" = pictures ] || [ "$SHELF" = realistic ]; then
   sleep 5
   command_file walkShelfToEnd
   for _ in $(seq 1 300); do [ -f "$WORK/walk-done" ] && break; sleep 1; done

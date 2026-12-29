@@ -23,7 +23,7 @@ extension RealisticSeed {
     static func makeEntry(at index: Int, now: Date) -> Entry {
         let draft = payloadDraft(at: index)
         let bucket = index % 24
-        let isVaultClip = !draft.isSnippet && (bucket == 11) && (index / 24) % 4 == 3
+        let isVaultClip = !draft.isSnippet && (bucket == 11) && (index / 24) % 7 == 6
         let collectionID: UUID? = if isVaultClip {
             lockedCollectionID
         } else if index % 3 == 0 {
@@ -116,14 +116,17 @@ extension RealisticSeed {
     private static func pictureDraft(at index: Int, offset: Int) -> PayloadDraft {
         let archetypes = PictureArchetype.allCases
         let archetype = archetypes[(index / 24 + offset) % archetypes.count]
+        let isCapture = archetype == .portraitScreenshot || archetype == .wideScreenshot
+            || archetype == .tallReceiptOCR || archetype == .highResDesktop
         var draft = PayloadDraft(
             payload: .picture(archetype, seed: index),
-            app: archetype == .portraitScreenshot || archetype == .wideScreenshot
-                ? "com.apple.Preview" : "com.figma.Desktop"
+            app: isCapture ? "com.apple.screencaptureui" : "com.figma.Desktop"
         )
         switch archetype {
         case .tallReceiptOCR:
             draft.customTitle = "Farmer's Market Receipt #\(index)"
+            draft.recognizedText = receiptOCRText(at: index)
+        case .portraitScreenshot, .wideScreenshot:
             draft.recognizedText = receiptOCRText(at: index)
         case .secretCardPhoto:
             draft.forceSecretCategory = .creditCard
@@ -377,7 +380,7 @@ extension RealisticSeed {
             )
         case 1:
             return PayloadDraft(
-                payload: .text("4242 4242 4242 \(String(format: "%04d", 1000 + index % 8999))"),
+                payload: .text(validCreditCard(seed: index)),
                 app: "com.apple.Safari"
             )
         case 2:
@@ -400,7 +403,7 @@ extension RealisticSeed {
         case 6:
             return PayloadDraft(
                 payload: .text("User-marked private note #\(index): gate code 8841"),
-                app: "com.apple.Notes", forceSecretCategory: .markedSecret, isAlwaysCovered: true
+                app: "com.apple.Notes", forceSecretCategory: .markedSecret, isAlwaysCovered: true, isNSFW: true
             )
         default:
             return PayloadDraft(
@@ -531,11 +534,12 @@ extension RealisticSeed {
     }
 
     private static func longProseOrLogDraft(at index: Int) -> PayloadDraft {
-        if (index / 24) % 5 == 0 {
+        if (index / 24) % 3 == 0 {
             let line = "[2026-12-29T18:00:00Z] [INFO] PestoBench batch=\(index) "
                 + "frame=8.31ms hitch=0.0ms cacheHit=true items=1200 memoryMB=62.4\n"
+            // ~20 KB so it stays under QuickInsertPolicy.maxEntryBytes (32 KB) and saturates the 1 MB text budget.
             return PayloadDraft(
-                payload: .text(String(repeating: line, count: 550)), app: "com.apple.Terminal"
+                payload: .text(String(repeating: line, count: 180)), app: "com.apple.Terminal"
             )
         }
         let para1 = "Batch \(index) field notes: Toast the pine nuts gently until golden, crush fresh Ligurian "

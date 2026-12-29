@@ -26,22 +26,34 @@ func post(dx: Int32) {
     e.post(tap: .cghidEventTap)
 }
 
-let sweeps = Int(CommandLine.arguments.dropFirst().first ?? "6") ?? 6
+let args = Array(CommandLine.arguments.dropFirst())
+let deep = args.contains("--deep")
+let sweeps = args.first(where: { !$0.hasPrefix("--") }).flatMap(Int.init) ?? (deep ? 24 : 6)
 Thread.sleep(forTimeInterval: 1.0)
 for sweep in 0..<sweeps {
     // On the app's perf-timeline clock, so `scroll_cadence.py --input` can tell a late input from a late frame.
     print("sweep \(sweep) \(clock_gettime_nsec_np(CLOCK_UPTIME_RAW))")
-    let direction: Int32 = sweep % 2 == 0 ? -1 : 1
+    // Default mode alternates left/right; `--deep` drives half the sweeps continuously forward across hundreds of cards
+    // with minimal pause, then races back to test deep cache eviction, thumbnail decoding, and memory growth.
+    let direction: Int32 = if deep {
+        sweep < sweeps / 2 ? -1 : 1
+    } else {
+        sweep % 2 == 0 ? -1 : 1
+    }
+    let peakBoost: Double = deep ? 65 : 30
+    let baseSpeed: Double = deep ? 60 : 40
     for step in 0..<90 {
-        let speed = Int32(40 + 30 * sin(Double(step) / 90 * .pi))
+        let speed = Int32(baseSpeed + peakBoost * sin(Double(step) / 90 * .pi))
         post(dx: direction * speed)
         Thread.sleep(forTimeInterval: 1.0 / 90)
     }
-    for step in 0..<30 {
-        post(dx: direction * Int32(max(1, 30 - step)))
-        Thread.sleep(forTimeInterval: 1.0 / 90)
+    if !deep {
+        for step in 0..<30 {
+            post(dx: direction * Int32(max(1, 30 - step)))
+            Thread.sleep(forTimeInterval: 1.0 / 90)
+        }
+        Thread.sleep(forTimeInterval: 0.4)
     }
-    Thread.sleep(forTimeInterval: 0.4)
 }
 
 print("end \(clock_gettime_nsec_np(CLOCK_UPTIME_RAW))")

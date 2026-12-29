@@ -3,6 +3,22 @@ import UIKit
 import XCTest
 
 extension MobileScrollPerformanceTests {
+    /// Blank-state cold launch baseline (empty store) to compare directly against `test_15` (1,200-clip preloaded).
+    func test_00_whenColdLaunchingBlankEmptyApp_thenBaselineLaunchIsMeasured() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-UITestMode", "-UITestMotion", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launchEnvironment["PESTO_UITEST_SESSION"] = "mobile-perf-empty-\(UUID().uuidString)"
+        app.launchEnvironment["PESTO_UITEST_SEED"] = "empty"
+        app.launchEnvironment["PESTO_UITEST_DEFAULT_appearanceMode"] = "light"
+        app.launchEnvironment["PESTO_UITEST_DEFAULT_linkPreviewsEnabled"] = "false"
+
+        let options = XCTMeasureOptions()
+        options.iterationCount = 3
+        measure(metrics: [XCTApplicationLaunchMetric(waitUntilResponsive: true)], options: options) {
+            app.launch()
+        }
+    }
+
     func test_09_whenOpeningAndClosingClipDetails_thenContextMenuAndSheetAreMeasured() {
         let app = launchBenchApp()
         let firstCard = app.descendants(matching: .any)[MobileAccessibilityID.clipCard].firstMatch
@@ -73,7 +89,8 @@ extension MobileScrollPerformanceTests {
                 canSummarize = summarize.waitForExistence(timeout: 3) && summarize.isEnabled
             }
             safeCorner.tap()
-            _ = aiMenu.waitForNonExistence(timeout: 2)
+            _ = aiMenu.waitForNonExistence(timeout: 3)
+            RunLoop.current.run(until: Date().addingTimeInterval(0.4))
         }
         guard canSummarize else {
             throw XCTSkip("On-device Summarize AI action unavailable or disabled on this device")
@@ -90,12 +107,12 @@ extension MobileScrollPerformanceTests {
             options: options
         ) {
             withoutIdleAnimationWait(in: app) {
-                card.press(forDuration: 0.9)
+                card.press(forDuration: 1.0)
                 let menu = app.buttons["AI Actions"].firstMatch
-                XCTAssertTrue(menu.waitForExistence(timeout: 4))
+                XCTAssertTrue(menu.waitForExistence(timeout: 5), "Expected AI Actions menu")
                 menu.tap()
                 let action = app.buttons["Summarize"].firstMatch
-                XCTAssertTrue(action.waitForExistence(timeout: 4))
+                XCTAssertTrue(action.waitForExistence(timeout: 5), "Expected Summarize inside AI Actions")
                 action.tap()
             }
             let answer = app.descendants(matching: .any)[MobileAccessibilityID.aiAnswer].firstMatch
@@ -233,5 +250,43 @@ extension MobileScrollPerformanceTests {
         attachment.name = "KeyboardStageBench"
         attachment.lifetime = .keepAlways
         add(attachment)
+    }
+
+    /// Deep marathon scroll: 24 consecutive downward 5,000 pt/s flicks without waiting for settle (loading hundreds
+    /// of mixed photo/GIF/code/file/OCR cards well past every in-memory cache cap), then 24 rapid flicks back up.
+    func test_18_whenDeepScrollingCrazyFastAcrossHundredsOfCards_thenMemoryCPUAndHitchesAreMeasured() {
+        let app = launchBenchApp()
+        let grid = mainGrid(in: app)
+        XCTAssertTrue(grid.waitForExistence(timeout: 10))
+        let bottom = grid.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.86))
+        let top = grid.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.14))
+        let marathonFlick = XCUIGestureVelocity(5000)
+
+        let options = XCTMeasureOptions()
+        options.iterationCount = 3
+        measure(
+            metrics: [
+                XCTOSSignpostMetric.scrollDecelerationMetric,
+                XCTOSSignpostMetric.scrollDraggingMetric,
+                XCTCPUMetric(application: app),
+                XCTMemoryMetric(application: app)
+            ],
+            options: options
+        ) {
+            withoutIdleAnimationWait(in: app) {
+                for _ in 0..<24 {
+                    bottom.press(
+                        forDuration: 0.01, thenDragTo: top,
+                        withVelocity: marathonFlick, thenHoldForDuration: 0.0
+                    )
+                }
+                for _ in 0..<24 {
+                    top.press(
+                        forDuration: 0.01, thenDragTo: bottom,
+                        withVelocity: marathonFlick, thenHoldForDuration: 0.0
+                    )
+                }
+            }
+        }
     }
 }

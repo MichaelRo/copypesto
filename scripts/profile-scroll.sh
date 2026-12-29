@@ -31,7 +31,11 @@ DEADLINE=${PROFILE_RECORD_DEADLINE:-180}
   --output "$OUT/$LABEL.trace" --no-prompt < /dev/null > "$OUT/$LABEL.xctrace.log" 2>&1 &
 TRACE=$!
 sleep 6
-"$OUT/scroll" 6 > "$OUT/$LABEL.input"
+if [[ "${SCROLL_MODE:-standard}" == "deep" ]]; then
+  "$OUT/scroll" "${SCROLL_SWEEPS:-24}" --deep > "$OUT/$LABEL.input"
+else
+  "$OUT/scroll" "${SCROLL_SWEEPS:-6}" > "$OUT/$LABEL.input"
+fi
 sleep 1
 RECORDER=$(pgrep -P "$TRACE" -x xctrace || true)
 if [ -n "$RECORDER" ]; then

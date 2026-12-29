@@ -140,6 +140,11 @@ if [[ "${TRACE:-0}" == "1" ]]; then
   trap '[[ -n "$TRACE_PID" ]] && kill -INT "$TRACE_PID" 2>/dev/null || true; rm -f "$JSON_TMP"' EXIT
 fi
 
+ONLY_TESTING_ARGS=()
+for filter in $TEST_FILTER; do
+  ONLY_TESTING_ARGS+=("-only-testing:$filter")
+done
+
 echo "Running $TEST_FILTER on $DEV_NAME..."
 xcodebuild test-without-building \
   -project Pesto.xcodeproj \
@@ -147,7 +152,7 @@ xcodebuild test-without-building \
   -configuration Profile \
   -destination "platform=iOS,id=$UDID" \
   -derivedDataPath .build/xcode-ios-bench \
-  -only-testing:"$TEST_FILTER" \
+  "${ONLY_TESTING_ARGS[@]}" \
   -resultBundlePath "$RESULT_BUNDLE" \
   2>&1 | tee "$OUT_DIR/xcodebuild.log"
 

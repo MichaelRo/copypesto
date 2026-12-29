@@ -175,7 +175,6 @@ enum KeyboardBenchHarness {
                 let cardSize = CGSize(width: 152, height: 110)
                 let (_, specimenMs) = measureMs(clock) {
                     for entry in allEntries.prefix(60) {
-                        let signals = entry.pictureSignals
                         _ = CardFace.decide(CardFace.Input(
                             type: entry.kind,
                             text: entry.text,
@@ -183,10 +182,12 @@ enum KeyboardBenchHarness {
                             isTemplate: entry.expandsOnInsert,
                             detectedLanguage: entry.detectedLanguage,
                             entityHint: entry.entityHint,
-                            pictureAspect: entry.pictureAspect,
+                            pictureAspect: entry.kind == .image ? 1.5 : nil,
                             isAnimated: entry.isAnimated,
-                            isScreenCapture: signals?.isScreenCapture ?? false,
-                            hasTransparency: signals?.hasTransparency ?? false,
+                            isScreenCapture: ScreenCaptureApps.isCapture(
+                                sourceBundleID: entry.sourceBundleID, signals: entry.pictureSignals
+                            ),
+                            hasTransparency: entry.pictureSignals?.hasTransparency == true,
                             cardSize: cardSize
                         ))
                     }

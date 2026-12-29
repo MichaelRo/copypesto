@@ -39,34 +39,71 @@ public enum DetailPopoverContent {
     }
 
     public static func shown(_ text: String) -> (text: String, wasCut: Bool) {
-        let cleaned = compactForPopover(text)
-        guard let end = cleaned.index(cleaned.startIndex, offsetBy: maxCharacters, limitedBy: cleaned.endIndex),
-              end != cleaned.endIndex else { return (cleaned, false) }
-        return (String(cleaned[..<end]), true)
+        compactForPopover(text, limit: maxCharacters)
+    }
+
+    private static func boundedInputPrefix(_ text: String, maxCharacters: Int) -> (text: String, wasTruncated: Bool) {
+        if let end = text.index(text.startIndex, offsetBy: maxCharacters, limitedBy: text.endIndex),
+           end != text.endIndex
+        {
+            return (String(text[..<end]), true)
+        }
+        return (text, false)
     }
 
     /// Strips bidi overrides, collapses excess blank lines (preventing below-fold padding attacks), and compacts
-    /// extreme horizontal whitespace runs while preserving normal code indentation.
-    private static func compactForPopover(_ text: String) -> String {
-        let sanitized = DisplayTextSanitizer.stripBidiOverrides(text)
+    /// extreme horizontal whitespace runs while preserving normal code indentation. Stops scanning as soon as the
+    /// bounded popover budget is filled so large clips stay well under the hover-card latency budget.
+    private static func compactForPopover(_ text: String, limit: Int) -> (text: String, wasCut: Bool) {
+        let (inputPrefix, inputWasTruncated) = boundedInputPrefix(text, maxCharacters: max(65_536, limit * 8))
+        let sanitized = DisplayTextSanitizer.stripBidiOverrides(inputPrefix)
         var lines: [String] = []
         var current = ""
+        var outputChars = 0
+        var exceededLimit = false
+
         func flush() {
             if current.allSatisfy(\.isWhitespace) {
-                if !lines.isEmpty, lines.last?.isEmpty == false { lines.append("") }
+                if !lines.isEmpty, lines.last?.isEmpty == false {
+                    lines.append("")
+                    outputChars += 1
+                }
             } else {
-                lines.append(DisplayTextSanitizer.compactHorizontalWhitespace(current))
+                let compacted = DisplayTextSanitizer.compactHorizontalWhitespace(current)
+                if !lines.isEmpty { outputChars += 1 }
+                lines.append(compacted)
+                outputChars += compacted.count
             }
             current.removeAll(keepingCapacity: true)
         }
+
         for ch in sanitized {
-            if ch.isNewline { flush() } else { current.append(ch) }
+            if ch.isNewline {
+                flush()
+                if outputChars > limit { exceededLimit = true
+                    break
+                }
+            } else {
+                current.append(ch)
+                if current.count > limit * 4 {
+                    flush()
+                    if outputChars > limit { exceededLimit = true
+                        break
+                    }
+                }
+            }
         }
-        flush()
+        if !exceededLimit { flush() }
         while lines.last?.isEmpty == true {
             lines.removeLast()
         }
-        return lines.joined(separator: "\n")
+        let cleaned = lines.joined(separator: "\n")
+        if let end = cleaned.index(cleaned.startIndex, offsetBy: limit, limitedBy: cleaned.endIndex),
+           end != cleaned.endIndex
+        {
+            return (String(cleaned[..<end]), true)
+        }
+        return (cleaned, exceededLimit || inputWasTruncated)
     }
 
     public static func canRead(byteSize: Int) -> Bool {

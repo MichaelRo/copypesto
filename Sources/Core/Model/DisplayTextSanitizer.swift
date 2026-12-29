@@ -8,6 +8,10 @@ public enum DisplayTextSanitizer {
     /// (`U+202A–202E`, `U+2066–2069`, `U+061C`, `U+200E`, `U+200F`) while preserving genuine RTL text (Hebrew/Arabic).
     public static func stripBidiOverrides(_ text: String) -> String {
         guard !text.isEmpty else { return text }
+        // All stripped bidi control scalars start with UTF-8 lead byte 0xE2 (U+200E/200F/202A-202E/2066-2069)
+        // or 0xD8 (U+061C); fast-path pure ASCII and most Latin text without scalar decoding.
+        let hasCandidateLeadByte = text.utf8.contains { $0 == 0xE2 || $0 == 0xD8 }
+        guard hasCandidateLeadByte else { return text }
         var needsStrip = false
         for scalar in text.unicodeScalars where isBidiControl(scalar) {
             needsStrip = true

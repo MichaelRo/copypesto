@@ -139,7 +139,7 @@ struct ModuleBoundaryTests {
         #expect(card.contains(".gatedDrag(allowed: concealment.allowsDrag)"))
         #expect(!card.contains("onDrag"), "onDrag must go through gatedDrag, whose provider is empty while covered")
         #expect(
-            drag.components(separatedBy: "onDrag(").count == 2,
+            drag.components(separatedBy: "onDrag").count == 2,
             "only gatedDrag may call onDrag"
         )
         #expect(drag.contains("allowed ? data() : NSItemProvider()"))

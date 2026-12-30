@@ -185,6 +185,7 @@ final class OverlayWindowController {
         let panelRef = panel
         let alreadyCleared = !dragClearanceIsLive
         dragClearanceIsLive = true
+        panelRef.ignoresMouseEvents = false
         panelRef.contentView?.layer?.removeAnimation(forKey: "dragClearanceOpacity")
         guard let layer = panelRef.contentView?.layer, !immediately, !alreadyCleared else {
             panelRef.orderOut(nil)
@@ -199,6 +200,7 @@ final class OverlayWindowController {
             return
         }
 
+        let startingOpacity = layer.presentation()?.opacity ?? 1
         // Set model layer to final opacity ONLY — deliberately do NOT set layer.transform
         // here. Setting a non-identity transform with setDisableActions(true) causes AppKit
         // to create a _NSWindowTransformAnimation to synchronize the window server with the
@@ -217,7 +219,7 @@ final class OverlayWindowController {
         slide.toValue = BottomShelfPositioning.position.slideOffset(height: panel.frame.height)
 
         let fade = CABasicAnimation(keyPath: "opacity")
-        fade.fromValue = 1
+        fade.fromValue = startingOpacity
         // opacity toValue is the model value (0)
 
         let group = CAAnimationGroup()
@@ -445,6 +447,14 @@ private extension OverlayWindowController {
         dragClearanceTimer?.invalidate()
         dragClearancePhase = .insidePanel
         dragClearanceIsLive = true
+        panel.ignoresMouseEvents = false
+        if let layer = panel.contentView?.layer {
+            layer.removeAnimation(forKey: "dragClearanceOpacity")
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            layer.opacity = 1
+            CATransaction.commit()
+        }
         let timer = Timer(timeInterval: 0.016, repeats: true) { [weak self] timer in
             guard let self else {
                 timer.invalidate()
@@ -523,7 +533,11 @@ private extension OverlayWindowController {
                 appState.close()
                 return
             }
-            applyDragClearanceLive(true)
+            if !dragClearanceIsLive {
+                applyDragClearanceLive(true)
+            } else {
+                panel.ignoresMouseEvents = false
+            }
             appState.onDragEnded?()
         }
     }

@@ -45,12 +45,12 @@ struct CardDragSourceDimmer: ViewModifier {
     }
 }
 
-/// Renders the unified accent `Capsule` insertion bar for a single card in a manual collection, mirroring in RTL.
+/// Renders the unified accent `Capsule` insertion bar for a single card in a manual collection.
+/// SwiftUI automatically mirrors both `HStack` and `.offset(x:)` in RTL layouts.
 struct CardInsertionBarOverlay: View {
     let itemID: UUID
     let model: CardInsertionModel
     @Environment(\.pestoAccent) private var accent
-    @Environment(\.layoutDirection) private var direction
 
     private var side: CollectionReorder.Side? {
         guard let bar = model.bar, bar.target == itemID else { return nil }
@@ -59,7 +59,6 @@ struct CardInsertionBarOverlay: View {
 
     var body: some View {
         let currentSide = side
-        let sign: CGFloat = direction == .rightToLeft ? -1 : 1
         ZStack {
             if let currentSide {
                 HStack(spacing: 0) {
@@ -68,7 +67,7 @@ struct CardInsertionBarOverlay: View {
                         .fill(accent)
                         .frame(width: DragVisualTokens.insertionBarWidth)
                         .padding(.vertical, DragVisualTokens.cardInsertionVerticalInset)
-                        .offset(x: (currentSide == .before ? -5 : 5) * sign)
+                        .offset(x: currentSide == .before ? -5 : 5)
                     if currentSide == .before { Spacer(minLength: 0) }
                 }
                 .transition(.opacity)
@@ -91,11 +90,11 @@ struct ConditionalCardDropModifier: ViewModifier {
     let onReorder: (UUID, CollectionReorder.Side) -> Void
     @Environment(\.layoutDirection) private var direction
 
-    private static let dropTypes: [String] = [
-        DragTypes.clipIDType,
-        UTType.utf8PlainText.identifier, UTType.plainText.identifier,
-        UTType.png.identifier, UTType.tiff.identifier, UTType.fileURL.identifier,
-        UTType.data.identifier
+    private static let dropTypes: [UTType] = [
+        UTType(exportedAs: DragTypes.clipIDType),
+        .utf8PlainText, .plainText,
+        .png, .tiff, .fileURL,
+        .data
     ]
 
     func body(content: Content) -> some View {

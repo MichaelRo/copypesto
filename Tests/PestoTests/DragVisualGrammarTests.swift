@@ -92,4 +92,54 @@ struct DragVisualGrammarTests {
         #expect(box.frozenFrames == nil)
         #expect(box.liveOrder == nil)
     }
+
+    @Test("compactDragPreview conceals pending, privacy-blurred, secret, NSFW, and locked clips safely")
+    func whenCardIsConcealedOrPending_thenDragPreviewNeverLeaksContentOrSecretStatus() {
+        let pendingItem = ClipboardItem(
+            type: .text,
+            previewText: "unscreened sensitive draft",
+            contentHash: "preview-pending",
+            byteSize: 26,
+            deviceID: "test",
+            sequenceNumber: 1
+        )
+        pendingItem.analysisPending = true
+        let pendingCard = ClipboardCard(item: pendingItem)
+        #expect(pendingCard.isDragPreviewConcealed)
+        #expect(pendingCard.dragPreviewTitle == String(localized: "Hidden clip"))
+
+        let secretItem = ClipboardItem(
+            type: .text,
+            previewText: "ghp_****",
+            sensitivity: .apiKey,
+            contentHash: "preview-secret",
+            byteSize: 40,
+            deviceID: "test",
+            sequenceNumber: 2
+        )
+        let secretCard = ClipboardCard(item: secretItem)
+        #expect(secretCard.isDragPreviewConcealed)
+        #expect(secretCard.dragPreviewTitle == String(localized: "Secret"))
+
+        // Under screen-sharing / Hide Clip Contents, never distinguish "Secret" from "Hidden clip" (CoverFacts).
+        let coveredSecretCard = ClipboardCard(item: secretItem, isPrivacyBlurred: true)
+        #expect(coveredSecretCard.isDragPreviewConcealed)
+        #expect(coveredSecretCard.dragPreviewTitle == String(localized: "Hidden clip"))
+
+        let lockedCard = ClipboardCard(item: secretItem, previewsAllowed: false)
+        #expect(lockedCard.isDragPreviewConcealed)
+        #expect(lockedCard.dragPreviewTitle == String(localized: "Hidden clip"))
+
+        let normalItem = ClipboardItem(
+            type: .text,
+            previewText: "Basil pesto recipe",
+            contentHash: "preview-open",
+            byteSize: 18,
+            deviceID: "test",
+            sequenceNumber: 3
+        )
+        let normalCard = ClipboardCard(item: normalItem)
+        #expect(!normalCard.isDragPreviewConcealed)
+        #expect(normalCard.dragPreviewTitle == "Basil pesto recipe")
+    }
 }

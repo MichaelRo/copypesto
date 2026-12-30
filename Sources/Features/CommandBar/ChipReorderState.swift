@@ -10,11 +10,13 @@ import SwiftUI
 @Observable
 final class ChipInsertionModel {
     private(set) var bar: CollectionReorder.InsertionBar?
+    @ObservationIgnored private var lastHapticBar: CollectionReorder.InsertionBar?
 
     func update(_ next: CollectionReorder.InsertionBar?) {
         guard bar != next else { return }
         bar = next
-        if next != nil {
+        if let next, next != lastHapticBar {
+            lastHapticBar = next
             NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
         }
     }
@@ -25,6 +27,7 @@ final class ChipInsertionModel {
 
     func clear() {
         bar = nil
+        lastHapticBar = nil
     }
 }
 
@@ -42,12 +45,12 @@ final class ChipGeometryBox {
     }
 }
 
-/// Renders the unified accent `Capsule` insertion bar for a single collection chip, mirroring offsets cleanly in RTL.
+/// Renders the unified accent `Capsule` insertion bar for a single collection chip.
+/// SwiftUI automatically mirrors both `HStack` and `.offset(x:)` in RTL layouts.
 struct ChipInsertionBarOverlay: View {
     let pinboardID: UUID
     let model: ChipInsertionModel
     @Environment(\.pestoAccent) private var accent
-    @Environment(\.layoutDirection) private var direction
 
     private var insertionSide: CollectionReorder.Side? {
         guard let bar = model.bar, bar.target == pinboardID else { return nil }
@@ -56,7 +59,6 @@ struct ChipInsertionBarOverlay: View {
 
     var body: some View {
         let side = insertionSide
-        let sign: CGFloat = direction == .rightToLeft ? -1 : 1
         ZStack {
             if let side {
                 HStack(spacing: 0) {
@@ -67,7 +69,7 @@ struct ChipInsertionBarOverlay: View {
                             width: DragVisualTokens.insertionBarWidth,
                             height: DragVisualTokens.chipInsertionHeight
                         )
-                        .offset(x: (side == .before ? -5 : 5) * sign)
+                        .offset(x: side == .before ? -5 : 5)
                     if side == .before { Spacer(minLength: 0) }
                 }
                 .transition(.opacity)

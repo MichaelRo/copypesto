@@ -166,7 +166,9 @@ extension CommandBarView {
         descriptor.fetchLimit = 1
         guard let item = try? modelContext.fetch(descriptor).first else { return }
         guard item.collectionID != collectionID else { return }
-        guard appState.collectionLock.admits(collectionID: item.collectionID, in: appState.selectedCollectionID) else {
+        let targetIsLocked = collectionID.map { LockedCollections.current().contains($0) } ?? false
+        let admitScope: UUID? = targetIsLocked ? appState.selectedCollectionID : nil
+        guard appState.collectionLock.admits(collectionID: item.collectionID, in: admitScope) else {
             return
         }
         let nextOrder: Int? = if let collectionID {

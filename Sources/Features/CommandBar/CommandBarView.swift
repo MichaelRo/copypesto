@@ -145,6 +145,15 @@ struct CommandBarView: View {
             }
             suggestionsModel.refresh()
         }
+        .onChange(of: appState.isDragging) { _, dragging in
+            if !dragging {
+                isAllDropTarget = false
+                isPinnedDropTarget = false
+                isNewCollectionDropTarget = false
+                chipInsertion.clear()
+                chipGeometry.resetDrag()
+            }
+        }
         .onChange(of: appState.isSearchActive) { _, active in
             if active {
                 suppressRecentSearches = false

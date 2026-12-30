@@ -10,6 +10,7 @@ struct CollectionChip: View {
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.accessibilityDifferentiateWithoutColor) private var systemDifferentiate
     @Environment(\.differentiateWithoutColorOverride) private var differentiateOverride
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
 
     let name: String
     let symbolName: String
@@ -69,7 +70,8 @@ struct CollectionChip: View {
             .accessibilityValue(isLocked ? String(localized: "Locked") : "")
             .accessibilityAddTraits(isSelected ? .isSelected : [])
             .accessibilityIdentifier(AccessibilityID.collectionChip(name))
-            .scaleEffect(isDropTargeted && !Motion.reduceMotion ? DragVisualTokens.targetScale : 1)
+            .scaleEffect(isDropTargeted && !(Motion.reduceMotionOverride ?? systemReduceMotion) ? DragVisualTokens
+                .targetScale : 1)
             .animation(Motion.animation(.pestoQuick), value: isSelected)
             .animation(Motion.animation(.pestoQuick), value: isDropTargeted)
     }

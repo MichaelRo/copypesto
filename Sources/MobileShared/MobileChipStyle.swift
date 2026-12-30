@@ -64,8 +64,17 @@ public struct MobileChipStyle: ButtonStyle {
                             : tint.map { AnyShapeStyle($0.opacity(0.10)) } ?? AnyShapeStyle(.clear),
                         in: .capsule
                     )
-                    .overlay(Capsule().strokeBorder(activeColor.opacity(borderOpacity), lineWidth: borderWidth))
+                    .overlay {
+                        if !isDropTargeted {
+                            Capsule().strokeBorder(activeColor.opacity(borderOpacity), lineWidth: borderWidth)
+                        }
+                    }
                     .glassEffect(.regular.interactive(), in: .capsule)
+                    .overlay {
+                        if isDropTargeted {
+                            Capsule().strokeBorder(activeColor, lineWidth: borderWidth)
+                        }
+                    }
             } else {
                 label
                     .background(Capsule().fill(fillColor.opacity(fill)))

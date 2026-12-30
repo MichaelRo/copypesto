@@ -53,6 +53,9 @@ struct LibrarySidebar: View {
         .sensoryFeedback(.selection, trigger: targetedDrop) { _, new in new != nil }
         .sensoryFeedback(.impact(weight: .light), trigger: dropCommitCount)
         .accessibilityIdentifier(MobileAccessibilityID.sidebar)
+        .onChange(of: appState.isHistoryLocked) { _, locked in
+            if locked { targetedDrop = nil }
+        }
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
@@ -98,10 +101,16 @@ struct LibrarySidebar: View {
         .accessibilityActions {
             if let currentIndex, collections.count > 1 {
                 if currentIndex > 0 {
-                    Button("Move Up") { appState.moveCollection(board, direction: -1, among: collections) }
+                    Button("Move Up") {
+                        appState.moveCollection(board, direction: -1, among: collections)
+                        Announcer.announce(String(localized: "Moved \(board.name) up"))
+                    }
                 }
                 if currentIndex + 1 < collections.count {
-                    Button("Move Down") { appState.moveCollection(board, direction: 1, among: collections) }
+                    Button("Move Down") {
+                        appState.moveCollection(board, direction: 1, among: collections)
+                        Announcer.announce(String(localized: "Moved \(board.name) down"))
+                    }
                 }
             }
         }
@@ -204,6 +213,7 @@ struct CollectionMenu: View {
     var allowsHideOnPhone = false
     @Environment(MobileAppState.self) private var appState
     @Environment(LibraryModel.self) private var library
+    @Environment(\.layoutDirection) private var layoutDirection
     @AppStorage(Setting.hiddenMobileCollections) private var hiddenStored: String
     @AppStorage(Setting.lockedCollections) private var lockedStored: String
     @State private var isExporting = false
@@ -234,20 +244,23 @@ struct CollectionMenu: View {
             .disabled(isExporting)
         }
         if let index, collections.count > 1 {
-            if index > 0 {
+            let isHorizontalRTL = allowsHideOnPhone && layoutDirection == .rightToLeft
+            let canMoveBackward = isHorizontalRTL ? index + 1 < collections.count : index > 0
+            let canMoveForward = isHorizontalRTL ? index > 0 : index + 1 < collections.count
+            if canMoveBackward {
                 Button(
                     allowsHideOnPhone ? "Move Left" : "Move Up",
                     systemImage: allowsHideOnPhone ? "arrow.left" : "arrow.up"
                 ) {
-                    appState.moveCollection(board, direction: -1, among: collections)
+                    appState.moveCollection(board, direction: isHorizontalRTL ? 1 : -1, among: collections)
                 }
             }
-            if index + 1 < collections.count {
+            if canMoveForward {
                 Button(
                     allowsHideOnPhone ? "Move Right" : "Move Down",
                     systemImage: allowsHideOnPhone ? "arrow.right" : "arrow.down"
                 ) {
-                    appState.moveCollection(board, direction: 1, among: collections)
+                    appState.moveCollection(board, direction: isHorizontalRTL ? -1 : 1, among: collections)
                 }
             }
         }

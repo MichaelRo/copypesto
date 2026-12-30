@@ -136,21 +136,30 @@ extension GridView {
             }
         ))
         .accessibilityActions {
-            reorderAccessibilityActions(for: item, at: idx, enabled: context.showsFirstCopyTime)
+            reorderAccessibilityActions(
+                for: item, at: idx, enabled: context.showsFirstCopyTime && !context.isBlurred
+            )
         }
     }
 
     @ViewBuilder
     private func reorderAccessibilityActions(for item: ClipboardItem, at idx: Int, enabled: Bool) -> some View {
         if enabled, displayedItems.count > 1 {
+            let itemID = item.id
             if idx > 0 {
                 Button("Move Earlier") {
-                    reorderItem(from: item.id, relativeTo: displayedItems[idx - 1].id, side: .before)
+                    guard let current = displayedItems.firstIndex(where: { $0.id == itemID }),
+                          current > 0 else { return }
+                    reorderItem(from: itemID, relativeTo: displayedItems[current - 1].id, side: .before)
+                    Announcer.announce(String(localized: "Moved earlier"))
                 }
             }
             if idx + 1 < displayedItems.count {
                 Button("Move Later") {
-                    reorderItem(from: item.id, relativeTo: displayedItems[idx + 1].id, side: .after)
+                    guard let current = displayedItems.firstIndex(where: { $0.id == itemID }),
+                          current + 1 < displayedItems.count else { return }
+                    reorderItem(from: itemID, relativeTo: displayedItems[current + 1].id, side: .after)
+                    Announcer.announce(String(localized: "Moved later"))
                 }
             }
         }

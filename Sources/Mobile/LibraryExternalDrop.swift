@@ -65,11 +65,14 @@ struct LibraryExternalDropOverlay: View {
                 Label(pillLabel, systemImage: "plus.circle.fill")
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.primary)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.center)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 8)
                     .background(.regularMaterial, in: Capsule())
                     .overlay(Capsule().strokeBorder(accent.opacity(0.65), lineWidth: 1.5))
                     .shadow(color: .black.opacity(0.14), radius: 8, y: 3)
+                    .padding(.horizontal, 16)
                     .padding(.top, 20)
                     .transition(.opacity.combined(with: .scale(scale: 0.96)))
             }
@@ -88,6 +91,7 @@ struct LibraryExternalDropOverlay: View {
 }
 
 struct LibraryExternalDropModifier: ViewModifier {
+    let isHistoryLocked: Bool
     let isLocked: () -> Bool
     let targetCollectionName: String?
     let onDrop: ([NSItemProvider]) -> Bool
@@ -98,9 +102,12 @@ struct LibraryExternalDropModifier: ViewModifier {
         content
             .overlay {
                 LibraryExternalDropOverlay(
-                    isTargeted: isTargeted,
+                    isTargeted: isTargeted && !isHistoryLocked,
                     targetCollectionName: targetCollectionName
                 )
+            }
+            .onChange(of: isHistoryLocked) { _, locked in
+                if locked { isTargeted = false }
             }
             .onDrop(
                 of: ClipDrag.externalDropTypes,

@@ -122,11 +122,23 @@ struct CollectionListView: View {
         }
         .accessibilityHint("Opens the collection to edit")
         .accessibilityActions {
+            let pinboardID = pinboard.id
+            let pinboardName = pinboard.name
             if index > 0 {
-                Button("Move Up") { move(from: IndexSet(integer: index), to: index - 1) }
+                Button("Move Up") {
+                    guard let current = pinboards.firstIndex(where: { $0.id == pinboardID }),
+                          current > 0 else { return }
+                    move(from: IndexSet(integer: current), to: current - 1)
+                    Announcer.announce(String(localized: "Moved \(pinboardName) up"))
+                }
             }
             if index + 1 < total {
-                Button("Move Down") { move(from: IndexSet(integer: index), to: index + 2) }
+                Button("Move Down") {
+                    guard let current = pinboards.firstIndex(where: { $0.id == pinboardID }),
+                          current + 1 < pinboards.count else { return }
+                    move(from: IndexSet(integer: current), to: current + 2)
+                    Announcer.announce(String(localized: "Moved \(pinboardName) down"))
+                }
             }
         }
     }

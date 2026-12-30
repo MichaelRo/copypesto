@@ -89,7 +89,8 @@ extension MobileAppState {
     }
 
     func moveCollection(_ board: Pinboard, direction: Int, among collections: [Pinboard]) {
-        guard let context = board.modelContext,
+        guard !isHistoryLockedNow(),
+              let context = board.modelContext,
               let currentIndex = collections.firstIndex(where: { $0.id == board.id }) else { return }
         let targetIndex = currentIndex + direction
         guard collections.indices.contains(targetIndex) else { return }
@@ -159,7 +160,10 @@ extension MobileAppState {
             })).first, item.collectionID != collectionID, secretReveal.concealment(for: item).allowsDrag else { return }
 
             let lock = secretReveal.collectionLock(locked: AppDefaults.store.value(for: Setting.lockedCollections))
-            guard lock.admits(collectionID: item.collectionID, in: item.collectionID) else { return }
+            let targetIsLocked = lock.isLocked(collectionID)
+            guard lock.admits(collectionID: item.collectionID, in: targetIsLocked ? item.collectionID : nil) else {
+                return
+            }
             let mark = undoHistory?.recordedCount ?? 0
             moveToCollection(item, collectionID: collectionID)
             offerUndo(since: mark)

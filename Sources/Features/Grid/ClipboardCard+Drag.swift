@@ -10,13 +10,29 @@ import UniformTypeIdentifiers
 extension ClipboardCard {
     private static let maxFallbackPNGPixel = 4096
 
+    /// Whether the drag preview must conceal clip content (secrets, NSFW, Always Cover, privacy blur, pending scan,
+    /// or locked history).
+    var isDragPreviewConcealed: Bool {
+        hidesItsContent || waitsForVerdict || item.analysisPending || !previewsAllowed
+    }
+
+    /// Safe single-line title for the compact drag platter. Under screen-share/privacy cover, pending scan, or locked
+    /// history, never distinguishes `"Secret"` from `"Hidden clip"` (`CoverFacts`, ADR 0003).
+    var dragPreviewTitle: String {
+        guard isDragPreviewConcealed else { return dragPreviewSummary }
+        if isCoveredForPrivacy || waitsForVerdict || item.analysisPending || !previewsAllowed {
+            return String(localized: "Hidden clip")
+        }
+        return item.sensitivityRaw != nil ? String(localized: "Secret") : String(localized: "Hidden clip")
+    }
+
     /// Compact opaque drag platter (~188×40 pt) so dragging a full-size card over 24 pt collection chips never
     /// obscures the drop targets, and never renders unmasked secret, NSFW, pending, or privacy-covered content.
     var compactDragPreview: some View {
-        let concealed = hidesItsContent
+        let concealed = isDragPreviewConcealed
         return HStack(spacing: 8) {
             dragPreviewLeading(concealed: concealed)
-            Text(dragPreviewTitle(concealed: concealed))
+            Text(dragPreviewTitle)
                 .font(.caption.weight(.medium))
                 .foregroundStyle(.primary)
                 .lineLimit(1)
@@ -34,13 +50,6 @@ extension ClipboardCard {
                 .strokeBorder(Color.primary.opacity(0.18), lineWidth: 1)
         )
         .padding(2)
-    }
-
-    private func dragPreviewTitle(concealed: Bool) -> String {
-        if concealed {
-            return item.sensitivity != nil ? String(localized: "Secret") : String(localized: "Hidden clip")
-        }
-        return dragPreviewSummary
     }
 
     @ViewBuilder

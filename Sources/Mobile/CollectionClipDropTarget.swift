@@ -41,15 +41,17 @@ struct CollectionClipDropTarget: ViewModifier {
                 .sensoryFeedback(.selection, trigger: dropSide) { _, new in new != nil }
                 .sensoryFeedback(.impact(weight: .light), trigger: reorderCommitCount)
                 .accessibilityActions {
-                    if let index = listing.indexByID[itemID] {
+                    if !appState.secretReveal.isContentCovered, let index = listing.indexByID[itemID] {
                         if index > 0 {
                             Button("Move Earlier") {
                                 move(relativeTo: listing.ids[index - 1], side: .before, collectionID: collectionID)
+                                Announcer.announce(String(localized: "Moved earlier"))
                             }
                         }
                         if index + 1 < listing.ids.count {
                             Button("Move Later") {
                                 move(relativeTo: listing.ids[index + 1], side: .after, collectionID: collectionID)
+                                Announcer.announce(String(localized: "Moved later"))
                             }
                         }
                     }

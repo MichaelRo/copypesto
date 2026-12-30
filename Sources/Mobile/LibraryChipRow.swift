@@ -9,6 +9,8 @@ struct LibraryChipRow: View {
     @Environment(LibraryModel.self) private var library
     @Environment(MobileAppState.self) private var appState
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.layoutDirection) private var layoutDirection
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiateWithoutColor
     @Environment(\.pestoAccent) private var accent
     @Query(sort: \Pinboard.sortOrder) private var collections: [Pinboard]
@@ -162,31 +164,21 @@ struct LibraryChipRow: View {
         )
         .accessibilityValue(isLocked ? String(localized: "Locked") : "")
         .accessibilityActions {
-            if let currentIndex, visible.count > 1 {
-                if currentIndex > 0 {
-                    Button("Move Left") { appState.moveCollection(board, direction: -1, among: visible) }
-                }
-                if currentIndex + 1 < visible.count {
-                    Button("Move Right") { appState.moveCollection(board, direction: 1, among: visible) }
-                }
-            }
+            collectionMoveActions(board: board, visible: visible, currentIndex: currentIndex)
         }
-        .contentShape(.dragPreview, Capsule())
-        .onDrag {
-            draggingCollectionID = board.id
-            return ClipDrag.collectionProvider(for: board.id)
-        } preview: {
-            HStack(spacing: 4) {
-                CollectionIcon(symbol: isLocked ? "lock.fill" : board.symbolName)
-                    .foregroundStyle(Color(hex: board.colorHex) ?? .primary)
-                Text(board.name).lineLimit(1)
-            }
-            .font(.subheadline.weight(.medium))
-            .padding(.horizontal, MobileChipStyle.horizontalInset)
-            .frame(height: 34)
-            .background(Capsule().fill(Color.opaqueSurface))
-            .background(Capsule().fill((Color(hex: board.colorHex) ?? accent).opacity(0.18)))
-            .overlay(Capsule().strokeBorder((Color(hex: board.colorHex) ?? accent).opacity(0.55), lineWidth: 1))
+        .modifier(CollectionChipDragModifier(
+            canDrag: visible.count > 1,
+            board: board,
+            isLocked: isLocked,
+            accent: accent,
+            draggingCollectionID: $draggingCollectionID
+        ))
+        .onDisappear { draggingCollectionID = nil }
+        .onChange(of: scenePhase) { _, phase in
+            if phase != .active { draggingCollectionID = nil }
+        }
+        .onChange(of: appState.isHistoryLocked) { _, locked in
+            if locked { draggingCollectionID = nil }
         }
         let menu = CollectionMenu(board: board, collections: visibleCollections, allowsHideOnPhone: true)
         if typeSize.isAccessibilitySize {
@@ -395,6 +387,27 @@ struct LibraryChipRow: View {
 }
 
 private extension LibraryChipRow {
+    @ViewBuilder
+    func collectionMoveActions(board: Pinboard, visible: [Pinboard], currentIndex: Int?) -> some View {
+        if let currentIndex, visible.count > 1 {
+            let isRTL = layoutDirection == .rightToLeft
+            let canMoveLeft = isRTL ? currentIndex + 1 < visible.count : currentIndex > 0
+            let canMoveRight = isRTL ? currentIndex > 0 : currentIndex + 1 < visible.count
+            if canMoveLeft {
+                Button("Move Left") {
+                    appState.moveCollection(board, direction: isRTL ? 1 : -1, among: visible)
+                    Announcer.announce(String(localized: "Moved \(board.name) left"))
+                }
+            }
+            if canMoveRight {
+                Button("Move Right") {
+                    appState.moveCollection(board, direction: isRTL ? -1 : 1, among: visible)
+                    Announcer.announce(String(localized: "Moved \(board.name) right"))
+                }
+            }
+        }
+    }
+
     func chipButton(
         _ chip: LibraryChip, label: String, symbol: String, tint: Color? = nil, labelWidth: CGFloat? = nil,
         isDimmed: Bool = false, isDropTargeted: Bool = false
@@ -402,6 +415,7 @@ private extension LibraryChipRow {
     -> some View {
         let active = library.filter.isSelected(chip)
         return Button {
+            draggingCollectionID = nil
             library.cancelAsk()
             if active, chip.isScopeChip {
                 library.resortAndScrollToTop()
@@ -436,5 +450,40 @@ private extension LibraryChipRow {
         )
         .accessibilityLabel(label)
         .accessibilityAddTraits(active ? .isSelected : [])
+    }
+}
+
+private struct CollectionChipDragModifier: ViewModifier {
+    let canDrag: Bool
+    let board: Pinboard
+    let isLocked: Bool
+    let accent: Color
+    @Binding var draggingCollectionID: UUID?
+
+    func body(content: Content) -> some View {
+        if canDrag {
+            let tint = Color(hex: board.colorHex) ?? accent
+            content
+                .contentShape(.dragPreview, Capsule())
+                .onDrag {
+                    draggingCollectionID = board.id
+                    return ClipDrag.collectionProvider(for: board.id)
+                } preview: {
+                    HStack(spacing: 4) {
+                        CollectionIcon(symbol: isLocked ? "lock.fill" : board.symbolName)
+                            .foregroundStyle(Color(hex: board.colorHex) ?? .primary)
+                        Text(board.name).lineLimit(1)
+                    }
+                    .font(.subheadline.weight(.medium))
+                    .padding(.horizontal, MobileChipStyle.horizontalInset)
+                    .padding(.vertical, 6)
+                    .frame(minHeight: 34)
+                    .background(Capsule().fill(tint.opacity(0.18)))
+                    .background(Capsule().fill(Color.opaqueSurface))
+                    .overlay(Capsule().strokeBorder(tint.opacity(0.55), lineWidth: 1))
+                }
+        } else {
+            content
+        }
     }
 }

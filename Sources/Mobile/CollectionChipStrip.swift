@@ -91,7 +91,6 @@ struct CollectionChipStrip<Chip: View>: View {
                         clear: {
                             if activeDrop != nil { activeDrop = nil }
                             if activeEdge != nil { activeEdge = nil }
-                            if draggingCollectionID != nil { draggingCollectionID = nil }
                         },
                         perform: { kind, providers, point in
                             performDrop(kind: kind, providers: providers, at: point)
@@ -99,6 +98,13 @@ struct CollectionChipStrip<Chip: View>: View {
                     ))
                     .sensoryFeedback(.selection, trigger: activeDrop) { _, new in new != nil }
                     .sensoryFeedback(.impact(weight: .light), trigger: dropCommitCount)
+                    .onChange(of: appState.isHistoryLocked) { _, locked in
+                        if locked {
+                            activeDrop = nil
+                            activeEdge = nil
+                            draggingCollectionID = nil
+                        }
+                    }
                     .task(id: activeEdge) {
                         guard let edge = activeEdge else { return }
                         while !Task.isCancelled, let next = scrollTarget(at: edge) {

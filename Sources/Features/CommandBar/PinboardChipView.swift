@@ -132,8 +132,13 @@ struct PinboardChipView: View {
                 Button("Export Collection\u{2026}") { onExport() }
                 Button("Import Collection\u{2026}") { appState.importCollection?() }
                 Divider()
-                Button("Move Left") { onMove?(-1) }.disabled(!canMoveLeft)
-                Button("Move Right") { onMove?(1) }.disabled(!canMoveRight)
+                let isRTL = layoutDirection == .rightToLeft
+                let leftDelta = isRTL ? 1 : -1
+                let rightDelta = isRTL ? -1 : 1
+                let canGoLeft = isRTL ? canMoveRight : canMoveLeft
+                let canGoRight = isRTL ? canMoveLeft : canMoveRight
+                Button("Move Left") { onMove?(leftDelta) }.disabled(!canGoLeft)
+                Button("Move Right") { onMove?(rightDelta) }.disabled(!canGoRight)
                 if !pinboard.isSmart {
                     Divider()
                     Button(isLocked ? "Unlock Collection" : "Lock Collection") { toggleLock() }
@@ -151,8 +156,25 @@ struct PinboardChipView: View {
                 name: isLocked ? "Unlock Collection" : "Lock Collection",
                 action: toggleLock
             )
-            .optionalAccessibilityAction(enabled: canMoveLeft, name: "Move Left", action: { onMove?(-1) })
-            .optionalAccessibilityAction(enabled: canMoveRight, name: "Move Right", action: { onMove?(1) })
+            .optionalAccessibilityAction(
+                enabled: layoutDirection == .rightToLeft ? canMoveRight : canMoveLeft,
+                name: "Move Left",
+                action: {
+                    onMove?(layoutDirection == .rightToLeft ? 1 : -1)
+                    Announcer.announce(String(localized: "Moved \(pinboard.name) left"))
+                }
+            )
+            .optionalAccessibilityAction(
+                enabled: layoutDirection == .rightToLeft ? canMoveLeft : canMoveRight,
+                name: "Move Right",
+                action: {
+                    onMove?(layoutDirection == .rightToLeft ? -1 : 1)
+                    Announcer.announce(String(localized: "Moved \(pinboard.name) right"))
+                }
+            )
+            .onChange(of: appState.isDragging) { _, dragging in
+                if !dragging, isDropTarget { isDropTarget = false }
+            }
             .help("\(pinboard.name) — right-click for options")
             .popover(isPresented: $isEditing, arrowEdge: .bottom) {
                 CollectionEditPopover(
@@ -228,6 +250,7 @@ private struct ChipDropDelegate: DropDelegate {
             if isTargeted { isTargeted = false }
             return DropProposal(operation: .forbidden)
         }
+        if isTargeted != acceptsClips { isTargeted = acceptsClips }
         return DropProposal(operation: acceptsClips ? .copy : .forbidden)
     }
 

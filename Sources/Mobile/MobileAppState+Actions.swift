@@ -132,6 +132,10 @@ extension MobileAppState {
                 providers, method: method, pasteboardTypes: pasteboardTypes, isRemote: isRemote
             )
             guard !isHistoryLockedNow() else { return false }
+            if let collectionID {
+                let lock = secretReveal.collectionLock(locked: AppDefaults.store.value(for: Setting.lockedCollections))
+                guard !lock.isLocked(collectionID) || lock.isOpen(collectionID) else { return false }
+            }
             let anyAdded = await ingestCapturedBatch(
                 batch.captures, into: collectionID,
                 assignCollectionOnlyIfUnfiled: assignCollectionOnlyIfUnfiled, reportEmpty: reportEmpty

@@ -27,6 +27,7 @@ extension GridView {
             case .cycleHold: await benchCollectionCycle(rounds: 40, pauseMillis: 33)
             case .cycleAB: await benchCycleAB()
             }
+            PerfTimeline.flush()
             let marker = AppPaths.supportDirectory.appendingPathComponent("bench-done")
             try? Data("\(request.serial)".utf8).write(to: marker)
         }

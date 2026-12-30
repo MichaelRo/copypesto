@@ -203,6 +203,7 @@ jobs:
         with:
           name: verify-logs-lint-core
           path: .build/verify/**
+          retention-days: 14
 
   build-hosted:
     needs: [detect-changes]
@@ -259,6 +260,7 @@ jobs:
         with:
           name: verify-logs-build-hosted
           path: .build/verify/**
+          retention-days: 14
 
   # The iPhone's unit tests (about 15 minutes, build included), only when something the iPhone and iPad app builds
   # from changed.
@@ -315,6 +317,7 @@ jobs:
         with:
           name: verify-logs-ios-unit
           path: .build/verify/**
+          retention-days: 14
 
   ios-size:
     needs: [detect-changes, ios-unit]
@@ -360,6 +363,7 @@ jobs:
         with:
           name: verify-logs-ios-size
           path: .build/verify/**
+          retention-days: 14
 
   macos-size:
     needs: [detect-changes, lint-core]
@@ -405,6 +409,7 @@ jobs:
         with:
           name: verify-logs-macos-size
           path: .build/verify/**
+          retention-days: 14
 
   # The tests that read docs, decisions and hooks are in PestoRegressionTests, which `lint-core` runs with the rest.
   # When it will not (no code changed, or this code already passed) and such a file changed, they run alone here.

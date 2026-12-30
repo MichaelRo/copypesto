@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+import Synchronization
 import UIKit
 import XCTest
 
@@ -254,6 +255,8 @@ extension MobileScrollPerformanceTests {
     /// Deep marathon scroll: 24 consecutive downward 6,500 pt/s flicks without waiting for settle (using screen-space
     /// `app.coordinate` so zero accessibility IPC slows the flicks), then 24 rapid flicks back up.
     func test_18_whenDeepScrollingCrazyFastAcrossHundredsOfCards_thenMemoryCPUAndHitchesAreMeasured() {
+        ensureSeedPrimed()
+        waitForNominalThermalState()
         logDeviceContext("test_18_deep_marathon_light")
         let app = launchBenchApp()
         let grid = mainGrid(in: app)
@@ -292,6 +295,8 @@ extension MobileScrollPerformanceTests {
     /// Dark Mode interrupted scroll parity: exercises translucent Dark Mode card fills + shadows + glass chrome on 120
     /// Hz.
     func test_19_whenScrollingDarkModeRealisticGrid_thenDarkShadowAndGlassHitchesAreMeasured() {
+        ensureSeedPrimed()
+        waitForNominalThermalState()
         logDeviceContext("test_19_dark_mode_interrupted")
         let app = launchBenchApp(extraEnv: ["PESTO_UITEST_DEFAULT_appearanceMode": "dark"])
         let grid = mainGrid(in: app)
@@ -300,7 +305,7 @@ extension MobileScrollPerformanceTests {
         let fastFlick = XCUIGestureVelocity(5500)
 
         let options = XCTMeasureOptions()
-        options.iterationCount = 3
+        options.iterationCount = 5
         measure(
             metrics: [
                 XCTOSSignpostMetric.scrollDecelerationMetric,
@@ -401,9 +406,9 @@ extension MobileScrollPerformanceTests {
         let setupReport = readyEl.label
         XCTAssertTrue(setupReport.contains("LIVE_KB_SANDBOX_READY"), "Sandbox setup failed: \(setupReport)")
         NSLog("%@", setupReport)
-        var cleanedUp = false
+        let cleanedUp = Mutex(false)
         addTeardownBlock { [weak self] in
-            guard !cleanedUp, let self else { return }
+            guard !cleanedUp.withLock({ $0 }), let self else { return }
             app.terminate()
             let cleaner = self.launchBenchApp(extraEnv: ["PESTO_UITEST_KEYBOARD_SANDBOX_READ": "1"])
             _ = cleaner.descendants(matching: .any)[MobileAccessibilityID.keyboardBenchSummary]
@@ -419,20 +424,20 @@ extension MobileScrollPerformanceTests {
         XCTAssertTrue(card.waitForExistence(timeout: 8))
 
         var switchedToPesto = false
-        for cycle in 0..<3 {
+        for cycle in 0..<10 {
             openDetails(of: card, in: app)
             let editor = app.textViews[MobileAccessibilityID.textEditor].firstMatch
             XCTAssertTrue(editor.waitForExistence(timeout: 5))
             editor.tap()
             if cycle == 0 { switchedToPesto = switchToPestoKeyboard(in: app) }
-            RunLoop.current.run(until: Date().addingTimeInterval(2.0))
+            RunLoop.current.run(until: Date().addingTimeInterval(1.5))
             dismissDetails(in: app)
-            RunLoop.current.run(until: Date().addingTimeInterval(0.8))
+            RunLoop.current.run(until: Date().addingTimeInterval(0.6))
         }
 
         app.terminate()
         let readerApp = launchBenchApp(extraEnv: ["PESTO_UITEST_KEYBOARD_SANDBOX_READ": "1"])
-        cleanedUp = true
+        cleanedUp.withLock { $0 = true }
         let metricsEl = readerApp.descendants(matching: .any)[MobileAccessibilityID.keyboardBenchSummary].firstMatch
         XCTAssertTrue(metricsEl.waitForExistence(timeout: 30), "Expected live keyboard metrics readout")
         let metricsReport = metricsEl.label

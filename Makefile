@@ -101,7 +101,9 @@ check-signing:
 .PHONY: check-other-pesto
 check-other-pesto:
 	@for pid in $$(pgrep -x Pesto); do \
-		exe=$$(ps -p $$pid -o comm=); app="$${exe%/Contents/MacOS/*}"; \
+		exe=$$(ps -p $$pid -o comm=); \
+		case "$$exe" in */CoreSimulator/*) continue ;; esac; \
+		app="$${exe%/Contents/MacOS/*}"; \
 		kind=$$(defaults read "$$app/Contents/Info" PestoDevelopmentBuild 2>/dev/null || true); \
 		if [ "$$kind" != "YES" ] && [ -z "$$PESTO_REPLACE" ]; then \
 			echo ""; \
@@ -751,6 +753,16 @@ test-icloud-delivery: ## [Test] Real iCloud Drive delivery & deletion check (req
 .PHONY: clean
 clean: ## [Maintenance] Delete local build artifacts (.build/xcode, xcode-release, xcode-profile)
 	rm -rf $(BUILD_DIR) .build/xcode-release .build/xcode-profile
+
+.PHONY: clean-caches
+clean-caches: ## [Maintenance] Remove Pesto's local .build outputs and Pesto DerivedData caches
+	@echo "Cleaning Pesto local build directories and DerivedData caches..."
+	rm -rf .build/xcode .build/xcode-release .build/xcode-profile .build/size .build/benchmarks .build/verify
+	@for dir in ~/Library/Developer/Xcode/DerivedData/Pesto-*; do \
+		[ -d "$$dir" ] || continue; \
+		echo "  removing $$dir"; \
+		rm -rf "$$dir"; \
+	done
 
 .PHONY: prune
 prune: ## [Maintenance] List old worktrees and build output that could go (APPLY=1 deletes them)

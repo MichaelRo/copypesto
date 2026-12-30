@@ -4,25 +4,44 @@
 
     scroll_cadence.py <perf-timeline.tsv> [--where [--input <scroll helper output>]]
 
-Only frames after the shelf the bench opened count (`frames_after_open`). While the shelf scrolls, SwiftUI reports a new offset once per frame it produces, and the app writes a `scrollFrame` event for
-each. A gap well above the display's frame time is a frame that was late: the main thread was busy. A gap over `SWEEP_PAUSE_MS` is
-the pause between sweeps, not a hitch. Prints the number of frames, the gaps' p50 / p95 / max and the share over 16.7 and 33 ms.
-`--where` also lists the three longest gaps: when they came (after the shelf opened, which sweep, which frame of it), how
-many card bodies were built inside them, and every other timeline event in between. `--input` adds the scroll helper's
-sweep start times (same clock), so a gap that only mirrors a late input is visible as such.
+Only frames after the shelf the bench opened count (`frames_after_open`). While the shelf scrolls, SwiftUI reports a new
+offset once per frame it produces, and the app writes a `scrollFrame` event for each. A gap well above the display's
+frame time is a frame that was late: the main thread was busy. When `--input` provides the scroll helper's `pause`
+windows, only gaps overlapping a real inter-sweep pause are excluded so real mid-sweep hangs >= 350 ms are never hidden.
+Without `--input`, gaps over `SWEEP_PAUSE_MS` are treated as pauses between sweeps.
 """
 import argparse
 import re
 import statistics
 import sys
 
-# The scroll helper pauses 400 ms between sweeps; a longer gap is that pause, a shorter one (even 250 ms) is a late frame.
+# Fallback pause threshold when `--input` is omitted; the scroll helper pauses 400 ms between sweeps.
 SWEEP_PAUSE_MS = 350
 
 
-def gaps(path):
+def sweep_pauses(path):
+    """Returns `(start_ms, end_ms)` inter-sweep pause windows recorded by `scroll.swift`."""
+    pauses = []
+    with open(path) as handle:
+        for line in handle:
+            match = re.match(r"pause (\d+) (\d+) (\d+)$", line.strip())
+            if match:
+                pauses.append((int(match.group(2)) / 1e6, int(match.group(3)) / 1e6))
+    return pauses
+
+
+def is_sweep_pause(before, after, pauses=None):
+    gap = after - before
+    if pauses is not None:
+        # Exclude only gaps that actually span a recorded helper pause window (with 40 ms slack for event delivery).
+        # An empty list (e.g. `--deep` mode) still disables the 350 ms fallback so real hangs are never dropped.
+        return any(before <= (start + 40.0) and after >= (end - 40.0) for start, end in pauses)
+    return gap >= SWEEP_PAUSE_MS
+
+
+def gaps(path, pauses=None):
     times = [start for start, _, _ in frames_after_open(events(path))]
-    return [b - a for a, b in zip(times, times[1:]) if b - a < SWEEP_PAUSE_MS], len(times)
+    return [b - a for a, b in zip(times, times[1:]) if not is_sweep_pause(a, b, pauses)], len(times)
 
 
 def summarise(values, frames):
@@ -61,7 +80,10 @@ def frames_after_open(rows):
     after launch, and those frames (the first two are about 130 ms apart, cold card bodies) are never on screen."""
     opened = opened_at(rows)
     if opened is None and any(name.startswith("scrollFrame(") for _, _, name in rows):
-        print("scroll_cadence: no overlayShow in the timeline, so every frame counts, the hidden shelf's too", file=sys.stderr)
+        print(
+            "scroll_cadence: no overlayShow in the timeline, so every frame counts, the hidden shelf's too",
+            file=sys.stderr,
+        )
     return [(start, end, name) for start, end, name in rows
             if name.startswith("scrollFrame(") and (opened is None or start >= opened)]
 
@@ -81,15 +103,15 @@ def sweep_starts(path):
     return starts
 
 
-def where(path, top=3, inputs=None):
+def where(path, top=3, inputs=None, pauses=None):
     """The longest gaps, each with its place in the run and what happened inside it."""
     rows = events(path)
     frames = [(t, body_totals(name)) for t, _, name in frames_after_open(rows)]
     opened = opened_at(rows)
     sweep, index, placed = 0, 0, []
-    for number, ((before, totals_before), (after, totals_after)) in enumerate(zip(frames, frames[1:])):
+    for (before, totals_before), (after, totals_after) in zip(frames, frames[1:]):
         gap = after - before
-        if gap >= SWEEP_PAUSE_MS:
+        if is_sweep_pause(before, after, pauses):
             sweep, index = sweep + 1, 0
             continue
         index += 1
@@ -113,13 +135,19 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="How smoothly the shelf scrolled, from its perf timeline.")
     parser.add_argument("timeline")
     parser.add_argument("--where", action="store_true", help="list the three longest gaps and what was inside them")
-    parser.add_argument("--input", help="the scroll helper's output (its sweep start times)")
+    parser.add_argument("--input", help="the scroll helper's output (its sweep start and pause times)")
     options = parser.parse_args()
-    values, frames = gaps(options.timeline)
+    pauses = sweep_pauses(options.input) if options.input else None
+    values, frames = gaps(options.timeline, pauses=pauses)
     row = summarise(values, frames)
-    print(f"frames {row['frames']}  gap p50 {row['p50']} p95 {row['p95']} max {row['max']} ms  over 16.7 ms {row['over17']}%  over 33 ms {row['over33']}%")
+    print(
+        f"frames {row['frames']}  gap p50 {row['p50']} p95 {row['p95']} max {row['max']} ms  "
+        f"over 16.7 ms {row['over17']}%  over 33 ms {row['over33']}%"
+    )
     if options.where:
         inputs = sweep_starts(options.input) if options.input else None
-        for late in where(options.timeline, inputs=inputs):
-            print(f"  gap {late['gap']} ms at {late['at']} ms after open, sweep {late['sweep']} frame {late['frame']}, "
-                  f"cards built {late['built']}, since sweep input {late.get('sinceInput')} ms, inside: {late['inside']}")
+        for late in where(options.timeline, inputs=inputs, pauses=pauses):
+            print(
+                f"  gap {late['gap']} ms at {late['at']} ms after open, sweep {late['sweep']} frame {late['frame']}, "
+                f"cards built {late['built']}, since sweep input {late.get('sinceInput')} ms, inside: {late['inside']}"
+            )

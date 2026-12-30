@@ -26,6 +26,9 @@ APP_ENV=(
 if [[ -n "${APPEARANCE:-}" ]]; then
   APP_ENV+=("PESTO_UITEST_DEFAULT_appearanceMode=$APPEARANCE")
 fi
+if [[ -n "${SHELF_SURFACE:-}" ]]; then
+  APP_ENV+=("PESTO_UITEST_DEFAULT_shelfSurface=$SHELF_SURFACE")
+fi
 if [[ "${LINK_PREVIEWS:-false}" == "true" ]]; then
   APP_ENV+=("PESTO_UITEST_LINK_STUB_MS=${LINK_STUB_MS:-250}")
 fi

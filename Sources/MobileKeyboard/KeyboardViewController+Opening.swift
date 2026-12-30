@@ -116,6 +116,7 @@ extension KeyboardViewController {
     /// Overlaps Keychain XPC + file decrypt/decode + first-screen thumbnail decode with UIHostingController setup
     /// without mutating controller/model state until `viewWillAppear` verifies `isAppearing && hasFullAccess`.
     func startPreloadIfPossible() {
+        guard LaunchMode.current != .hostedTests else { return }
         #if DEBUG || PESTO_TEST_HOOKS
         let benchRoot = KeyboardBenchSandbox.activeDirectory
         let candidate = benchRoot.map(QuickInsertFile.init(root:)) ?? QuickInsertFile.current

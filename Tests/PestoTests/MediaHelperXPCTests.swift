@@ -82,6 +82,7 @@ struct MediaHelperXPCTests {
         #expect(await client.pixelDimensions(of: Data("not-an-image".utf8)) == nil)
     }
 
+    #if DEBUG
     @Test("PestoImageDecoder.xpc is sandboxed, cannot read user files, and cannot open outbound sockets")
     func whenProbingImageDecoderSandbox_thenFilesystemAndNetworkAreBlocked() async throws {
         let client = XPCImageDecoderClient()
@@ -91,14 +92,17 @@ struct MediaHelperXPCTests {
         #expect(!result.canRead)
         #expect(!result.canOpenNetwork)
     }
+    #endif
 
     @Test("PestoMediaHelper.xpc is sandboxed, cannot read user files, and rejects SSRF addresses")
     func whenProbingMediaHelperSandbox_thenFilesystemIsBlockedAndSSRFIsRefused() async throws {
         let client = XPCMediaHelperClient()
+        #if DEBUG
         let probePath = NSHomeDirectory() + "/.ssh/id_ed25519"
         let result = try #require(await client.sandboxSelfTest(probePath: probePath))
         #expect(result.isSandboxed)
         #expect(!result.canRead)
+        #endif
 
         let loopback = try #require(URL(string: "http://127.0.0.1:8080/secret.png"))
         #expect(await client.downloadPictureOutcome(from: loopback, accept: "image/*") == .failure(.blocked))
@@ -122,6 +126,7 @@ struct MediaHelperXPCTests {
         #expect(await client.downloadPictureOutcome(from: gstatic, accept: "image/*") == .failure(.blocked))
     }
 
+    #if DEBUG
     @Test("XPC client recovers cleanly after connection invalidation")
     func whenConnectionInvalidated_thenNextRequestRespawnsHelper() async throws {
         let client = XPCImageDecoderClient()
@@ -131,6 +136,7 @@ struct MediaHelperXPCTests {
         let after = try #require(await client.pixelDimensions(of: png))
         #expect(after.width == 64 && after.height == 64)
     }
+    #endif
 
     @Test("URLMetadataFetcher fails closed when MediaFetching backend is installed and fails")
     func whenMediaFetchingBackendFails_thenURLMetadataFetcherDoesNotFallback() async throws {

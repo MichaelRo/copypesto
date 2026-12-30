@@ -3,6 +3,7 @@ import AppKit
 import os
 import PestoCore
 import PestoCoreNetworking
+import Synchronization
 
 extension AppDelegate {
     func startPasteboardWatcher() {
@@ -40,15 +41,14 @@ extension AppDelegate {
         let storage = storageService
         let state = appState
         let append = appendCoordinator
+        let noticeHandler = makeExcludedNoticeHandler()
         wireExcludedCopyKeep(watcher: watcher)
         watcherTask = Task.detached(priority: .utility) {
             await watcher.onBlocked { reason in
                 stats.record(reason)
                 if reason == .remoteCopy { evidence.record(.remoteCopySkipped) }
             }
-            await watcher.onExcludedNotice { notice in
-                Task { @MainActor in state.excludedCopyNotice = notice }
-            }
+            await watcher.onExcludedNotice(noticeHandler)
             if let storage {
                 let pipeline = CapturePipeline(
                     storage: storage, appendMode: append,
@@ -68,11 +68,39 @@ extension AppDelegate {
         applyDoubleCopySetting()
     }
 
+    private func makeExcludedNoticeHandler() -> @Sendable (ExcludedCopyNotice?) -> Void {
+        let state = appState
+        let noticeSeq = Mutex<UInt64>(0)
+        return { [weak self] notice in
+            let seq = noticeSeq.withLock { value -> UInt64 in
+                value &+= 1
+                return value
+            }
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                guard let notice else {
+                    state.setExcludedCopyNotice(nil, sequence: seq)
+                    return
+                }
+                guard !state.refusesHistoryChanges,
+                      !self.isContentCoveredNow,
+                      !state.isCapturingPaused,
+                      notice.isCurrent(changeCount: AppPasteboard.reader.changeCount) else { return }
+                state.setExcludedCopyNotice(notice, sequence: seq)
+            }
+        }
+    }
+
     private func wireExcludedCopyKeep(watcher: PasteboardWatcher) {
         let state = appState
-        state.keepExcludedCopyAction = { [weak watcher, weak state] notice in
-            state?.dismissExcludedCopyNotice()
-            guard let watcher else { return }
+        state.keepExcludedCopyAction = { [weak self, weak watcher, weak state] notice in
+            guard let self, let state else { return }
+            state.dismissExcludedCopyNotice()
+            guard !state.isHistoryLockedNow(),
+                  !self.isContentCoveredNow,
+                  !state.isCapturingPaused,
+                  notice.isCurrent(changeCount: AppPasteboard.reader.changeCount),
+                  let watcher else { return }
             _ = await watcher.keepCurrentNonConcealedCopy(expectedChangeCount: notice.changeCount)
         }
     }

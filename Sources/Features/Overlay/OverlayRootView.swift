@@ -176,7 +176,7 @@ struct OverlayRootView: View {
                 appState.dismissExcludedCopyNotice()
             }
         )
-        .fixedSize()
+        .fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(AccessibilityID.excludedCopyBanner)
     }
@@ -322,6 +322,7 @@ struct OverlayRootView: View {
             hasSuggestion: appState.shelfSuggestion != nil,
             hasAnnouncement: announcement != nil, showsClickHint: appState.isClickHintVisible,
             offersImport: !appState.importOffer.isEmpty, isShelfVisible: appState.isOverlayVisible,
+            isPaused: appState.isCapturingPaused,
             isLocked: appState.isHistoryLocked,
             isCovered: appState.isContentCovered(
                 screenSharingPrivacy: screenSharingPrivacy

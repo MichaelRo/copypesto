@@ -101,7 +101,7 @@ extension AppState {
     }
 
     private var otherBannerVisible: Bool {
-        !importOffer.isEmpty || lastUserError != nil || asksForAccessibilityInShelf
+        !importOffer.isEmpty || lastUserError != nil || asksForAccessibilityInShelf || activeExcludedCopyNotice() != nil
     }
 
     private var isSearching: Bool {

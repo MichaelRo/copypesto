@@ -199,6 +199,7 @@ extension StorageService {
                 )
             }
             await acquireAnalysisSlot()
+            let barcodeToken = BarcodeDetector.currentGenerationToken(for: itemID)
             var completedAnalysis: IngestAnalysis?
             if !Task.isCancelled {
                 let judging = PerfSignposts.copy.begin("analysis")
@@ -222,20 +223,29 @@ extension StorageService {
                 judging.end()
             }
             await releaseAnalysisSlot()
-            await Self.detectBarcodesIfEligible(itemID: itemID, input: input, analysis: completedAnalysis)
+            if await mayPrewarmThumbnail(for: itemID) {
+                await Self.detectBarcodesIfEligible(
+                    itemID: itemID, input: input, analysis: completedAnalysis, barcodeToken: barcodeToken
+                )
+            }
             await endAnalysis(taskID, for: itemID)
         }
         trackBackgroundTask(taskID, for: itemID, in: &pendingAnalyses, task: task)
     }
 
     private nonisolated static func detectBarcodesIfEligible(
-        itemID: UUID, input: IngestAnalysisInput, analysis: IngestAnalysis?
+        itemID: UUID,
+        input: IngestAnalysisInput,
+        analysis: IngestAnalysis?,
+        barcodeToken: InvalidationGenerations.Token
     ) async {
         guard !Task.isCancelled, RuntimeConfiguration.current.mode != .uiTest,
               input.clipType == .image, let analysis, analysis.sensitivity == nil, !analysis.isNSFW,
               let imageData = input.image, let contentHash = input.contentHash else { return }
         if let precomputed = analysis.barcodes {
-            BarcodeDetector.storeCached(precomputed, id: itemID, contentHash: contentHash)
+            BarcodeDetector.storeCached(
+                precomputed, id: itemID, contentHash: contentHash, ifUnchangedSince: barcodeToken
+            )
         } else if let boundedPNG = analysis.predecodedBoundedPNG {
             _ = await BarcodeDetector.detect(id: itemID, contentHash: contentHash, boundedPNG: boundedPNG)
         } else {
@@ -335,6 +345,8 @@ extension StorageService {
                 if let sensitivity {
                     item.sensitivityRaw = sensitivity.category.rawValue
                     item.legacySensitivityMaskedPreview = sealed.envelope == nil ? sensitivity.maskedPreview : nil
+                    ThumbnailService.invalidate(id: item.id)
+                    BarcodeDetector.invalidate(id: item.id)
                 }
             } catch {
                 // A preview that cannot be sealed is not stored in the clear: the clip keeps no preview (ADR 0002).
@@ -343,6 +355,8 @@ extension StorageService {
                 if let sensitivity {
                     item.sensitivityRaw = sensitivity.category.rawValue
                     item.legacySensitivityMaskedPreview = nil
+                    ThumbnailService.invalidate(id: item.id)
+                    BarcodeDetector.invalidate(id: item.id)
                 }
             }
         }

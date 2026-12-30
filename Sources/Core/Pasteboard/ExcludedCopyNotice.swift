@@ -28,16 +28,29 @@ public struct ExcludedCopyNotice: Equatable, Sendable {
 import AppKit
 
 extension PasteboardWatcher {
+    private static let maxDeclaredSourceBytes = 512
+
     /// Reads `org.nspasteboard.source` only when present in `types` so ordinary copies incur zero extra pasteboard
-    /// reads (`PasteboardBoundedReadTests`). Used strictly as an additive denylist signal.
+    /// reads (`PasteboardBoundedReadTests`). Bounded to 512 bytes and used strictly as an additive denylist signal.
     func readDeclaredSourceBundleID(types: [NSPasteboard.PasteboardType]) -> String? {
         let sourceType = NSPasteboard.PasteboardType(ExclusionRules.sourceBundleType)
-        guard types.contains(sourceType),
-              let raw = pasteboard.string(forType: sourceType)?.trimmingCharacters(in: .whitespacesAndNewlines),
-              !raw.isEmpty else { return nil }
-        return raw
+        guard types.contains(sourceType) else { return nil }
+        let raw: String? = switch pasteboard.boundedData(forType: sourceType, maxBytes: Self.maxDeclaredSourceBytes) {
+        case let .data(bytes):
+            String(data: bytes, encoding: .utf8)
+        case .missing:
+            pasteboard.string(forType: sourceType)
+        case .tooLarge:
+            nil
+        }
+        guard let trimmed = raw?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !trimmed.isEmpty,
+              trimmed.utf8.count <= Self.maxDeclaredSourceBytes else { return nil }
+        return trimmed
     }
 
+    /// Emits a notice only when a non-concealed copy was dropped because a frontmost/recent excluded app was in front
+    /// (not when the pasteboard itself declared an excluded `org.nspasteboard.source`).
     func emitExcludedNotice(
         reason: ExclusionRules.BlockReason,
         typeIdentifiers: [String],
@@ -73,7 +86,9 @@ extension PasteboardWatcher {
     ///
     /// Security invariants enforced at click time:
     /// - Refuses when capturing is paused or `changeCount` has moved since the skipped copy.
+    /// - Refuses remote Universal Clipboard items (`RemoteCopyMarkers`) so manual keep never starts a transfer.
     /// - Refuses any item carrying `ExclusionRules.concealedTypeMarkers` (Invariant #6 is never bypassed).
+    /// - Re-checks `changeCount` after rich-text flattening so a newer copy is never clobbered.
     /// - Attributes `frontmostBundleID: nil` so an unrelated screenshot isn't misattributed to the excluded app.
     /// - Routes through the normal `CapturePipeline` (encryption, OCR, `otpauth://` QR secret scan, NSFW screening).
     @discardableResult
@@ -94,14 +109,22 @@ extension PasteboardWatcher {
         }
         let types = pasteboard.types()
         let typeIdentifiers = types.map(\.rawValue)
-        guard !typeIdentifiers.contains(where: ExclusionRules.concealedTypeMarkers.contains) else {
+        guard !RemoteCopyMarkers.isFromAnotherDevice(types: typeIdentifiers),
+              !typeIdentifiers.contains(where: ExclusionRules.concealedTypeMarkers.contains) else
+        {
             excludedNoticeHandler?(nil)
             return nil
         }
         guard let selection = readSelection(for: types, isRemote: false),
-              pasteboard.changeCount == expectedChangeCount,
-              let resolvedSelection = await flattenSelectionIfNeeded(selection) else
+              pasteboard.changeCount == expectedChangeCount else
         {
+            if pasteboard.changeCount == expectedChangeCount { excludedNoticeHandler?(nil) }
+            return nil
+        }
+        guard let resolvedSelection = await flattenSelectionIfNeeded(selection),
+              pasteboard.changeCount == expectedChangeCount else
+        {
+            if pasteboard.changeCount == expectedChangeCount { excludedNoticeHandler?(nil) }
             return nil
         }
         let hash = Self.captureHash(for: resolvedSelection)

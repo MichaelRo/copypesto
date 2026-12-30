@@ -3,6 +3,7 @@ import AppKit
 import CoreImage
 import Foundation
 import ImageIO
+import SwiftData
 import Synchronization
 import Testing
 import UniformTypeIdentifiers
@@ -69,12 +70,16 @@ struct ExcludedCopyKeepTests {
         await watcher.onBlocked { blocks.append($0) }
         board.write(
             types: [.string, sourceType],
-            data: [.string: Data("leaked helper text".utf8)],
+            data: [.string: Data("leaked helper text".utf8), sourceType: Data("com.1password.1password".utf8)],
             strings: [.string: "leaked helper text", sourceType: "com.1password.1password"]
         )
+        let notices = NoticeCollector()
+        await watcher.onExcludedNotice { notices.record($0) }
         await watcher.tick()
         #expect(captures.isEmpty)
         #expect(blocks.all == [.excludedApp])
+        // Blocking solely via org.nspasteboard.source must NOT emit a misleading "was in front" notice.
+        #expect(notices.latest == nil)
 
         // 2. Non-excluded org.nspasteboard.source NEVER bypasses excluded frontmost 1Password:
         let board2 = FakePasteboard()
@@ -89,12 +94,22 @@ struct ExcludedCopyKeepTests {
         await watcher2.onBlocked { blocks2.append($0) }
         board2.write(
             types: [.string, sourceType],
-            data: [.string: Data("spoofed source".utf8)],
+            data: [.string: Data("spoofed source".utf8), sourceType: Data("com.apple.Safari".utf8)],
             strings: [.string: "spoofed source", sourceType: "com.apple.Safari"]
         )
         await watcher2.tick()
         #expect(captures2.isEmpty)
         #expect(blocks2.all == [.excludedApp])
+
+        // 3. org.nspasteboard.source CANNOT authorize ConcealedType during a timed allowance when Safari is frontmost:
+        let until = Date.now.addingTimeInterval(900)
+        let rules = ExclusionRules(temporaryAllowances: ["com.1password.1password": until])
+        let reason = rules.blockReason(
+            typeIdentifiers: ["public.utf8-plain-text", "org.nspasteboard.ConcealedType"],
+            sources: ["com.apple.Safari"],
+            declaredSource: "com.1password.1password"
+        )
+        #expect(reason == .concealedMarker)
     }
 
     @Test("active timed ExclusionAllowance marks even non-concealed copies from that password manager as concealed")
@@ -214,5 +229,60 @@ struct ExcludedCopyKeepTests {
         #expect(sensitivity.category == .oauthToken)
         #expect(sensitivity.maskedPreview == SensitiveContentDetector.dotsOnlyMask)
         #expect(analysis.barcodes?.contains(where: \.isOTPAuth) == true)
+    }
+
+    @Test("end-to-end StorageService ingest of otpauth:// QR image masks, blocks sync, and leaves barcode cache empty")
+    func whenOTPAuthQRImageIngested_thenMaskedAndBlockedFromSyncAndUncached() async throws {
+        let container = try ModelContainerSetup.makeInMemory()
+        let service = StorageService(modelContainer: container, environment: .testing {
+            $0.textRecognizer = NoOpRecognizer()
+            $0.imageScreener = SafeScreener()
+        })
+        let qrPNG = try makeQRPNG("otpauth://totp/Pesto:bob@example.com?secret=JBSWY3DPEHPK3PXP&issuer=Pesto")
+        let capture = PasteboardCapture(
+            typeIdentifier: UTType.png.identifier,
+            payload: qrPNG,
+            payloadString: nil,
+            frontmostBundleID: "com.apple.Preview",
+            contentHash: "qr-ingest-hash"
+        )
+        try await service.ingest(capture)
+        await service.waitForBackgroundWork()
+
+        let context = ModelContext(container)
+        let item = try #require(context.fetch(FetchDescriptor<ClipboardItem>()).first)
+        #expect(!item.analysisPending)
+        #expect(item.sensitivity == .oauthToken)
+        #expect(BarcodeDetector.cached(id: item.id, contentHash: item.contentHash) == nil)
+        #expect(SyncEligibility.verdict(for: item, includeSensitive: false) == .staysHere(.sensitive))
+    }
+
+    @Test("non-concealed image copied during a timed allowance stays credential, expires, and skips barcode cache")
+    func whenNonConcealedImageUnderAllowanceIngested_thenStoredAsCredentialAndUncached() async throws {
+        let container = try ModelContainerSetup.makeInMemory()
+        let service = StorageService(modelContainer: container, environment: .testing {
+            $0.textRecognizer = NoOpRecognizer()
+            $0.imageScreener = SafeScreener()
+        })
+        let qrPNG = try makeQRPNG("https://example.com/public")
+        let until = Date.now.addingTimeInterval(900)
+        let capture = PasteboardCapture(
+            typeIdentifier: UTType.png.identifier,
+            payload: qrPNG,
+            payloadString: nil,
+            frontmostBundleID: "com.1password.1password",
+            contentHash: "allowed-img-hash",
+            isConcealed: true,
+            concealedUntil: until,
+            concealedSourceBundleID: "com.1password.1password"
+        )
+        try await service.ingest(capture)
+        await service.waitForBackgroundWork()
+
+        let context = ModelContext(container)
+        let item = try #require(context.fetch(FetchDescriptor<ClipboardItem>()).first)
+        #expect(item.sensitivity == .credential)
+        #expect(item.expiresAt != nil)
+        #expect(BarcodeDetector.cached(id: item.id, contentHash: item.contentHash) == nil)
     }
 }

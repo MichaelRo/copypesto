@@ -40,14 +40,14 @@ additive — never used to bypass an excluded frontmost app). Pictures containin
 clears.
 
 **One-shot explicit keep for non-concealed copies skipped while an excluded app is in front.** Non-activating system
-tools such as `⌘⇧4` / `⌃⇧⌘4` screenshots (`screencaptureui`) or background utilities do not change macOS's frontmost
+tools such as `⇧⌘4` / `⌃⇧⌘4` screenshots (`screencaptureui`) or background utilities do not change macOS's frontmost
 application, so copies made while an excluded app remains focused are dropped automatically (and must stay dropped
 automatically because Pesto has no Screen Recording permission and cannot tell whether a screenshot photographed the
 password manager itself). When a **non-concealed** copy is dropped solely for `.excludedApp`, the watcher records an
 ephemeral in-memory `ExcludedCopyNotice` (bundle ID, app name, `changeCount`, timestamp — zero clip bytes, never
 persisted or synced, cleared on the next clip, History Lock, Clear History, or after 2 minutes). While the clipboard
 has not moved and the shelf is unlocked and uncovered, the bottom slot and menu bar explain that the copy was skipped
-and offer an explicit one-shot **Keep This Clip** / **Keep Last Copy** button. Clicking it re-verifies that capturing
+and offer an explicit one-shot **Keep This Clip** button. Clicking it re-verifies that capturing
 is unpaused, `changeCount` matches, and no concealed marker is present before reading the clipboard and routing it
 through the full ingest pipeline (encryption, OCR, `otpauth://` QR scan, NSFW screening) with neutral source
 attribution (`sourceBundleID = nil`). Concealed copies never show this notice and can never be kept this way.

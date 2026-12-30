@@ -54,21 +54,9 @@ final class AppState {
     @ObservationIgnored var undoOfferDismissal: Task<Void, Never>?
     /// Ephemeral notice when a non-concealed copy was skipped while an excluded app was in front (ADR 0004).
     var excludedCopyNotice: ExcludedCopyNotice?
+    @ObservationIgnored var excludedCopyDismissal: Task<Void, Never>?
+    @ObservationIgnored var excludedCopySequence: UInt64 = 0
     @ObservationIgnored var keepExcludedCopyAction: (@MainActor (ExcludedCopyNotice) async -> Void)?
-
-    func dismissExcludedCopyNotice() {
-        excludedCopyNotice = nil
-    }
-
-    func activeExcludedCopyNotice(
-        changeCount: Int = AppPasteboard.reader.changeCount,
-        now: Date = .now
-    )
-    -> ExcludedCopyNotice? {
-        guard let notice = excludedCopyNotice,
-              notice.isCurrent(changeCount: changeCount, now: now) else { return nil }
-        return notice
-    }
 
     /// The quiet line under the cards that says a double-click pastes (`ClickHintPolicy`).
     var isClickHintVisible = false

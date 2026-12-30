@@ -157,12 +157,18 @@ public enum BarcodeDetector {
         return results
     }
 
-    public static func storeCached(_ detected: [BarcodePayload], id: UUID, contentHash: String) {
+    static func currentGenerationToken(for id: UUID) -> InvalidationGenerations.Token {
+        cache.state.withLock { $0.generations.token(for: id) }
+    }
+
+    static func storeCached(
+        _ detected: [BarcodePayload],
+        id: UUID,
+        contentHash: String,
+        ifUnchangedSince startVersion: InvalidationGenerations.Token
+    ) {
         let key = CacheKey(id: id, contentHash: contentHash)
-        cache.state.withLock { state in
-            if state.entries.count > 128 { state.entries.removeAll() }
-            state.entries[key] = detected
-        }
+        storeIfCurrent(detected, key: key, id: id, startVersion: startVersion)
     }
 
     public static func invalidate(id: UUID) {

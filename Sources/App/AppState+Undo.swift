@@ -78,6 +78,44 @@ extension AppState {
         if undoOffer != nil { undoOffer = nil }
     }
 
+    func setExcludedCopyNotice(_ notice: ExcludedCopyNotice?, sequence: UInt64? = nil) {
+        if let sequence {
+            guard sequence >= excludedCopySequence else { return }
+            excludedCopySequence = sequence
+        } else {
+            excludedCopySequence &+= 1
+        }
+        excludedCopyDismissal?.cancel()
+        excludedCopyDismissal = nil
+        excludedCopyNotice = notice
+        guard let notice else { return }
+        let remaining = max(0, ExcludedCopyNotice.lifetime - Date.now.timeIntervalSince(notice.droppedAt))
+        excludedCopyDismissal = Task { @MainActor [weak self] in
+            do { try await Task.sleep(for: .seconds(remaining)) } catch { return }
+            guard let self, self.excludedCopyNotice == notice else { return }
+            self.dismissExcludedCopyNotice()
+        }
+    }
+
+    func dismissExcludedCopyNotice() {
+        excludedCopySequence &+= 1
+        excludedCopyDismissal?.cancel()
+        excludedCopyDismissal = nil
+        excludedCopyNotice = nil
+    }
+
+    func activeExcludedCopyNotice(
+        changeCount: Int = AppPasteboard.reader.changeCount,
+        now: Date = .now
+    )
+    -> ExcludedCopyNotice? {
+        guard !isCapturingPaused,
+              !refusesHistoryChanges,
+              let notice = excludedCopyNotice,
+              notice.isCurrent(changeCount: changeCount, now: now) else { return nil }
+        return notice
+    }
+
     func performUndo() {
         run(redo: false)
     }

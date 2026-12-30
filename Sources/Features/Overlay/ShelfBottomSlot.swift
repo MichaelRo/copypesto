@@ -12,6 +12,7 @@ enum ShelfBottomSlot: Equatable {
         var showsClickHint = false
         var offersImport = false
         var isShelfVisible = true
+        var isPaused = false
         var isLocked = false
         var isCovered = false
         var isCoveredByShare = false
@@ -25,7 +26,9 @@ enum ShelfBottomSlot: Equatable {
         guard !inputs.isSelectionBarVisible else { return nil }
         if inputs.isCoveredByShare, !inputs.isLocked { return .shareCover }
         if !inputs.offersImport, !inputs.isCovered {
-            if inputs.hasExcludedCopy, !inputs.isLocked, inputs.isShelfVisible { return .excludedCopy }
+            if inputs.hasExcludedCopy, !inputs.isLocked, !inputs.isPaused, inputs.isShelfVisible {
+                return .excludedCopy
+            }
             if inputs.hasSuggestion, !inputs.isLocked { return .suggestion }
             if inputs.hasAnnouncement, inputs.isShelfVisible { return .announcement }
         }

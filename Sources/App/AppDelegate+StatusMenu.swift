@@ -483,7 +483,7 @@ extension AppDelegate: NSMenuDelegate {
     }
 
     private func addExcludedCopyItems(to menu: NSMenu) {
-        guard !appState.isHistoryLocked, !isContentCoveredNow,
+        guard !appState.refusesHistoryChanges, !appState.isCapturingPaused, !isContentCoveredNow,
               let notice = appState.activeExcludedCopyNotice() else { return }
         let skipped = NSMenuItem(
             title: String(localized: "Last copy skipped (\(notice.appName))"),
@@ -492,7 +492,7 @@ extension AppDelegate: NSMenuDelegate {
         )
         skipped.isEnabled = false
         menu.addItem(skipped)
-        menu.addItem(makeItem("Keep Last Copy", action: #selector(statusKeepExcludedCopy)))
+        menu.addItem(makeItem("Keep This Clip", action: #selector(statusKeepExcludedCopy)))
         menu.addItem(.separator())
     }
 

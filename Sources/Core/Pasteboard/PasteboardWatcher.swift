@@ -80,6 +80,7 @@ public actor PasteboardWatcher {
 
     public func pause() {
         isPaused = true
+        excludedNoticeHandler?(nil)
         Self.logger.info("PasteboardWatcher: paused")
     }
 
@@ -210,7 +211,10 @@ public actor PasteboardWatcher {
         let ticking = PerfSignposts.copy.begin("watcherTick")
         defer { ticking.end() }
 
-        if isIgnored(changeCount: current) { return nil }
+        if isIgnored(changeCount: current) {
+            excludedNoticeHandler?(nil)
+            return nil
+        }
 
         // Everything is read before the first suspension: a write that lands while awaiting must not be
         // judged by the types of the copy before it.
@@ -218,24 +222,22 @@ public actor PasteboardWatcher {
         let typeIdentifiers = types.map(\.rawValue)
         let isRemote = RemoteCopyMarkers.isFromAnotherDevice(types: typeIdentifiers)
         if isRemote, dropsRemoteCopy(typeIdentifiers: typeIdentifiers) { return nil }
-        let declaredSource = readDeclaredSourceBundleID(types: types)
-        guard let selection = readSelection(for: types, isRemote: isRemote) else { return nil }
+        let declaredSource = isRemote ? nil : readDeclaredSourceBundleID(types: types)
+        guard let selection = readSelection(for: types, isRemote: isRemote) else {
+            excludedNoticeHandler?(nil)
+            return nil
+        }
         let bundleID = await frontmostProvider.frontmostBundleID()
         if let expectedGeneration, runGeneration != expectedGeneration { return nil }
-        let sources = await exclusionSources(
-            bundleID: bundleID, declaredSource: declaredSource, isRemote: isRemote, changeCount: current
-        )
+        let sources = await exclusionSources(bundleID: bundleID, isRemote: isRemote, changeCount: current)
         if let expectedGeneration, runGeneration != expectedGeneration { return nil }
         guard pasteboard.changeCount == current else {
             Self.logger.debug("Dropped pasteboard event (pasteboard changed while reading)")
-            if canRetryMidRead, timer != nil, expectedGeneration == nil || runGeneration == expectedGeneration {
-                let retryGen = expectedGeneration ?? runGeneration
-                Task { await self.tick(awaitsDelivery: false, expectedGeneration: retryGen, canRetryMidRead: false) }
-            }
+            scheduleMidReadRetryIfNeeded(canRetry: canRetryMidRead, expectedGeneration: expectedGeneration)
             return nil
         }
         if let reason = exclusionRules.blockReason(
-            typeIdentifiers: typeIdentifiers, sources: sources, isRemote: isRemote
+            typeIdentifiers: typeIdentifiers, sources: sources, declaredSource: declaredSource, isRemote: isRemote
         ) {
             Self.logger.debug("Dropped pasteboard event (excluded source or concealed marker)")
             recordDrop(reason)
@@ -247,7 +249,7 @@ public actor PasteboardWatcher {
             )
             return nil
         }
-        let concealedAllowance = exclusionRules.activeAllowance(sources: sources)
+        let concealedAllowance = exclusionRules.activeAllowance(sources: sources, declaredSource: declaredSource)
 
         guard let resolvedSelection = await flattenSelectionIfNeeded(selection) else { return nil }
         let hash = Self.captureHash(for: resolvedSelection)
@@ -260,6 +262,12 @@ public actor PasteboardWatcher {
             isRemote: isRemote,
             concealedAllowance: concealedAllowance
         )
+    }
+
+    private func scheduleMidReadRetryIfNeeded(canRetry: Bool, expectedGeneration: UInt64?) {
+        guard canRetry, timer != nil, expectedGeneration == nil || runGeneration == expectedGeneration else { return }
+        let retryGen = expectedGeneration ?? runGeneration
+        Task { await self.tick(awaitsDelivery: false, expectedGeneration: retryGen, canRetryMidRead: false) }
     }
 
     func flattenSelectionIfNeeded(_ selection: Selection) async -> Selection? {
@@ -278,10 +286,7 @@ public actor PasteboardWatcher {
         blockedHandler?(reason)
     }
 
-    private func exclusionSources(
-        bundleID: String?, declaredSource: String?, isRemote: Bool, changeCount: Int
-    ) async
-    -> [String?] {
+    private func exclusionSources(bundleID: String?, isRemote: Bool, changeCount: Int) async -> [String?] {
         guard !isRemote else { return [] }
         let recent = await frontmostProvider.recentBundleIDs(
             within: Self.recentSourceWindow, currentChangeCount: changeCount
@@ -289,14 +294,7 @@ public actor PasteboardWatcher {
         let recentlyLeftExcluded = await frontmostProvider.recentBundleIDs(
             within: Self.recentSourceWindow, currentChangeCount: nil
         ).filter { exclusionRules.isExcluded($0) }
-        let denylistSource: [String?] = if let declaredSource,
-                                           exclusionRules.excludedBundleIDs.contains(declaredSource)
-        {
-            [declaredSource]
-        } else {
-            []
-        }
-        return [bundleID] + recent.map(Optional.some) + recentlyLeftExcluded.map(Optional.some) + denylistSource
+        return [bundleID] + recent.map(Optional.some) + recentlyLeftExcluded.map(Optional.some)
     }
 
     /// A remote copy is judged by its markers alone, so a dropped one is never read: reading a Universal Clipboard

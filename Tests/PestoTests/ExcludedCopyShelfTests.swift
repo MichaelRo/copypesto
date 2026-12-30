@@ -17,6 +17,7 @@ extension HostedGlobals {
             #expect(ShelfBottomSlot.choose(.init(hasExcludedCopy: true, hasSuggestion: true)) == .excludedCopy)
 
             #expect(ShelfBottomSlot.choose(.init(hasExcludedCopy: true, isLocked: true)) == nil)
+            #expect(ShelfBottomSlot.choose(.init(hasExcludedCopy: true, isPaused: true)) == nil)
             #expect(ShelfBottomSlot.choose(.init(hasExcludedCopy: true, isCovered: true)) == nil)
             #expect(ShelfBottomSlot.choose(.init(hasExcludedCopy: true, isSelectionBarVisible: true)) == nil)
             #expect(ShelfBottomSlot.choose(.init(hasExcludedCopy: true, offersImport: true)) == nil)
@@ -49,8 +50,8 @@ extension HostedGlobals {
             #expect(state.excludedCopyNotice == nil)
         }
 
-        @Test("Status menu shows Keep Last Copy only when unlocked, uncovered, and notice is current")
-        func whenStatusMenuUpdates_thenKeepLastCopyRespectsLockAndCover() {
+        @Test("Status menu shows Keep This Clip only when unlocked, unpaused, uncovered, and notice is current")
+        func whenStatusMenuUpdates_thenKeepThisClipRespectsLockCoverAndPause() {
             let delegate = AppDelegate()
             let currentChangeCount = AppPasteboard.reader.changeCount
             delegate.appState.excludedCopyNotice = ExcludedCopyNotice(
@@ -62,18 +63,24 @@ extension HostedGlobals {
 
             let openMenu = NSMenu()
             delegate.updateStatusMenu(openMenu, checksPasteboardAccess: false)
-            #expect(openMenu.items.contains { $0.title == "Keep Last Copy" })
+            #expect(openMenu.items.contains { $0.title == "Keep This Clip" })
 
+            delegate.appState.isCapturingPaused = true
+            let pausedMenu = NSMenu()
+            delegate.updateStatusMenu(pausedMenu, checksPasteboardAccess: false)
+            #expect(!pausedMenu.items.contains { $0.title == "Keep This Clip" })
+
+            delegate.appState.isCapturingPaused = false
             delegate.appState.isContentHiddenManually = true
             let coveredMenu = NSMenu()
             delegate.updateStatusMenu(coveredMenu, checksPasteboardAccess: false)
-            #expect(!coveredMenu.items.contains { $0.title == "Keep Last Copy" })
+            #expect(!coveredMenu.items.contains { $0.title == "Keep This Clip" })
 
             delegate.appState.isContentHiddenManually = false
             delegate.appState.isHistoryLocked = true
             let lockedMenu = NSMenu()
             delegate.updateStatusMenu(lockedMenu, checksPasteboardAccess: false)
-            #expect(!lockedMenu.items.contains { $0.title == "Keep Last Copy" })
+            #expect(!lockedMenu.items.contains { $0.title == "Keep This Clip" })
         }
     }
 }

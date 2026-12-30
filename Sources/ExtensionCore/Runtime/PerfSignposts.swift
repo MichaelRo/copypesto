@@ -111,23 +111,109 @@ public enum PerfTimeline {
         "\(channel)\t\(name)\t\(start)\t\(end)\n"
     }
 
-    private static let file = Mutex<FileHandle?>(nil)
+    private struct State {
+        var buffer: [String] = []
+        var flushScheduled = false
+        var immediateFlushEnqueued = false
+        var exitHookInstalled = false
+        var fileURL: URL?
+    }
+
+    private static let state = Mutex<State>(State())
+    private static let fileQueue = DispatchQueue(label: "\(AppIdentity.bundleID).perf-timeline", qos: .utility)
+    private static let flushThreshold = 512
+
+    private struct RecordAction {
+        let flushPreviousURL: URL?
+        let flushPreviousLines: [String]
+        let flushNow: Bool
+        let scheduleFlush: Bool
+        let installExitHook: Bool
+        let url: URL
+    }
 
     public static func record(channel: String, name: String, start: UInt64, end: UInt64) {
-        let data = Data(line(channel: channel, name: name, start: start, end: end).utf8)
-        file.withLock { handle in
-            if handle == nil {
-                let url = AppPaths.supportDirectory.appendingPathComponent("perf-timeline.tsv")
-                try? FileManager.default.createDirectory(
-                    at: url.deletingLastPathComponent(), withIntermediateDirectories: true
-                )
-                if !FileManager.default.fileExists(atPath: url.path) {
-                    FileManager.default.createFile(atPath: url.path, contents: nil)
+        let entry = line(channel: channel, name: name, start: start, end: end)
+        let targetURL = AppPaths.supportDirectory.appendingPathComponent("perf-timeline.tsv")
+        let action = state.withLock { current -> RecordAction in
+            var previousURL: URL?
+            var previousLines: [String] = []
+            if let existing = current.fileURL, existing != targetURL {
+                if !current.buffer.isEmpty {
+                    previousURL = existing
+                    previousLines = current.buffer
+                    current.buffer.removeAll(keepingCapacity: true)
                 }
-                handle = try? FileHandle(forWritingTo: url)
-                _ = try? handle?.seekToEnd()
+                current.flushScheduled = false
+                current.immediateFlushEnqueued = false
             }
-            try? handle?.write(contentsOf: data)
+            current.fileURL = targetURL
+            current.buffer.append(entry)
+            let needExitHook = !current.exitHookInstalled
+            if needExitHook { current.exitHookInstalled = true }
+            let now = current.buffer.count >= flushThreshold && !current.immediateFlushEnqueued
+            if now { current.immediateFlushEnqueued = true }
+            let schedule = !now && !current.immediateFlushEnqueued && !current.flushScheduled
+            if schedule { current.flushScheduled = true }
+            return RecordAction(
+                flushPreviousURL: previousURL,
+                flushPreviousLines: previousLines,
+                flushNow: now,
+                scheduleFlush: schedule,
+                installExitHook: needExitHook,
+                url: targetURL
+            )
         }
+        if action.installExitHook {
+            atexit { PerfTimeline.flush() }
+        }
+        if let previousURL = action.flushPreviousURL, !action.flushPreviousLines.isEmpty {
+            let previousLines = action.flushPreviousLines
+            fileQueue.async { appendLines(previousLines, to: previousURL) }
+        }
+        if action.flushNow {
+            fileQueue.async { writePending(to: action.url) }
+        } else if action.scheduleFlush {
+            fileQueue.asyncAfter(deadline: .now() + .milliseconds(200)) {
+                writePending(to: action.url)
+            }
+        }
+    }
+
+    /// Synchronously flushes all buffered timeline rows to disk (called on app exit, `atexit`, overlay close, and
+    /// tests).
+    /// No-ops immediately when `record` has never been called so normal production runs do zero filesystem/queue work.
+    public static func flush() {
+        guard let url = state.withLock({ $0.fileURL }) else { return }
+        fileQueue.sync {
+            writePending(to: url)
+        }
+    }
+
+    private static func writePending(to url: URL) {
+        let lines = state.withLock { current -> [String] in
+            current.flushScheduled = false
+            current.immediateFlushEnqueued = false
+            guard current.fileURL == url, !current.buffer.isEmpty else { return [] }
+            let drained = current.buffer
+            current.buffer.removeAll(keepingCapacity: true)
+            return drained
+        }
+        appendLines(lines, to: url)
+    }
+
+    private static func appendLines(_ lines: [String], to url: URL) {
+        guard !lines.isEmpty else { return }
+        let payload = Data(lines.joined().utf8)
+        try? FileManager.default.createDirectory(
+            at: url.deletingLastPathComponent(), withIntermediateDirectories: true
+        )
+        if !FileManager.default.fileExists(atPath: url.path) {
+            FileManager.default.createFile(atPath: url.path, contents: nil)
+        }
+        guard let handle = try? FileHandle(forWritingTo: url) else { return }
+        defer { try? handle.close() }
+        _ = try? handle.seekToEnd()
+        try? handle.write(contentsOf: payload)
     }
 }

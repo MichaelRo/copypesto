@@ -30,6 +30,7 @@ fi
 echo "==> Generating Xcode project and running hosted performance tests..."
 XCODEBUILD_ARGS=(-project Pesto.xcodeproj)
 SCHEME=Pesto
+CONFIG=Profile
 if [[ "$MODE" == "ci" ]]; then
   SCHEME=PestoBenchmarksCI
 fi
@@ -42,7 +43,7 @@ if ! make generate > "$HOSTED_LOG" 2>&1; then
 elif ! xcodebuild \
   "${XCODEBUILD_ARGS[@]}" \
   -scheme "$SCHEME" \
-  -configuration Debug \
+  -configuration "$CONFIG" \
   -destination 'platform=macOS' \
   -derivedDataPath .build/xcode \
   CODE_SIGNING_ALLOWED=NO \

@@ -55,4 +55,40 @@ struct WorkflowSafetyTests {
             #expect(checkouts == withoutCredentials, "\(name): every checkout needs persist-credentials: false")
         }
     }
+
+    @Test("every upload-artifact step declares retention-days so CI storage does not accumulate for 90 days")
+    func artifactUploadsDeclareRetentionDays() throws {
+        for (name, text) in try Self.workflows() {
+            let lines = text.components(separatedBy: "\n")
+            for (index, line) in lines.enumerated() {
+                let trimmed = line.trimmingCharacters(in: .whitespaces)
+                guard !trimmed.hasPrefix("#"), trimmed.contains("uses: actions/upload-artifact@") else { continue }
+                var stepStart = index
+                while stepStart > 0 {
+                    let candidate = lines[stepStart].trimmingCharacters(in: .whitespaces)
+                    if candidate.hasPrefix("- ") { break }
+                    stepStart -= 1
+                }
+                let stepIndent = lines[stepStart].prefix(while: { $0 == " " }).count
+                var stepEnd = stepStart + 1
+                while stepEnd < lines.count {
+                    let next = lines[stepEnd]
+                    let nextTrimmed = next.trimmingCharacters(in: .whitespaces)
+                    if nextTrimmed.isEmpty || nextTrimmed.hasPrefix("#") {
+                        stepEnd += 1
+                        continue
+                    }
+                    let nextIndent = next.prefix(while: { $0 == " " }).count
+                    if nextIndent <= stepIndent { break }
+                    stepEnd += 1
+                }
+                let stepLines = lines[stepStart..<stepEnd]
+                let hasRetention = stepLines.contains { raw in
+                    let stripped = raw.trimmingCharacters(in: .whitespaces)
+                    return !stripped.hasPrefix("#") && stripped.hasPrefix("retention-days:")
+                }
+                #expect(hasRetention, "\(name):\(index + 1) upload-artifact is missing retention-days")
+            }
+        }
+    }
 }

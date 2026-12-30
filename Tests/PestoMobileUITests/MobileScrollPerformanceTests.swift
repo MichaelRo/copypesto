@@ -10,6 +10,25 @@ import XCTest
 @MainActor
 final class MobileScrollPerformanceTests: XCTestCase {
     private static let sharedSessionID = "mobile-perf-realistic-\(UUID().uuidString)"
+    private static var seedPrimed = false
+
+    /// Primes the 1,200-clip realistic store once in a throwaway setup launch so the first measured scroll test never
+    /// pays the `+19 MB` `RealisticSeedArt` static-cache handicap (Wave 6).
+    func ensureSeedPrimed() {
+        guard !Self.seedPrimed else { return }
+        let primer = launchBenchApp()
+        primer.terminate()
+        Self.seedPrimed = true
+    }
+
+    /// Waits briefly for thermal state to return to `.nominal` before scroll benchmarks so throttling from an earlier
+    /// test cannot skew Light vs Dark comparisons (Wave 6).
+    func waitForNominalThermalState(timeout: TimeInterval = 45) {
+        let deadline = Date().addingTimeInterval(timeout)
+        while ProcessInfo.processInfo.thermalState != .nominal, Date() < deadline {
+            RunLoop.current.run(until: Date().addingTimeInterval(1.0))
+        }
+    }
 
     override func setUp() async throws {
         try await super.setUp()
@@ -139,6 +158,8 @@ final class MobileScrollPerformanceTests: XCTestCase {
     }
 
     func test_01_whenScrollingRealisticGridFast_thenDecelerationHitchesAndMemoryAreMeasured() {
+        ensureSeedPrimed()
+        waitForNominalThermalState()
         let app = launchBenchApp()
         let grid = mainGrid(in: app)
         XCTAssertTrue(grid.waitForExistence(timeout: 10))
@@ -167,6 +188,8 @@ final class MobileScrollPerformanceTests: XCTestCase {
     /// Aggressive rapid thumb flicks that interrupt prior deceleration mid-flight (`idleAnimationWaitEnabled = false`).
     /// Uses screen-space `app.coordinate` computed once from `grid.frame` to avoid XCUITest accessibility IPC overhead.
     func test_02_whenFlickingAggressivelyInterrupted_thenHighVelocityScrollHitchesAreMeasured() {
+        ensureSeedPrimed()
+        waitForNominalThermalState()
         logDeviceContext("test_02_interrupted_light")
         let app = launchBenchApp()
         let grid = mainGrid(in: app)
@@ -203,6 +226,8 @@ final class MobileScrollPerformanceTests: XCTestCase {
     }
 
     func test_03_whenDraggingRealisticGridContinuously_thenDragSmoothnessAndCPUAreMeasured() {
+        ensureSeedPrimed()
+        waitForNominalThermalState()
         let app = launchBenchApp()
         let grid = mainGrid(in: app)
         XCTAssertTrue(grid.waitForExistence(timeout: 10))

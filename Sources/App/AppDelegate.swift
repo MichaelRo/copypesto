@@ -63,6 +63,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var aboutWindow: NSWindow?
     var keychainPage: KeychainPageController?
     var uiTestCommandTimer: Timer?
+    var uiTestCommandSource: (any DispatchSourceFileSystemObject)?
     lazy var quickMenuController = QuickMenuWindowController(appState: appState)
     lazy var pinnedWindowController = PinnedWindowController(appState: appState)
     lazy var textEditController = makeTextEditController()
@@ -409,6 +410,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_: Notification) {
         recordTermination("willTerminate")
+        uiTestCommandSource?.cancel()
+        uiTestCommandSource = nil
+        uiTestCommandTimer?.invalidate()
+        uiTestCommandTimer = nil
+        PerfTimeline.flush()
         guard LaunchMode.current.bootsAppServices else { return }
         watcherTask?.cancel()
         retentionTimer?.invalidate()
@@ -503,6 +509,7 @@ extension AppDelegate {
     /// Closes the overlay without pasting (Escape / hotkey toggle path); any paste that was waiting is dropped.
     func hideOverlay() {
         appState.close()
+        PerfTimeline.flush()
     }
 
     func drainPendingOpenURLs() {

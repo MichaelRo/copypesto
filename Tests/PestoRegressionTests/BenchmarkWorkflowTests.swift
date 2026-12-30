@@ -66,12 +66,18 @@ struct BenchmarkWorkflowTests {
         }
     }
 
-    @Test("bench_report.py and review_grid.py unit test suites pass")
+    @Test("bench_report.py, review_grid.py, and profile-scroll unit test suites pass")
     func whenRunningPythonToolingTests_thenAllPass() throws {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
         process.currentDirectoryURL = root
-        process.arguments = ["python3", "-m", "unittest", "scripts/test_bench_report.py", "scripts/test_review_grid.py"]
+        process.arguments = [
+            "python3", "-m", "unittest",
+            "scripts/test_bench_report.py",
+            "scripts/test_review_grid.py",
+            "scripts/profile-scroll/test_scroll_cadence.py",
+            "scripts/profile-scroll/test_check_budget.py"
+        ]
         let stderrPipe = Pipe()
         process.standardOutput = FileHandle.nullDevice
         process.standardError = stderrPipe

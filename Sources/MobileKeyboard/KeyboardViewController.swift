@@ -306,7 +306,7 @@ final class KeyboardViewController: UIInputViewController {
                 updateHeightIfNeeded()
             }
         }
-        guard hasFullAccess else {
+        guard hasFullAccess, LaunchMode.current != .hostedTests else {
             cancelPreload()
             cancelLoad()
             lockExpiryTask?.cancel()

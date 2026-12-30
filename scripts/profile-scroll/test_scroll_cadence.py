@@ -74,6 +74,34 @@ class CadenceTests(unittest.TestCase):
         late = cadence.where(self.tsv([0, 8, 16, 90, 98]), top=1)[0]
         self.assertEqual((late["gap"], late["at"], late["built"]), (74.0, None, None))
 
+    def test_whenMidSweepHangExceeds350msWithInputPauses_thenHangIsReportedNotDropped(self):
+        # Sweep 0 runs 0..1000 ms (450 ms hang at 100..550 ms, plus a 432 ms pre-pause hang 558..990 ms);
+        # pause 0 runs 1000..1400 ms; sweep 1 has a normal 8 ms frame 1410..1418 and a 162 ms post-pause hitch 1418..1580.
+        timeline = self.tsv([0, 8, 100, 550, 558, 990, 1410, 1418, 1580, 1588])
+        inp = tempfile.NamedTemporaryFile("w", suffix=".input", delete=False)
+        inp.write(f"sweep 0 {int(0 * 1e6)}\n")
+        inp.write(f"pause 0 {int(1000 * 1e6)} {int(1400 * 1e6)}\n")
+        inp.write(f"sweep 1 {int(1405 * 1e6)}\n")
+        inp.close()
+        self.addCleanup(os.unlink, inp.name)
+
+        pauses = cadence.sweep_pauses(inp.name)
+        values, _ = cadence.gaps(timeline, pauses=pauses)
+        self.assertIn(450.0, values)
+        self.assertIn(432.0, values)
+        self.assertIn(162.0, values)
+        self.assertEqual(values.count(8.0), 4)
+        self.assertNotIn(420.0, values)
+        top_three = cadence.where(timeline, top=3, inputs=cadence.sweep_starts(inp.name), pauses=pauses)
+        self.assertEqual([item["gap"] for item in top_three], [450.0, 432.0, 162.0])
+        # Pause increments sweep exactly once: sweep 0 holds 450 & 432 ms hangs, sweep 1 holds 162 ms hitch.
+        self.assertEqual([item["sweep"] for item in top_three], [0, 0, 1])
+
+    def test_whenDeepModeHasNoPauses_thenLongMidSweepHangIsStillReported(self):
+        timeline = self.tsv([0, 8, 100, 550, 558])
+        values, _ = cadence.gaps(timeline, pauses=[])
+        self.assertIn(450.0, values)
+
 
 if __name__ == "__main__":
     unittest.main()

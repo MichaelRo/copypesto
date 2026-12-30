@@ -188,16 +188,48 @@ extension AppDelegate {
         }
     }
 
-    /// Polls the command queue the runner writes into the shared working directory.
+    /// Watches the command queue directory via kernel kqueue (`DispatchSourceFileSystemObject`) so benchmarks avoid
+    /// 50 Hz `contentsOfDirectory` polling overhead while still reacting immediately to incoming commands.
     private func startUITestCommandPolling() {
+        uiTestCommandSource?.cancel()
+        uiTestCommandSource = nil
+        uiTestCommandTimer?.invalidate()
+        uiTestCommandTimer = nil
+
         let directory = AppPaths.supportDirectory
-        uiTestCommandTimer = Timer.scheduledTimer(withTimeInterval: 0.02, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated {
-                for command in UITestCommandQueue.drain(in: directory) {
-                    UITestSupport.appendCommandLog("received \(command.rawValue)", in: directory)
-                    self?.perform(command)
-                }
+        let commandsURL = directory.appendingPathComponent(UITestCommandQueue.directoryName, isDirectory: true)
+        try? FileManager.default.createDirectory(at: commandsURL, withIntermediateDirectories: true)
+
+        let drainCommands: @MainActor () -> Void = { [weak self] in
+            for command in UITestCommandQueue.drain(in: directory) {
+                UITestSupport.appendCommandLog("received \(command.rawValue)", in: directory)
+                self?.perform(command)
             }
+        }
+
+        let descriptor = open(commandsURL.path, O_EVTONLY | O_CLOEXEC)
+        if descriptor >= 0 {
+            let source = DispatchSource.makeFileSystemObjectSource(
+                fileDescriptor: descriptor, eventMask: .write, queue: .main
+            )
+            source.setEventHandler {
+                MainActor.assumeIsolated { drainCommands() }
+            }
+            source.setCancelHandler {
+                close(descriptor)
+            }
+            source.resume()
+            uiTestCommandSource = source
+        }
+
+        // Drain after attaching the kqueue watcher so commands written during startup are never lost.
+        drainCommands()
+
+        // Low-frequency fallback sweep (2 Hz when kqueue is active, 5 Hz otherwise) in case the runner recreates
+        // the commands directory or coalesces events before the descriptor was attached.
+        let fallbackInterval: TimeInterval = descriptor >= 0 ? 0.5 : 0.2
+        uiTestCommandTimer = Timer.scheduledTimer(withTimeInterval: fallbackInterval, repeats: true) { _ in
+            MainActor.assumeIsolated { drainCommands() }
         }
     }
 

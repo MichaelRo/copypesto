@@ -177,6 +177,7 @@ jobs:
             .build/app-store/previews
             .build/app-store/motion
           if-no-files-found: error
+          retention-days: 14
 
   upload-pictures:
     name: Upload the App Store pictures and previews to ASC

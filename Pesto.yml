@@ -52,6 +52,7 @@ settings:
     Profile:
       SWIFT_OPTIMIZATION_LEVEL: -O
       SWIFT_COMPILATION_MODE: wholemodule
+      ENABLE_TESTABILITY: "YES"
       SWIFT_ACTIVE_COMPILATION_CONDITIONS: PESTO_TEST_HOOKS
       PESTO_ALLOWS_TEST_HOOKS: "YES"
       PESTO_DEV_BUILD: "YES"
@@ -742,7 +743,7 @@ schemes:
       targets:
         Pesto: [test]
     test:
-      config: Debug
+      config: Profile
       targets:
         - PestoTests
       environmentVariables:

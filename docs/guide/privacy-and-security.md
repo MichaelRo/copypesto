@@ -44,7 +44,7 @@ For transparency, the database keeps these non-content metadata columns unencryp
 
 Other local exceptions:
 - While History Lock is off and clips are not hidden, a small owner-only file keeps the preview of your latest clip that holds no secret, which only your user account can read, for the `pesto` CLI and AppleScript. Locking or choosing **Hide Clip Contents** deletes it.
-- Crash diagnostics write at most a 160-character summary (never clip text) to `last-exception.txt`.
+- Crash diagnostics write a short owner-only note to `last-exception.txt` (never sent, deleted by *Clear Everything*), keeping the first line of the error (at most 160 characters), which can quote a stored value.
 - Quick Look and dragging an ordinary clip out of Pesto create temporary files removed after use (dragging a secret transfers in memory with no file).
 - Pesto never indexes clips in Spotlight (and cleans up legacy indexes from earlier builds).
 
@@ -93,7 +93,7 @@ Adult links are checked locally by URL and page title; pictures are screened on-
 On iOS, Lock Screen widget previews follow *Settings app → Face ID & Passcode → Allow Access When Locked*.
 
 ## Exports
-- **Export History (JSON):** writes an **unencrypted** JSON file of text, code, link and color clips (first 500 characters, secrets masked, no pictures/files). Requires authentication when History Lock is on; on iOS, excludes locked collections.
+- **Export History (JSON):** writes an **unencrypted** JSON file of text, code, link and color clips (first 500 characters, omitting secrets, pictures, files and locked collections). Requires authentication when History Lock is on.
 - **Export Collection (`.pesto`):** writes a compressed **unencrypted** file with full text and pictures up to 4 MB each (up to 1,000 clips), excluding secrets, password-manager copies and file clips with a count. Opening a `.pesto` file always prompts (and authenticates if locked).
 
 ## Local counts and deleting

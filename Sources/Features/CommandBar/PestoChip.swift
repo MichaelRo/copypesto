@@ -19,9 +19,11 @@ struct PestoChip: View {
     /// When true (shelf app chips), shows only the icon at rest and opens the label on keyboard focus or
     /// selection.
     var collapsesLabel = false
-    /// The row has decided to show this collapsed chip's name (the pointer rests on it); see `ChipHoverIntent`.
-    var isRevealed = false
+    /// Suppresses the system tooltip when a floating hover pill already displays the chip's name.
+    var suppressesHelp = false
     var helpText: String?
+    /// Notifies the parent when macOS keyboard focus enters or leaves this chip.
+    var onFocusChange: ((Bool) -> Void)?
     /// A chip that opens a native menu (the More chip of When); `action` is then unused. `openRequest` opens it from
     /// the keyboard.
     var menuItems: [PopUpMenuItem]?
@@ -40,7 +42,7 @@ struct PestoChip: View {
     }
 
     private var isLabelVisible: Bool {
-        !collapsesLabel || isActive || hasFocus || isRevealed
+        !collapsesLabel || isActive || hasFocus
     }
 
     private var fillOpacity: Double {
@@ -64,8 +66,10 @@ struct PestoChip: View {
             .onHover { over in
                 withAnimation(Motion.animation(.pestoQuick)) { isHovered = over }
             }
-            .help(helpText ?? label)
+            .onChange(of: isKeyboardFocused) { _, focused in onFocusChange?(focused) }
+            .help(suppressesHelp ? "" : (helpText ?? label))
             .accessibilityLabel(label)
+            .accessibilityHint(suppressesHelp ? (helpText ?? "") : "")
             .accessibilityValue(collapsesLabel && isActive ? "selected" : "")
             .accessibilityAddTraits(isActive ? .isSelected : [])
             .animation(Motion.animation(.pestoQuick), value: isLabelVisible)

@@ -16,6 +16,7 @@ extension CommandBarView {
     static let allChipID = AnyHashable("all-collections")
     static let pinnedChipID = AnyHashable("pinned-clips")
     static let creatorID = AnyHashable("new-collection-creator")
+    static let scopeViewportAnchorKey = "__searchScopeViewport__"
     /// A point added to the measured width of the collection chips: a fractional width rounded down would clip the last
     /// chip's edge and make the row scroll for nothing.
     static let scrollSlack: CGFloat = 1
@@ -98,7 +99,8 @@ extension CommandBarView {
             AppChipsRow(
                 recent: suggestionsModel.suggestions.recentApps, frontmost: suggestionsModel.frontmost,
                 allApps: suggestionsModel.suggestions.allApps,
-                collapsesLabels: !pinboards.isEmpty
+                collapsesLabels: !pinboards.isEmpty,
+                hoverModel: appChipHover
             )
         }
         .fixedSize(horizontal: true, vertical: false)

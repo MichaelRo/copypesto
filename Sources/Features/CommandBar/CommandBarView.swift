@@ -33,6 +33,7 @@ struct CommandBarView: View {
     @AppStorage(Setting.keepsRemoteCopies) var keepsRemoteCopies: Bool
     @AppStorage(Setting.pinnedAppChipBundleIDs) var pinnedAppChipsRaw: String
     @State var suggestionsModel = CommandBarSuggestionsModel()
+    @State var appChipHover = AppChipHoverModel()
     /// Bumped by a chip's keyboard action to open that chip's menu.
     @State var openRequests: [String: Int] = [:]
     @State var chipLiveOrder: [UUID]?
@@ -70,6 +71,9 @@ struct CommandBarView: View {
                 HStack(spacing: 14) {
                     searchScopeStrip
                         .frame(maxWidth: .infinity, alignment: .leading)
+                        .transformAnchorPreference(key: AppChipAnchorKey.self, value: .bounds) { value, anchor in
+                            value[Self.scopeViewportAnchorKey] = anchor
+                        }
                     HStack(spacing: 8) {
                         searchInput
                             .frame(width: ShelfHeight.searchFieldWidth(shelfWidth: commandBarWidth))
@@ -90,6 +94,14 @@ struct CommandBarView: View {
             }
         }
         .onGeometryChange(for: CGFloat.self, of: \.size.width) { commandBarWidth = $0 }
+        .overlayPreferenceValue(AppChipAnchorKey.self) { anchors in
+            AppChipHoverPillOverlay(
+                model: appChipHover,
+                anchors: anchors,
+                visibleBoundsAnchor: appState.isSearchActive ? anchors[Self.scopeViewportAnchorKey] : nil,
+                isContentCovered: appState.isContentCovered(screenSharingPrivacy: screenSharingPrivacy)
+            )
+        }
         .animation(Motion.animation(.pestoMove), value: appState.isSearchActive)
         .onChange(of: appState.showsCustomDateRange) { _, shown in
             if !shown, appState.isSearchActive {
@@ -102,6 +114,7 @@ struct CommandBarView: View {
             appState.handleTokenAutocompleteKey = { keyCode in handleTokenHintKey(keyCode) }
         }
         .onDisappear {
+            appChipHover.clear()
             resetSearchPopovers(dismissTokens: true)
             appState.handleTokenAutocompleteKey = nil
             suggestionsModel.stop()
@@ -119,7 +132,10 @@ struct CommandBarView: View {
         }
         .onChange(of: appState.isPinnedWindowVisible) { _, visible in if visible { suggestionsModel.refresh() } }
         .onChange(of: appState.isContentCovered(screenSharingPrivacy: screenSharingPrivacy)) { _, covered in
-            if covered { showsRecentSearches = false }
+            if covered {
+                showsRecentSearches = false
+                appChipHover.clear()
+            }
         }
         .onChange(of: appState.isHistoryLocked) { _, locked in
             if locked {

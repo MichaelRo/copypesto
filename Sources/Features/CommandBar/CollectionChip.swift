@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT
 import SwiftUI
 
-/// A collection selector chip in the shelf's command bar. Uses the same 24 pt tinted capsule geometry as `PestoChip`
-/// and always shows its icon and collection name (while app chips show only their icon at rest and expand on hover).
+/// A collection selector chip in the shelf's command bar. Uses the same 24 pt tinted circular capsule geometry as
+/// `PestoChip` and always shows its icon and collection name (while app chips show only their icon at rest, reveal
+/// their name in a floating pill on hover, and expand inline when active or focused).
 struct CollectionChip: View {
     @Environment(\.pestoAccent) private var accent
     @Environment(\.colorScheme) private var scheme

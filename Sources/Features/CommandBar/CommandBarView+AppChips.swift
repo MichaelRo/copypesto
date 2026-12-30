@@ -37,17 +37,17 @@ extension CommandBarView {
         .id(Self.allChipID)
         .onDrop(
             of: [UTType(exportedAs: DragTypes.clipIDType), UTType.data],
-            isTargeted: $isAllDropTarget
-        ) { _ in
-            guard let itemID = appState.draggingItemID else { return false }
-            defer {
-                appState.draggingItemID = nil
-                if appState.draggingPinboardID == nil { appState.isDragging = false }
+            delegate: ClipOnlyDropDelegate(appState: appState, isTargeted: $isAllDropTarget) {
+                guard let itemID = appState.draggingItemID else { return false }
+                defer {
+                    appState.draggingItemID = nil
+                    if appState.draggingPinboardID == nil { appState.isDragging = false }
+                }
+                guard !appState.isHistoryLockedNow() else { return false }
+                moveItem(id: itemID, toCollectionID: nil)
+                return true
             }
-            guard !appState.isHistoryLockedNow() else { return false }
-            moveItem(id: itemID, toCollectionID: nil)
-            return true
-        }
+        )
         .contextMenu {
             Button("New Clip\u{2026}") { appState.openNewClip?(nil) }
             Button("New Snippet\u{2026}") { appState.openNewSnippet?() }
@@ -76,10 +76,10 @@ extension CommandBarView {
         .id(Self.pinnedChipID)
         .onDrop(
             of: [UTType(exportedAs: DragTypes.clipIDType), UTType.data],
-            isTargeted: $isPinnedDropTarget
-        ) { _ in
-            appState.pinDroppedClip(in: modelContext)
-        }
+            delegate: ClipOnlyDropDelegate(appState: appState, isTargeted: $isPinnedDropTarget) {
+                appState.pinDroppedClip(in: modelContext)
+            }
+        )
         .transition(.scale(scale: 0.85).combined(with: .opacity))
     }
 
@@ -166,7 +166,9 @@ extension CommandBarView {
         descriptor.fetchLimit = 1
         guard let item = try? modelContext.fetch(descriptor).first else { return }
         guard item.collectionID != collectionID else { return }
-        guard appState.collectionLock.admits(collectionID: item.collectionID, in: appState.selectedCollectionID) else {
+        let targetIsLocked = collectionID.map { LockedCollections.current().contains($0) } ?? false
+        let admitScope: UUID? = targetIsLocked ? appState.selectedCollectionID : nil
+        guard appState.collectionLock.admits(collectionID: item.collectionID, in: admitScope) else {
             return
         }
         let nextOrder: Int? = if let collectionID {

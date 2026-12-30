@@ -19,6 +19,7 @@ struct CardDragSource: ViewModifier {
                 let isInLockedCollection = collectionID.map { lock.isLocked($0) } ?? false
                 let allowsExternal = card.concealment.allowsExternalDrag && !isInLockedCollection
                 let itemID = card.item.id
+                card.library.draggingClipID = itemID
                 return ClipDrag.lazyProvider(
                     for: card.item,
                     container: state.historyContainer,

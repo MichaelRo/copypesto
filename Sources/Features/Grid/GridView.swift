@@ -37,7 +37,7 @@ struct GridView: View {
     @Environment(\.shelfActions) var shelfActions: ShelfActionDispatcher
     @Environment(\.modelContext) var modelContext
     @Environment(\.pestoAccent) var accent
-    @State var cardInsertionBar: CollectionReorder.InsertionBar?
+    @State var cardInsertion = CardInsertionModel()
     @State var focusedIndex = 0
     @State var focusAnchor = CardMenuAnchor()
     @State var focusedID: UUID?
@@ -435,8 +435,12 @@ struct GridView: View {
             guard !isPinnedHost else { return }
             syncFilterIfNeeded(isUpdate: false)
         }
+        .onChange(of: appState.draggingItemID) { _, id in
+            if id == nil { cardInsertion.clear() }
+        }
         .onChange(of: isHostVisible) { _, visible in
             if !visible {
+                cardInsertion.clear()
                 collectionSwitchTask?.cancel()
                 collectionSwitchTask = nil
                 collectionTransition.shift = 0

@@ -132,6 +132,10 @@ extension MobileAppState {
                 providers, method: method, pasteboardTypes: pasteboardTypes, isRemote: isRemote
             )
             guard !isHistoryLockedNow() else { return false }
+            if let collectionID {
+                let lock = secretReveal.collectionLock(locked: AppDefaults.store.value(for: Setting.lockedCollections))
+                guard !lock.isLocked(collectionID) || lock.isOpen(collectionID) else { return false }
+            }
             let anyAdded = await ingestCapturedBatch(
                 batch.captures, into: collectionID,
                 assignCollectionOnlyIfUnfiled: assignCollectionOnlyIfUnfiled, reportEmpty: reportEmpty
@@ -467,22 +471,6 @@ extension MobileAppState {
         CardMedia.clearAnimationCache()
         removeClipsFromQuickInsert(ids: coveredIDs)
         narrowWidget(removingClipIDs: coveredIDs)
-    }
-
-    func moveCollection(_ board: Pinboard, direction: Int, among collections: [Pinboard]) {
-        guard let context = board.modelContext,
-              let currentIndex = collections.firstIndex(where: { $0.id == board.id }) else { return }
-        let targetIndex = currentIndex + direction
-        guard collections.indices.contains(targetIndex) else { return }
-        let order = CollectionReorder.order(collections.map(\.id), moving: board.id, toIndex: targetIndex)
-        let byID = Dictionary(collections.map { ($0.id, $0) }) { first, _ in first }
-        report("Couldn\u{2019}t reorder collections.") {
-            try collectionStore(context: context).edit(.reorder, collections) {
-                for (offset, id) in order.enumerated() {
-                    byID[id]?.sortOrder = offset
-                }
-            }
-        }
     }
 
     func addCollection(named name: String, existing: [Pinboard]) -> Pinboard? {

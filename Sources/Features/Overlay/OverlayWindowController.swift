@@ -21,6 +21,7 @@ final class OverlayWindowController {
     private var dragClearanceTimer: Timer?
     private var isRetakingKeyFocus = false
     private var dragClearancePhase = ShelfDragClearance.Phase.insidePanel
+    private var dragClearanceIsLive = true
     /// Bumped by every show() so a hide animation that finishes after a re-show cannot order the panel out.
     private var showGeneration = 0
     private var pendingCompletion: (() -> Void)?
@@ -83,68 +84,6 @@ final class OverlayWindowController {
         return false
     }
 
-    /// The shelf stays live while the dragged clip is inside it, then becomes invisible and click-through so the app
-    /// behind it, an input box under the glass, can take the drop; the chip strip comes back live when the pointer
-    /// returns to it (`ShelfDragClearance`). The button state is read directly because a drag session swallows the
-    /// mouse events.
-    private func beginDragClearance() {
-        dragClearanceTimer?.invalidate()
-        dragClearancePhase = .insidePanel
-        let timer = Timer(timeInterval: 0.016, repeats: true) { [weak self] timer in
-            guard let self else {
-                timer.invalidate()
-                return
-            }
-            MainActor.assumeIsolated { self.updateDragClearance() }
-        }
-        timer.tolerance = 0.004
-        RunLoop.main.add(timer, forMode: .common)
-        dragClearanceTimer = timer
-        updateDragClearance()
-    }
-
-    private func updateDragClearance() {
-        guard NSEvent.pressedMouseButtons & 1 == 1 else { return endDragClearance() }
-        let step = ShelfDragClearance.step(
-            pointer: NSEvent.mouseLocation,
-            panelFrame: panel.frame,
-            phase: dragClearancePhase,
-            now: ProcessInfo.processInfo.systemUptime
-        )
-        dragClearancePhase = step.phase
-        panel.alphaValue = step.isLive ? 1 : 0
-        panel.ignoresMouseEvents = !step.isLive
-    }
-
-    /// A shelf that is closing after a drop into another app stays out of the way so the target app keeps keyboard
-    /// focus; one whose drag ended or cancelled inside the shelf comes back and retakes the keyboard. The drag flags
-    /// are cleared after the drop handlers have had their 0.2 s (they run on mouse-up and read `draggingItemID`), and
-    /// only if this drag is still the current one.
-    private func endDragClearance() {
-        dragClearanceTimer?.invalidate()
-        dragClearanceTimer = nil
-        let endedDragID = appState.draggingItemID
-        let endedOutside = Self.shouldDismissAfterDrag(phase: dragClearancePhase)
-        let generation = showGeneration
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in
-            guard let self else { return }
-            if let endedDragID, appState.draggingItemID == endedDragID {
-                appState.draggingItemID = nil
-                if appState.draggingPinboardID == nil { appState.isDragging = false }
-            }
-            guard showGeneration == generation, dragClearanceTimer == nil, !isHiding, appState.isOverlayVisible else {
-                return
-            }
-            if endedOutside {
-                appState.close()
-                return
-            }
-            panel.alphaValue = 1
-            panel.ignoresMouseEvents = false
-            appState.onDragEnded?()
-        }
-    }
-
     /// Lays the shelf out once while it is hidden, so the first open is not the first time SwiftUI builds it
     /// (`ShelfPrewarm`).
     /// The panel is not ordered in: nothing is drawn, and `show()` sets the frame again.
@@ -174,6 +113,8 @@ final class OverlayWindowController {
         isHiding = false
         showGeneration += 1
         panel.contentView?.layer?.removeAnimation(forKey: "hideOverlay")
+        panel.contentView?.layer?.removeAnimation(forKey: "dragClearanceOpacity")
+        dragClearanceIsLive = true
         let frame = BottomShelfPositioning.frame(banners: appState.shelfTopOverflow)
         panel.setFrame(frame, display: false)
         // Laying the content out measures the block above the row (a banner present from the start), and that
@@ -242,13 +183,24 @@ final class OverlayWindowController {
         removeClickMonitor()
         stopAXPolling()
         let panelRef = panel
-        guard let layer = panelRef.contentView?.layer, !immediately else {
+        let alreadyCleared = !dragClearanceIsLive
+        dragClearanceIsLive = true
+        panelRef.ignoresMouseEvents = false
+        panelRef.contentView?.layer?.removeAnimation(forKey: "dragClearanceOpacity")
+        guard let layer = panelRef.contentView?.layer, !immediately, !alreadyCleared else {
             panelRef.orderOut(nil)
+            if let layer = panelRef.contentView?.layer {
+                CATransaction.begin()
+                CATransaction.setDisableActions(true)
+                layer.opacity = 1
+                CATransaction.commit()
+            }
             isHiding = false
             completion?()
             return
         }
 
+        let startingOpacity = layer.presentation()?.opacity ?? 1
         // Set model layer to final opacity ONLY — deliberately do NOT set layer.transform
         // here. Setting a non-identity transform with setDisableActions(true) causes AppKit
         // to create a _NSWindowTransformAnimation to synchronize the window server with the
@@ -267,7 +219,7 @@ final class OverlayWindowController {
         slide.toValue = BottomShelfPositioning.position.slideOffset(height: panel.frame.height)
 
         let fade = CABasicAnimation(keyPath: "opacity")
-        fade.fromValue = 1
+        fade.fromValue = startingOpacity
         // opacity toValue is the model value (0)
 
         let group = CAAnimationGroup()
@@ -407,12 +359,11 @@ final class OverlayWindowController {
     private func installDragEndMonitor() {
         guard dragEndMonitor == nil else { return }
         dragEndMonitor = NSEvent.addGlobalMonitorForEvents(matching: .leftMouseUp) { [weak self] _ in
-            guard let self, self.appState.isDragging else { return }
+            guard let self, self.appState.isDragging, self.appState.draggingItemID != nil else { return }
             Task { @MainActor [weak self] in
-                guard let self else { return }
+                guard let self, self.appState.draggingItemID != nil else { return }
                 self.appState.isDragging = false
                 self.appState.draggingItemID = nil
-                self.appState.draggingPinboardID = nil
                 self.onClickOutside?()
             }
         }
@@ -481,6 +432,113 @@ final class OverlayWindowController {
         if let obs = appActivateObserver {
             NSWorkspace.shared.notificationCenter.removeObserver(obs)
             appActivateObserver = nil
+        }
+    }
+}
+
+private extension OverlayWindowController {
+    /// The shelf stays live while the dragged clip is inside it, then becomes invisible and click-through so the app
+    /// behind it, an input box under the glass, can take the drop; the chip strip comes back live when the pointer
+    /// returns to it (`ShelfDragClearance`). The button state is read directly because a drag session swallows the
+    /// mouse events.
+    func beginDragClearance() {
+        // Never hijack a drag started from the Floating Window while the bottom shelf is closed.
+        guard appState.isOverlayVisible, !isHiding else { return }
+        dragClearanceTimer?.invalidate()
+        dragClearancePhase = .insidePanel
+        dragClearanceIsLive = true
+        panel.ignoresMouseEvents = false
+        if let layer = panel.contentView?.layer {
+            layer.removeAnimation(forKey: "dragClearanceOpacity")
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            layer.opacity = 1
+            CATransaction.commit()
+        }
+        let timer = Timer(timeInterval: 0.016, repeats: true) { [weak self] timer in
+            guard let self else {
+                timer.invalidate()
+                return
+            }
+            MainActor.assumeIsolated { self.updateDragClearance() }
+        }
+        timer.tolerance = 0.004
+        RunLoop.main.add(timer, forMode: .common)
+        dragClearanceTimer = timer
+        updateDragClearance()
+    }
+
+    func updateDragClearance() {
+        guard NSEvent.pressedMouseButtons & 1 == 1 else { return endDragClearance() }
+        let step = ShelfDragClearance.step(
+            pointer: NSEvent.mouseLocation,
+            panelFrame: panel.frame,
+            phase: dragClearancePhase,
+            now: ProcessInfo.processInfo.systemUptime
+        )
+        dragClearancePhase = step.phase
+        guard step.isLive != dragClearanceIsLive else { return }
+        applyDragClearanceLive(step.isLive)
+    }
+
+    func applyDragClearanceLive(_ isLive: Bool) {
+        dragClearanceIsLive = isLive
+        panel.ignoresMouseEvents = !isLive
+        guard let layer = panel.contentView?.layer else {
+            panel.alphaValue = isLive ? 1 : 0
+            return
+        }
+        let targetOpacity: Float = isLive ? 1 : 0
+        if PanelMotion.systemReduceMotion {
+            layer.removeAnimation(forKey: "dragClearanceOpacity")
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            layer.opacity = targetOpacity
+            CATransaction.commit()
+            return
+        }
+        let currentOpacity = layer.presentation()?.opacity ?? layer.opacity
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        layer.opacity = targetOpacity
+        CATransaction.commit()
+        let fade = CABasicAnimation(keyPath: "opacity")
+        fade.fromValue = currentOpacity
+        fade.toValue = targetOpacity
+        fade.duration = 0.09
+        fade.timingFunction = CAMediaTimingFunction(name: .easeOut)
+        layer.add(fade, forKey: "dragClearanceOpacity")
+    }
+
+    /// A shelf that is closing after a drop into another app stays out of the way so the target app keeps keyboard
+    /// focus; one whose drag ended or cancelled inside the shelf comes back and retakes the keyboard. The drag flags
+    /// are cleared after the drop handlers have had their 0.2 s (they run on mouse-up and read `draggingItemID`), and
+    /// only if this drag is still the current one.
+    func endDragClearance() {
+        dragClearanceTimer?.invalidate()
+        dragClearanceTimer = nil
+        let endedDragID = appState.draggingItemID
+        let endedOutside = Self.shouldDismissAfterDrag(phase: dragClearancePhase)
+        let generation = showGeneration
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in
+            guard let self else { return }
+            if let endedDragID, appState.draggingItemID == endedDragID {
+                appState.draggingItemID = nil
+                if appState.draggingPinboardID == nil { appState.isDragging = false }
+            }
+            guard showGeneration == generation, dragClearanceTimer == nil, !isHiding, appState.isOverlayVisible else {
+                return
+            }
+            if endedOutside {
+                appState.close()
+                return
+            }
+            if !dragClearanceIsLive {
+                applyDragClearanceLive(true)
+            } else {
+                panel.ignoresMouseEvents = false
+            }
+            appState.onDragEnded?()
         }
     }
 }

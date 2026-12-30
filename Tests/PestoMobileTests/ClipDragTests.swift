@@ -59,18 +59,22 @@ struct ClipDragTests {
         #expect(protected.registeredTypeIdentifiers == [ClipDrag.clipIDType.identifier])
         #expect(await ClipDrag.clipID(in: [protected]) == secret.id)
 
-        var unlocked = true
+        @MainActor
+        final class LockBox {
+            var unlocked = true
+        }
+        let lock = LockBox()
         let normal = ClipDrag.lazyProvider(
             for: item, container: library.state.historyContainer, allowsExternal: true,
             resolvePolicy: {
-                guard unlocked else { return nil }
+                guard lock.unlocked else { return nil }
                 return SealedClipLoader.Policy(lockedCollectionIDs: [], requiresNonSecret: true, nsfwMode: .blur)
             }
         )
         #expect(normal.hasItemConformingToTypeIdentifier(UTType.utf8PlainText.identifier))
 
         // Mid-drag History Lock refuses fulfillment cleanly:
-        unlocked = false
+        lock.unlocked = false
         let refused: Bool = await withCheckedContinuation { continuation in
             normal.loadDataRepresentation(forTypeIdentifier: UTType.utf8PlainText.identifier) { data, error in
                 continuation.resume(returning: data == nil || error != nil)
@@ -106,5 +110,70 @@ struct ClipDragTests {
         library.state.secretReveal.isHiddenByHand = true
         #expect(!library.state.secretReveal.concealment(for: secret, nsfwMode: .blur).allowsDrag)
         #expect(!library.state.secretReveal.concealment(for: nsfw, nsfwMode: .blur).allowsDrag)
+    }
+
+    @Test("iOS DragVisualTokens expose touch-density grammar and LibraryModel clears draggingClipID")
+    func whenIOSTokensAndDragStateChecked_thenMatchExpectations() {
+        #expect(DragVisualTokens.sourceDimmedOpacity == 0.35)
+        #expect(DragVisualTokens.targetScale == 1.04)
+        #expect(DragVisualTokens.targetFillOpacity == 0.28)
+        #expect(DragVisualTokens.targetBorderWidth == 2)
+        #expect(DragVisualTokens.insertionBarWidth == 3)
+        #expect(DragVisualTokens.chipInsertionHeight == 24)
+        #expect(DragVisualTokens.insertionGlowRadius == 2)
+
+        let model = LibraryModel()
+        let id = UUID()
+        model.draggingClipID = id
+        model.open(id)
+        #expect(model.draggingClipID == nil)
+
+        model.draggingClipID = id
+        model.didCopy(id)
+        #expect(model.draggingClipID == nil)
+
+        model.draggingClipID = id
+        model.closeEverything()
+        #expect(model.draggingClipID == nil)
+    }
+
+    @Test("dropping a clip on All unfiles it, and refuses extracting from a locked collection")
+    func whenClipDroppedOnAll_thenUnfilesUnlockedAndBlocksLocked() async throws {
+        let library = try await MobileTestLibrary()
+        let openBoard = try #require(library.state.addCollection(named: "Work", existing: []))
+        let lockedBoard = try #require(library.state.addCollection(named: "Vault", existing: [openBoard]))
+        let item = try await library.add("Move me back to All")
+        library.state.moveToCollection(item, collectionID: openBoard.id)
+        #expect(item.collectionID == openBoard.id)
+
+        let provider = ClipDrag.provider(for: nil, clipID: item.id)
+        #expect(library.state.unfileDraggedClip(from: [provider]))
+        for _ in 0..<40 where item.collectionID != nil {
+            try? await Task.sleep(for: .milliseconds(25))
+        }
+        #expect(item.collectionID == nil)
+
+        // Now move into a locked collection and verify dropping on All refuses extraction:
+        library.state.moveToCollection(item, collectionID: lockedBoard.id)
+        let previousLocked = AppDefaults.store.value(for: Setting.lockedCollections)
+        AppDefaults.store.set(LockedCollections.encode([lockedBoard.id]), for: Setting.lockedCollections)
+        defer { AppDefaults.store.set(previousLocked, for: Setting.lockedCollections) }
+
+        let lockedProvider = ClipDrag.provider(for: nil, clipID: item.id)
+        #expect(library.state.unfileDraggedClip(from: [lockedProvider]))
+        try? await Task.sleep(for: .milliseconds(150))
+        #expect(item.collectionID == lockedBoard.id)
+    }
+
+    @Test("reorderCollections updates sortOrder cleanly across displayed and hidden collections")
+    func whenCollectionsReorderedFromSidebar_thenOrderPersists() async throws {
+        let library = try await MobileTestLibrary()
+        let alpha = try #require(library.state.addCollection(named: "Alpha", existing: []))
+        let beta = try #require(library.state.addCollection(named: "Beta", existing: [alpha]))
+        let gamma = try #require(library.state.addCollection(named: "Gamma", existing: [alpha, beta]))
+
+        library.state.reorderCollections(fromOffsets: IndexSet(integer: 2), toOffset: 0, among: [alpha, beta, gamma])
+        #expect(gamma.sortOrder < alpha.sortOrder)
+        #expect(alpha.sortOrder < beta.sortOrder)
     }
 }

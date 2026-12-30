@@ -279,11 +279,11 @@ extension HostedGlobals {
         @Test("lazy provider refuses delivery if History Lock activates mid-drag")
         func whenHistoryLocksMidDrag_thenLazyProviderDeliversNothing() async throws {
             let item = try makeEncryptedItem(type: .text, text: "mid-drag lock")
-            var isUnlocked = true
-            let provider = ClipboardCard(item: item, mayFetchPreview: { isUnlocked }).makeItemProvider()
+            let lock = LockFlag()
+            let provider = ClipboardCard(item: item, mayFetchPreview: { lock.isUnlocked }).makeItemProvider()
             #expect(provider.registeredTypeIdentifiers == [UTType.utf8PlainText.identifier])
 
-            isUnlocked = false
+            lock.isUnlocked = false
             do {
                 _ = try await loadData(from: provider, typeIdentifier: UTType.utf8PlainText.identifier)
                 Issue.record("Expected lazy provider to refuse delivery after History Lock")
@@ -308,4 +308,9 @@ extension HostedGlobals {
             #expect(loaded == pdf)
         }
     }
+}
+
+@MainActor
+private final class LockFlag {
+    var isUnlocked = true
 }

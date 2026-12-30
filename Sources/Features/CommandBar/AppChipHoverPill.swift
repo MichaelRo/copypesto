@@ -142,10 +142,10 @@ struct AppChipHoverPillOverlay: View {
     var visibleBoundsAnchor: Anchor<CGRect>?
     var isContentCovered = false
 
-    static let verticalGap: CGFloat = 4
-    static let edgeMargin: CGFloat = 4
+    nonisolated static let verticalGap: CGFloat = 4
+    nonisolated static let edgeMargin: CGFloat = 4
 
-    static func clampedCenterX(
+    nonisolated static func clampedCenterX(
         anchorMidX: CGFloat,
         pillWidth: CGFloat,
         containerWidth: CGFloat,

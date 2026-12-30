@@ -217,6 +217,8 @@ struct ClipboardCard: View {
                 closeDetailForGood()
                 actions.dragStarted?(item)
                 return makeItemProvider()
+            } preview: {
+                compactDragPreview
             }
             // One element per card: without this the icon and badge each surfaced as a duplicate button.
             // While renaming inline, expose children so VoiceOver and automation can reach the text field.
@@ -586,11 +588,5 @@ struct ClipboardCard: View {
     private func hasFullWidthBody(for current: CardSpecimen) -> Bool {
         if case .glyph = current { return true }
         return hasVisualFullBleed || isGlyphCard
-    }
-}
-
-private extension View {
-    func gatedDrag(allowed: Bool, data: @escaping () -> NSItemProvider) -> some View {
-        onDrag { allowed ? data() : NSItemProvider() }
     }
 }

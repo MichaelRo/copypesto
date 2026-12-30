@@ -17,6 +17,7 @@ struct LibraryGrid: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.layoutDirection) private var layoutDirection
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.pestoSurface) private var ground
     @Query(sort: \Pinboard.sortOrder) private var collections: [Pinboard]
     @State private var rowWidth: CGFloat = 0
@@ -93,6 +94,7 @@ struct LibraryGrid: View {
                 .scrollDismissesKeyboard(.immediately)
                 .onChange(of: listedScope) { oldScope, newScope in
                     guard oldScope != nil, oldScope != newScope else { return }
+                    library.draggingClipID = nil
                     scrollProxy.scrollTo("library-grid-top", anchor: .top)
                 }
                 .onChange(of: scrollToTopToken) { _, _ in
@@ -171,7 +173,15 @@ struct LibraryGrid: View {
             }
         }
         .task(id: library.query) { await updateMeaningMatches() }
-        .onDrop(of: ClipDrag.externalDropTypes, isTargeted: nil, perform: handleExternalDrop)
+        .modifier(LibraryExternalDropModifier(
+            isHistoryLocked: appState.isHistoryLocked,
+            isLocked: { lockedScope(for: library.filter.scope) != nil || appState.isHistoryLockedNow() },
+            targetCollectionName: targetCollectionName,
+            onDrop: handleExternalDrop
+        ))
+        .onChange(of: scenePhase) { _, phase in
+            if phase != .active { library.draggingClipID = nil }
+        }
         .onKeyPress(.escape) {
             guard library.isSearching,
                   library.openClipID == nil,
@@ -185,6 +195,7 @@ struct LibraryGrid: View {
             commandRouter?.register(listCommandActions, owner: commandOwner)
         }
         .onDisappear {
+            library.draggingClipID = nil
             ScrollDecodeLimiter.shared.setScrolling(false)
             commandRouter?.unregister(owner: commandOwner)
         }
@@ -319,8 +330,16 @@ struct LibraryGrid: View {
         lockedScope(for: listedScope ?? library.filter.scope)
     }
 
+    private var targetCollectionName: String? {
+        guard let id = library.targetCollectionID(in: collections) else { return nil }
+        return collections.first(where: { $0.id == id })?.name
+    }
+
     private func handleExternalDrop(_ providers: [NSItemProvider]) -> Bool {
-        guard !ClipDrag.isOwnDrag(providers), lockedScope == nil else { return false }
+        guard !ClipDrag.isOwnDrag(providers),
+              !ItemProviderCapture.isConcealed(providers),
+              lockedScope(for: library.filter.scope) == nil,
+              !appState.isHistoryLockedNow() else { return false }
         Task { await appState.add(from: providers, method: .drop, into: library.targetCollectionID(in: collections)) }
         return true
     }

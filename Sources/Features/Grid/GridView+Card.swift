@@ -120,28 +120,49 @@ extension GridView {
             settings: context.cardSettings
         )
         .equatable()
-        .overlay(alignment: cardInsertionBar?.target == item.id && cardInsertionBar?
-            .side == .before ? .leading : .trailing)
-        {
-            if let bar = cardInsertionBar, bar.target == item.id {
-                RoundedRectangle(cornerRadius: 1)
-                    .fill(accent)
-                    .frame(width: 2)
-                    .padding(.vertical, 8)
-                    .offset(x: bar.side == .before ? -5 : 5)
-            }
+        .modifier(CardDragSourceDimmer(itemID: item.id))
+        .overlay {
+            CardInsertionBarOverlay(itemID: item.id, model: cardInsertion)
         }
         .modifier(ConditionalCardDropModifier(
-                isActive: context.acceptsReorderDrop,
-                appState: appState,
-                targetID: item.id,
-                cardWidth: cardDimensions.width,
-                canReorder: context.showsFirstCopyTime,
-                insertionBar: $cardInsertionBar,
-                onReorder: { sourceID, side in
-                    reorderItem(from: sourceID, relativeTo: item.id, side: side)
+            isActive: context.acceptsReorderDrop,
+            appState: appState,
+            targetID: item.id,
+            cardWidth: cardDimensions.width,
+            canReorder: context.showsFirstCopyTime,
+            insertion: cardInsertion,
+            onReorder: { sourceID, side in
+                reorderItem(from: sourceID, relativeTo: item.id, side: side)
+            }
+        ))
+        .accessibilityActions {
+            reorderAccessibilityActions(
+                for: item, at: idx, enabled: context.showsFirstCopyTime && !context.isBlurred
+            )
+        }
+    }
+
+    @ViewBuilder
+    private func reorderAccessibilityActions(for item: ClipboardItem, at idx: Int, enabled: Bool) -> some View {
+        if enabled, displayedItems.count > 1 {
+            let itemID = item.id
+            if idx > 0 {
+                Button("Move Earlier") {
+                    guard let current = displayedItems.firstIndex(where: { $0.id == itemID }),
+                          current > 0 else { return }
+                    reorderItem(from: itemID, relativeTo: displayedItems[current - 1].id, side: .before)
+                    Announcer.announce(String(localized: "Moved earlier"))
                 }
-            ))
+            }
+            if idx + 1 < displayedItems.count {
+                Button("Move Later") {
+                    guard let current = displayedItems.firstIndex(where: { $0.id == itemID }),
+                          current + 1 < displayedItems.count else { return }
+                    reorderItem(from: itemID, relativeTo: displayedItems[current + 1].id, side: .after)
+                    Announcer.announce(String(localized: "Moved later"))
+                }
+            }
+        }
     }
 
     /// What every card on this shelf can do. Built once per update of the grid, not once per card.
@@ -423,79 +444,5 @@ extension GridView {
         guard !appState.isHistoryLockedNow(), let payloadKind = appState.writeAsFile(item) else { return }
         appState.notePastedInBackground(item, in: modelContext)
         appState.close(.paste(item, payloadKind))
-    }
-}
-
-private struct ConditionalCardDropModifier: ViewModifier {
-    let isActive: Bool
-    let appState: AppState
-    let targetID: UUID
-    let cardWidth: CGFloat
-    let canReorder: Bool
-    @Binding var insertionBar: CollectionReorder.InsertionBar?
-    let onReorder: (UUID, CollectionReorder.Side) -> Void
-
-    private static let dropTypes: [String] = [
-        DragTypes.clipIDType,
-        UTType.utf8PlainText.identifier, UTType.plainText.identifier,
-        UTType.png.identifier, UTType.tiff.identifier, UTType.fileURL.identifier,
-        UTType.data.identifier
-    ]
-
-    func body(content: Content) -> some View {
-        content.overlay {
-            if isActive {
-                Color.clear
-                    .contentShape(.rect)
-                    .onDrop(
-                        of: Self.dropTypes,
-                        delegate: CardReorderDropDelegate(
-                            appState: appState,
-                            targetID: targetID,
-                            cardWidth: cardWidth,
-                            canReorder: canReorder,
-                            insertionBar: $insertionBar,
-                            onReorder: onReorder
-                        )
-                    )
-            }
-        }
-    }
-}
-
-private struct CardReorderDropDelegate: DropDelegate {
-    let appState: AppState
-    let targetID: UUID
-    let cardWidth: CGFloat
-    let canReorder: Bool
-    @Binding var insertionBar: CollectionReorder.InsertionBar?
-    let onReorder: (UUID, CollectionReorder.Side) -> Void
-
-    func validateDrop(info _: DropInfo) -> Bool {
-        canReorder && appState.draggingItemID != nil && appState.draggingItemID != targetID
-    }
-
-    func dropUpdated(info: DropInfo) -> DropProposal? {
-        guard canReorder, let sourceID = appState.draggingItemID, sourceID != targetID else { return nil }
-        let side = CollectionReorder.Side.at(x: info.location.x, width: cardWidth)
-        let next = CollectionReorder.InsertionBar(target: targetID, side: side)
-        if insertionBar != next { insertionBar = next }
-        return DropProposal(operation: .move)
-    }
-
-    func dropExited(info _: DropInfo) {
-        if insertionBar?.target == targetID { insertionBar = nil }
-    }
-
-    func performDrop(info: DropInfo) -> Bool {
-        defer {
-            insertionBar = nil
-            appState.draggingItemID = nil
-            appState.isDragging = false
-        }
-        guard canReorder, let sourceID = appState.draggingItemID, sourceID != targetID else { return false }
-        let side = CollectionReorder.Side.at(x: info.location.x, width: cardWidth)
-        onReorder(sourceID, side)
-        return true
     }
 }

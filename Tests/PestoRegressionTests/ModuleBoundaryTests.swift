@@ -132,9 +132,17 @@ struct ModuleBoundaryTests {
         let card = try String(
             contentsOf: SourceTree.sources.appendingPathComponent("Features/Grid/ClipboardCard.swift"), encoding: .utf8
         )
+        let drag = try String(
+            contentsOf: SourceTree.sources.appendingPathComponent("Features/Grid/ClipboardCard+Drag.swift"),
+            encoding: .utf8
+        )
         #expect(card.contains(".gatedDrag(allowed: concealment.allowsDrag)"))
-        #expect(card.components(separatedBy: "onDrag {").count == 2, "only the helper may call onDrag")
-        #expect(!card.contains("onDrag("), "onDrag must go through gatedDrag, whose provider is empty while covered")
+        #expect(!card.contains("onDrag"), "onDrag must go through gatedDrag, whose provider is empty while covered")
+        #expect(
+            drag.components(separatedBy: "onDrag").count == 2,
+            "only gatedDrag may call onDrag"
+        )
+        #expect(drag.contains("allowed ? data() : NSItemProvider()"))
     }
 
     @Test("a file card never asks the file system while it draws")

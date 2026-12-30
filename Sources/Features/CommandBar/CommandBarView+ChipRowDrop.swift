@@ -14,8 +14,11 @@ extension CommandBarView {
             .onDrop(
                 of: [UTType(exportedAs: DragTypes.collectionIDType), UTType.text, UTType.data],
                 delegate: ChipRowDropDelegate(
-                    appState: appState, baseOrder: pinboards.map(\.id), frames: chipFrames,
-                    frozenFrames: $chipFrozenFrames, liveOrder: $chipLiveOrder, insertionBar: $chipInsertionBar,
+                    appState: appState,
+                    baseOrder: pinboards.map(\.id),
+                    isRTL: layoutDirection == .rightToLeft,
+                    geometry: chipGeometry,
+                    insertion: chipInsertion,
                     onCommit: { persistPinboardOrder($0, moved: appState.draggingPinboardID) }
                 )
             )

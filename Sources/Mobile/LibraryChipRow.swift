@@ -9,6 +9,8 @@ struct LibraryChipRow: View {
     @Environment(LibraryModel.self) private var library
     @Environment(MobileAppState.self) private var appState
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.layoutDirection) private var layoutDirection
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiateWithoutColor
     @Environment(\.pestoAccent) private var accent
     @Query(sort: \Pinboard.sortOrder) private var collections: [Pinboard]
@@ -96,37 +98,41 @@ struct LibraryChipRow: View {
         let destinations = Set(visibleCollections.filter { !$0.isSmart }.map(\.id))
         return CollectionChipStrip(
             chips: chips, destinations: destinations, draggingCollectionID: $draggingCollectionID
-        ) { chip in
-            view(for: chip, apps: apps)
+        ) { chip, isDropTargeted in
+            view(for: chip, apps: apps, isDropTargeted: isDropTargeted)
         }
     }
 
     @ViewBuilder
-    private func view(for chip: LibraryChip, apps: [SourceApp]) -> some View {
+    private func view(for chip: LibraryChip, apps: [SourceApp], isDropTargeted: Bool) -> some View {
         switch chip {
         case .all, .pinned, .collection, .newCollection, .scopeDivider, .filterDivider:
-            scopeChipView(for: chip)
+            scopeChipView(for: chip, isDropTargeted: isDropTargeted)
         case .kind, .when, .from, .sensitive, .otherDevices, .ask, .asked:
             filterChipView(for: chip, apps: apps)
         }
     }
 
     @ViewBuilder
-    private func scopeChipView(for chip: LibraryChip) -> some View {
+    private func scopeChipView(for chip: LibraryChip, isDropTargeted: Bool) -> some View {
         switch chip {
         case .all:
-            chipButton(chip, label: String(localized: "All"), symbol: "tray.full")
+            chipButton(chip, label: String(localized: "All"), symbol: "tray.full", isDropTargeted: isDropTargeted)
         case .pinned:
-            chipButton(chip, label: LibraryScope.pinned.title, symbol: "pin")
+            chipButton(
+                chip, label: LibraryScope.pinned.title, symbol: "pin", isDropTargeted: isDropTargeted
+            )
         case let .collection(id):
             if let board = collections.first(where: { $0.id == id }) {
-                collectionChip(chip, board: board)
+                collectionChip(chip, board: board, isDropTargeted: isDropTargeted)
             }
         case .newCollection:
             Button("New Collection", systemImage: "folder.badge.plus") { library.beginNewCollection(with: []) }
                 .accessibilityIdentifier(MobileAccessibilityID.newCollectionChip)
                 .labelStyle(.iconOnly)
-                .buttonStyle(MobileChipStyle(isActive: false, tint: nil, usesGlass: true))
+                .buttonStyle(
+                    MobileChipStyle(isActive: false, tint: nil, isDropTargeted: isDropTargeted, usesGlass: true)
+                )
                 .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { newCollectionWidth = $0 }
                 .contextMenu {
                     Button("New Collection", systemImage: "plus") {
@@ -146,16 +152,33 @@ struct LibraryChipRow: View {
     }
 
     @ViewBuilder
-    private func collectionChip(_ chip: LibraryChip, board: Pinboard) -> some View {
+    private func collectionChip(_ chip: LibraryChip, board: Pinboard, isDropTargeted: Bool) -> some View {
         let isLocked = LockedCollections.ids(from: lockedStored).contains(board.id)
+        let isDragSource = draggingCollectionID == board.id
+        let visible = visibleCollections
+        let currentIndex = visible.firstIndex(where: { $0.id == board.id })
         let button = chipButton(
             chip, label: board.name, symbol: isLocked ? "lock.fill" : board.symbolName,
-            tint: Color(hex: board.colorHex), labelWidth: collectionLabelWidth
+            tint: Color(hex: board.colorHex), labelWidth: collectionLabelWidth,
+            isDimmed: isDragSource, isDropTargeted: isDropTargeted
         )
         .accessibilityValue(isLocked ? String(localized: "Locked") : "")
-        .onDrag {
-            draggingCollectionID = board.id
-            return ClipDrag.collectionProvider(for: board.id)
+        .accessibilityActions {
+            collectionMoveActions(board: board, visible: visible, currentIndex: currentIndex)
+        }
+        .modifier(CollectionChipDragModifier(
+            canDrag: visible.count > 1,
+            board: board,
+            isLocked: isLocked,
+            accent: accent,
+            draggingCollectionID: $draggingCollectionID
+        ))
+        .onDisappear { draggingCollectionID = nil }
+        .onChange(of: scenePhase) { _, phase in
+            if phase != .active { draggingCollectionID = nil }
+        }
+        .onChange(of: appState.isHistoryLocked) { _, locked in
+            if locked { draggingCollectionID = nil }
         }
         let menu = CollectionMenu(board: board, collections: visibleCollections, allowsHideOnPhone: true)
         if typeSize.isAccessibilitySize {
@@ -361,13 +384,38 @@ struct LibraryChipRow: View {
             .accessibilityIdentifier(menu.id)
         }
     }
+}
 
-    private func chipButton(
-        _ chip: LibraryChip, label: String, symbol: String, tint: Color? = nil, labelWidth: CGFloat? = nil
+private extension LibraryChipRow {
+    @ViewBuilder
+    func collectionMoveActions(board: Pinboard, visible: [Pinboard], currentIndex: Int?) -> some View {
+        if let currentIndex, visible.count > 1 {
+            let isRTL = layoutDirection == .rightToLeft
+            let canMoveLeft = isRTL ? currentIndex + 1 < visible.count : currentIndex > 0
+            let canMoveRight = isRTL ? currentIndex > 0 : currentIndex + 1 < visible.count
+            if canMoveLeft {
+                Button("Move Left") {
+                    appState.moveCollection(board, direction: isRTL ? 1 : -1, among: visible)
+                    Announcer.announce(String(localized: "Moved \(board.name) left"))
+                }
+            }
+            if canMoveRight {
+                Button("Move Right") {
+                    appState.moveCollection(board, direction: isRTL ? -1 : 1, among: visible)
+                    Announcer.announce(String(localized: "Moved \(board.name) right"))
+                }
+            }
+        }
+    }
+
+    func chipButton(
+        _ chip: LibraryChip, label: String, symbol: String, tint: Color? = nil, labelWidth: CGFloat? = nil,
+        isDimmed: Bool = false, isDropTargeted: Bool = false
     )
     -> some View {
         let active = library.filter.isSelected(chip)
         return Button {
+            draggingCollectionID = nil
             library.cancelAsk()
             if active, chip.isScopeChip {
                 library.resortAndScrollToTop()
@@ -395,8 +443,47 @@ struct LibraryChipRow: View {
                 }
             }
         }
-        .buttonStyle(MobileChipStyle(isActive: active, tint: tint, usesGlass: true))
+        .buttonStyle(
+            MobileChipStyle(
+                isActive: active, tint: tint, isDimmed: isDimmed, isDropTargeted: isDropTargeted, usesGlass: true
+            )
+        )
         .accessibilityLabel(label)
         .accessibilityAddTraits(active ? .isSelected : [])
+    }
+}
+
+private struct CollectionChipDragModifier: ViewModifier {
+    let canDrag: Bool
+    let board: Pinboard
+    let isLocked: Bool
+    let accent: Color
+    @Binding var draggingCollectionID: UUID?
+
+    func body(content: Content) -> some View {
+        if canDrag {
+            let tint = Color(hex: board.colorHex) ?? accent
+            content
+                .contentShape(.dragPreview, Capsule())
+                .onDrag {
+                    draggingCollectionID = board.id
+                    return ClipDrag.collectionProvider(for: board.id)
+                } preview: {
+                    HStack(spacing: 4) {
+                        CollectionIcon(symbol: isLocked ? "lock.fill" : board.symbolName)
+                            .foregroundStyle(Color(hex: board.colorHex) ?? .primary)
+                        Text(board.name).lineLimit(1)
+                    }
+                    .font(.subheadline.weight(.medium))
+                    .padding(.horizontal, MobileChipStyle.horizontalInset)
+                    .padding(.vertical, 6)
+                    .frame(minHeight: 34)
+                    .background(Capsule().fill(tint.opacity(0.18)))
+                    .background(Capsule().fill(Color.opaqueSurface))
+                    .overlay(Capsule().strokeBorder(tint.opacity(0.55), lineWidth: 1))
+                }
+        } else {
+            content
+        }
     }
 }

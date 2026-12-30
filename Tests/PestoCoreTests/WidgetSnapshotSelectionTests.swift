@@ -82,7 +82,7 @@ struct WidgetSnapshotSelectionTests {
         snapshot.clips(inCollection: board.id).map(\.text)
     }
 
-    @Test("a plain collection shows its clips in its own order, hand-placed first, and only those that may be shown")
+    @Test("a plain collection shows unplaced clips newest first, then hand-placed ones, and only eligible clips")
     func whenAPlainCollectionIsCarried_thenItsOrderAndEligibilityHold() throws {
         let clips = try Clips()
         let work = try clips.collection("Work", order: 0)
@@ -98,7 +98,7 @@ struct WidgetSnapshotSelectionTests {
         #expect(snapshot.collections == [WidgetCollection(
             id: work.id, name: "Work", symbolName: "folder", colorHex: "#2F8B4C"
         )])
-        #expect(texts(snapshot, in: work) == ["placed first", "newer note", "older note"])
+        #expect(texts(snapshot, in: work) == ["newer note", "older note", "placed first"])
         #expect(!snapshot.allClips.contains { $0.text == "masked" || $0.text == "expiring" })
     }
 
@@ -109,9 +109,9 @@ struct WidgetSnapshotSelectionTests {
         clips.add("placed long ago", in: big, order: 0)
         let window = WidgetSnapshotPolicy.collectionScanLimit
         for index in 0..<window - 1 {
-            clips.add("member \(index)", in: big, order: index == 0 ? 1 : nil)
+            clips.add("member \(index)", in: big, order: index + 2)
         }
-        clips.add("placed first, still recent", in: big, order: 0)
+        clips.add("placed first, still recent", in: big, order: 1)
 
         let shown = try texts(clips.snapshot(), in: big)
 
@@ -473,12 +473,12 @@ extension WidgetSnapshotSelectionTests {
         let inside = try clips.collection("Inside", order: 0)
         clips.add("placed, 60th newest", in: inside, order: 0)
         for index in 0..<59 {
-            clips.add("inside \(index)", in: inside)
+            clips.add("inside \(index)", in: inside, order: index + 1)
         }
         let outside = try clips.collection("Outside", order: 1)
         clips.add("placed, 61st newest", in: outside, order: 0)
         for index in 0..<60 {
-            clips.add("outside \(index)", in: outside)
+            clips.add("outside \(index)", in: outside, order: index + 1)
         }
 
         let snapshot = try clips.snapshot()

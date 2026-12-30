@@ -348,7 +348,7 @@ struct Wave1CoreRemediationTests {
 
     // MARK: - D3: CollectionOrder Top-Insert After Manual Reorder
 
-    @Test("when a clip is added to a manually ordered collection, then ordersForNewlyAdded places it at top")
+    @Test("when a clip is added to a manually ordered collection, then unplaced clips sort at top newest first")
     func whenAddingToManuallyOrderedCollection_thenPlacedAtTop() throws {
         let container = try ModelContainerSetup.makeInMemory()
         let context = ModelContext(container)
@@ -356,27 +356,33 @@ struct Wave1CoreRemediationTests {
         let first = ClipboardItem(
             type: .text, previewText: "old1", contentHash: "c1", byteSize: 4, deviceID: "d", sequenceNumber: 1
         )
+        first.timestamp = Date(timeIntervalSince1970: 100)
         first.collectionID = boardID
         first.collectionOrder = 0
         let second = ClipboardItem(
             type: .text, previewText: "old2", contentHash: "c2", byteSize: 4, deviceID: "d", sequenceNumber: 2
         )
+        second.timestamp = Date(timeIntervalSince1970: 200)
         second.collectionID = boardID
         second.collectionOrder = 1
+        let addedOlder = ClipboardItem(
+            type: .text, previewText: "new-older", contentHash: "c3", byteSize: 9, deviceID: "d", sequenceNumber: 3
+        )
+        addedOlder.timestamp = Date(timeIntervalSince1970: 300)
+        addedOlder.collectionID = boardID
+        let addedNewer = ClipboardItem(
+            type: .text, previewText: "new-newer", contentHash: "c4", byteSize: 9, deviceID: "d", sequenceNumber: 4
+        )
+        addedNewer.timestamp = Date(timeIntervalSince1970: 400)
+        addedNewer.collectionID = boardID
         context.insert(first)
         context.insert(second)
+        context.insert(addedOlder)
+        context.insert(addedNewer)
         try context.saveOrRollback()
 
-        let orders = CollectionOrder.ordersForNewlyAdded(count: 2, into: boardID, in: context)
-        #expect(orders == [-2 * CollectionOrder.rankStride, -CollectionOrder.rankStride])
-
-        let added = ClipboardItem(
-            type: .text, previewText: "new", contentHash: "c3", byteSize: 3, deviceID: "d", sequenceNumber: 3
-        )
-        added.collectionID = boardID
-        added.collectionOrder = orders[0]
-        let sorted = CollectionOrder.sorted([first, second, added])
-        #expect(sorted.first?.id == added.id)
+        let sorted = CollectionOrder.sorted([first, second, addedOlder, addedNewer])
+        #expect(sorted.map(\.id) == [addedNewer.id, addedOlder.id, first.id, second.id])
     }
 
     // MARK: - X1 & I3-core: ThumbnailCache Byte Cost & Selective PreviewTextCache Eviction

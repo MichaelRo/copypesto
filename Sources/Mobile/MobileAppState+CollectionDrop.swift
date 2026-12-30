@@ -198,17 +198,9 @@ extension MobileAppState {
         guard let context = items.first?.modelContext, !items.isEmpty else { return }
         let moving = items.filter { $0.collectionID != collectionID }
         guard !moving.isEmpty else { return }
-        let orders: [Int?] = if let collectionID {
-            CollectionOrder.ordersForNewlyAdded(
-                count: moving.count, into: collectionID, in: context, excluding: Set(moving.map(\.id))
-            )
-        } else {
-            Array(repeating: nil, count: moving.count)
-        }
-        let orderByID = Dictionary(uniqueKeysWithValues: zip(moving.map(\.id), orders))
         clipEditor(context: context).edit(moving) {
             $0.collectionID = collectionID
-            $0.collectionOrder = orderByID[$0.id].flatMap(\.self)
+            $0.collectionOrder = nil
         }
         if let collectionID, LockedCollections.current().contains(collectionID) {
             let movedIDs = Set(moving.map(\.id))

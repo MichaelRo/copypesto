@@ -160,7 +160,10 @@ public actor StorageService: ModelActor {
             if let validCollectionID, let existing = try modelContext.fetch(Self.holding(knownForms)).first,
                try !options.assignCollectionOnlyIfUnfiled || isUnfiled(existing.collectionID)
             {
-                existing.collectionID = validCollectionID
+                if existing.collectionID != validCollectionID {
+                    existing.collectionID = validCollectionID
+                    existing.collectionOrder = nil
+                }
                 try saveOrRollback()
             }
             return nil
@@ -235,7 +238,10 @@ public actor StorageService: ModelActor {
                     if let resolved = try validatedManualCollectionID(collectionID),
                        try !options.assignCollectionOnlyIfUnfiled || isUnfiled(liveSimilar.collectionID)
                     {
-                        liveSimilar.collectionID = resolved
+                        if liveSimilar.collectionID != resolved {
+                            liveSimilar.collectionID = resolved
+                            liveSimilar.collectionOrder = nil
+                        }
                     }
                     try saveOrRollback()
                     return nil
@@ -377,14 +383,6 @@ public actor StorageService: ModelActor {
         coverIfAppRuleApplies(to: item, capture: capture, rules: analysisInput.learned, knownNSFW: options.knownNSFW)
         item.analysisPending = judgedLater
         item.collectionID = resolvedCollectionID
-        if options.commit,
-           let resolvedCollectionID,
-           case let .some(nextOrder?) = CollectionOrder.ordersForNewlyAdded(
-               count: 1, into: resolvedCollectionID, in: modelContext
-           ).first
-        {
-            item.collectionOrder = nextOrder
-        }
         item.syncArrived = false
         item.takeOrigin(of: capture)
         applyMetadata(item, readings, judgedLater, sensitivity != nil, payloadString)

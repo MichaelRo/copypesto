@@ -7,12 +7,6 @@ extension HistoryIndex {
         let languageMask: [Bool]
     }
 
-    private struct SortEntry {
-        let id: UUID
-        let order: Int
-        let copiedAt: Date
-    }
-
     /// The ids of the clips that pass `criteria`, in the history's order. A smart collection is the caller's rule,
     /// because it reads the clip itself; it replaces the plain collection check.
     public func matching(_ criteria: HistoryCriteria, smartCollection: ((UUID) -> Bool)? = nil) -> [UUID] {
@@ -82,7 +76,7 @@ extension HistoryIndex {
         query: CompiledQuery
     )
     -> [UUID] {
-        var matched: [SortEntry] = []
+        var matched: [CollectionOrder.SortKey] = []
         matched.reserveCapacity(min(rows.count, 128))
         let arenaBase = arena.baseAddress
         let needleBase = needle.baseAddress
@@ -107,13 +101,11 @@ extension HistoryIndex {
                     continue
                 }
             }
-            matched.append(SortEntry(id: row.id, order: row.collectionOrder ?? Int.max, copiedAt: row.copiedAt))
+            matched.append(
+                CollectionOrder.SortKey(id: row.id, order: row.collectionOrder, copiedAt: row.copiedAt)
+            )
         }
-        matched.sort { a, b in
-            if a.order != b.order { return a.order < b.order }
-            if a.copiedAt != b.copiedAt { return a.copiedAt > b.copiedAt }
-            return CollectionOrder.compareUUID(a.id, b.id)
-        }
+        matched.sort(by: CollectionOrder.isOrderedBefore)
         return matched.map(\.id)
     }
 

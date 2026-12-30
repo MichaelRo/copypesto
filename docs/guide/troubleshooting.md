@@ -1,90 +1,64 @@
+[← Pesto user guide](README.md)
+
 # Fix Pesto problems
 
-In iPhone or iPad Settings, scroll to **Support**. On Mac, open **Settings → General → Support**. There you can report a bug,
-request a feature, or email support. GitHub issues are public. Use **Report a Security Issue Privately** for a security
-or privacy problem. Pesto attaches no clipboard contents or diagnostic data.
+Need help? Open **Settings → General → Support** on Mac (or **Support** in iPhone/iPad Settings) to report a bug, request a feature or email support. GitHub issues are public; use **Report a Security Issue Privately** for security or privacy problems. Pesto never attaches clips or logs automatically.
 
 ## Paste does nothing, or only copies
-Pesto needs the **Accessibility** permission to paste into other apps. In Pesto's own Settings, choose *General* and use
-*Open Settings…* beside *Accessibility (auto-paste)*. A small panel beside System Settings has the steps, and says when it
-worked; you don't have to restart Pesto. Without the permission Pesto puts the clip on the clipboard and shows "Press ⌘V to paste". If you opened Pesto from the disk image or the Downloads folder, move it to
-Applications first: the permission and updates need that one installed copy.
+Pesto needs the **Accessibility** permission to paste into other apps. Open *Settings → General* and click *Open Settings…* beside *Accessibility (auto-paste)*. Follow the guide panel beside System Settings; no restart is needed. Without access, Pesto copies the clip and prompts "Press ⌘V to paste". If you ran Pesto from the disk image or Downloads, move it to Applications first.
 
-## Pesto is switched on in Accessibility, but paste stopped working after an update
-macOS can keep the old entry for a copy of Pesto it no longer recognizes, so the switch looks on but does nothing. Open
-*System Settings → Privacy & Security → Accessibility*, select Pesto, and remove it with the **−** button. Then add
-it again: in Pesto's Settings, choose *General* and use *Open Settings…* beside *Accessibility (auto-paste)*.
+## Accessibility is on, but paste stopped after an update
+macOS can retain a stale entry for an earlier build. Open *System Settings → Privacy & Security → Accessibility*, select Pesto, remove it with **−**, and re-add it via *Settings → General → Open Settings…*.
 
 ## Pesto asks about your Keychain
-Your clips are locked with a key in your login Keychain. Pesto reads it by itself, so most people never see this page. It
-appears before anything else in Pesto in two cases, and macOS asks only after you press *Continue*:
-- **macOS will ask for your password.** The key was made by a copy of Pesto with another signature: version 1.0.0 (every
-  release since 1.0.1 has the same signature) or a copy you built yourself. Enter your Mac login password in the macOS
-  window and click **Always Allow**. The window mentions "confidential information" and "Pesto Encryption Key": that is
-  the key to your clips, nothing else. If you click *Allow* instead, macOS may ask for the same key again.
-- **Your keychain is locked.** Enter the keychain's password in the macOS window. It is usually the one you log in with. After
-  a password reset it can still be the old one. macOS may then ask once more, for the key itself.
+Your history key lives in your login Keychain and normally unlocks silently. Pesto shows a Keychain page before anything else in two cases (macOS prompts only after you click *Continue*):
+- **macOS asks for your password:** the key came from a different code signature (version 1.0.0 or a self-built copy; every release since 1.0.1 shares one signature). Enter your Mac login password and click **Always Allow** on the "Pesto Encryption Key" dialog. Clicking *Allow* will prompt again later.
+- **Your keychain is locked:** enter your keychain password (usually your login password, or your previous password after a reset). macOS may prompt once more for the key itself.
 
-Your password goes to macOS, never to Pesto. If you click *Deny* or *Cancel*, nothing is deleted and the page stays:
-choose *Try Again* when you are ready. Until then Pesto can't show your clips or keep new ones.
+Your password goes only to macOS. Choosing *Deny* or *Cancel* deletes nothing and leaves the page open with *Try Again*; until unlocked, Pesto cannot read or save clips.
 
 ### Backup or sync says "Paused"
-Backup and sync have keys of their own, and macOS can want your OK for those too. Pesto doesn't ask at launch. The feature
-pauses, and the menu bar shows "Backup Paused — Open Settings…" or "Sync Paused — Open Settings…". In *Settings → Data*, choose
-*Resume Backup…* or *Resume Sync…* (or *Turn Off Sync*). Pesto says what macOS will ask before it does. Click **Always Allow**: *Allow* lasts
-only until you quit Pesto.
+Backup and sync use separate Keychain items. Instead of prompting at launch, Pesto pauses the feature and notes it in the menu bar. Open *Settings → Data* and choose *Resume Backup…* or *Resume Sync…* (or *Turn Off Sync*). Click **Always Allow** so access lasts past quit.
 
 ## Nothing new is captured
-- macOS may be blocking clipboard reads: *System Settings → Privacy & Security → Paste from Other Apps → Pesto → Allow*.
-  The menu bar shows "Clipboard Access Limited — Open Settings…" when this is the case.
-- The app you copied from may be on the exclusion list (password managers are). Check *Settings → Privacy → App exclusions*.
-- Concealed copies (a password manager's "copy password") are dropped on purpose.
+- Check *System Settings → Privacy & Security → Paste from Other Apps → Pesto → Allow* (the menu bar warns "Clipboard Access Limited — Open Settings…" when blocked).
+- Check *Settings → Privacy → App exclusions* (password managers are excluded by default).
+- Concealed copies from password managers are dropped intentionally.
 
 ## Pesto says it couldn't save what you copied
-Your disk may be full. The copy is still on the clipboard, so you can paste it, but it is not in your history. Free some
-space, then copy it again. If the message names your Keychain instead, Pesto could not use the key that
-opens your history. Quit and reopen Pesto, follow [its Keychain page](#pesto-asks-about-your-keychain) if it appears, and copy it again.
+Check for low disk space, free space and copy again (the clipboard still holds your copy). If the alert names your Keychain, quit and reopen Pesto, complete [its Keychain page](#pesto-asks-about-your-keychain) if shown, and copy again.
 
 ## The shelf shows a blurred history
-The history lock is on. Authenticate with Touch ID or your password. Change it in *Settings → Privacy → History lock*.
+History Lock is active. Unlock with Touch ID or your password, or adjust the timeout in *Settings → Privacy → History lock*.
 
 ## "Can't unlock your clipboard history"
-Pesto could not find its encryption key in your Keychain (for example after a Keychain reset), or the key it found does
-not open your history. Your old history cannot be read without the key. The alert offers three choices:
-- *Quit*, if you want to look for the key first (a Keychain or Time Machine backup). Nothing is changed.
-- *Start With Empty History*, to continue with a new key and an empty shelf.
-- *Restore from Backup…*, to choose a Pesto backup file, enter its passphrase or recovery key and see what it holds. Only
-  when you press *Restore* does Pesto replace the history it can no longer read with the backup, in one step. A wrong
-  passphrase or *Cancel* changes nothing and brings the alert back.
+Pesto could not find its Keychain key (for instance after a Keychain reset) or the key cannot decrypt the store. The alert gives three choices:
+- **Quit:** changes nothing so you can recover the key from a Keychain or Time Machine backup.
+- **Start With Empty History:** removes the unreadable store and generates a fresh key.
+- **Restore from Backup…:** pick a `.pestobackup` file, enter its passphrase or recovery key, preview its contents, and replace the unreadable store only when you click *Restore*. Canceling or entering a wrong passphrase changes nothing.
 
-Starting empty and restoring both delete the history Pesto can no longer read; nothing is deleted before then. Pesto will
-not create a new key behind your back.
+Pesto never deletes history or creates a replacement key silently.
 
 ## Two Pesto icons in the menu bar
-Two copies are running (for example one from a download and one from a development build). Quit both from the Terminal
-with `pkill -x Pesto`, then open the one you want.
+Two copies are running (such as a release build and a dev build). Run `pkill -x Pesto` in Terminal and open the copy you want.
 
-## Finder still shows the old Pesto icon after an update
-Pesto asks macOS to read its own bundle again the first time you open each new version, which replaces the icon Finder remembers. If Finder or the Dock still shows the old one, run `killall Finder Dock` in Terminal; both restart on their own. Pesto never changes the icon of its own file.
+## Finder still shows an old icon after an update
+Pesto re-registers its bundle on first launch of a new version. If Finder or the Dock still caches the old icon, run `killall Finder Dock` in Terminal. Pesto never modifies its own app bundle icon.
 
 ## A shortcut doesn't work
-Another app may already use it. *Settings → Shortcuts* shows a conflict warning when another app holds the key; record a
-different combination there. The plain-text shortcut (⌃⌥⌘V) also requires plain text on the clipboard and beeps when there is none. If you are debugging a hotkey issue, run
-`log stream --predicate 'subsystem == "net.copypesto.pesto" AND category == "hotkey"'` in Terminal, press it, and
-include what it prints: "Registered Paste as plain text: status -9878" means another app owns it, and no "Pressed" line
-means it never fired.
+Check *Settings → Shortcuts* for a conflict badge and record another combination. Plain-text paste (**⌃⌥⌘V**) also requires plain text on the clipboard and beeps otherwise. To inspect hotkey events, run `log stream --predicate 'subsystem == "net.copypesto.pesto" AND category == "hotkey"'` in Terminal while pressing the key: status `-9878` means another app owns it; no "Pressed" line means macOS never delivered it.
 
-## Sensitive pictures are not blurred
-Picture screening uses your Mac's on-device model, so it works only on a Mac with Apple Intelligence turned on (macOS 27), and it is best-effort: it can miss things. Right-click a clip and choose **Mark as Sensitive** to blur one yourself. Links to adult sites are detected automatically by their address and page title.
-
-## Describe Image isn't offered
-It appears only on a Mac with Apple Intelligence turned on, running macOS 27 or later.
+## Sensitive pictures are not blurred, or Describe Image is missing
+Both features use Apple Intelligence on **macOS 27 or later**. Picture screening is best-effort and can miss images; right-click any clip and choose **Mark as Sensitive** to blur it manually. Adult links are detected automatically by URL and page title.
 
 ## If Pesto quits unexpectedly
-Pesto writes the reason to `~/Library/Application Support/net.copypesto.pesto/last-exception.txt` the next time it crashes.
-Please include that file and the output of *About → Copy Diagnostics* when you report the problem. For a crash, the
-newest Pesto entry under *Console → Crash Reports* helps too. Both are public if you post them in an issue, so read them first.
+On crash, Pesto writes a short diagnostic line to `~/Library/Application Support/net.copypesto.pesto/last-exception.txt`. Include it with *About → Copy Diagnostics* and the latest Pesto entry from *Console → Crash Reports* when filing a bug (review both first if posting publicly).
 
 ## Starting over
-*Clear History* in the menu bar removes unpinned history outside collections. *Settings → Data → Start over → Clear Everything…* removes pinned clips, collections, and snippets too. To reset every setting, quit Pesto and remove
-`~/Library/Preferences/net.copypesto.pesto.plist`.
+- *Clear History* (menu bar) deletes unpinned clips outside collections.
+- *Settings → Data → Start over → Clear Everything…* deletes pinned clips, collections and snippets too.
+- To reset all preferences, quit Pesto and delete `~/Library/Preferences/net.copypesto.pesto.plist`.
+
+---
+
+[← FAQ](faq.md) · [User guide](README.md)

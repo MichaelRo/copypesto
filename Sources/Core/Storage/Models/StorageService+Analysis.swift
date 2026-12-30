@@ -47,6 +47,9 @@ struct IngestAnalysis {
     var perceptualHash: String?
     /// Bounded PNG produced once during OCR so barcode detection reuses it without a second XPC re-encode.
     var predecodedBoundedPNG: Data?
+    /// Barcodes decoded during ingest analysis so `otpauth://` QR secrets are masked before `analysisPending` clears
+    /// and the menu cache is warmed without running Vision twice.
+    var barcodes: [BarcodePayload]?
 }
 
 extension StorageService {
@@ -119,7 +122,31 @@ extension StorageService {
         if analysis.sensitivity == nil, let ocr = analysis.recognizedText {
             analysis.sensitivity = SensitiveContentDetector.detectAnywhere(in: ocr)
         }
+        await scanImageBarcodesForSecrets(input: input, analysis: &analysis)
         return analysis
+    }
+
+    /// Scans barcodes before finishing analysis so 2FA/TOTP QR codes (`otpauth://`) are masked and blocked from sync
+    /// before `analysisPending` clears, reusing the already-decoded bounded PNG without a second XPC pass.
+    private nonisolated static func scanImageBarcodesForSecrets(
+        input: IngestAnalysisInput, analysis: inout IngestAnalysis
+    ) async {
+        guard input.clipType == .image,
+              analysis.sensitivity == nil,
+              RuntimeConfiguration.current.mode != .uiTest,
+              let image = input.image else { return }
+        let barcodes: [BarcodePayload] = if let bounded = analysis.predecodedBoundedPNG {
+            await BarcodeDetector.detectInBoundedPNG(bounded)
+        } else {
+            await BarcodeDetector.detect(in: image)
+        }
+        analysis.barcodes = barcodes
+        if barcodes.contains(where: \.isOTPAuth) {
+            analysis.sensitivity = SensitiveContentDetector.Result(
+                category: .oauthToken,
+                maskedPreview: SensitiveContentDetector.dotsOnlyMask
+            )
+        }
     }
 
     /// A UI-test launch skips text recognition (it is slow and judges nothing), except for the film's seed, whose
@@ -207,7 +234,9 @@ extension StorageService {
         guard !Task.isCancelled, RuntimeConfiguration.current.mode != .uiTest,
               input.clipType == .image, let analysis, analysis.sensitivity == nil, !analysis.isNSFW,
               let imageData = input.image, let contentHash = input.contentHash else { return }
-        if let boundedPNG = analysis.predecodedBoundedPNG {
+        if let precomputed = analysis.barcodes {
+            BarcodeDetector.storeCached(precomputed, id: itemID, contentHash: contentHash)
+        } else if let boundedPNG = analysis.predecodedBoundedPNG {
             _ = await BarcodeDetector.detect(id: itemID, contentHash: contentHash, boundedPNG: boundedPNG)
         } else {
             _ = await BarcodeDetector.detect(id: itemID, contentHash: contentHash, imageData: { imageData })

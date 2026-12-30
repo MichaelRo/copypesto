@@ -53,6 +53,7 @@ extension AppDelegate {
         appState.pendingImageCompanion = nil
         appState.historyStore?.dropSearchText()
         appState.dismissUndoOffer()
+        appState.dismissExcludedCopyNotice()
         if range == .all { appState.clearShelfSuggestions() }
         QuickLookPreviewController.sweepStaleTempFiles()
         ColorStringDetector.clearCache()

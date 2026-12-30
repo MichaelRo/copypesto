@@ -157,6 +157,14 @@ public enum BarcodeDetector {
         return results
     }
 
+    public static func storeCached(_ detected: [BarcodePayload], id: UUID, contentHash: String) {
+        let key = CacheKey(id: id, contentHash: contentHash)
+        cache.state.withLock { state in
+            if state.entries.count > 128 { state.entries.removeAll() }
+            state.entries[key] = detected
+        }
+    }
+
     public static func invalidate(id: UUID) {
         cache.state.withLock { state in
             state.generations.invalidate(id: id)

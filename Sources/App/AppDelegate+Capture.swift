@@ -27,6 +27,7 @@ extension AppDelegate {
                 ColorStringDetector.clearCache()
                 self?.appState.historyStore?.dropSearchText()
                 self?.appState.dismissUndoOffer()
+                self?.appState.dismissExcludedCopyNotice()
                 QuickLookPreviewController.sweepStaleTempFiles()
                 self?.appState.clearShelfSuggestions()
                 let savedSyncMarks = self?.appState.syncController?.snapshotHighWater()
@@ -39,10 +40,14 @@ extension AppDelegate {
         let storage = storageService
         let state = appState
         let append = appendCoordinator
+        wireExcludedCopyKeep(watcher: watcher)
         watcherTask = Task.detached(priority: .utility) {
             await watcher.onBlocked { reason in
                 stats.record(reason)
                 if reason == .remoteCopy { evidence.record(.remoteCopySkipped) }
+            }
+            await watcher.onExcludedNotice { notice in
+                Task { @MainActor in state.excludedCopyNotice = notice }
             }
             if let storage {
                 let pipeline = CapturePipeline(
@@ -61,6 +66,15 @@ extension AppDelegate {
             await watcher.start(adaptive: true)
         }
         applyDoubleCopySetting()
+    }
+
+    private func wireExcludedCopyKeep(watcher: PasteboardWatcher) {
+        let state = appState
+        state.keepExcludedCopyAction = { [weak watcher, weak state] notice in
+            state?.dismissExcludedCopyNotice()
+            guard let watcher else { return }
+            _ = await watcher.keepCurrentNonConcealedCopy(expectedChangeCount: notice.changeCount)
+        }
     }
 
     func applyDoubleCopySetting() {

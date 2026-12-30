@@ -122,6 +122,7 @@ extension AppState {
         syncController?.historyDidLock()
         stopSimilarityWork()
         dismissUndoOffer()
+        dismissExcludedCopyNotice()
         suppressShelfSuggestions()
         purgeLockedHistoryCaches()
     }

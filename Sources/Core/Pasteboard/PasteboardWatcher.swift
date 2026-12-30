@@ -6,61 +6,6 @@ import Dispatch
 import os
 import Synchronization
 
-public final class SystemFrontmostAppProvider: FrontmostAppProviding {
-    private let history = FrontmostHistory()
-    /// Notification token written once in `init` and removed only in `deinit` after all references are gone.
-    private nonisolated(unsafe) var observer: (any NSObjectProtocol)?
-
-    public convenience init() {
-        self.init(pasteboard: AppPasteboard.reader)
-    }
-
-    public init(pasteboard: any PasteboardReading) {
-        history.record(NSWorkspace.shared.frontmostApplication?.bundleIdentifier, changeCount: pasteboard.changeCount)
-        observer = NSWorkspace.shared.notificationCenter.addObserver(
-            forName: NSWorkspace.didActivateApplicationNotification,
-            object: nil,
-            queue: nil
-        ) { [history] note in
-            let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
-            history.record(app?.bundleIdentifier, changeCount: pasteboard.changeCount)
-        }
-    }
-
-    deinit {
-        if let observer { NSWorkspace.shared.notificationCenter.removeObserver(observer) }
-    }
-
-    public func frontmostBundleID() async -> String? {
-        await MainActor.run {
-            Self.sourceBundleID(frontmost: NSWorkspace.shared.frontmostApplication?.bundleIdentifier)
-        }
-    }
-
-    /// The film's seed names the app a live copy came from: in a UI-test run the frontmost app is whatever the
-    /// developer has open (Terminal, Claude), which would be printed on the shelf's card. The runner writes the app
-    /// into `copy-source` in the shared work directory before each copy (Safari when it has not).
-    nonisolated static func sourceBundleID(
-        frontmost: String?,
-        configuration: RuntimeConfiguration = .current,
-        workDirectory: URL = AppPaths.supportDirectory
-    )
-    -> String? {
-        guard configuration.mode == .uiTest, configuration.seed == .lunchRush else { return frontmost }
-        let named = (try? String(contentsOf: workDirectory.appendingPathComponent("copy-source"), encoding: .utf8))?
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-        return named?.isEmpty == false ? named : "com.apple.Safari"
-    }
-
-    public func recentBundleIDs(within interval: TimeInterval) async -> [String] {
-        history.bundleIDs(within: interval)
-    }
-
-    public func recentBundleIDs(within interval: TimeInterval, currentChangeCount: Int?) async -> [String] {
-        history.bundleIDs(within: interval, currentChangeCount: currentChangeCount)
-    }
-}
-
 /// The pasteboard watcher. See ADR 0006 for cadence rationale.
 ///
 /// The watcher does NOT own storage; it produces `PasteboardCapture` values via a closure
@@ -87,9 +32,9 @@ public actor PasteboardWatcher {
 
     static let logger = Logger(subsystem: AppIdentity.logSubsystem, category: "PasteboardWatcher")
 
-    private let pasteboard: any PasteboardReading
+    let pasteboard: any PasteboardReading
     private let frontmostProvider: any FrontmostAppProviding
-    private var exclusionRules: ExclusionRules
+    var exclusionRules: ExclusionRules
 
     private var lastChangeCount: Int
     private let judged: ChangeMark
@@ -99,6 +44,7 @@ public actor PasteboardWatcher {
 
     var captureHandler: (@Sendable (PasteboardCapture) async -> Void)?
     private var blockedHandler: (@Sendable (ExclusionRules.BlockReason) -> Void)?
+    var excludedNoticeHandler: (@Sendable (ExcludedCopyNotice?) -> Void)?
 
     /// Longer than one poll period plus scheduling slack.
     private static let recentSourceWindow: TimeInterval = 0.75
@@ -155,6 +101,11 @@ public actor PasteboardWatcher {
         blockedHandler = handler
     }
 
+    /// Told when a non-concealed copy was skipped for an excluded frontmost app (or nil when cleared/superseded).
+    public func onExcludedNotice(_ handler: @escaping @Sendable (ExcludedCopyNotice?) -> Void) {
+        excludedNoticeHandler = handler
+    }
+
     public func onCapture(_ handler: @escaping @Sendable (PasteboardCapture) async -> Void) {
         self.captureHandler = handler
     }
@@ -209,7 +160,7 @@ public actor PasteboardWatcher {
 
     /// True from a copy this watcher dropped (excluded app, concealed marker, remote copy with the setting off) until
     /// the next copy it captures: what the clipboard holds then is not in the history.
-    public private(set) var boardHoldsUnrecordedCopy = false
+    public internal(set) var boardHoldsUnrecordedCopy = false
 
     private func isIgnored(changeCount current: Int) -> Bool {
         if isPaused {
@@ -267,10 +218,13 @@ public actor PasteboardWatcher {
         let typeIdentifiers = types.map(\.rawValue)
         let isRemote = RemoteCopyMarkers.isFromAnotherDevice(types: typeIdentifiers)
         if isRemote, dropsRemoteCopy(typeIdentifiers: typeIdentifiers) { return nil }
+        let declaredSource = readDeclaredSourceBundleID(types: types)
         guard let selection = readSelection(for: types, isRemote: isRemote) else { return nil }
         let bundleID = await frontmostProvider.frontmostBundleID()
         if let expectedGeneration, runGeneration != expectedGeneration { return nil }
-        let sources = await exclusionSources(bundleID: bundleID, isRemote: isRemote, changeCount: current)
+        let sources = await exclusionSources(
+            bundleID: bundleID, declaredSource: declaredSource, isRemote: isRemote, changeCount: current
+        )
         if let expectedGeneration, runGeneration != expectedGeneration { return nil }
         guard pasteboard.changeCount == current else {
             Self.logger.debug("Dropped pasteboard event (pasteboard changed while reading)")
@@ -285,13 +239,20 @@ public actor PasteboardWatcher {
         ) {
             Self.logger.debug("Dropped pasteboard event (excluded source or concealed marker)")
             recordDrop(reason)
+            await emitExcludedNotice(
+                reason: reason,
+                typeIdentifiers: typeIdentifiers,
+                sources: sources,
+                changeCount: current
+            )
             return nil
         }
-        let concealedAllowance = exclusionRules.concealedAllowance(typeIdentifiers: typeIdentifiers, sources: sources)
+        let concealedAllowance = exclusionRules.activeAllowance(sources: sources)
 
         guard let resolvedSelection = await flattenSelectionIfNeeded(selection) else { return nil }
         let hash = Self.captureHash(for: resolvedSelection)
         boardHoldsUnrecordedCopy = false
+        excludedNoticeHandler?(nil)
         return Self.makeCapture(
             from: resolvedSelection,
             bundleID: bundleID,
@@ -301,7 +262,7 @@ public actor PasteboardWatcher {
         )
     }
 
-    private func flattenSelectionIfNeeded(_ selection: Selection) async -> Selection? {
+    func flattenSelectionIfNeeded(_ selection: Selection) async -> Selection? {
         guard let rich = selection.richText else { return selection }
         guard let plain = await RichTextFlattener.plainText(from: rich.data, type: rich.type) else { return nil }
         return Selection(
@@ -317,7 +278,10 @@ public actor PasteboardWatcher {
         blockedHandler?(reason)
     }
 
-    private func exclusionSources(bundleID: String?, isRemote: Bool, changeCount: Int) async -> [String?] {
+    private func exclusionSources(
+        bundleID: String?, declaredSource: String?, isRemote: Bool, changeCount: Int
+    ) async
+    -> [String?] {
         guard !isRemote else { return [] }
         let recent = await frontmostProvider.recentBundleIDs(
             within: Self.recentSourceWindow, currentChangeCount: changeCount
@@ -325,7 +289,14 @@ public actor PasteboardWatcher {
         let recentlyLeftExcluded = await frontmostProvider.recentBundleIDs(
             within: Self.recentSourceWindow, currentChangeCount: nil
         ).filter { exclusionRules.isExcluded($0) }
-        return [bundleID] + recent.map(Optional.some) + recentlyLeftExcluded.map(Optional.some)
+        let denylistSource: [String?] = if let declaredSource,
+                                           exclusionRules.excludedBundleIDs.contains(declaredSource)
+        {
+            [declaredSource]
+        } else {
+            []
+        }
+        return [bundleID] + recent.map(Optional.some) + recentlyLeftExcluded.map(Optional.some) + denylistSource
     }
 
     /// A remote copy is judged by its markers alone, so a dropped one is never read: reading a Universal Clipboard
@@ -335,10 +306,11 @@ public actor PasteboardWatcher {
         guard let reason else { return false }
         Self.logger.notice("Dropped a copy from another device (\(reason.rawValue, privacy: .public))")
         recordDrop(reason)
+        excludedNoticeHandler?(nil)
         return true
     }
 
-    private func readSelection(for types: [NSPasteboard.PasteboardType], isRemote: Bool) -> Selection? {
+    func readSelection(for types: [NSPasteboard.PasteboardType], isRemote: Bool) -> Selection? {
         let selection = Self.selection(for: types, on: pasteboard, isRemote: isRemote)
         if selection == nil, isRemote {
             if types.contains(.fileURL) {
@@ -353,8 +325,10 @@ public actor PasteboardWatcher {
         }
         return selection
     }
+}
 
-    fileprivate struct Selection {
+extension PasteboardWatcher {
+    struct Selection {
         let type: NSPasteboard.PasteboardType
         let payload: Data
         let string: String?
@@ -538,7 +512,7 @@ public actor PasteboardWatcher {
     static let maxRichTextBytes = 1_000_000
 }
 
-private extension PasteboardWatcher {
+extension PasteboardWatcher {
     static func captureHash(for selection: Selection) -> String {
         guard selection.oversizedByteCount == nil else { return "" }
         let bytes = selection.payload.isEmpty

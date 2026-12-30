@@ -25,12 +25,32 @@ transient markers (`ExclusionRules.concealedTypeMarkers`: `org.nspasteboard.Conc
 End times live in `ExclusionAllowances` in memory only, never in preferences (another same-user process can write
 preferences), are checked at each copy, ignore non-built-in apps, can be stopped early, and clear at launch.
 
-**Kept allowance copies are credentials.** While an allowance runs, concealed copies from that built-in app (and only
-that app; any other app's concealed copy is still dropped) are stored hidden with category `credential`, badge
-"Credential", preview "Hidden by <app name>", shown only through Show (ADR 0003), never synced (ADR 0017) and never held
-in Undo (ADR 0008). If the text matches a more specific secret category, that category and mask apply. Each expires when
-its allowance ends and never later than 24 hours after copy (`StorageService.concealedExpiry`). Expiry, Stop or launch
-removes unpinned kept copies at once (`StorageService.removeKeptConcealedCopies`).
+**Kept allowance copies are credentials.** While an allowance runs, every copy from that built-in app — whether
+carrying a concealed marker or not (such as manual ⌘C or an image attachment inside a password manager) — is stored
+hidden with category `credential`, badge "Credential", preview "Hidden by <app name>", shown only through Show
+(ADR 0003), never synced (ADR 0017) and never held in Undo (ADR 0008); any other app's concealed copy is still dropped.
+If the text matches a more specific secret category, that category and mask apply. Each expires when its allowance ends
+and never later than 24 hours after copy (`StorageService.concealedExpiry`). Expiry, Stop or launch removes unpinned
+kept copies at once (`StorageService.removeKeptConcealedCopies`).
+
+**Additional source-app denylist (`org.nspasteboard.source`) and 2FA QR detection.** When a copy declares
+`org.nspasteboard.source` naming an excluded bundle ID, the watcher adds it to the exclusion source list (strictly
+additive — never used to bypass an excluded frontmost app). Pictures containing an `otpauth://` or
+`otpauth-migration://` QR code are masked as `.oauthToken` secrets during ingest analysis before `analysisPending`
+clears.
+
+**One-shot explicit keep for non-concealed copies skipped while an excluded app is in front.** Non-activating system
+tools such as `⌘⇧4` / `⌃⇧⌘4` screenshots (`screencaptureui`) or background utilities do not change macOS's frontmost
+application, so copies made while an excluded app remains focused are dropped automatically (and must stay dropped
+automatically because Pesto has no Screen Recording permission and cannot tell whether a screenshot photographed the
+password manager itself). When a **non-concealed** copy is dropped solely for `.excludedApp`, the watcher records an
+ephemeral in-memory `ExcludedCopyNotice` (bundle ID, app name, `changeCount`, timestamp — zero clip bytes, never
+persisted or synced, cleared on the next clip, History Lock, Clear History, or after 2 minutes). While the clipboard
+has not moved and the shelf is unlocked and uncovered, the bottom slot and menu bar explain that the copy was skipped
+and offer an explicit one-shot **Keep This Clip** / **Keep Last Copy** button. Clicking it re-verifies that capturing
+is unpaused, `changeCount` matches, and no concealed marker is present before reading the clipboard and routing it
+through the full ingest pipeline (encryption, OCR, `otpauth://` QR scan, NSFW screening) with neutral source
+attribution (`sourceBundleID = nil`). Concealed copies never show this notice and can never be kept this way.
 
 **Copies from other devices (Universal Clipboard).**
 - `Setting.keepsRemoteCopies` defaults to `false` in storage; new installs turn it on once during setup

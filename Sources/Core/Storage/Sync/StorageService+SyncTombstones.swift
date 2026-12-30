@@ -292,4 +292,31 @@ extension StorageService {
         board.syncDirty = false
         try saveOrRollback()
     }
+
+    func recordFoldedSyncID(_ remoteID: UUID, on item: ClipboardItem) {
+        guard remoteID != item.id else { return }
+        var existing = item.metadata.foldedSyncIDs ?? []
+        guard !existing.contains(remoteID) else { return }
+        existing.append(remoteID)
+        item.updateMetadata { $0.foldedSyncIDs = existing }
+    }
+
+    func remoteLookalikePicture(meta: SyncItemRecord, payload: Data) async throws -> UUID? {
+        guard clipboardType(for: meta.mimeType, payloadString: nil).0 == .image,
+              let probed = await PictureFingerprint.ingestImage(payload, readingSignals: false),
+              let perceptualHash = probed.readings.hash else { return nil }
+        if meta.mimeType == "com.compuserve.gif" {
+            let imageType = ClipboardType.image.rawValue
+            let sameFirstFrame = FetchDescriptor<ClipboardItem>(predicate: #Predicate {
+                $0.typeRaw == imageType && $0.perceptualHash == perceptualHash
+            })
+            if let keeper = try modelContext.fetch(sameFirstFrame)
+                .first(where: { $0.metadata.foldedSyncIDs?.contains(meta.id) == true })
+            { return keeper.id }
+        }
+        return await perceptualDuplicate(
+            of: perceptualHash, payload: payload, fingerprint: probed.readings.fingerprint,
+            pixelWidth: probed.width, pixelHeight: probed.height
+        )
+    }
 }

@@ -170,8 +170,8 @@ final class KeyboardThumbnails {
         return decoded
     }
 
-    /// Pre-decodes up to `maxCount` visible image thumbnails in parallel off `@MainActor`, installing each into the
-    /// cache as it finishes so text/code/link cards paint immediately without waiting on image decode (K2).
+    /// Pre-decodes up to `maxCount` visible image thumbnails in parallel off `@MainActor`, registering each task in
+    /// `inFlight` so visible `KeyboardClipKey` `.task` calls coalesce instead of decoding twice (K2).
     func predecodeInParallel(
         for entries: [QuickInsertEntry],
         key: SymmetricKey,
@@ -187,31 +187,46 @@ final class KeyboardThumbnails {
                 .prefix(maxCount)
         )
         guard !candidates.isEmpty, expectedGeneration == generation else { return }
-        let store = Self.thumbStore(benchRoot: benchRoot)
-        await withTaskGroup(of: (UUID, Picture)?.self) { group in
-            for entry in candidates {
-                group.addTask(priority: .userInitiated) {
-                    guard !Task.isCancelled else { return nil }
-                    guard let data = store?.thumbnail(for: entry, key: key) ?? entry.thumbnail,
-                          let picture = Self.decodePicture(data: data) else { return nil }
-                    return (entry.id, picture)
-                }
-            }
-            var installedAny = false
-            for await decoded in group {
-                guard !Task.isCancelled, expectedGeneration == self.generation else {
-                    group.cancelAll()
-                    return
-                }
-                if let (id, picture) = decoded, self.cache.object(forKey: id as NSUUID) == nil {
-                    self.cache.setObject(picture, forKey: id as NSUUID, cost: Self.cost(of: picture.image))
-                    installedAny = true
-                }
-            }
-            if installedAny, !Task.isCancelled, expectedGeneration == self.generation {
-                onReady()
+        let launched = launchPredecodeTasks(for: candidates, store: Self.thumbStore(benchRoot: benchRoot), key: key)
+        guard !launched.isEmpty else { return }
+        var installedAny = false
+        for (id, task) in launched {
+            guard !Task.isCancelled, expectedGeneration == generation else { break }
+            let picture = await task.value
+            if inFlight[id] == task { inFlight.removeValue(forKey: id) }
+            guard !Task.isCancelled, expectedGeneration == generation else { break }
+            if let picture, cache.object(forKey: id as NSUUID) == nil {
+                cache.setObject(picture, forKey: id as NSUUID, cost: Self.cost(of: picture.image))
+                installedAny = true
             }
         }
+        if installedAny, !Task.isCancelled, expectedGeneration == generation {
+            onReady()
+        }
+    }
+
+    private func launchPredecodeTasks(
+        for candidates: [QuickInsertEntry],
+        store: QuickInsertThumbStore?,
+        key: SymmetricKey
+    )
+    -> [(UUID, Task<Picture?, Never>)] {
+        var launched: [(UUID, Task<Picture?, Never>)] = []
+        launched.reserveCapacity(candidates.count)
+        for entry in candidates where cache.object(forKey: entry.id as NSUUID) == nil {
+            if let existing = inFlight[entry.id] {
+                launched.append((entry.id, existing))
+                continue
+            }
+            let task = Task.detached(priority: .userInitiated) {
+                guard !Task.isCancelled else { return nil as Picture? }
+                guard let data = store?.thumbnail(for: entry, key: key) ?? entry.thumbnail else { return nil }
+                return Self.decodePicture(data: data)
+            }
+            inFlight[entry.id] = task
+            launched.append((entry.id, task))
+        }
+        return launched
     }
 
     func installPredecoded(_ decoded: [(UUID, Picture)], expectedGeneration: Int) {

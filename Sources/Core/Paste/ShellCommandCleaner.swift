@@ -8,22 +8,14 @@ public enum ShellCommandCleaner {
     private static let prompts = ["$ ", "% ", "\u{276F} "]
 
     public static func cleaned(_ text: String) -> String? {
+        guard hasCandidateByte(text) else { return nil }
         var normalized = text
             .replacingOccurrences(of: "\r\n", with: "\n")
             .replacingOccurrences(of: "\r", with: "\n")
         var changed = false
-        let trimmedWhole = normalized.trimmingCharacters(in: .whitespacesAndNewlines)
-        if trimmedWhole.count >= 4,
-           !trimmedWhole.contains("\n"),
-           trimmedWhole.hasPrefix("`"), trimmedWhole.hasSuffix("`"),
-           !trimmedWhole.hasPrefix("```"),
-           ShellCommandClassifier.isShellCommand(trimmedWhole)
-        {
-            let inner = String(trimmedWhole.dropFirst().dropLast()).trimmingCharacters(in: .whitespaces)
-            if !inner.isEmpty, !inner.contains("`") {
-                normalized = inner
-                changed = true
-            }
+        if let unwrapped = stripBacktickWrapper(normalized) {
+            normalized = unwrapped
+            changed = true
         }
         let rawLines = normalized.components(separatedBy: "\n")
         var commands: [String] = []
@@ -67,5 +59,22 @@ public enum ShellCommandCleaner {
         guard changed, !commands.isEmpty else { return nil }
         let result = commands.joined(separator: "\n")
         return result == text ? nil : result
+    }
+
+    private static func stripBacktickWrapper(_ normalized: String) -> String? {
+        let trimmedWhole = normalized.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmedWhole.count >= 4,
+              !trimmedWhole.contains("\n"),
+              trimmedWhole.hasPrefix("`"), trimmedWhole.hasSuffix("`"),
+              !trimmedWhole.hasPrefix("```"),
+              ShellCommandClassifier.isShellCommand(trimmedWhole) else { return nil }
+        let inner = String(trimmedWhole.dropFirst().dropLast()).trimmingCharacters(in: .whitespaces)
+        return !inner.isEmpty && !inner.contains("`") ? inner : nil
+    }
+
+    /// Fast reject over raw UTF-8 bytes: none of `$`, `%`, `\`, `` ` ``, or `❯` (0xE2 lead byte) means
+    /// no prompt, line continuation, or backtick wrapper can match, avoiding whole-document String churn.
+    private static func hasCandidateByte(_ text: String) -> Bool {
+        text.utf8.contains { $0 == 0x24 || $0 == 0x25 || $0 == 0x5C || $0 == 0x60 || $0 == 0xE2 }
     }
 }

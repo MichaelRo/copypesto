@@ -152,7 +152,9 @@ extension StorageService {
         )).forEach(modelContext.delete)
         StorageCachePurge.evictPlaintextMemos(for: restoredIDs)
         try ensureSnippetsCollection()
-        try saveOrRollback()
+        try StoreMutationGate.withWriteLock(for: modelContainer) {
+            try saveOrRollback()
+        }
         for snapshot in restored {
             if let file = snapshot.linkPreviewFile { try? linkPreviews.restoreSealedFile(file, for: snapshot.id) }
             if let file = snapshot.recognizedTextFile { try? recognizedTexts.restoreSealedFile(file, for: snapshot.id) }
@@ -179,7 +181,9 @@ extension StorageService {
         let snapshot = PinboardSnapshot(board)
         modelContext.insert(syncCollectionTombstone(id: id))
         modelContext.delete(board)
-        try saveOrRollback()
+        try StoreMutationGate.withWriteLock(for: modelContainer) {
+            try saveOrRollback()
+        }
         undoHistory.record(UndoEntry(.collectionDeleted(snapshot)))
         return true
     }
@@ -188,7 +192,9 @@ extension StorageService {
         guard let board = try pinboard(id: id) else { return false }
         if recordsTombstone { modelContext.insert(syncCollectionTombstone(id: id)) }
         modelContext.delete(board)
-        try saveOrRollback()
+        try StoreMutationGate.withWriteLock(for: modelContainer) {
+            try saveOrRollback()
+        }
         return true
     }
 
@@ -200,7 +206,9 @@ extension StorageService {
         )).forEach(modelContext.delete)
         let names = try modelContext.fetch(FetchDescriptor<Pinboard>()).map(\.name)
         modelContext.insert(snapshot.makeBoard(named: CollectionNaming.uniqueName(snapshot.name, existing: names)))
-        try saveOrRollback()
+        try StoreMutationGate.withWriteLock(for: modelContainer) {
+            try saveOrRollback()
+        }
         return true
     }
 
@@ -344,7 +352,9 @@ extension StorageService {
             try ensureSnippetsCollection()
             try pruneEmptySnippetsCollectionIfNeeded()
         }
-        try saveOrRollback()
+        try StoreMutationGate.withWriteLock(for: modelContainer) {
+            try saveOrRollback()
+        }
         for (item, target) in applied {
             refreshReplacementSidecars(for: item, target: target, kind: kind)
         }

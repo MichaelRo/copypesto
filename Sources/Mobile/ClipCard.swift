@@ -490,10 +490,12 @@ private struct ConditionalScrollVisibilityModifier: ViewModifier {
     let onChange: (Bool) -> Void
 
     func body(content: Content) -> some View {
-        if tracks {
-            content.onScrollVisibilityChange(threshold: 0.01, onChange)
-        } else {
-            content
+        // Keep `content` unconditionally stable so animated link previews flipping `tracks` false -> true never
+        // tear down and recreate the card subtree or cancel in-flight media loads.
+        content.background {
+            if tracks {
+                Color.clear.onScrollVisibilityChange(threshold: 0.01, onChange)
+            }
         }
     }
 }

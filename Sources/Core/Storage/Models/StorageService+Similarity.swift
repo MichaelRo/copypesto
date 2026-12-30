@@ -63,6 +63,7 @@ public extension StorageService {
     /// decryption (never decrypting or mutating `PreviewTextCache` inside `StoreMutationGate.withReadLock`), and
     /// discards any ID deleted, secreted, or edited while paging yielded.
     func loadSimilarityIndex(force: Bool = true) async throws {
+        guard !Task.isCancelled else { return }
         if !force, hasLoadedSimilarityIndex { return }
         similarityEpoch &+= 1
         let epoch = similarityEpoch
@@ -91,7 +92,8 @@ public extension StorageService {
             excluding = page.nextSkipping
             await Task.yield()
         }
-        guard epoch == similarityEpoch, !Task.isCancelled else {
+        guard epoch == similarityEpoch else { return }
+        guard !Task.isCancelled else {
             similarity.removeAll()
             hasLoadedSimilarityIndex = false
             return

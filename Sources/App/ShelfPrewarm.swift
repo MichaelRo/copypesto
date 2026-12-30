@@ -71,23 +71,28 @@ enum ShelfPrewarm {
         let interval = PerfSignposts.shelf.begin("prewarm")
         defer { interval.end() }
         store.catchUpIfNeeded()
-        for item in store.items.prefix(clipCount) {
+        // Snapshot IDs so background deletes during async decode suspensions never fault a detached ClipboardItem.
+        let itemIDs = store.items.prefix(clipCount).map(\.id)
+        for id in itemIDs {
             let nsfwMode = NSFWMode.Selection.current().displayMode
             guard !appState.isOverlayVisible,
                   !appState.isHistoryLockedNow(),
                   !isCoveredNow(appState) else { return }
-            guard prewarmsClip(item, nsfwMode: nsfwMode, collectionLock: appState.collectionLock) else { continue }
+            guard let item = store.item(for: id),
+                  !item.isDeleted,
+                  prewarmsClip(item, nsfwMode: nsfwMode, collectionLock: appState.collectionLock) else { continue }
             _ = item.displayPreviewText
             _ = item.metadata
             _ = SourceIconCache.shared.image(forBundleID: item.sourceBundleID)
-            if prewarmsPicture(item), ThumbnailCache.shared.entry(for: item.id, byteSize: item.byteSize) == nil {
+            let itemByteSize = item.byteSize
+            if prewarmsPicture(item), ThumbnailCache.shared.entry(for: id, byteSize: itemByteSize) == nil {
                 let dims = CardSize.dimensions(
                     sizeRaw: AppDefaults.store.value(for: Setting.cardSize),
                     customWidth: AppDefaults.store.value(for: Setting.cardWidth)
                 )
                 let targetPixel = min(480, max(320, Int((dims.width * 2).rounded())))
                 let service = await ThumbnailServices.shared.service(for: container)
-                if let result = await service.thumbnail(for: item.id, maxPixel: targetPixel),
+                if let result = await service.thumbnail(for: id, maxPixel: targetPixel),
                    let prepared = await PreparedImage.imageAndBackdrop(
                        from: result.data, animated: result.isAnimated, includeBackdrop: true
                    )
@@ -96,16 +101,18 @@ enum ShelfPrewarm {
                     guard !Task.isCancelled,
                           !appState.isHistoryLockedNow(),
                           !isCoveredNow(appState) else { return }
-                    guard prewarmsClip(item, nsfwMode: liveNSFW, collectionLock: appState.collectionLock),
-                          prewarmsPicture(item) else { continue }
+                    guard let liveItem = store.item(for: id),
+                          !liveItem.isDeleted,
+                          prewarmsClip(liveItem, nsfwMode: liveNSFW, collectionLock: appState.collectionLock),
+                          prewarmsPicture(liveItem) else { continue }
                     ThumbnailCache.shared.store(
                         .init(
                             image: prepared.image,
                             isAnimated: result.isAnimated,
-                            byteSize: item.byteSize,
+                            byteSize: liveItem.byteSize,
                             backdrop: prepared.backdrop
                         ),
-                        for: item.id
+                        for: id
                     )
                 }
             }

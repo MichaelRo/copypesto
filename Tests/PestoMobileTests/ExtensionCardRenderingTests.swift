@@ -146,4 +146,58 @@ struct ExtensionCardRenderingTests {
             #expect(rendered.size.height == 320)
         }
     }
+
+    @Test("multi-paragraph plain text draws visible ink in both full and compact search extension cards")
+    func whenMultiParagraphPlainTextRendered_thenCardDrawsTextPixels() throws {
+        let multiParagraph = QuickInsertEntry(
+            id: UUID(),
+            section: .recent,
+            kind: .text,
+            title: "First paragraph of the note.\n\nSecond paragraph right below it.",
+            text: "First paragraph of the note.\n\nSecond paragraph right below it.",
+            expandsOnInsert: false,
+            date: .now,
+            source: "Notes",
+            sourceBundleID: "com.apple.mobilenotes"
+        )
+        let blank = QuickInsertEntry(
+            id: UUID(),
+            section: .recent,
+            kind: .text,
+            title: "",
+            text: "",
+            expandsOnInsert: false,
+            date: .now,
+            source: "Notes",
+            sourceBundleID: "com.apple.mobilenotes"
+        )
+        for (label, size) in [("full", CGSize(width: 180, height: 110)), ("compact", CGSize(width: 140, height: 72))] {
+            let filled = try render(
+                QuickInsertCardFace(entry: multiParagraph, size: size, theme: .brand),
+                size: size,
+                dark: false,
+                name: "multiparagraph-\(label)"
+            )
+            let empty = try render(
+                QuickInsertCardFace(entry: blank, size: size, theme: .brand),
+                size: size,
+                dark: false,
+                name: "multiparagraph-blank-\(label)"
+            )
+            var differingPixels = 0
+            for y in stride(from: CGFloat(14), to: size.height - 22, by: 4) {
+                for x in stride(from: CGFloat(12), to: size.width - 12, by: 6) {
+                    let a = try pixel(filled, x: x, y: y)
+                    let b = try pixel(empty, x: x, y: y)
+                    if abs(a.red - b.red) + abs(a.green - b.green) + abs(a.blue - b.blue) > 0.15 {
+                        differingPixels += 1
+                    }
+                }
+            }
+            #expect(
+                differingPixels > 15,
+                "\(label) multi-paragraph card rendered blank (\(differingPixels) ink samples)"
+            )
+        }
+    }
 }

@@ -135,19 +135,14 @@ struct ClipPreviewView: View {
                 image: picture.image,
                 animation: Motion.reduceMotion ? nil : picture.animation,
                 accessibilityLabel: label,
-                onSingleTap: {
-                    guard !UIAccessibility.isVoiceOverRunning else { return }
+                isChromeHidden: isChromeHidden,
+                onToggleChrome: {
                     withAnimation(Motion.animation(.pestoQuick)) {
                         isChromeHidden.toggle()
                     }
                 }
             )
             .ignoresSafeArea()
-            .accessibilityAction(named: Text(isChromeHidden ? "Show Controls" : "Hide Controls")) {
-                withAnimation(Motion.animation(.pestoQuick)) {
-                    isChromeHidden.toggle()
-                }
-            }
         } else {
             ProgressView()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -259,15 +254,21 @@ private struct ZoomableImagePreview: UIViewRepresentable {
     let image: UIImage
     let animation: GIFFrames.Animation?
     let accessibilityLabel: String
-    let onSingleTap: () -> Void
+    let isChromeHidden: Bool
+    let onToggleChrome: () -> Void
 
     func makeUIView(context _: Context) -> ZoomableImageScrollView {
         ZoomableImageScrollView()
     }
 
     func updateUIView(_ view: ZoomableImageScrollView, context _: Context) {
-        view.onSingleTap = onSingleTap
-        view.configure(image: image, animation: animation, accessibilityLabel: accessibilityLabel)
+        view.onToggleChrome = onToggleChrome
+        view.configure(
+            image: image,
+            animation: animation,
+            accessibilityLabel: accessibilityLabel,
+            isChromeHidden: isChromeHidden
+        )
     }
 
     static func dismantleUIView(_ view: ZoomableImageScrollView, coordinator _: ()) {
@@ -280,7 +281,8 @@ private final class ZoomableImageScrollView: UIScrollView, UIScrollViewDelegate 
     private var lastBoundsSize: CGSize = .zero
     private var currentImageID: ObjectIdentifier?
     private var currentAnimationID: UUID?
-    var onSingleTap: (() -> Void)?
+    private var isChromeHidden = false
+    var onToggleChrome: (() -> Void)?
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -314,8 +316,21 @@ private final class ZoomableImageScrollView: UIScrollView, UIScrollViewDelegate 
         nil
     }
 
-    func configure(image: UIImage, animation: GIFFrames.Animation?, accessibilityLabel: String) {
+    func configure(
+        image: UIImage,
+        animation: GIFFrames.Animation?,
+        accessibilityLabel: String,
+        isChromeHidden: Bool
+    ) {
+        self.isChromeHidden = isChromeHidden
         imageView.accessibilityLabel = accessibilityLabel
+        let actionName = isChromeHidden ? String(localized: "Show Controls") : String(localized: "Hide Controls")
+        imageView.accessibilityCustomActions = [
+            UIAccessibilityCustomAction(name: actionName) { [weak self] _ in
+                self?.onToggleChrome?()
+                return true
+            }
+        ]
         let imageID = ObjectIdentifier(image)
         if let animation {
             if currentAnimationID != animation.id {
@@ -384,15 +399,23 @@ private final class ZoomableImageScrollView: UIScrollView, UIScrollViewDelegate 
         centerImageView()
     }
 
+    override func accessibilityPerformEscape() -> Bool {
+        guard isChromeHidden else { return super.accessibilityPerformEscape() }
+        onToggleChrome?()
+        return true
+    }
+
     @objc
     private func handleSingleTap() {
-        onSingleTap?()
+        guard !UIAccessibility.isVoiceOverRunning else { return }
+        onToggleChrome?()
     }
 
     @objc
     private func handleDoubleTap(_ gesture: UITapGestureRecognizer) {
+        let animated = !Motion.reduceMotion
         if zoomScale > 1.05 {
-            setZoomScale(1.0, animated: true)
+            setZoomScale(1.0, animated: animated)
             return
         }
         let targetScale: CGFloat = 2.5
@@ -400,6 +423,6 @@ private final class ZoomableImageScrollView: UIScrollView, UIScrollViewDelegate 
         let width = bounds.width / targetScale
         let height = bounds.height / targetScale
         let rect = CGRect(x: location.x - width * 0.5, y: location.y - height * 0.5, width: width, height: height)
-        zoom(to: rect, animated: true)
+        zoom(to: rect, animated: animated)
     }
 }

@@ -93,7 +93,10 @@ extension MobileAppState {
                 controller.onAppCatalog = { entries in sourceApps.merge(entries) }
                 return controller
             },
-            didLeave: { sourceApps.clear() }
+            didLeave: {
+                sourceApps.clear()
+                ItemFootLineView.clearIconCache()
+            }
         )
     }
 }

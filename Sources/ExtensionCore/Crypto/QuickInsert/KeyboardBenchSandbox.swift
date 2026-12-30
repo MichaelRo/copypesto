@@ -74,12 +74,13 @@ public enum KeyboardBenchSandbox {
     public static let benchKeyAccount = "\(AppIdentity.bundleID).quickInsertBenchKey"
 
     public static var rootDirectory: URL? {
+        guard LaunchMode.current != .hostedTests else { return nil }
         #if os(iOS)
-        FileManager.default
+        return FileManager.default
             .containerURL(forSecurityApplicationGroupIdentifier: AppIdentity.appGroupID)?
             .appendingPathComponent(folderName, isDirectory: true)
         #else
-        nil
+        return nil
         #endif
     }
 

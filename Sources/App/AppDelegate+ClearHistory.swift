@@ -38,7 +38,9 @@ extension AppDelegate {
         appState.cancelActiveStack?()
         await appState.libraryImport.stopAndWait()
         do {
-            let ids = try await service.clearNonPinned(in: .all)
+            let ids = try await StorageWork.offMain {
+                try await service.clearNonPinned(in: .all)
+            }
             await AutoBackupSettings().lowerBaseline(by: ids.count, remaining: (try? service.clipCount()) ?? 0)
             await forgetClearedClips(.all)
         } catch {
@@ -71,7 +73,9 @@ extension AppDelegate {
             do {
                 appState.cancelActiveStack?()
                 await appState.libraryImport.stopAndWait()
-                let ids = try await service.clearNonPinned(in: range, clearsSyncedDevices: true)
+                let ids = try await StorageWork.offMain {
+                    try await service.clearNonPinned(in: range, clearsSyncedDevices: true)
+                }
                 await AutoBackupSettings().lowerBaseline(by: ids.count, remaining: (try? service.clipCount()) ?? 0)
                 await forgetClearedClips(range)
             } catch {

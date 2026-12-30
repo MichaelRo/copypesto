@@ -299,6 +299,8 @@ final class MobileAppState: ClipboardShortcutHandling {
             return
         }
         try UnreadableHistory.discard(in: ModelContext(container))
+        CardMedia.clearAnimationCache()
+        ItemFootLineView.clearIconCache()
         LockCachePurge.clearAll()
         LinkPreviewImageStore().deleteAll()
         RecognizedTextStore().deleteAll()

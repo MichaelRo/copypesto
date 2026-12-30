@@ -162,6 +162,22 @@ struct SimilarityStorageTests {
         #expect(await service.lookalikes(of: ids[0]).map(\.id).contains(snippet) == false)
         #expect(await service.lookalikes(of: snippet).isEmpty)
     }
+
+    @Test("a cancelled older similarity load does not wipe a newer epoch's live index")
+    func whenSupersededLoadCancelled_thenNewerSimilarityIndexStaysPopulated() async throws {
+        let service = StorageService(modelContainer: container)
+        let ids = try await (0..<4).asyncMap { try await self.ingest(service, self.message("P\($0)", $0)) }
+        await service.dropSimilarityIndex()
+
+        let cancelledTask = Task { try? await service.loadSimilarityIndex(force: true) }
+        cancelledTask.cancel()
+        try await service.loadSimilarityIndex(force: true)
+        _ = await cancelledTask.value
+
+        let fresh = await service.lookalikes(of: ids[0])
+        #expect(Set(fresh.map(\.id)) == Set(ids.dropFirst()))
+        #expect(await Set(service.lookalikes(of: ids[0]).map(\.id)) == Set(ids.dropFirst()))
+    }
 }
 
 private extension Sequence {

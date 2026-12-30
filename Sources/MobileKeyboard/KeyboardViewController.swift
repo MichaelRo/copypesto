@@ -309,16 +309,24 @@ final class KeyboardViewController: UIInputViewController {
         guard hasFullAccess, LaunchMode.current != .hostedTests else {
             cancelPreload()
             cancelLoad()
+            predecodeTask?.cancel()
+            predecodeTask = nil
+            searchWarmTask?.cancel()
+            searchWarmTask = nil
             lockExpiryTask?.cancel()
             lockExpiryTask = nil
             capture.cancelPending()
+            model.menu.clearSearchIndex()
             model.menu = KeyboardMenu(hasFullAccess: false) { nil }
             model.keyboardSize = .system
             model.loadingTheme = .brand
             model.selection = nil
             cachedSizeRecord = nil
-            purgeDecryptedCaches()
+            purgeDecryptedCaches(clearKey: true)
             openedStamp = nil
+            openedSet = nil
+            additions = KeyboardAdditions()
+            setKey = nil
             updateHeightIfNeeded()
             return
         }

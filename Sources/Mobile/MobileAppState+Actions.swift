@@ -154,7 +154,9 @@ extension MobileAppState {
         guard let service = unlockedStorage, !ids.isEmpty else { return }
         let mark = service.undoHistory.recordedCount
         await reportAsync("Couldn\u{2019}t delete the clip.") {
-            try await service.deleteItems(ids: ids, reason: .user)
+            _ = try await StorageWork.offMain {
+                try await service.deleteItems(ids: ids, reason: .user)
+            }
             ids.forEach(secretReveal.hide)
             offerUndo(since: mark)
             // Deleted clips leave AutoFill/keyboard and widgets immediately (0 ms strip) with debounced backfill (I3).
@@ -362,7 +364,9 @@ extension MobileAppState {
             let ids = items.map(\.id)
             Task { [weak self] in
                 do {
-                    try await service.noteUsedBatch(ids: ids, countPaste: true, baseDate: baseDate)
+                    try await StorageWork.offMain {
+                        try await service.noteUsedBatch(ids: ids, countPaste: true, baseDate: baseDate)
+                    }
                 } catch {
                     let message = error.localizedDescription
                     Self.logger.error("Couldn\u{2019}t update joined timestamps: \(message, privacy: .public)")
@@ -433,6 +437,7 @@ extension MobileAppState {
         for id in coveredIDs {
             ThumbnailCache.shared.remove(for: id)
         }
+        CardMedia.clearAnimationCache()
         removeClipsFromQuickInsert(ids: coveredIDs)
         narrowWidget(removingClipIDs: coveredIDs)
     }
@@ -543,7 +548,10 @@ extension MobileAppState {
         closeAI()
         stopSimilarityWork()
         await reportAsync("Couldn\u{2019}t clear the history.") {
-            let ids = try await service.clearNonPinned(in: .all, clearsSyncedDevices: true)
+            let ids = try await StorageWork.offMain { try await service.clearNonPinned(
+                in: .all,
+                clearsSyncedDevices: true
+            ) }
             historyStore?.dropSearchText()
             await service.dropSimilarityIndex()
             emptyQuickInsert()
@@ -551,45 +559,11 @@ extension MobileAppState {
             removeShareCollections()
             ThumbnailCache.shared.clear()
             CardMedia.clearAnimationCache()
+            ItemFootLineView.clearIconCache()
             URLMetadataFetcher.shared.purgeMemoryCache()
             sourceApps.clear()
             tell(String(localized: "Cleared \(ids.count) clips."))
         }
         startSimilarityWork()
-    }
-
-    /// Pesto left the foreground: whatever was shown hides again (ADR 0003), and the AutoFill set and the widget's
-    /// snapshot are brought up to date before iOS may suspend the app (ADR 0022, ADR 0023).
-    func didLeaveForeground() {
-        isActivated = false
-        if UsageEvidence.countsAsCopiedThenLeft(copiedAt: lastClipCopyAt, leftAt: clock()) {
-            UsageEvidenceStore().record(.copiedThenLeft)
-            noteCopiedThenLeft()
-        }
-        lastClipCopyAt = nil
-        cancelPendingCollectionImport()
-        let now = clock()
-        historyLock.didLeaveForeground(at: now)
-        if historyLock.locksImmediatelyOnBackground { lockHistory() }
-        closeAI()
-        if !historyLock.isLocked { pauseSimilarityWork() }
-        secretReveal.hideAll()
-        decodedJWT = nil
-        let expectedExpiry = historyLock.outsideExpiresAt(at: now)
-        let expiryMoved = lastQuickInsertSet != nil && lastQuickInsertSet?.expiresAt != expectedExpiry
-        let needsQuickInsertFlush = !historyLock.holdsOutsideSurfaces
-            && (
-                quickInsertNeedsWrite || quickInsertRewrite != nil || lastQuickInsertSet == nil
-                    || quickInsertPicturesUse == nil || expiryMoved
-            )
-        let hold = backgroundWork.hold("Widget snapshot") { [weak self] in self?.quickInsertPictures?.cancel() }
-        if needsQuickInsertFlush { startQuickInsertWrite() }
-        Task {
-            await Task.detached(priority: .utility) { LinkPreviewCache.shared.flush() }.value
-            if needsQuickInsertFlush { await quickInsertSettled() }
-            await refreshWidgetPresence()
-            if needsQuickInsertFlush { await quickInsertPicturesSettled() }
-            hold.finish()
-        }
     }
 }

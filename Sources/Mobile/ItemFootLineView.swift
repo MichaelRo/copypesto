@@ -63,6 +63,11 @@ extension ItemFootLineView {
     }()
 
     @MainActor
+    static func clearIconCache() {
+        icons.removeAllObjects()
+    }
+
+    @MainActor
     static func icon(_ entry: SyncAppCatalog.Entry) -> UIImage? {
         icon(entry, catalogRevision: 0)
     }

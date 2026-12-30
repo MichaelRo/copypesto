@@ -29,13 +29,11 @@ extension MobileAppState {
         decodedJWT = nil
         pendingHardSecretOverrideID = nil
         if historyLock.isLocked {
-            CardMedia.clearAnimationCache()
             forgetUnlockedState()
         }
     }
 
     func lockHistory() {
-        CardMedia.clearAnimationCache()
         guard historyLock.isEnabled else { return }
         historyLock.lock()
         forgetUnlockedState()
@@ -98,6 +96,9 @@ extension MobileAppState {
         historyStore?.setVisible(false)
         historyStore?.dropSearchText()
         stopSimilarityWork()
+        CardMedia.clearAnimationCache()
+        quickInsertTextCache.removeAll()
+        ItemFootLineView.clearIconCache()
         LockCachePurge.clearAll(clearGrace: false)
         URLMetadataFetcher.shared.purgeMemoryCache()
         removeShareCollections()

@@ -161,7 +161,7 @@ struct InsertPickerView: View {
     }
 
     private var hasFilterOptions: Bool {
-        menu.availableKinds.count > 1 || !menu.availableSources.isEmpty || menu.hasRemoteEntries
+        menu.state == .ready
     }
 
     private var grid: some View {
@@ -174,12 +174,10 @@ struct InsertPickerView: View {
             repeating: GridItem(.flexible(), spacing: CardGridLayout.spacing, alignment: .top),
             count: columnsCount
         )
+        let showsChipBar = menu.chips.count > 1 || hasFilterOptions
+        let showsAskBanner = offersAsk || askedQuery != nil
         return ScrollView {
             LazyVStack(alignment: .leading, spacing: 18) {
-                if offersAsk || askedQuery != nil {
-                    askBanner
-                        .padding(.horizontal, CardGridLayout.margin)
-                }
                 ForEach(groups) { group in
                     VStack(alignment: .leading, spacing: 10) {
                         LazyVGrid(columns: columns, spacing: CardGridLayout.spacing) {
@@ -198,8 +196,20 @@ struct InsertPickerView: View {
             rowWidth = $0
         }
         .safeAreaInset(edge: .top, spacing: 0) {
-            if menu.chips.count > 1 || hasFilterOptions {
-                chipBar
+            if showsChipBar || showsAskBanner {
+                VStack(alignment: .leading, spacing: 6) {
+                    if showsChipBar {
+                        chipBar
+                    }
+                    if showsAskBanner {
+                        askBanner
+                            .padding(.horizontal, CardGridLayout.margin)
+                            .padding(.top, showsChipBar ? 0 : 8)
+                            .padding(.bottom, 8)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(ground.opacity(0.95))
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -267,7 +277,9 @@ private extension InsertPickerView {
             } label: {
                 HStack(spacing: 6) {
                     if asker.isAsking {
-                        ProgressView().controlSize(.mini)
+                        ProgressView()
+                            .controlSize(.mini)
+                            .tint(resolvedAccentLabel)
                     } else {
                         Image(systemName: "sparkles")
                             .font(.caption.weight(.semibold))
@@ -320,7 +332,6 @@ private extension InsertPickerView {
             .padding(.horizontal, CardGridLayout.margin)
             .padding(.vertical, 8)
         }
-        .background(ground.opacity(0.95))
     }
 
     var filterMenuChip: some View {
@@ -345,11 +356,11 @@ private extension InsertPickerView {
             Menu("When") {
                 ForEach(
                     [
-                        (SearchDateFilter.all, "Any Time"),
-                        (.today, "Today"),
-                        (.yesterday, "Yesterday"),
-                        (.week, "This Week"),
-                        (.month, "This Month")
+                        (SearchDateFilter.all, String(localized: "Any Time")),
+                        (.today, String(localized: "Today")),
+                        (.yesterday, String(localized: "Yesterday")),
+                        (.week, String(localized: "This Week")),
+                        (.month, String(localized: "This Month"))
                     ],
                     id: \.0
                 ) { option, title in
@@ -439,7 +450,7 @@ private extension InsertPickerView {
             removableFilterChip(source.name) { filter.sourceBundleID = nil }
         }
         if filter.otherDevicesOnly {
-            removableFilterChip("Other Devices") { filter.otherDevicesOnly = false }
+            removableFilterChip(String(localized: "Other Devices")) { filter.otherDevicesOnly = false }
         }
     }
 
@@ -458,11 +469,11 @@ private extension InsertPickerView {
 
     func dateFilterLabel(_ dateFilter: SearchDateFilter) -> String {
         switch dateFilter {
-        case .today: "Today"
-        case .yesterday: "Yesterday"
-        case .week: "This Week"
-        case .month: "This Month"
-        case .all, .last, .custom: "Date"
+        case .today: String(localized: "Today")
+        case .yesterday: String(localized: "Yesterday")
+        case .week: String(localized: "This Week")
+        case .month: String(localized: "This Month")
+        case .all, .last, .custom: String(localized: "Date")
         }
     }
 

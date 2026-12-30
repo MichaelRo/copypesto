@@ -232,9 +232,12 @@ public struct QuickInsertCardFace: View, Equatable {
             let paragraphs = hasNewline
                 ? CardBodyText.paragraphs(source.raw, isSnippet: source.isSnippet, accent: accent)
                 : []
-            let singleText = paragraphs.count > 1
+            let usesParagraphs = paragraphs.count > 1 && !metrics.isSearchCompact
+            let singleText = usesParagraphs
                 ? AttributedString()
-                : (paragraphs.first ?? CardBodyText.make(source.raw, isSnippet: source.isSnippet, accent: accent))
+                : (paragraphs.count == 1
+                    ? paragraphs[0]
+                    : CardBodyText.make(source.raw, isSnippet: source.isSnippet, accent: accent))
             PlainTextBody(
                 text: singleText,
                 paragraphs: paragraphs,

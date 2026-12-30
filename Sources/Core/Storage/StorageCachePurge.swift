@@ -22,6 +22,7 @@ enum StorageCachePurge {
     static func clearPlaintextMemos() {
         PreviewTextCache.shared.clear()
         CardSpecimen.clearCache()
+        Pinboard.clearCompiledRuleCache()
     }
 
     @MainActor

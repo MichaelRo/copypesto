@@ -91,6 +91,13 @@ class VerifyScopeTests(unittest.TestCase):
         self.assertTrue(plan["run_mobile"])
         self.assertIn("PestoUITests/OverlayFlowTests", plan["only_testing"])
 
+    def test_whenExtensionCoreChanged_thenRunsFilteredCoreAndMobileTests(self):
+        plan = VERIFY_SCOPE.compute_scope(["Sources/ExtensionCore/Runtime/Setting.swift"])
+        self.assertTrue(plan["run_core"])
+        self.assertEqual(plan["core_filter"], "SettingTests")
+        self.assertFalse(plan["run_hosted"])
+        self.assertTrue(plan["run_mobile"])
+
     def test_whenCoreAndMobileFilesChanged_thenRunsFilteredCoreAndMobileTests(self):
         plan = VERIFY_SCOPE.compute_scope([
             "Sources/Core/Sync/SyncKey.swift",

@@ -78,6 +78,10 @@ public extension Pinboard {
     private static let compiledRuleCache = Mutex<[Data: CachedRule]>([:])
     private static let maxCachedRuleBytes = 65_536
 
+    static func clearCompiledRuleCache() {
+        compiledRuleCache.withLock { $0.removeAll() }
+    }
+
     /// Decodes and validates a stored smart-collection rule blob, returning `nil` if missing, corrupt, or written by a
     /// newer schema this version cannot compile. Results are cached by raw bytes so scrolling and scope switches never
     /// re-decode JSON on the main actor.

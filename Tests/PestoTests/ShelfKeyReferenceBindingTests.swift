@@ -80,7 +80,7 @@ struct ShelfKeyReferenceBindingTests {
         "⌘ F Search": ["onSearch"],
         "⌘ K Open the focused clip's actions": ["onShowActions"],
         "⌘ C Copy the focused clip": ["onCopy"],
-        "⌘ I Show the clip's details: its title, note, tags and text": ["onShowDetails"],
+        "⌘ I Edit the clip (or show details on pictures, files and covered clips)": ["onShowDetails"],
         "⌘ Y Quick Look the focused clip": ["onQuickLook"],
         "⌘ S Save the focused picture to Downloads": ["onSaveImage"],
         "⌘ [ ] Switch collections": ["onPrevPinboard", "onNextPinboard"],

@@ -156,12 +156,16 @@ extension StorageService {
         descriptor.fetchLimit = 1
         guard let item = try? modelContext.fetch(descriptor).first, !item.isDeleted else { return }
         do {
-            guard try replaceStillWithGIF(item, data: data, signals: signals, dimensions: dimensions) else { return }
-            if flagged { item.isNSFW = true }
-            SyncJournal.stampPayloadChange(item, in: modelContext)
-            ThumbnailService.invalidate(id: itemID)
-            BarcodeDetector.invalidate(id: itemID)
-            try saveOrRollback()
+            try StoreMutationGate.withWriteLock(for: modelContainer) {
+                guard try replaceStillWithGIF(
+                    item, data: data, signals: signals, dimensions: dimensions
+                ) else { return }
+                if flagged { item.isNSFW = true }
+                SyncJournal.stampPayloadChange(item, in: modelContext)
+                ThumbnailService.invalidate(id: itemID)
+                BarcodeDetector.invalidate(id: itemID)
+                try saveOrRollback()
+            }
         } catch {
             Self.analysisLogger.error("GIF not stored: \(error.localizedDescription, privacy: .public)")
         }

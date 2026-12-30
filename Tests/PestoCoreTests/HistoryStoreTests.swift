@@ -560,4 +560,35 @@ struct HistoryStoreMediaRevisionTests {
         #expect(store.mediaRevision == startMedia &+ 2)
         #expect(store.structuralRevision == startStructural)
     }
+
+    @Test("rapid visibility toggles and refreshes never let a cancelled hydration clobber the newer one")
+    func whenRapidRefreshAndHideCycle_thenCancelledHydrationDoesNotClobberState() async throws {
+        let container = try ModelContainerSetup.makeInMemory()
+        let context = ModelContext(container)
+        for index in 0..<220 {
+            let item = ClipboardItem(
+                type: .text,
+                previewText: "clip-\(index)",
+                contentHash: "hash-hydration-\(index)",
+                byteSize: 8,
+                deviceID: "d",
+                sequenceNumber: Int64(index + 1)
+            )
+            item.timestamp = Date(timeIntervalSince1970: Double(1000 + index))
+            context.insert(item)
+        }
+        try context.save()
+
+        let store = HistoryStore(container: container)
+        store.setVisible(true)
+        store.setVisible(false)
+        store.setVisible(true)
+        store.refresh()
+
+        let deadline = ContinuousClock.now + .seconds(5)
+        while store.items.count < 220, ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        #expect(store.items.count == 220)
+    }
 }

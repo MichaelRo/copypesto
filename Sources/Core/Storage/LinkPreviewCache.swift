@@ -5,9 +5,9 @@ import Synchronization
 public final class LinkPreviewCache: Sendable {
     public static let shared = LinkPreviewCache(persistDebounce: .milliseconds(750))
 
-    /// Schema v2 discards legacy unversioned negative entries poisoned by the old 64 KB HTML cap while keeping valid
-    /// positive entries intact.
-    public static let currentSchemaVersion = 2
+    /// Schema v2 discarded legacy negative entries poisoned by the old 64 KB HTML cap; v3 also evicts pre-v3 positive
+    /// entries holding only Spotify's generic `"Spotify – Web Player"` SPA shell with no cover art.
+    public static let currentSchemaVersion = 3
     public static let maxEntries = 500
     /// Caps decoded cache bytes so the double-base64 `SealedFile` envelope stays under ~4 MB on disk.
     public static let maxTotalBytes = 2_200_000
@@ -95,7 +95,12 @@ public final class LinkPreviewCache: Sendable {
         let cacheKey = key(for: url)
         let (found, needsPersist): (Entry?, Bool) = state.withLock { current in
             guard let entry = current.entries[cacheKey] else { return (nil, false) }
-            if entry.isNegative, (entry.schemaVersion ?? 1) < Self.currentSchemaVersion {
+            let version = entry.schemaVersion ?? 1
+            if version < Self.currentSchemaVersion,
+               entry.isNegative || ClipboardItem.isPoisonedSpotifyShell(
+                   title: entry.title, hasImage: entry.ogImageData != nil
+               )
+            {
                 Self.removeEntry(forKey: cacheKey, in: &current)
                 return (nil, true)
             }
@@ -285,13 +290,22 @@ public final class LinkPreviewCache: Sendable {
         let loadedEntries: [String: Entry]
         if let payload = try? JSONDecoder().decode(DiskPayload.self, from: data) {
             if payload.schemaVersion < Self.currentSchemaVersion {
-                loadedEntries = payload.entries.filter { !$0.value.isNegative }
+                loadedEntries = payload.entries.filter {
+                    !$0.value.isNegative && !ClipboardItem.isPoisonedSpotifyShell(
+                        title: $0.value.title, hasImage: $0.value.ogImageData != nil
+                    )
+                }
             } else {
                 loadedEntries = payload.entries
             }
         } else if let legacy = try? JSONDecoder().decode([String: Entry].self, from: data) {
-            // Upgrade from v1: discard poisoned negative entries, keep valid positive entries.
-            loadedEntries = legacy.filter { !$0.value.isNegative }
+            // Upgrade from v1: discard poisoned negative entries and Spotify shell entries, keep valid positive
+            // entries.
+            loadedEntries = legacy.filter {
+                !$0.value.isNegative && !ClipboardItem.isPoisonedSpotifyShell(
+                    title: $0.value.title, hasImage: $0.value.ogImageData != nil
+                )
+            }
         } else {
             return
         }

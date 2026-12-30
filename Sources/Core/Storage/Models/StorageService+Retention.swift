@@ -107,8 +107,10 @@ public extension StorageService {
             modelContext.rollback()
             throw error
         }
-        items.forEach { modelContext.delete($0) }
-        try saveOrRollback()
+        try StoreMutationGate.withWriteLock(for: modelContainer) {
+            items.forEach { modelContext.delete($0) }
+            try saveOrRollback()
+        }
         for item in ids {
             similarity.remove(item)
             BarcodeDetector.invalidate(id: item)

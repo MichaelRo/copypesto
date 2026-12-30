@@ -236,8 +236,8 @@ public enum TextTransform: String, CaseIterable, Sendable {
         switch self {
         case .json: return JSONDocument.formatted(text) ?? text
         case .jsonMinify:
-            guard let data = text.data(using: .utf8),
-                  let obj = try? JSONDepthGuard.jsonObject(with: data),
+            let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard let (obj, _) = JSONDepthGuard.parseLenientJSON(trimmed, maxBytes: JSONDocument.maxInputBytes),
                   let minified = try? JSONSerialization.data(
                       withJSONObject: obj, options: [.sortedKeys, .withoutEscapingSlashes]
                   ),

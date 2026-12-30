@@ -45,14 +45,47 @@ public enum ImageDownsampler {
         return CGImageSourceCreateThumbnailAtIndex(source, 0, options)
     }
 
+    /// Decodes straight to a downsampled `CGImage` without materializing the full-resolution bitmap or round-tripping
+    /// through PNG encoding (used by in-process iOS thumbnails).
+    public static func thumbnailCGImage(from data: Data, maxPixel: Int) -> CGImage? {
+        if data.starts(with: Data("%PDF".utf8)) { return pdfThumbnailCGImage(from: data, maxPixel: maxPixel) }
+        guard let source = imageSource(data) else { return nil }
+        let options = thumbnailOptions(maxPixel: maxPixel)
+        return CGImageSourceCreateThumbnailAtIndex(source, 0, options)
+    }
+
     /// Decodes straight to the target size, never materialising the full-resolution bitmap the way `NSImage(data:)`
     /// does.
     public static func thumbnailPNG(from data: Data, maxPixel: Int) -> Data? {
-        if data.starts(with: Data("%PDF".utf8)) { return pdfThumbnailPNG(from: data, maxPixel: maxPixel) }
-        guard let source = imageSource(data) else { return nil }
-        let options = thumbnailOptions(maxPixel: maxPixel)
-        guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options) else { return nil }
+        guard let image = thumbnailCGImage(from: data, maxPixel: maxPixel) else { return nil }
         return encoded(image, as: .png)
+    }
+
+    /// Pre-renders a tiny darkened ambient backdrop bitmap (memory-only, derived from an already-sanitized thumbnail)
+    /// so `.fit` picture cards avoid per-frame live GPU `.blur(radius: 14)` passes while scrolling.
+    public static func ambientBackdrop(from image: CGImage, maxSide: Int = 12) -> CGImage? {
+        let side = max(4, min(maxSide, 24))
+        let srcW = max(1, image.width)
+        let srcH = max(1, image.height)
+        let width: Int
+        let height: Int
+        if srcW >= srcH {
+            width = side
+            height = max(4, Int((Double(srcH) * Double(side) / Double(srcW)).rounded()))
+        } else {
+            height = side
+            width = max(4, Int((Double(srcW) * Double(side) / Double(srcH)).rounded()))
+        }
+        guard let context = CGContext(
+            data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ) else { return nil }
+        context.interpolationQuality = .medium
+        let rect = CGRect(x: 0, y: 0, width: width, height: height)
+        context.draw(image, in: rect)
+        context.setFillColor(CGColor(red: 0, green: 0, blue: 0, alpha: 0.35))
+        context.fill(rect)
+        return context.makeImage()
     }
 
     /// The thumbnail a widget or keyboard snapshot carries: a JPEG, or for a transparent picture (ADR 0006) a PNG that
@@ -101,7 +134,7 @@ public enum ImageDownsampler {
     public static let maxPDFBytes = 16 * 1024 * 1024
 
     /// The first page of a PDF, scaled to fit `maxPixel`. ImageIO does not read PDF, so the page is drawn directly.
-    private static func pdfThumbnailPNG(from data: Data, maxPixel: Int) -> Data? {
+    private static func pdfThumbnailCGImage(from data: Data, maxPixel: Int) -> CGImage? {
         let clampedMaxPixel = max(1, min(maxPixel, 4096))
         guard data.count <= maxPDFBytes,
               let provider = CGDataProvider(data: data as CFData),
@@ -124,8 +157,7 @@ public enum ImageDownsampler {
         context.scaleBy(x: scale, y: scale)
         context.translateBy(x: -box.minX, y: -box.minY)
         context.drawPDFPage(page)
-        guard let image = context.makeImage() else { return nil }
-        return encoded(image, as: .png)
+        return context.makeImage()
     }
 
     /// A smaller GIF for showing on a card: every frame scaled to `maxPixel`, and at most `maxFrames` of them (frames

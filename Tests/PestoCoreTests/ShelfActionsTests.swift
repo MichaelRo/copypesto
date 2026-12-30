@@ -138,13 +138,16 @@ struct ShelfActionsTests {
         #expect(try ClipText.full(of: clip("only a preview", withBlob: false)) == "only a preview")
     }
 
-    @Test("Paste All joins the texts with a blank line, and is protected when any clip is")
+    @Test("Paste All adapts join separator for single-line vs multi-line clips, and protects secrets")
     func whenPastingAll_thenJoinedAndProtected() throws {
         let joined = try #require(try ClipJoin.join([clip("one"), clip("two", secret: true), clip("three")]))
 
-        #expect(joined.text == "one\n\ntwo\n\nthree")
+        #expect(joined.text == "one\ntwo\nthree")
         #expect(joined.isProtected)
         #expect(try ClipJoin.join([clip("a"), clip("b")])?.isProtected == false)
+
+        let multiJoined = try #require(try ClipJoin.join([clip("first line\nsecond line"), clip("next")]))
+        #expect(multiJoined.text == "first line\nsecond line\n\nnext")
 
         let pending = try clip("unjudged")
         pending.analysisPending = true
@@ -164,7 +167,7 @@ struct ShelfActionsTests {
 
         let joined = try #require(ClipJoin.join([big, second, third]))
 
-        #expect(joined.text == "first\n\nsecond")
+        #expect(joined.text == "first\nsecond")
         #expect(joined.leftOut == 1)
     }
 

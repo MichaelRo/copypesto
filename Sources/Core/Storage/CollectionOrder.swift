@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 import Foundation
+import SwiftData
 
 /// How a plain collection lists its clips: the ones the person placed by hand first, in that order, then the rest,
 /// by when they were first copied, newest first, so a paste does not move a clip inside a collection (only the
@@ -69,5 +70,31 @@ public enum CollectionOrder {
             if a.copiedAt != b.copiedAt { return a.copiedAt > b.copiedAt }
             return compareUUID(a.id, b.id)
         }
+    }
+
+    /// Computes `collectionOrder` values for `count` clips newly added or moved into `collectionID` so they land at
+    /// the top of the collection (in order) instead of sinking to the bottom behind manually reordered clips.
+    ///
+    /// When `collectionID` already has manually ordered clips (minimum order `m`), returns `[m - count, ..., m - 1]`,
+    /// which stays compatible with older synced clients that treat `nil` as `Int.max`. When the collection has no
+    /// manual order yet, returns `nil` for each slot so natural newest-first ordering applies.
+    public static func ordersForNewlyAdded(
+        count: Int, into collectionID: UUID, in context: ModelContext, excluding movingIDs: Set<UUID> = []
+    )
+    -> [Int?] {
+        guard count > 0 else { return [] }
+        let descriptor = FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.collectionID == collectionID })
+        let existing = (try? context.fetch(descriptor)) ?? []
+        var minOrder: Int?
+        for item in existing where !movingIDs.contains(item.id) {
+            if let order = item.collectionOrder {
+                minOrder = minOrder.map { min($0, order) } ?? order
+            }
+        }
+        guard let floor = minOrder else {
+            return Array(repeating: nil, count: count)
+        }
+        let start = floor - count
+        return (0..<count).map { start + $0 }
     }
 }

@@ -73,12 +73,13 @@ struct ShortTextSpecimenView: View {
             .environment(\.layoutDirection, direction ?? layoutDirection)
 
         case let .ipAddress(address, suffix):
+            let ipLabel = suffix?.hasPrefix("/") == true ? "CIDR" : (address.contains(":") ? "IPv6" : "IPv4")
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 4) {
                     Image(systemName: "network")
                         .scaledFont(size: 10, weight: .semibold, maxScale: 1.1)
                         .foregroundStyle(accent)
-                    Text(suffix?.hasPrefix("/") == true ? "CIDR" : "IPv4")
+                    Text(ipLabel)
                         .scaledFont(size: 10, weight: .semibold, maxScale: 1.1)
                         .foregroundStyle(AdaptiveContrast.quiet(contrast))
                 }
@@ -123,7 +124,85 @@ struct ShortTextSpecimenView: View {
             .frame(maxWidth: .infinity, alignment: .topLeading)
             .padding(.top, hasTitle ? 0 : 4)
             .environment(\.layoutDirection, .leftToRight)
+
+        case let .appLink(appName, _, target, symbolName):
+            technicalBlock(symbol: symbolName, label: appName, primary: target ?? appName, caption: nil, mono: false)
+
+        case let .hostname(subdomain, domain):
+            technicalBlock(
+                symbol: "network",
+                label: "Host",
+                primary: subdomain ?? domain,
+                caption: subdomain != nil ? domain : nil,
+                mono: true
+            )
+
+        case let .filePath(basename, parent, isDirectory):
+            technicalBlock(
+                symbol: isDirectory ? "folder" : "doc.text",
+                label: "Path",
+                primary: basename,
+                caption: parent,
+                mono: true
+            )
+
+        case let .isoTimestamp(timestamp, original):
+            let localText = Date(timeIntervalSince1970: timestamp)
+                .formatted(.dateTime.month(.abbreviated).day().year().hour().minute())
+            technicalBlock(symbol: "clock", label: "Timestamp", primary: localText, caption: original, mono: false)
+
+        case let .cron(expression, summary):
+            technicalBlock(
+                symbol: "calendar.badge.clock", label: "Cron", primary: expression, caption: summary, mono: true
+            )
+
+        case let .checksum(algorithm, prefix, suffix):
+            technicalBlock(
+                symbol: "checkmark.seal",
+                label: algorithm,
+                primary: "\(prefix) \u{2026} \(suffix)",
+                caption: nil,
+                mono: true
+            )
         }
+    }
+
+    private func technicalBlock(
+        symbol: String, label: String, primary: String, caption: String?, mono: Bool
+    )
+    -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 4) {
+                Image(systemName: symbol)
+                    .scaledFont(size: 10, weight: .semibold, maxScale: 1.1)
+                    .foregroundStyle(accent)
+                Text(label)
+                    .scaledFont(size: 10, weight: .semibold, maxScale: 1.1)
+                    .foregroundStyle(AdaptiveContrast.quiet(contrast))
+                    .lineLimit(1)
+            }
+            Text(primary)
+                .scaledFont(
+                    size: scaled(mono ? 14 : 15),
+                    weight: .semibold,
+                    design: mono ? .monospaced : .default,
+                    maxScale: 1.05
+                )
+                .foregroundStyle(.primary.opacity(0.94))
+                .lineLimit(caption == nil ? 2 : 1)
+                .minimumScaleFactor(0.75)
+                .truncationMode(.middle)
+            if let caption {
+                Text(caption)
+                    .scaledFont(size: 11, weight: .regular, design: mono ? .monospaced : .default, maxScale: 1.1)
+                    .foregroundStyle(AdaptiveContrast.quiet(contrast))
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .padding(.top, hasTitle ? 0 : 4)
+        .environment(\.layoutDirection, .leftToRight)
     }
 
     private func uuidAttributed(prefix: String, rest: String) -> AttributedString {

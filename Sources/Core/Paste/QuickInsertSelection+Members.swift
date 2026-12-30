@@ -2,6 +2,31 @@
 import Foundation
 import SwiftData
 
+public extension QuickInsertSelection {
+    /// Serialized container entry point (P0.1): acquires `StoreMutationGate.withReadLock` around an ephemeral
+    /// `ModelContext` with `\.blob` prefetching inside `autoreleasepool` so concurrent deletes cannot `SIGTRAP`.
+    static func set(
+        in container: ModelContainer, now: Date, options: Options = Options(),
+        recognizedTexts: RecognizedTextStore = RecognizedTextStore(),
+        source: ((ClipboardItem) -> (name: String?, isThisDevice: Bool))? = nil,
+        sourceApp: @escaping (ClipboardItem) -> SourceAppLook = { $0.sourceAppLook },
+        text: @escaping (ClipboardItem) -> String? = { $0.blob?.decryptedText() },
+        cleanTextCache: CleanTextCache? = nil
+    ) throws
+        -> QuickInsertSet
+    {
+        try StoreMutationGate.withReadLock(for: container) {
+            try autoreleasepool {
+                let context = ModelContext(container)
+                return try set(
+                    in: context, now: now, options: options, recognizedTexts: recognizedTexts,
+                    source: source, sourceApp: sourceApp, text: text, cleanTextCache: cleanTextCache
+                )
+            }
+        }
+    }
+}
+
 extension QuickInsertSelection {
     static func members(
         ofBoards boards: [Pinboard], in context: ModelContext, locked: Set<UUID> = []

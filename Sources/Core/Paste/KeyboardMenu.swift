@@ -256,7 +256,10 @@ public struct KeyboardMenu: Equatable, Sendable {
             if let end = endsBefore, entry.date >= end { return false }
             if !parsed.appFilters.isEmpty {
                 let bundle = entry.sourceBundleID?.lowercased() ?? ""
-                guard parsed.appFilters.allSatisfy({ bundle.contains($0) }) else { return false }
+                let sourceName = entry.source?.lowercased() ?? ""
+                guard parsed.appFilters.allSatisfy({ bundle.contains($0) || sourceName.contains($0) }) else {
+                    return false
+                }
             }
             return true
         }
@@ -266,9 +269,16 @@ public struct KeyboardMenu: Equatable, Sendable {
     /// first, narrowed to any of `types` and to `range` with the shelf's edges: from its start, and before its end
     /// only for a finished day or a chosen range, so a clip dated a little ahead of the clock is still today's.
     public func entries(
-        keywords: String, types: [ClipboardType], range: SearchDateFilter, now: Date, calendar: Calendar = .current
+        keywords: String,
+        types: [ClipboardType],
+        range: SearchDateFilter,
+        remoteOnly: Bool = false,
+        sensitiveOnly: Bool = false,
+        now: Date,
+        calendar: Calendar = .current
     )
     -> [QuickInsertEntry] {
+        guard !sensitiveOnly else { return [] }
         let words = keywords.trimmingCharacters(in: .whitespacesAndNewlines)
         let found = words.isEmpty ? entries(for: .all) : entries(matching: words)
         let kinds = Set(types)
@@ -278,7 +288,8 @@ public struct KeyboardMenu: Equatable, Sendable {
         case .all, .today, .week, .month, .last: nil
         }
         return found.filter { entry in
-            (kinds.isEmpty || kinds.contains(entry.kind))
+            (!remoteOnly || entry.fromAnotherDevice)
+                && (kinds.isEmpty || kinds.contains(entry.kind))
                 && interval.map { entry.date >= $0.start } ?? true
                 && endsBefore.map { entry.date < $0 } ?? true
         }

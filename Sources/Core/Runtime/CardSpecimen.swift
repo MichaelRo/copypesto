@@ -75,6 +75,7 @@ public enum CardSpecimen: Equatable, Sendable {
     private struct LinkKey: Hashable {
         let host: String
         let path: String
+        let isSlackThread: Bool
     }
 
     private static let textMemo = StringMemo<CardSpecimen>(capacity: 512)
@@ -107,7 +108,8 @@ public enum CardSpecimen: Equatable, Sendable {
         case .url:
             guard !input.linkPictureShown, !input.hasLinkMetadata,
                   let link = LinkDisplay.parse(input.text) else { return .standard }
-            let shape = linkShape(host: link.host, path: link.rest)
+            let isThread = LinkDisplay.isSlackThread(in: input.text)
+            let shape = linkShape(host: link.host, path: link.rest, isSlackThread: isThread)
             return .hostFirstLink(link, shape: shape)
         case .code:
             return .code(codeSpecimen(for: input.text, language: input.detectedLanguage))
@@ -123,6 +125,7 @@ public enum CardSpecimen: Equatable, Sendable {
         let bounded = boundedPreview(input.text)
         let pure = textMemo.value(for: bounded) {
             if let glyph = GlyphSpecimen.parse(bounded) { return .glyph(glyph) }
+            if let gitSSH = parseGitSSHLink(bounded) { return gitSSH }
             if let instantEntity = EntityCardSpecimen.parseInstant(bounded) { return .entity(instantEntity) }
             if let table = TabularSpecimen.parse(bounded) { return .table(table) }
             if let structured = StructuredTextPreview.parse(bounded) { return .structuredText(structured) }
@@ -146,9 +149,32 @@ public enum CardSpecimen: Equatable, Sendable {
         return codeMemo.value(for: key) { CodeCardSpecimen.parse(bounded, language: language) }
     }
 
-    public static func linkShape(host: String, path: String) -> LinkShape {
-        let key = LinkKey(host: host, path: path)
-        return linkShapeMemo.value(for: key) { LinkShape.parse(host: host, path: path) }
+    public static func linkShape(host: String, path: String, isSlackThread: Bool = false) -> LinkShape {
+        let key = LinkKey(host: host, path: path, isSlackThread: isSlackThread)
+        return linkShapeMemo.value(for: key) {
+            LinkShape.parse(host: host, path: path, isSlackThread: isSlackThread)
+        }
+    }
+
+    private static let gitSSHRegex: NSRegularExpression? = try? NSRegularExpression(
+        pattern: #"^git@([a-z0-9.-]+\.[a-z]{2,}):([A-Za-z0-9._-]+)/([A-Za-z0-9._-]+?)(?:\.git)?$"#
+    )
+
+    /// Parses Git SSH clone URLs (`git@github.com:MichaelRo/copypesto.git`) as a repository specimen while keeping the
+    /// clip type `.text` (zero network fetches).
+    private static func parseGitSSHLink(_ raw: String) -> CardSpecimen? {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.hasPrefix("git@"), trimmed.count <= 200, !trimmed.contains(where: \.isWhitespace),
+              let regex = gitSSHRegex,
+              let match = regex.firstMatch(in: trimmed, range: NSRange(trimmed.startIndex..., in: trimmed)),
+              let hostRange = Range(match.range(at: 1), in: trimmed),
+              let ownerRange = Range(match.range(at: 2), in: trimmed),
+              let repoRange = Range(match.range(at: 3), in: trimmed) else { return nil }
+        let host = String(trimmed[hostRange]).lowercased()
+        let owner = String(trimmed[ownerRange])
+        let repo = String(trimmed[repoRange])
+        let display = LinkDisplay(host: host, rest: "/\(owner)/\(repo)")
+        return .hostFirstLink(display, shape: .repository(host: host, owner: owner, repo: repo, detail: "SSH"))
     }
 
     private static func boundedPreview(_ text: String) -> String {

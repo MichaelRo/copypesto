@@ -10,8 +10,15 @@ public enum ShortTextSpecimen: Equatable, Sendable {
     case twoLineNote(headline: String, subhead: String)
     case ipAddress(address: String, suffix: String?)
     case uuid(prefix: String, rest: String)
+    case appLink(appName: String, scheme: String, target: String?, symbolName: String)
+    case hostname(subdomain: String?, domain: String)
+    case filePath(basename: String, parent: String, isDirectory: Bool)
+    case isoTimestamp(timestamp: TimeInterval, original: String)
+    case cron(expression: String, summary: String)
+    case checksum(algorithm: String, prefix: String, suffix: String)
 
     public static let shortTextLimit = 48
+    public static let technicalMaxLimit = 256
     public static let headlineLimit = 24
     public static let twoLineTotalLimit = 44
     public static let twoLineHeadlineLimit = 26
@@ -19,32 +26,46 @@ public enum ShortTextSpecimen: Equatable, Sendable {
 
     public static func parse(_ raw: String) -> ShortTextSpecimen? {
         let display = CardPreviewText.display(raw)
-        guard !display.isEmpty, display.count <= shortTextLimit else { return nil }
-        guard GlyphSpecimen.parse(display) == nil else { return nil }
-        if isLikelyOTPCode(display) { return nil }
+        guard !display.isEmpty, display.count <= technicalMaxLimit else { return nil }
+        guard GlyphSpecimen.parse(display) == nil, !isLikelyOTPCode(display) else { return nil }
 
-        if display.contains("\n") {
-            return parseTwoLineNote(display)
+        if !display.contains("\n"), let technical = parseSingleLineTechnical(display) {
+            return technical
         }
 
-        if let ip = parseIPv4(display) { return ip }
-        if let uuid = parseUUID(display) { return uuid }
-
+        guard display.count <= shortTextLimit else { return nil }
+        if display.contains("\n") { return parseTwoLineNote(display) }
         if isGitSHA(display) {
             return .headline(text: display, points: display.count <= 12 ? 18 : 13.5, tracking: 0, isMonospaced: true)
         }
-
         if isTechnicalToken(display) {
             return .headline(text: display, points: display.count <= 16 ? 20 : 17, tracking: 0, isMonospaced: true)
         }
+        if looksLikeDenseCodeExpression(display) { return nil }
 
         let isPrimary = display.count <= headlineLimit
         return .headline(
-            text: display,
-            points: isPrimary ? 24 : 18,
-            tracking: isPrimary ? -0.4 : -0.2,
-            isMonospaced: false
+            text: display, points: isPrimary ? 24 : 18, tracking: isPrimary ? -0.4 : -0.2, isMonospaced: false
         )
+    }
+
+    private static func parseSingleLineTechnical(_ display: String) -> ShortTextSpecimen? {
+        parseIPv4(display)
+            ?? parseIPv6(display)
+            ?? parseUUID(display)
+            ?? parseChecksum(display)
+            ?? parseISOTimestamp(display)
+            ?? parseAppLink(display)
+            ?? parseCron(display)
+            ?? parseFilePath(display)
+            ?? parseHostname(display)
+    }
+
+    private static func looksLikeDenseCodeExpression(_ text: String) -> Bool {
+        if text.contains("{{") || text.contains("}}") { return true }
+        if text.contains("{\"") || text.contains("\":") { return true }
+        let codePunctCount = text.count(where: { "{}[]();=<>".contains($0) })
+        return codePunctCount >= 4
     }
 
     private static func parseTwoLineNote(_ display: String) -> ShortTextSpecimen? {

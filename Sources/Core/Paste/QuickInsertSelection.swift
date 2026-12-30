@@ -202,6 +202,7 @@ public enum QuickInsertSelection {
             predicate: #Predicate { !$0.isPinned }, sortBy: [SortDescriptor(\.timestamp, order: .reverse)]
         )
         recent.fetchLimit = QuickInsertPolicy.scanLimit
+        recent.relationshipKeyPathsForPrefetching = [\.blob]
         let chosen = try members(of: options, in: context)
         let lists = try lists(
             pinned: pinned, recent: context.fetch(recent), collections: chosen, reader: reader,
@@ -317,7 +318,9 @@ public enum QuickInsertSelection {
                 guard !QuickInsertSelection.isFullSection(
                     section, pins: pins.count, snippets: snippets.count, latest: latest.count
                 ), extras.pictures < QuickInsertPolicy.maxPictures else { return nil }
-                return QuickInsertSelection.makeImageEntry(item, section: section, reader: reader, budgets: &extras)
+                return QuickInsertSelection.makeImageEntry(
+                    item, section: section, reader: reader, budgets: &extras, cleanTextCache: cleanTextCache
+                )
             }
             if section != .pinned {
                 guard !QuickInsertSelection.isFullSection(
@@ -431,12 +434,29 @@ private extension QuickInsertSelection {
     }
 
     private static func makeImageEntry(
-        _ item: ClipboardItem, section: QuickInsertEntry.Section, reader: Reader, budgets: inout ExtraBudgets
+        _ item: ClipboardItem, section: QuickInsertEntry.Section, reader: Reader, budgets: inout ExtraBudgets,
+        cleanTextCache: CleanTextCache? = nil
     )
     -> QuickInsertEntry? {
-        guard SensitiveContentDetector.detectAnywhere(in: item.displayPreviewText) == nil else { return nil }
-        let rawOCR = reader.recognizedText(item)
-        if let rawOCR, SensitiveContentDetector.detectAnywhere(in: rawOCR) != nil { return nil }
+        let previewText = item.displayPreviewText
+        let previewLength = previewText.utf8.count
+        let rawOCR: String?
+        if let cached = cleanTextCache?.verifiedImageOCR(for: item, previewLength: previewLength) {
+            guard cached.isClean else { return nil }
+            rawOCR = cached.ocrText
+        } else {
+            guard SensitiveContentDetector.detectAnywhere(in: previewText) == nil else {
+                cleanTextCache?.storeImageOCR(isClean: false, ocrText: nil, previewLength: previewLength, for: item)
+                return nil
+            }
+            let loadedOCR = reader.recognizedText(item)
+            if let loadedOCR, SensitiveContentDetector.detectAnywhere(in: loadedOCR) != nil {
+                cleanTextCache?.storeImageOCR(isClean: false, ocrText: nil, previewLength: previewLength, for: item)
+                return nil
+            }
+            cleanTextCache?.storeImageOCR(isClean: true, ocrText: loadedOCR, previewLength: previewLength, for: item)
+            rawOCR = loadedOCR
+        }
         let revision = reader.thumbnailRevision(item)
         let trimmed = rawOCR?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let ocr = trimmed.isEmpty ? nil : budgets.boundedPictureText(trimmed)

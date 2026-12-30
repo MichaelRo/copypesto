@@ -8,8 +8,6 @@ enum JSONText {
     static let maxCharacters = 100_000
 
     static func isJSONDocument(_ trimmed: String) -> Bool {
-        guard let first = trimmed.first, first == "{" || first == "[", trimmed.utf8.count <= maxCharacters,
-              trimmed.count > 2 else { return false }
-        return (try? JSONDepthGuard.jsonObject(with: Data(trimmed.utf8))) != nil
+        JSONDepthGuard.parseLenientJSON(trimmed, maxBytes: maxCharacters) != nil
     }
 }

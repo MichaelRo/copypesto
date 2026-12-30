@@ -9,14 +9,15 @@ public enum JSONDocument {
     public static let maxOutputBytes = 5_000_000
 
     /// Nil when the text is not one JSON object or array, is over the limits, or is already written this way, so the
-    /// entry is offered only when it changes something.
+    /// entry is offered only when it changes something. Accepts typographic curly double quotes as a fallback so
+    /// `"Copy As → JSON"` / `"Paste As → JSON"` offers 1-click repair to valid RFC 8259 JSON.
     public static func formatted(_ text: String, maxOutputBytes: Int = JSONDocument.maxOutputBytes) -> String? {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let first = trimmed.utf8.first, first == UInt8(ascii: "{") || first == UInt8(ascii: "["),
-              trimmed.utf8.count <= maxInputBytes, trimmed.utf8.count > 2 else { return nil }
-        let bytes = Array(trimmed.utf8)
-        guard (try? JSONDepthGuard.jsonObject(with: Data(bytes))) != nil,
-              let laidOut = layout(bytes, maxBytes: maxOutputBytes) else { return nil }
+        guard let (_, normalized) = JSONDepthGuard.parseLenientJSON(trimmed, maxBytes: maxInputBytes) else {
+            return nil
+        }
+        let bytes = Array(normalized.utf8)
+        guard let laidOut = layout(bytes, maxBytes: maxOutputBytes) else { return nil }
         let result = String(validating: laidOut, as: UTF8.self) ?? ""
         return result == trimmed ? nil : result
     }

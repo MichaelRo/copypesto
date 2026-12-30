@@ -246,6 +246,10 @@ struct SmartLinkSpecimenView: View {
                 meetingBody(provider: provider, host: host, roomCode: roomCode)
             case let .mediaLink(provider, host, detail, itemHint):
                 mediaLinkBody(provider: provider, host: host, detail: detail, itemHint: itemHint)
+            case let .slackLink(workspace, channelID, detail, messageTimestamp):
+                slackLinkBody(
+                    workspace: workspace, channelID: channelID, detail: detail, messageTimestamp: messageTimestamp
+                )
             case let .workspaceDoc(provider, title, breadcrumb):
                 workspaceDocBody(provider: provider, title: title, breadcrumb: breadcrumb)
             case let .breadcrumb(host, segments):
@@ -370,6 +374,65 @@ struct SmartLinkSpecimenView: View {
                 .foregroundStyle(AdaptiveContrast.quiet(contrast))
                 .lineLimit(1)
                 .truncationMode(.tail)
+        }
+    }
+
+    private func slackLinkBody(
+        workspace: String, channelID: String?, detail: String?, messageTimestamp: TimeInterval?
+    )
+    -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 4) {
+                Image(systemName: shape.symbolName)
+                    .scaledFont(size: 10, weight: .semibold, maxScale: 1.1)
+                    .foregroundStyle(accent)
+                Text("Slack")
+                    .scaledFont(size: 10.5, weight: .semibold, maxScale: 1.15)
+                    .foregroundStyle(AdaptiveContrast.quiet(contrast))
+                if let detail {
+                    Text(detail)
+                        .scaledFont(size: 10, weight: .semibold, maxScale: 1.1)
+                        .foregroundStyle(accent)
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 1)
+                        .background(accent.opacity(0.12), in: Capsule())
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
+                }
+            }
+            if let messageTimestamp {
+                let formatted = Date(timeIntervalSince1970: messageTimestamp)
+                    .formatted(.dateTime.month(.abbreviated).day().hour().minute())
+                Text(formatted)
+                    .scaledFont(size: scaled(15), weight: .semibold, maxScale: 1.05)
+                    .monospacedDigit()
+                    .foregroundStyle(.primary.opacity(0.94))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                let caption = [workspace, channelID].compactMap(\.self).joined(separator: " \u{00B7} ")
+                Text(caption)
+                    .scaledFont(size: 10.5, weight: .medium, design: .monospaced, maxScale: 1.1)
+                    .foregroundStyle(AdaptiveContrast.quiet(contrast))
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+            } else if let channelID {
+                Text(channelID)
+                    .scaledFont(size: scaled(15), weight: .semibold, design: .monospaced, maxScale: 1.05)
+                    .foregroundStyle(.primary.opacity(0.94))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                Text(workspace)
+                    .scaledFont(size: 10.5, weight: .medium, maxScale: 1.1)
+                    .foregroundStyle(AdaptiveContrast.quiet(contrast))
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+            } else {
+                Text(workspace)
+                    .scaledFont(size: scaled(15.5), weight: .semibold, maxScale: 1.05)
+                    .foregroundStyle(.primary.opacity(0.94))
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+            }
         }
     }
 

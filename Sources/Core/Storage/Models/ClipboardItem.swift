@@ -250,9 +250,10 @@ public extension ClipboardItem {
         return text ?? previewText
     }
 
-    /// True when this pinned item contains `{{placeholder}}` tokens — i.e. it's a snippet/template.
+    /// True when this pinned item contains a valid Pesto `{{placeholder}}` token — i.e. it's a snippet/template.
+    /// Rejects vendor/workflow expressions like `{{Function.JQ({"n": 5}, ".n + 1")}}`.
     var isTemplate: Bool {
-        isPinned && displayPreviewText.contains("{{")
+        isPinned && SnippetSyntax.containsValidPlaceholder(in: displayPreviewText)
     }
 
     /// MIME type exposed for `PredicateEvaluatable` — reads through to the associated blob.

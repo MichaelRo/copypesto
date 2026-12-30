@@ -150,7 +150,7 @@ extension StorageService {
         try modelContext.fetch(FetchDescriptor<DeletedItemTombstone>(
             predicate: #Predicate { restoredIDs.contains($0.id) }
         )).forEach(modelContext.delete)
-        StorageCachePurge.clearPlaintextMemos()
+        StorageCachePurge.evictPlaintextMemos(for: restoredIDs)
         try ensureSnippetsCollection()
         try saveOrRollback()
         for snapshot in restored {

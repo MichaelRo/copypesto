@@ -20,9 +20,14 @@ public extension QuickInsertPictureStore {
             guard let revision = entry.thumbnailRevision else { return nil }
             let id = entry.id
             return Wanted(id: id, revision: revision) {
-                var descriptor = FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.id == id })
-                descriptor.fetchLimit = 1
-                return (try? context.fetch(descriptor).first)?.quickInsertPictureData()
+                StoreMutationGate.withReadLock(for: context.container) {
+                    autoreleasepool {
+                        var descriptor = FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.id == id })
+                        descriptor.fetchLimit = 1
+                        descriptor.relationshipKeyPathsForPrefetching = [\.blob]
+                        return (try? context.fetch(descriptor).first)?.quickInsertPictureData()
+                    }
+                }
             }
         }
     }

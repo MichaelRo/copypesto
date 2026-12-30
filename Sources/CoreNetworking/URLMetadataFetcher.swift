@@ -73,6 +73,30 @@ public final class URLMetadataFetcher {
         "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) " +
         "AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15"
 
+    /// Generic non-identifying non-browser User-Agent used only for hosts (such as `open.spotify.com`) whose desktop
+    /// browser response is an empty SPA shell without OpenGraph tags, while their standard SSR response includes
+    /// `og:title`, `og:description`, and `og:image` on the exact same origin URL (ADR 0005).
+    nonisolated static let ssrCompatibleUserAgent = "Mozilla/5.0 (compatible)"
+
+    nonisolated static func userAgent(for url: URL) -> String {
+        if isSpotifyContentURL(url) {
+            return ssrCompatibleUserAgent
+        }
+        return defaultUserAgent
+    }
+
+    nonisolated static func isSpotifyContentURL(_ url: URL) -> Bool {
+        guard url.host?.lowercased() == "open.spotify.com" else { return false }
+        let parts = url.path.split(separator: "/").map { $0.lowercased() }
+        guard let first = parts.first else { return false }
+        let kind: String = if first.hasPrefix("intl-"), parts.count >= 2 {
+            parts[1]
+        } else {
+            first
+        }
+        return ["track", "album", "artist", "playlist", "episode", "show"].contains(kind)
+    }
+
     struct PreviewRequest {
         let id: UUID
         let task: Task<Void, Never>
@@ -457,7 +481,7 @@ extension URLMetadataFetcher {
             guard await authorize(url) else { throw CancellationError() }
         }
         var request = URLRequest(url: url, timeoutInterval: 10)
-        request.setValue(defaultUserAgent, forHTTPHeaderField: "User-Agent")
+        request.setValue(userAgent(for: url), forHTTPHeaderField: "User-Agent")
         request.setValue("text/html,application/xhtml+xml;q=0.9,*/*;q=0.8", forHTTPHeaderField: "Accept")
         let outcome = await BoundedDownload.run(
             request: request, limit: 256 * 1024, mode: .prefixUntilHeadEnd, timeoutForResource: 10, session: session
@@ -497,8 +521,16 @@ extension URLMetadataFetcher {
     ) async
     -> ScrapedPageHead {
         let head = scanHeadMetadata(in: html)
-        let title = extractTitle(from: head)
+        let rawTitle = extractTitle(from: head, pageURL: pageURL)
         let siteName = extractSiteName(from: head)
+        let isSpotify = pageURL.host?.lowercased() == "open.spotify.com"
+        let title: String? = if isSpotify, head.ogTitle == nil,
+                                ClipboardItem.isPoisonedSpotifyShell(title: rawTitle, hasImage: false)
+        {
+            nil
+        } else {
+            rawTitle
+        }
         guard let imageURL = extractOGImageURL(from: head, baseURL: pageURL), imageURL != pageURL else {
             return ScrapedPageHead(title: title, siteName: siteName, ogImageData: nil)
         }

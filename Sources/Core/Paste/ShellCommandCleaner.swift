@@ -8,13 +8,25 @@ public enum ShellCommandCleaner {
     private static let prompts = ["$ ", "% ", "\u{276F} "]
 
     public static func cleaned(_ text: String) -> String? {
-        let normalized = text
+        var normalized = text
             .replacingOccurrences(of: "\r\n", with: "\n")
             .replacingOccurrences(of: "\r", with: "\n")
+        var changed = false
+        let trimmedWhole = normalized.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmedWhole.count >= 4,
+           !trimmedWhole.contains("\n"),
+           trimmedWhole.hasPrefix("`"), trimmedWhole.hasSuffix("`"),
+           !trimmedWhole.hasPrefix("```")
+        {
+            let inner = String(trimmedWhole.dropFirst().dropLast()).trimmingCharacters(in: .whitespaces)
+            if !inner.isEmpty, !inner.contains("`") {
+                normalized = inner
+                changed = true
+            }
+        }
         let rawLines = normalized.components(separatedBy: "\n")
         var commands: [String] = []
         var buffer = ""
-        var changed = false
 
         for rawLine in rawLines {
             let trimmed = rawLine.trimmingCharacters(in: .whitespaces)

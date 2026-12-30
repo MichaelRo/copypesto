@@ -116,6 +116,7 @@ extension AppDelegate {
         try UnreadableHistory.discard(in: context)
         storageService?.undoHistory.clear()
         appState.dismissUndoOffer()
+        appState.dismissExcludedCopyNotice()
         appState.historyStore?.trim()
         LockCachePurge.clearAll()
         ColorStringDetector.clearCache()

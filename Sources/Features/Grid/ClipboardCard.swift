@@ -8,6 +8,7 @@ import UniformTypeIdentifiers
 // swiftlint:disable:next type_body_length
 struct ClipboardCard: View {
     @Environment(\.pestoAccent) var accent
+    @Environment(\.pestoAccentLabel) var accentLabel
     @Environment(\.pestoSurface) var surface
     @Environment(\.colorSchemeContrast) var contrast
     @Environment(\.colorScheme) var colorScheme

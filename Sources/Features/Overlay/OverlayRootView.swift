@@ -159,6 +159,28 @@ struct OverlayRootView: View {
         return String(localized: "You have \(CountText.list(parts)). Bring your history into Pesto?")
     }
 
+    private func excludedCopyBanner(_ notice: ExcludedCopyNotice) -> some View {
+        ShelfBannerCapsule(
+            symbol: "hand.raised",
+            message: String(localized: "Last copy skipped while \(notice.appName) was in front."),
+            primary: .init(
+                title: "Keep This Clip",
+                identifier: AccessibilityID.excludedCopyKeepButton
+            ) {
+                Task { await appState.keepExcludedCopyAction?(notice) }
+            },
+            secondary: .init(
+                title: "Dismiss",
+                identifier: AccessibilityID.excludedCopyDismissButton
+            ) {
+                appState.dismissExcludedCopyNotice()
+            }
+        )
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier(AccessibilityID.excludedCopyBanner)
+    }
+
     private func announcementBanner(_ announcement: AppAnnouncement) -> some View {
         ShelfBannerCapsule(
             symbol: announcement.symbol,
@@ -294,10 +316,13 @@ struct OverlayRootView: View {
     private var bottomCapsule: some View {
         let inset = ShelfHeight.bottomCapsuleInset()
         let announcement = appState.activeAnnouncement(dismissedRaw: dismissedAnnouncementsRaw)
+        let excludedNotice = appState.activeExcludedCopyNotice()
         let slot = ShelfBottomSlot.choose(.init(
-            offersUndo: appState.undoOffer != nil, hasSuggestion: appState.shelfSuggestion != nil,
+            offersUndo: appState.undoOffer != nil, hasExcludedCopy: excludedNotice != nil,
+            hasSuggestion: appState.shelfSuggestion != nil,
             hasAnnouncement: announcement != nil, showsClickHint: appState.isClickHintVisible,
             offersImport: !appState.importOffer.isEmpty, isShelfVisible: appState.isOverlayVisible,
+            isPaused: appState.isCapturingPaused,
             isLocked: appState.isHistoryLocked,
             isCovered: appState.isContentCovered(
                 screenSharingPrivacy: screenSharingPrivacy
@@ -319,6 +344,13 @@ struct OverlayRootView: View {
                 .padding(.horizontal, 16)
                 .padding(.bottom, inset)
                 .transition(.opacity)
+        case .excludedCopy:
+            if let excludedNotice {
+                excludedCopyBanner(excludedNotice)
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, inset)
+                    .transition(.opacity)
+            }
         case .suggestion:
             if let presentation = appState.shelfSuggestion {
                 SuggestionBanner(presentation: presentation)

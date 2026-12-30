@@ -284,6 +284,8 @@ extension AppDelegate: NSMenuDelegate {
             menu.addItem(.separator())
         }
 
+        addExcludedCopyItems(to: menu)
+
         menu.addItem(makeItem("Open Shelf", action: #selector(statusShowOverlay), shortcut: .openShelf))
         menu.addItem(makeItem(
             appState.isPinnedWindowVisible ? "Hide Floating Window" : "Show Floating Window",
@@ -478,6 +480,33 @@ extension AppDelegate: NSMenuDelegate {
     func showUpdateReadyToast(install: @escaping () -> Void) {
         toastController.show(.updateReady, anchor: statusItemFrame, onClick: install)
         ToastAnnouncement.updateReady()
+    }
+
+    private func addExcludedCopyItems(to menu: NSMenu) {
+        guard !appState.refusesHistoryChanges, !appState.isCapturingPaused, !isContentCoveredNow,
+              let notice = appState.activeExcludedCopyNotice() else { return }
+        let skipped = NSMenuItem(
+            title: String(localized: "Last copy skipped (\(notice.appName))"),
+            action: nil,
+            keyEquivalent: ""
+        )
+        skipped.isEnabled = false
+        menu.addItem(skipped)
+        menu.addItem(makeItem("Keep This Clip", action: #selector(statusKeepExcludedCopy)))
+        menu.addItem(.separator())
+    }
+
+    @objc
+    func statusKeepExcludedCopy() {
+        guard !appState.isHistoryLockedNow(), !isContentCoveredNow,
+              let notice = appState.activeExcludedCopyNotice() else
+        {
+            appState.dismissExcludedCopyNotice()
+            return
+        }
+        Task { @MainActor in
+            await appState.keepExcludedCopyAction?(notice)
+        }
     }
 
     @objc

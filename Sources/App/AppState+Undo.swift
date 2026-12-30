@@ -78,6 +78,48 @@ extension AppState {
         if undoOffer != nil { undoOffer = nil }
     }
 
+    nonisolated func nextExcludedCopySequence() -> UInt64 {
+        excludedCopySequence.withLock { value in
+            value &+= 1
+            return value
+        }
+    }
+
+    func setExcludedCopyNotice(_ notice: ExcludedCopyNotice?, sequence: UInt64? = nil) {
+        let targetSequence = sequence ?? nextExcludedCopySequence()
+        guard targetSequence >= appliedExcludedCopySequence else { return }
+        appliedExcludedCopySequence = targetSequence
+        excludedCopyDismissal?.cancel()
+        excludedCopyDismissal = nil
+        excludedCopyNotice = notice
+        guard let notice else { return }
+        let remaining = max(0, ExcludedCopyNotice.lifetime - Date.now.timeIntervalSince(notice.droppedAt))
+        excludedCopyDismissal = Task { @MainActor [weak self] in
+            do { try await Task.sleep(for: .seconds(remaining)) } catch { return }
+            guard let self, self.excludedCopyNotice == notice else { return }
+            self.dismissExcludedCopyNotice()
+        }
+    }
+
+    func dismissExcludedCopyNotice() {
+        appliedExcludedCopySequence = nextExcludedCopySequence()
+        excludedCopyDismissal?.cancel()
+        excludedCopyDismissal = nil
+        excludedCopyNotice = nil
+    }
+
+    func activeExcludedCopyNotice(
+        changeCount: Int = AppPasteboard.reader.changeCount,
+        now: Date = .now
+    )
+    -> ExcludedCopyNotice? {
+        guard !isCapturingPaused,
+              !refusesHistoryChanges,
+              let notice = excludedCopyNotice,
+              notice.isCurrent(changeCount: changeCount, now: now) else { return nil }
+        return notice
+    }
+
     func performUndo() {
         run(redo: false)
     }

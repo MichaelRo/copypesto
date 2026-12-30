@@ -9,7 +9,7 @@ extension ClipboardCard {
             nsfwMode: nsfwMode,
             screenShare: isCoveredForPrivacy,
             nsfwShown: isNSFWRevealed || revealedFromOutside,
-            secretShown: revealedSecret != nil
+            secretShown: revealedSecret != nil || secretRevealedFromOutside
         )
     }
 

@@ -10,6 +10,9 @@ import Foundation
 /// invariants).
 public struct ExclusionRules: Sendable {
     public static let transientType = "org.nspasteboard.TransientType"
+    /// Informal nspasteboard.org convention naming the source app's bundle ID. Used strictly as an additive denylist
+    /// signal (never to bypass an excluded frontmost app).
+    public static let sourceBundleType = "org.nspasteboard.source"
 
     /// Marker types that, if present on the pasteboard, indicate we should drop the item silently.
     /// Standard markers from [nspasteboard.org](http://nspasteboard.org) plus Apple's own.
@@ -108,6 +111,15 @@ public struct ExclusionRules: Sendable {
         return true
     }
 
+    public func firstExcludedBundleID(in sources: [String?], now: Date = .now) -> String? {
+        sources.compactMap(\.self).first { isExcluded($0, now: now) }
+    }
+
+    public static func displayName(forExcludedBundleID bundleID: String) -> String {
+        if let known = defaultExcludedAppNames[bundleID] { return known }
+        return bundleID.split(separator: ".").last.map(String.init) ?? bundleID
+    }
+
     public enum BlockReason: String, Sendable, Codable {
         case excludedApp
         case concealedMarker
@@ -120,18 +132,22 @@ public struct ExclusionRules: Sendable {
     }
 
     /// Why a copy is dropped, judged over every app that may have made it (the frontmost one and those that were in
-    /// front
-    /// a moment before), or nil to keep it. Any excluded source blocks; a concealed marker blocks unless one of the
-    /// sources is an app the person has allowed right now.
-    /// A copy from another device is judged by its markers alone: the Mac app in front did not make it.
+    /// front a moment before) plus an optional `org.nspasteboard.source` bundle ID (`declaredSource`), or nil to keep
+    /// it. Any excluded source blocks; `declaredSource` is strictly an additive denylist and can never authorize a
+    /// concealed marker during a timed allowance. A copy from another device is judged by its markers alone.
     public func blockReason(
-        typeIdentifiers: [String], sources: [String?], isRemote: Bool = false, now: Date = .now
+        typeIdentifiers: [String],
+        sources: [String?],
+        declaredSource: String? = nil,
+        isRemote: Bool = false,
+        now: Date = .now
     )
     -> BlockReason? {
         if isRemote, !keepsRemoteCopies { return .remoteCopy }
         let sources = isRemote ? [] : sources
         let ids = sources.compactMap(\.self)
         if ids.contains(where: { isExcluded($0, now: now) }) { return .excludedApp }
+        if !isRemote, let declaredSource, isExcluded(declaredSource, now: now) { return .excludedApp }
         let concealed = typeIdentifiers.contains(where: Self.concealedTypeMarkers.contains)
         if concealed, !keepsConcealedCopy(typeIdentifiers: typeIdentifiers, sources: sources, now: now) {
             return .concealedMarker
@@ -144,6 +160,20 @@ public struct ExclusionRules: Sendable {
         concealedKeepEnd(typeIdentifiers: typeIdentifiers, sources: sources, now: now) != nil
     }
 
+    /// The allowed built-in app that lets a copy in (whether concealed or plain, such as manual ⌘C or an image
+    /// attachment inside a password manager during a timed allowance), together with when its allowance ends: chooses
+    /// the earliest end among matching allowed sources so no copy outlives the shortest active allowance.
+    public func activeAllowance(
+        sources: [String?], declaredSource: String? = nil, now: Date = .now
+    )
+    -> (bundleID: String, end: Date)? {
+        let allSources = declaredSource.map { sources + [$0] } ?? sources
+        return allSources.compactMap(\.self)
+            .filter { isAllowedNow($0, now: now) }
+            .compactMap { id in allowedUntil[id].map { (bundleID: id, end: $0) } }
+            .min { $0.end < $1.end }
+    }
+
     /// The allowed built-in app that lets a concealed copy in, together with when its allowance ends: chooses the
     /// earliest end among matching allowed sources so a copy never outlives the shortest allowance that could explain
     /// it. Nil when the copy is not concealed or no allowed app made it.
@@ -152,10 +182,7 @@ public struct ExclusionRules: Sendable {
     )
     -> (bundleID: String, end: Date)? {
         guard typeIdentifiers.contains(where: Self.concealedTypeMarkers.contains) else { return nil }
-        return sources.compactMap(\.self)
-            .filter { isAllowedNow($0, now: now) }
-            .compactMap { id in allowedUntil[id].map { (bundleID: id, end: $0) } }
-            .min { $0.end < $1.end }
+        return activeAllowance(sources: sources, now: now)
     }
 
     /// When the allowance that lets a concealed copy in ends: the earliest end among the allowed apps that may have

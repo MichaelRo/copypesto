@@ -5,6 +5,7 @@ import os
 import PestoCore
 import SwiftData
 import SwiftUI
+import Synchronization
 
 /// Central observable state object threaded through the view hierarchy.
 @MainActor
@@ -41,6 +42,7 @@ final class AppState {
 
     func clipWasStored() {
         dismissUserError()
+        dismissExcludedCopyNotice()
         onClipStored?()
     }
 
@@ -51,6 +53,15 @@ final class AppState {
     /// The banner that offers to take back what was just deleted. Set by `offerUndo()`, gone after a while.
     var undoOffer: UndoLabel?
     @ObservationIgnored var undoOfferDismissal: Task<Void, Never>?
+    /// Ephemeral notice when a non-concealed copy was skipped while an excluded app was in front (ADR 0004).
+    var excludedCopyNotice: ExcludedCopyNotice?
+    @ObservationIgnored var excludedCopyDismissal: Task<Void, Never>?
+    /// Shared monotonic counter between `PasteboardWatcher.onExcludedNotice` and `AppState` dismissals so local
+    /// dismissals can never drift ahead of future watcher emissions.
+    @ObservationIgnored let excludedCopySequence = Mutex<UInt64>(0)
+    @ObservationIgnored var appliedExcludedCopySequence: UInt64 = 0
+    @ObservationIgnored var keepExcludedCopyAction: (@MainActor (ExcludedCopyNotice) async -> Void)?
+
     /// The quiet line under the cards that says a double-click pastes (`ClickHintPolicy`).
     var isClickHintVisible = false
     var isSelectionBarVisible = false

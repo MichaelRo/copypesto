@@ -21,6 +21,7 @@ enum CardDragPayloadBuilder {
         let layoutDirection: LayoutDirection
         let surface: Color
         let accent: Color
+        let accentLabel: Color
         let scale: CGFloat
     }
 
@@ -57,13 +58,15 @@ enum CardDragPayloadBuilder {
         )
 
         for (index, entry) in entries.enumerated() {
-            let (writer, retainer) = makeWriter(for: entry, stripMetadata: stripMetadata)
+            let (writers, retainer) = makeWriters(for: entry, stripMetadata: stripMetadata)
             retained.append(contentsOf: retainer)
-            let dragItem = NSDraggingItem(pasteboardWriter: writer)
-            // Only the lead item carries the stacked platter visual so N items move as one clean badge.
-            let visual: Any? = index == 0 ? previewImage : nil
-            dragItem.setDraggingFrame(frame, contents: visual)
-            draggingItems.append(dragItem)
+            for (writerIndex, writer) in writers.enumerated() {
+                let dragItem = NSDraggingItem(pasteboardWriter: writer)
+                // Only the lead item carries the stacked platter visual so N items move as one clean badge.
+                let visual: Any? = (index == 0 && writerIndex == 0) ? previewImage : nil
+                dragItem.setDraggingFrame(frame, contents: visual)
+                draggingItems.append(dragItem)
+            }
         }
 
         return CardDragSession(
@@ -96,7 +99,7 @@ enum CardDragPayloadBuilder {
             if count > 1 {
                 Text("\(count)")
                     .font(.caption2.weight(.bold).monospacedDigit())
-                    .foregroundStyle(.white)
+                    .foregroundStyle(style.accentLabel)
                     .padding(.horizontal, 6)
                     .padding(.vertical, 2)
                     .background(Capsule().fill(style.accent))
@@ -109,15 +112,16 @@ enum CardDragPayloadBuilder {
         .environment(\.layoutDirection, style.layoutDirection)
         .environment(\.pestoSurface, style.surface)
         .environment(\.pestoAccent, style.accent)
+        .environment(\.pestoAccentLabel, style.accentLabel)
         let renderer = ImageRenderer(content: view)
         renderer.scale = max(style.scale, 1)
         return renderer.nsImage
     }
 
-    private static func makeWriter(
+    private static func makeWriters(
         for entry: Entry, stripMetadata: Bool
     )
-    -> (any NSPasteboardWriting, [AnyObject]) {
+    -> ([any NSPasteboardWriting], [AnyObject]) {
         let item = entry.item
         if entry.allowsExternal, item.type == .image, entry.offersFile,
            let storedUTI = item.blob?.mimeType ?? item.mimeType
@@ -136,14 +140,34 @@ enum CardDragPayloadBuilder {
                 resolvePolicy: entry.resolvePolicy
             )
             let provider = ClipFilePromiseProvider(fileType: exportUTI, delegate: delegate)
-            return (provider, [delegate])
+            // `NSFilePromiseProvider.delegate` is weak in AppKit; store the delegate on the provider's built-in strong
+            // `userInfo` property so it stays alive across async external Finder/Mail drops after `CardDragSession`
+            // ends. `ImagePromiseDelegate` holds no reference back to the provider (no retain cycle).
+            provider.userInfo = delegate
+            return ([provider], [delegate])
+        }
+
+        if entry.allowsExternal, item.type == .file, !item.isRemote, item.syncOrigin == nil {
+            let fileCount = max(1, FileClip.urls(from: item.displayPreviewText).count)
+            var writers: [any NSPasteboardWriting] = []
+            var retainers: [AnyObject] = []
+            for fileIndex in 0..<fileCount {
+                let pasteboardItem = NSPasteboardItem()
+                let provider = LazyDataProvider(
+                    entry: entry, stripMetadata: stripMetadata, fileIndex: fileIndex, includesOwnType: fileIndex == 0
+                )
+                pasteboardItem.setDataProvider(provider, forTypes: provider.pasteboardTypes)
+                writers.append(pasteboardItem)
+                retainers.append(provider)
+            }
+            return (writers, retainers)
         }
 
         let pasteboardItem = NSPasteboardItem()
         let provider = LazyDataProvider(entry: entry, stripMetadata: stripMetadata)
         let types = provider.pasteboardTypes
         pasteboardItem.setDataProvider(provider, forTypes: types)
-        return (pasteboardItem, [provider])
+        return ([pasteboardItem], [provider])
     }
 
     private final class ClipFilePromiseProvider: NSFilePromiseProvider {
@@ -202,6 +226,8 @@ enum CardDragPayloadBuilder {
             let storedUTI = storedUTI
             let stripMetadata = stripMetadata
             let resolvePolicy = resolvePolicy
+            // AppKit's NSFilePromiseProviderDelegate completionHandler is Objective-C non-Sendable but safe to invoke
+            // once from any thread when the async file write completes.
             nonisolated(unsafe) let finish = completionHandler
             Task.detached(priority: .userInitiated) {
                 guard let container,
@@ -240,9 +266,11 @@ enum CardDragPayloadBuilder {
         let allowsExternal: Bool
         let stripMetadata: Bool
         let isRemoteFile: Bool
+        let fileIndex: Int
+        let includesOwnType: Bool
         let resolvePolicy: @MainActor @Sendable () -> SealedClipLoader.Policy?
 
-        init(entry: Entry, stripMetadata: Bool) {
+        init(entry: Entry, stripMetadata: Bool, fileIndex: Int = 0, includesOwnType: Bool = true) {
             itemID = entry.item.id
             itemType = entry.item.type
             container = entry.item.modelContext?.container
@@ -250,6 +278,8 @@ enum CardDragPayloadBuilder {
             allowsExternal = entry.allowsExternal
             self.stripMetadata = stripMetadata
             isRemoteFile = entry.item.isRemote || entry.item.syncOrigin != nil
+            self.fileIndex = fileIndex
+            self.includesOwnType = includesOwnType
             resolvePolicy = entry.resolvePolicy
         }
 
@@ -263,7 +293,7 @@ enum CardDragPayloadBuilder {
                 return [.string, ownType]
             case .file:
                 guard !isRemoteFile else { return [ownType] }
-                return [.fileURL, NSPasteboard.PasteboardType(DragTypes.filenamesPboardType), ownType]
+                return includesOwnType ? [.fileURL, ownType] : [.fileURL]
             case .image:
                 // In-memory-only images (e.g. revealed secret/NSFW pictures) never run unsandboxed ImageIO on the main
                 // process (ADR 0019). When `stripMetadata` is on, fail closed for synchronous in-memory image delivery
@@ -285,7 +315,7 @@ enum CardDragPayloadBuilder {
             guard allowsExternal, let container else { return }
             let request = LazyPayloadRequest(
                 id: itemID, kind: itemType, storedUTI: storedUTI, stripMetadata: stripMetadata,
-                typeRaw: type.rawValue, container: container
+                fileIndex: fileIndex, typeRaw: type.rawValue, container: container
             )
             let policyResolver = resolvePolicy
             let payload: ResolvedDragPayload? = MainActor.assumeIsolated {
@@ -310,16 +340,9 @@ enum CardDragPayloadBuilder {
             case .file:
                 guard let urls = SealedClipLoader.verifiedLocalFileURLsSynchronously(
                     itemID: request.id, container: request.container, policy: policy
-                ) else { return nil }
-                if request.typeRaw == NSPasteboard.PasteboardType.fileURL.rawValue, let first = urls.first {
-                    return .string(first.absoluteString)
-                }
-                if request.typeRaw == DragTypes.filenamesPboardType,
-                   let data = try? PropertyListSerialization.data(
-                       fromPropertyList: urls.map(\.path), format: .xml, options: 0
-                   )
-                {
-                    return .data(data)
+                ), request.fileIndex < urls.count else { return nil }
+                if request.typeRaw == NSPasteboard.PasteboardType.fileURL.rawValue {
+                    return .string(urls[request.fileIndex].absoluteString)
                 }
                 return nil
 
@@ -350,6 +373,7 @@ private struct LazyPayloadRequest {
     let kind: ClipboardType
     let storedUTI: String?
     let stripMetadata: Bool
+    let fileIndex: Int
     let typeRaw: String
     let container: ModelContainer
 }

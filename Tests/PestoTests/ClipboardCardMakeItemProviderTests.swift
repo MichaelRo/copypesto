@@ -176,13 +176,15 @@ extension HostedGlobals {
                 entries: [.init(item: item, allowsExternal: true, offersFile: false, resolvePolicy: openPolicy())],
                 previewImage: nil, originInView: .zero, host: .shelf, appState: nil
             ))
-            let writer = try #require(session.items.first?.item as? NSPasteboardItem)
-            let filenamesType = NSPasteboard.PasteboardType(DragTypes.filenamesPboardType)
-            #expect(writer.types.contains(.fileURL))
-            #expect(writer.types.contains(filenamesType))
+            let writers = session.items.compactMap { $0.item as? NSPasteboardItem }
+            #expect(writers.count == 3)
+            #expect(writers[0].types.contains(.fileURL))
 
-            let pb = writeToTempPasteboard(writer)
+            let pb = NSPasteboard.withUniqueName()
             defer { pb.releaseGlobally() }
+            pb.clearContents()
+            pb.writeObjects(writers)
+            let filenamesType = NSPasteboard.PasteboardType(DragTypes.filenamesPboardType)
             let plistData = try #require(pb.data(forType: filenamesType))
             let paths = try PropertyListSerialization.propertyList(from: plistData, format: nil) as? [String]
             #expect(paths == urls.map { $0.standardizedFileURL.resolvingSymlinksInPath().path })

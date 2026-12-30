@@ -71,7 +71,7 @@ struct MultiSelectDragOverlay: UIViewRepresentable {
             onTap()
         }
 
-        func dragInteraction(_: UIDragInteraction, itemsForBeginning _: any UIDragSession) -> [UIDragItem] {
+        func dragInteraction(_ interaction: UIDragInteraction, itemsForBeginning _: any UIDragSession) -> [UIDragItem] {
             guard !appState.isHistoryLockedNow(), let store = appState.historyStore else { return [] }
             let storedLocked = AppDefaults.store.value(for: Setting.lockedCollections)
             let lock = appState.secretReveal.collectionLock(locked: storedLocked)
@@ -116,7 +116,8 @@ struct MultiSelectDragOverlay: UIViewRepresentable {
                 let platter = Self.makePreview(
                     for: item,
                     concealed: concealment.isConcealed || item.analysisPending,
-                    coveredForPrivacy: appState.secretReveal.isCoveredForPrivacy(id)
+                    coveredForPrivacy: appState.secretReveal.isCoveredForPrivacy(id),
+                    in: interaction.view
                 )
                 dragItem.previewProvider = { platter }
                 dragItems.append(dragItem)
@@ -134,7 +135,7 @@ struct MultiSelectDragOverlay: UIViewRepresentable {
         }
 
         private static func makePreview(
-            for item: ClipboardItem, concealed: Bool, coveredForPrivacy: Bool
+            for item: ClipboardItem, concealed: Bool, coveredForPrivacy: Bool, in hostView: UIView?
         )
         -> UIDragPreview {
             let symbolName = concealed ? "lock.fill" : item.type.presentation.symbolName
@@ -153,29 +154,74 @@ struct MultiSelectDragOverlay: UIViewRepresentable {
                 title = firstLine.isEmpty ? item.type.presentation.label : firstLine
             }
 
-            let container = UIView(frame: CGRect(x: 0, y: 0, width: 204, height: 48))
+            let container = makePlatterView(
+                symbolName: symbolName,
+                title: title,
+                traits: hostView?.traitCollection ?? .current,
+                semantic: hostView?.semanticContentAttribute ?? .unspecified
+            )
+            let params = UIDragPreviewParameters()
+            params.visiblePath = UIBezierPath(roundedRect: container.bounds, cornerRadius: 12)
+            return UIDragPreview(view: container, parameters: params)
+        }
+
+        private static func makePlatterView(
+            symbolName: String,
+            title: String,
+            traits: UITraitCollection,
+            semantic: UISemanticContentAttribute
+        )
+        -> UIView {
+            let container = UIView()
+            container.translatesAutoresizingMaskIntoConstraints = false
+            container.semanticContentAttribute = semantic
             container.backgroundColor = .secondarySystemGroupedBackground
             container.layer.cornerRadius = 12
             container.layer.cornerCurve = .continuous
             container.layer.borderWidth = 1
-            container.layer.borderColor = UIColor.separator.cgColor
+            container.layer.borderColor = UIColor.separator.resolvedColor(with: traits).cgColor
 
             let icon = UIImageView(image: UIImage(systemName: symbolName))
+            icon.translatesAutoresizingMaskIntoConstraints = false
             icon.tintColor = .secondaryLabel
             icon.contentMode = .scaleAspectFit
-            icon.frame = CGRect(x: 12, y: 14, width: 20, height: 20)
-            container.addSubview(icon)
 
-            let label = UILabel(frame: CGRect(x: 40, y: 8, width: 152, height: 32))
+            let label = UILabel()
+            label.translatesAutoresizingMaskIntoConstraints = false
             label.text = title
             label.font = .preferredFont(forTextStyle: .subheadline)
+            label.adjustsFontForContentSizeCategory = true
             label.textColor = .label
             label.lineBreakMode = .byTruncatingTail
-            container.addSubview(label)
+            label.numberOfLines = 1
 
-            let params = UIDragPreviewParameters()
-            params.visiblePath = UIBezierPath(roundedRect: container.bounds, cornerRadius: 12)
-            return UIDragPreview(view: container, parameters: params)
+            container.addSubview(icon)
+            container.addSubview(label)
+            NSLayoutConstraint.activate([
+                icon.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: 12),
+                icon.centerYAnchor.constraint(equalTo: container.centerYAnchor),
+                icon.widthAnchor.constraint(equalToConstant: 20),
+                icon.heightAnchor.constraint(equalToConstant: 20),
+                label.leadingAnchor.constraint(equalTo: icon.trailingAnchor, constant: 8),
+                label.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -12),
+                label.topAnchor.constraint(equalTo: container.topAnchor, constant: 10),
+                label.bottomAnchor.constraint(equalTo: container.bottomAnchor, constant: -10),
+                container.widthAnchor.constraint(lessThanOrEqualToConstant: 240),
+                container.widthAnchor.constraint(greaterThanOrEqualToConstant: 140),
+                container.heightAnchor.constraint(greaterThanOrEqualToConstant: 44)
+            ])
+            let targetSize = container.systemLayoutSizeFitting(
+                CGSize(width: 240, height: UIView.layoutFittingCompressedSize.height),
+                withHorizontalFittingPriority: UILayoutPriority(50),
+                verticalFittingPriority: UILayoutPriority(50)
+            )
+            container.translatesAutoresizingMaskIntoConstraints = true
+            container.frame = CGRect(origin: .zero, size: CGSize(
+                width: min(max(ceil(targetSize.width), 140), 240),
+                height: max(ceil(targetSize.height), 44)
+            ))
+            container.layoutIfNeeded()
+            return container
         }
 
         static func orderedDragIDs(lead: UUID, selected: Set<UUID>, visibleOrder: [UUID]) -> [UUID] {

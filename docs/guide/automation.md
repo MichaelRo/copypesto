@@ -1,24 +1,26 @@
+[← Pesto user guide](README.md)
+
 # Automation
 
-Pesto can be driven from scripts, Alfred, Keyboard Maestro, Shortcuts and the shell. Nothing here sends data anywhere.
+Drive Pesto from scripts, Alfred, Keyboard Maestro, Shortcuts and the shell. Everything here runs locally and sends no data anywhere.
 
 ## `pesto://` links
 | Link | Does |
 |---|---|
 | `pesto://open` | Opens the shelf |
-| `pesto://list` | Shows or hides the floating window |
+| `pesto://list` | Toggles the floating window |
 | `pesto://search?q=text` | Opens the shelf with that search |
-| `pesto://summary?id=<id>` | Opens the shelf with a search that finds that clip |
-| `pesto://paste?id=<id>` | Pastes a clip |
-| `pesto://pin?id=<id>` | Pins or unpins a clip |
+| `pesto://summary?id=<id>` | Opens the shelf filtered to that clip |
+| `pesto://paste?id=<id>` | Pastes the clip |
+| `pesto://pin?id=<id>` | Pins or unpins the clip |
 | `pesto://collection?name=Work` | Switches to a collection (`pinboard?name=` still works, deprecated) |
-| `pesto://clip/<id>` | Copies a clip, as the Recent Clips widget does; `…/show` opens the shelf at it, `…/open` opens a link clip in your browser. Only a clip that is not a secret, adult, still being checked or set to expire; anything else just opens the shelf |
-| `pesto://clear?range=hour` | Clears history for `hour`, `today` or `all`; always asks you to confirm, and the range is required |
+| `pesto://clip/<id>` | Copies an eligible clip (`…/show` reveals it on the shelf, `…/open` opens a link in your browser). Secrets, adult clips, pending checks and expiring clips open the shelf instead |
+| `pesto://clear?range=hour` | Clears `hour`, `today` or `all` (range required; always asks to confirm) |
 
-Try one from Terminal: `open "pesto://search?q=invoice"`. Links never call an AI service.
+Test from Terminal: `open "pesto://search?q=invoice"`. Links never invoke AI.
 
 ## Services menu
-Select text in any app and choose *Services → Copy to Pesto* (the app's name menu, or a right-click). It copies the text, and Pesto records it like any copy.
+Select text in any app and choose *Services → Copy to Pesto* (from the app menu or a right-click) to copy and record it.
 
 ## AppleScript
 ```applescript
@@ -32,45 +34,42 @@ tell application "Pesto"
     clear history range "hour"
 end tell
 ```
-`search history` and `list collections` return an AppleScript list, one text per clip or collection (earlier versions returned one text with line breaks). `clear history` asks for confirmation. `concealed true` keeps a copy on this Mac, off Universal Clipboard and out of other
-clipboard managers; Pesto drops a concealed copy too, so it is not added to your history.
+
+`search history` and `list collections` return AppleScript lists (one string per item). `clear history` asks to confirm. `concealed true` keeps a copy on this Mac, off Universal Clipboard and out of Pesto and other clipboard managers.
 
 ## The `pesto` command
-A small command-line tool is in the source tree but is not part of the app download yet. Build it with `make build-cli`.
+Build the CLI from source with `make build-cli` (it is not bundled in the app download yet):
+
 ```bash
-pesto copy "some text"     # adds text to your clipboard (Pesto captures it)
-echo "a secret" | pesto copy   # from stdin, so the text is not visible in the process list
-echo "a secret" | pesto copy --concealed   # host-only and concealed; Pesto does not keep it
-pesto last                 # prints the latest clip without a secret (nothing while the history lock is on)
-pesto last --json          # the same, as JSON
-pesto install              # links it into /usr/local/bin, or ~/.local/bin when that folder cannot be written
+pesto copy "some text"                   # copies text so Pesto captures it
+echo "a secret" | pesto copy             # reads from stdin (keeps text out of process lists)
+echo "a secret" | pesto copy --concealed # host-only and concealed; Pesto does not keep it
+pesto last                               # prints the latest non-secret clip (blank while locked)
+pesto last --json                        # same output as JSON
+pesto install                            # symlinks into /usr/local/bin or ~/.local/bin
 ```
 
 ## Shortcuts (Apple's app)
-On macOS, Pesto adds five actions to the Shortcuts app and Spotlight: **Open Pesto**, **Search Pesto** (opens the shelf with your
-search already typed), **Copy from Pesto** (searches for text and puts the best match on the clipboard, ready for ⌘V), **Copy Text to Pesto** (with a *Concealed* switch that keeps the copy on this Mac and out of your history) and
-**Hide Clip Contents** (blurs the shelf's clips for a screen share, or shows them again). Find them in the Shortcuts app
-under Pesto, where any of them can have a keyboard shortcut. While the history is locked, they cannot read or paste your
-clips. **Hide Clip Contents** is also a Focus filter (*System Settings → Focus*), so a Focus can cover your clips while
-it is on.
+On Mac, Pesto exposes five actions in Shortcuts and Spotlight:
+- **Open Pesto** and **Search Pesto** (opens the shelf pre-filled with a query)
+- **Copy from Pesto** (copies the top matching clip for ⌘V)
+- **Copy Text to Pesto** (includes a *Concealed* toggle to keep text local and out of history)
+- **Hide Clip Contents** (covers or uncovers the shelf; also works as a Focus filter in *System Settings → Focus*)
 
-On iPhone and iPad, Pesto adds **Add Clipboard to Pesto** (as well as **Add to Pesto** and **Search Pesto**). **Add Clipboard to Pesto** brings Pesto to the front, reads what is on your clipboard, and saves it through the normal capture path—because iOS only lets an app on screen read what another app copied. iOS asks to allow the paste unless *Apps → Pesto → Paste from Other Apps* is set to *Allow* in the Settings app, and nothing is added while the History Lock is on. You can trigger **Add Clipboard to Pesto** without opening Pesto first:
+Assign keyboard shortcuts to any action in Shortcuts. While History Lock is on, actions cannot read or paste clips.
 
-- **Back Tap**: in the Settings app, open *Accessibility → Touch → Back Tap* → *Double Tap* or *Triple Tap* → choose **Add Clipboard to Pesto** under Shortcuts.
-- **Action Button** (iPhone 15 Pro and later): in the Settings app, open *Action Button → Shortcut* → choose **Add Clipboard to Pesto**.
-- **Shortcuts automation**: in Shortcuts → *Automation*, run **Add Clipboard to Pesto** when another app closes so what you copied there is saved automatically.
+On iPhone and iPad, Pesto adds **Add Clipboard to Pesto**, **Add to Pesto** and **Search Pesto**. **Add Clipboard to Pesto** brings Pesto briefly to the front to read and save the clipboard (iOS blocks background reads). Set *Settings app → Apps → Pesto → Paste from Other Apps* to **Allow** to skip confirmation banners. Nothing saves while History Lock is on. Trigger it hands-free via:
+- **Back Tap:** *Settings app → Accessibility → Touch → Back Tap* → choose **Add Clipboard to Pesto**.
+- **Action Button** (iPhone 15 Pro and later): *Settings app → Action Button → Shortcut* → choose **Add Clipboard to Pesto**.
+- **Shortcuts Automation:** run **Add Clipboard to Pesto** when another app closes.
 
 ## Control Center
-On macOS 26 and later, Pesto offers an **Open Pesto** control. Open Control Center, choose *Edit Controls*, and add it;
-pressing it opens the shelf. It carries no data: it only opens `pesto://open`.
+- **macOS 26 and later:** add **Open Pesto** via *Control Center → Edit Controls*. It carries no clip data and simply opens `pesto://open`.
+- **iPhone and iPad:** add **Open Pesto** (opens `pesto://open`) or **Add Clipboard to Pesto** (opens Pesto and saves the clipboard).
 
-On iPhone and iPad, Pesto offers **Open Pesto** and **Add Clipboard to Pesto** controls. Open Control Center, tap **+** to edit controls, and add either one: **Open Pesto** opens your library via `pesto://open` without carrying any clip, and **Add Clipboard to Pesto** opens Pesto and saves what you copied.
+## Recent Clips widget (Mac)
+Signed releases with the widget extension include a **Recent Clips** widget for the desktop and Notification Center in three sizes. Edit the widget to show **Recent**, **Pinned** or a **Collection** (from your first 24 collections: manual order for plain collections, newest matches for smart ones). Secrets, pending checks, adult clips and expiring clips never appear. Deleted collections prompt "Choose a collection"; renames update live. Choosing a tile copies the clip, reveals it in Pesto or opens a link according to **When a Clip Is Chosen**.
 
+---
 
-## Recent Clips widget
-Pesto offers a **Recent Clips** widget for the desktop and Notification Center, in three
-sizes (available in signed releases with the widget extension). Edit the widget to choose what it shows: **Recent**, **Pinned** or **Collection**, and with Collection, which
-collection (your first 24, in the order Pesto lists them). A plain collection shows its clips in the order you gave
-them, a smart one the newest clips its rules match. Clips with secrets, clips still being checked, adult clips and clips
-set to expire never appear. If the collection is deleted, the widget says "Choose a collection"; renaming it changes the
-widget too. Choosing a clip copies it, shows it in Pesto or opens a link, as **When a Clip Is Chosen** says.
+[← Settings](settings.md) · [User guide](README.md) · [Privacy and security →](privacy-and-security.md)

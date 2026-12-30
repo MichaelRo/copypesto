@@ -117,4 +117,96 @@ struct GuideAgreementTests {
             )
         }
     }
+
+    /// Canonical chapter reading order matching `copypesto-website/src/lib/guide.ts` (`GROUPS`).
+    private static let canonicalGuideOrder: [String] = [
+        "README.md",
+        "getting-started.md",
+        "moving-from.md",
+        "using-pesto.md",
+        "iphone-and-ipad.md",
+        "shortcuts.md",
+        "settings.md",
+        "automation.md",
+        "privacy-and-security.md",
+        "faq.md",
+        "troubleshooting.md"
+    ]
+
+    private func assertNoRawHTML(in lines: [String], file name: String) throws {
+        let rawHTMLTag = try NSRegularExpression(pattern: #"</?[a-zA-Z][a-zA-Z0-9-]*(\s[^>]*)?>|<!--"#)
+        var inFence = false
+        for (lineIndex, line) in lines.enumerated() {
+            if line.trimmingCharacters(in: .whitespaces).hasPrefix("```") {
+                inFence.toggle()
+                continue
+            }
+            guard !inFence else { continue }
+            let scrubbed = line.replacingOccurrences(of: #"`[^`]*`"#, with: "", options: .regularExpression)
+            let match = rawHTMLTag.firstMatch(in: scrubbed, range: NSRange(scrubbed.startIndex..., in: scrubbed))
+            #expect(match == nil, "\(name):\(lineIndex + 1) contains raw HTML outside code spans/fences")
+        }
+    }
+
+    @Test("guide chapters carry GitHub breadcrumb & pager navigation in canonical order with zero raw HTML")
+    func whenReadingGuideFiles_thenGitHubNavigationMatchesCanonicalOrder() throws {
+        let guideDir = SourceTree.repositoryRoot.appendingPathComponent("docs/guide")
+        let actualFiles = try Set(guideFiles().map(\.lastPathComponent))
+        #expect(actualFiles == Set(Self.canonicalGuideOrder), "docs/guide files diverged from canonicalGuideOrder")
+
+        let readmeText = try String(contentsOf: guideDir.appendingPathComponent("README.md"), encoding: .utf8)
+        let tableLinks = readmeText.split(separator: "\n").compactMap { line -> String? in
+            guard line.hasPrefix("| [") else { return nil }
+            guard let start = line.range(of: "](")?.upperBound,
+                  let end = line[start...].firstIndex(of: ")") else { return nil }
+            return String(line[start..<end])
+        }
+        #expect(tableLinks == Array(Self.canonicalGuideOrder.dropFirst()))
+
+        let pagerRegex = try NSRegularExpression(
+            pattern: #"^\[[^\]]+\]\((?:\.\/)?[\w-]+\.md\)(?:\s*[·|]\s*\[[^\]]+\]\((?:\.\/)?[\w-]+\.md\))*$"#
+        )
+
+        for (index, name) in Self.canonicalGuideOrder.enumerated() {
+            let text = try String(contentsOf: guideDir.appendingPathComponent(name), encoding: .utf8)
+            let lines = text.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+            try assertNoRawHTML(in: lines, file: name)
+
+            let nonEmpty = lines.filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
+            if index > 0 {
+                #expect(
+                    lines.first == "[← Pesto user guide](README.md)",
+                    "\(name) must start with the top GitHub breadcrumb `[← Pesto user guide](README.md)`"
+                )
+                #expect(
+                    nonEmpty.count >= 2 && nonEmpty[1].hasPrefix("# "),
+                    "\(name) must place `# H1` immediately after the top GitHub breadcrumb so website stripping works"
+                )
+            }
+
+            let pager = try #require(nonEmpty.last, "\(name) is empty")
+            let separator = nonEmpty.dropLast().last
+            #expect(separator == "---", "\(name) must end with a `---` rule above the GitHub pager")
+            #expect(
+                pagerRegex.firstMatch(in: pager, range: NSRange(pager.startIndex..., in: pager)) != nil,
+                "\(name) bottom pager must contain only `.md` links separated by `·` or `|`: \(pager)"
+            )
+            #expect(
+                pager.contains("← ") || pager.contains(" →"),
+                "\(name) bottom pager must include directional arrows (`← ` / ` →`) for website stripping"
+            )
+
+            if index > 0 {
+                let prev = Self.canonicalGuideOrder[index - 1]
+                #expect(pager.contains("(\(prev))"), "\(name) pager must link to previous chapter \(prev)")
+            }
+            if index < Self.canonicalGuideOrder.count - 1 {
+                let next = Self.canonicalGuideOrder[index + 1]
+                #expect(pager.contains("(\(next))"), "\(name) pager must link to next chapter \(next)")
+            }
+            if index > 1 {
+                #expect(pager.contains("(README.md)"), "\(name) pager must include the index link (README.md)")
+            }
+        }
+    }
 }

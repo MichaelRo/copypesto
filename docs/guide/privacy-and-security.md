@@ -1,253 +1,109 @@
+[← Pesto user guide](README.md)
+
 # Privacy and security
 
-Pesto's history is sensitive by nature, so it is built to keep it on your Mac, encrypted, and out of sight of anything
-that should not see it.
+Clipboard history is sensitive by nature. Pesto keeps your history encrypted on your device, runs AI locally and avoids third-party servers.
 
 ## What Pesto stores
-Text, code, links, pictures, files and colors you copy, with the app they came from, the time, and any tags, notes or
-marks you add. Text found inside pictures (OCR) is stored so pictures are searchable and so you can copy it (the first 500 characters with the clip, up to 100,000 bytes in a file of its own), encrypted like the rest, and never kept for a picture that holds a secret.
+Pesto stores text, code, links, pictures, file paths and colors you copy, along with source app, timestamp, titles, notes, tags and colors. Recognized text inside pictures (OCR) is stored encrypted so pictures are searchable (first 500 characters) and copyable (up to 100,000 bytes in a sealed file), and is never saved for a picture containing a secret.
 
-With **Strict** enabled, Pesto saves a new picture or GIF only after it passes on-device screening. It also skips
-links flagged by a local check of the address. The check itself makes no request to the destination. Unknown links
-can still be saved and receive a preview if Link Previews is enabled. Strict applies to this device, including
-clips that arrive through sync. Previously saved flagged clips stay in history and are hidden while Strict is on.
+With **Strict** enabled under *Explicit pictures and links*, Pesto saves a new picture or GIF only after it passes on-device screening and skips links flagged by a local URL check (no request is sent to the link). Unknown links still save and can fetch previews if Link previews is on. Strict applies per device (including synced clips) and hides previously saved flagged clips.
 
-## Where it stays
-Your history lives in `~/Library/Application Support/net.copypesto.pesto/` on this Mac. **Pesto uploads nothing itself.** There is no
-account, no analytics and no crash reporter. The only third-party code bundled is Sparkle, which installs updates; the
-project's build files are checked by a test, and a CI check refuses an import of any of eleven well-known analytics SDKs.
+## Where it stays and network requests
+Your Mac history lives in `~/Library/Application Support/net.copypesto.pesto/`. **Pesto uploads nothing itself.** There is no account, no analytics and no crash reporter. The only third-party library bundled on Mac is **Sparkle** for updates; automated CI tests reject any import of eleven well-known analytics SDKs.
 
-The only network requests Pesto makes are:
-- **Update checks** (the appcast at copypesto.net), which install only with your approval. When you accept an update, the disk image is downloaded from GitHub (github.com, the project’s release page).
-- **Link previews**, when you look at a link card (title and picture of the page you copied; for a page whose address is named for a GIF, such as a Tenor or GIPHY page, Pesto reads the page once more to find its animated picture). They are on from setup on a new install (a Mac that finished setup earlier keeps them off until you turn them on), and you can turn them off in
-  *Settings → Privacy*. A preview asks the linked site, which sees a request from your Mac (and the page can name an icon and a picture, which are fetched too), stopping as soon as the page header (`</head>`, or 256 KB) arrives and caching results encrypted on disk with per-host rate limits and backoff. Pesto does not fetch links that could carry a secret or trigger something (reset and verification links, links with a token, code or signature in them, signed download links, and links to shared documents such as Google Docs, Notion or Figma, where the address is the permission), search-engine results or redirect links (which get a local preview without a network request), addresses on your own Mac or network, or any link while the history is locked. Redirects are checked at every hop and refused if they lead to a private address, a search engine or a CAPTCHA page.
-- **The GIF behind a picture you copied from a browser**, under the same switch (on from setup on a new install, off on a Mac that finished setup earlier). A browser can give Pesto the first frame and the picture's address. Pesto asks that address for the GIF or animated WebP so it can play and paste as a GIF. On Mac, iPhone and iPad, these requests share the link preview limits. Repeating the same copy within 10 minutes can reuse its result from memory. With link previews off or the history locked, Pesto keeps the still it received without fetching the animation.
-- **Nothing for AI.** Summarize, Translate, Extract, Describe Image, picture screening and Ask Pesto run on your Mac
-  with Apple Intelligence and send nothing anywhere. On iPhone and iPad, the keyboard's Ask gives Apple's on-device
-  model only the question you typed in Pesto's own search field, never a clip.
-- **Links you open**: Maps for an address, a carrier's tracking page, or a link inside a clip. The support buttons open GitHub forms in your browser or start an email. Pesto includes no clip content, logs or device details in these links.
-- **Automatic backup**, if you switch it on: an encrypted file written to iCloud Drive or a folder you choose (see
-  below). If you choose iCloud Drive, macOS uploads that encrypted file to Apple; Pesto itself sends it nowhere.
-- **Sync**, if you switch it on: encrypted files written to a folder in iCloud Drive, or one you choose, and read back from your other devices
-  (see below). macOS and iCloud move the files; Pesto itself makes no request and has no server.
+The only network requests Pesto can make are:
+- **Update checks:** checks the Sparkle appcast at `copypesto.net` and downloads updates from GitHub Releases (`github.com`) only after you accept.
+- **Link previews** (on for new installs; switchable in *Settings → Privacy*): fetches a link's page title, icon and image (stopping at `</head>` or 256 KB, cached encrypted on disk with per-host rate limits and backoff; GIF pages such as Tenor/GIPHY make one extra fetch for the animation). Pesto refuses private/local network addresses, reset/token/signed/shared-doc URLs (Google Docs, Notion, Figma), search-engine result/redirect URLs (local preview only), any redirect hop to a private address, search engine or CAPTCHA page, and all links while History Lock is active.
+- **Browser GIF fetches** (under the same Link previews switch): fetches the animated GIF/WebP behind a browser's copied still image using the same bounds and a 10-minute in-memory dedupe cache. Disabled when Link previews is off or History Lock is on.
+- **Links you open:** Maps, carrier tracking pages, links inside clips, or Settings support links (GitHub forms or blank email; Pesto never attaches clips, logs or device info).
+- **Backup & Sync (optional, off by default):** Pesto writes encrypted files to a folder you pick; if you pick iCloud Drive, macOS/iOS syncs those encrypted bytes to Apple.
+- **Zero network AI:** Summarize, Translate, Extract, Describe Image, picture screening and Ask Pesto run entirely on-device with **Apple Intelligence**. On iOS, the keyboard's Ask sends only the question typed in Pesto's search field to the on-device model, never clip contents.
 
 ### Sandboxed helpers on Mac
-On Mac, Pesto isolates remote downloads and untrusted media decoding into two App-Sandboxed helper processes (`PestoMediaHelper.xpc` for link previews and GIF downloads, and networkless `PestoImageDecoder.xpc` for images, SVGs, and PDFs). Neither helper can read your Keychain keys, your encrypted history, or files in your home folder, and the image decoder has no network access. (The macOS App Sandbox still permits pasteboard access at the system level, and Pesto fails closed if a helper stops rather than decoding in the main app.) On iPhone and iPad, the app and all extensions already run inside the iOS App Sandbox with bounded pixel, byte, and frame limits.
+On Mac, network fetches and untrusted media decoding run in two App-Sandboxed XPC helpers: `PestoMediaHelper.xpc` (link previews and GIF downloads) and networkless `PestoImageDecoder.xpc` (images, SVGs and PDFs). Neither helper can read your Keychain, encrypted history or home folder. If a helper stops, Pesto fails closed rather than decoding in the main app. On iPhone and iPad, the app and every extension run inside the iOS App Sandbox with strict pixel, byte and frame caps.
 
 ## Undo
-To let you undo a delete, Pesto keeps the last few deleted clips in memory, still encrypted, and never writes them to disk. Locking the history, *Clear History*, *Clear Everything* and quitting empty that list. Credentials, clips that expire on their own and clips over 4 MB are never kept for undo (a masked card or API key can be undone).
+Deleted clips wait in memory, still encrypted, and never touch disk. Locking history, *Clear History*, *Clear Everything* and quitting empty the undo buffer. Temporary credentials, expiring clips and clips over 4 MB are never kept for undo (a masked card or API key can be undone).
 
 ## What Accessibility is used for
-Pesto asks for the Accessibility permission so that it can paste for you. It uses it in three ways:
-- To press ⌘V in the app you were using, and to write the clip straight into the focused field where an app allows it.
-  It checks that the app you meant is still in front before it presses anything.
-- Two optional features watch keystrokes while they are on (and the small menu at the cursor, if you turn it on, watches for Escape while it is open): the append shortcut (a second ⌘C) and Paste One by One (each plain
-  ⌘V pastes the next clip). Their monitors look at the key and its modifiers and ignore everything else; they do not
-  record or store what you type, and they run only while the feature is on. If you choose Tab or Return in the
-  *Then* menu of Paste One by One, Pesto also presses that key in the app after each clip but the last.
-- Unless you paste a snippet that uses `{{selection}}`, Pesto never reads what is in a text field—it only asks where the caret or selection is, not what the field holds. When a snippet holds `{{selection}}`, Pesto reads only the active selection at paste time to fill it in and keeps nothing of it.
+macOS Accessibility is used for three things only:
+1. Sending **⌘V** (or writing into the focused field) only after verifying the intended target app is still frontmost.
+2. Temporary key monitors while optional features are active: double-⌘C append, *Paste One by One* (and its optional *Then: Tab/Return* keystroke), and Escape dismissal on the cursor menu. Monitors inspect only keycodes/modifiers and never record typing.
+3. Reading the active selection solely at paste time when a snippet contains `{{selection}}` (nothing is kept); otherwise Pesto asks only for caret bounds, never field text.
 
-Without the permission, Pesto still keeps your history, and pasting from the shelf copies the clip and tells you to
-press ⌘V yourself.
+Without Accessibility, Pesto still records history and copies selected clips so you can press **⌘V** yourself.
 
 ## Encryption
-The content of everything you copy, its preview (including color values and masked secret previews), and the titles, notes, tags and marks you add are encrypted with AES-256-GCM before it is written to disk. The
-key is random, created on first launch and kept in your login Keychain for this Mac only; it is never sent anywhere.
-To notice clips that look alike, Pesto keeps a small fingerprint of each ordinary text clip's words (never a secret, a clip that
-expires, or a picture) and the days it was pasted, sealed with the clip's titles and notes. It is not in a backup, it is
-rebuilt after a restore, and it goes when the clip does. Finding the shared text of look-alike clips happens in memory when you
-accept a suggestion. Nothing is sent anywhere, and no clip goes to the on-device model unless you click *Suggest Names*, which sees the
-template with its changing words removed.
-A clip's fingerprint, used to spot duplicates, is a keyed hash under that key, so it reveals nothing about the content.
 
-What is not encrypted, so you know: the names of the apps clips came from, when they were copied and how big they are (for a picture, its width and height in pixels); what kind each clip is (text, picture, link and so on), whether it is pinned, how often it was pasted and which collection it is in; which clips are secrets and their category (their masked previews and colors are encrypted like every other preview); its length in characters, the language of a code clip, its expiry and shortcut, and whether it is marked sensitive, flagged adult or came from another device (with the device's identifier and the number that orders it among that device's clips); the names, icons and rules of your collections; and a coarse fingerprint of each picture, used to spot near duplicates.
-While the history lock is off and clip contents are not hidden, the preview of your latest clip that holds no secret is also kept in a small file only
-your user account can read, so the `pesto` command and AppleScript can show it; turning the lock on or choosing **Hide Clip Contents** removes it. If Pesto crashes, a short diagnostic line (up to 160 characters, never clip content) may be written to `last-exception.txt`, and Quick Look or dragging a clip out of the shelf writes a temporary file that is removed after use. Pesto
-puts nothing into Spotlight: a version that offered it left an index, and the first launch of this one removes it.
-When you add the Recent Clips desktop widget on macOS, Pesto keeps a small
-encrypted copy of your newest clips that are not secrets (short previews, small pictures, short texts whole, and the
-color and icon of the app each came from), and of
-your first 24 collections (their names, icons and colors, and up to eight such clips each, never their rules) so a
-widget can be set to one, in its app group folder, with a key in your keychain that only Pesto and its widget can read;
-with the history lock on it holds none, and removing the widget removes it.
+### What is encrypted
+Every clip payload, its preview (including color values and masked secret previews), titles, notes, tags, link page titles, semantic search vectors, text-similarity fingerprints and paste-day counts are encrypted with **AES-256-GCM** before touching disk. Each Mac or iOS device generates a random per-install key in its local **Keychain** (never synced). Duplicate-detection hashes are keyed under that key so they reveal nothing about content. Similarity grouping happens in memory only; *Suggest Names* sends only the anonymized template (changing words removed) to the on-device model.
 
-On iPhone and iPad your history is encrypted the same way, under a key in that device's Keychain that never leaves it.
-Pesto's extensions never open your history or hold its key. Each gets only a small encrypted file:
-- **The Share sheet** encrypts what you share for the Pesto app alone, and Pesto takes it in when it next opens. It uses quantum-resistant hybrid key exchange (X-Wing) on iOS and iPadOS 26 or later, and X25519 on iOS and iPadOS 18. To let you pick a collection while sharing, Pesto also keeps a tiny encrypted list of your unlocked manual collection names and icons (never any clips or locked collections) under a Share-only Keychain key; History Lock and Clear History wipe it.
-- **Widgets** keep the same encrypted snapshot on iPhone and iPad (your newest and pinned clips that are not secrets, as short previews and small pictures, under a key only Pesto and its widget hold) whenever Widgets are enabled in Pesto's Settings (even before you add the first widget, so a newly placed widget shows your clips immediately); Clear History empties it, and turning Widgets off removes both the file and its key.
-- **AutoFill and the keyboard** share one file of pinned clips, snippets and recent text, with the color and icon of the
-  app each came from; small thumbnails of pictures, and, while you use Pesto's keyboard, up to 24 pictures (24 MB in all) at full size, and up to 8 GIFs, sit beside it as encrypted files of their own. Only Pesto, its AutoFill and its keyboard hold its key. The file exists only while AutoFill or the
-  keyboard is on, and never holds a secret, a clip still being checked, a flagged clip or one that expires.
-- **What the keyboard saved** waits in a file of its own until Pesto takes it in (see [What is never
-  captured](#what-is-never-captured)).
+### What stays unencrypted
+For transparency, the database keeps these non-content metadata columns unencrypted: the names of the apps clips came from, when they were copied and how big they are (and pixel dimensions for pictures); what kind each clip is, whether it is pinned, how often it was pasted and which collection it is in; which clips are secrets and their category (masked previews and color values stay encrypted); character count, code language, expiry, shortcut, sensitive/adult/remote flags (with remote device ID and sequence number); the names, icons and rules of your collections; and a coarse fingerprint of each picture for near-duplicate checks.
 
-While the history lock is on, the widgets and the keyboard show no clips unless you turn on *Allow in Widgets and
-Keyboard while locked*.
-The title of a page behind a link is encrypted along with your own titles, notes and tags, and so are the numeric
-vectors used for search by meaning (they describe a clip's topic and can hint at its words).
+Other local exceptions:
+- While History Lock is off and clips are not hidden, a small owner-only file keeps the preview of your latest clip that holds no secret, which only your user account can read, for the `pesto` CLI and AppleScript. Locking or choosing **Hide Clip Contents** deletes it.
+- Crash diagnostics write at most a 160-character summary (never clip text) to `last-exception.txt`.
+- Quick Look and dragging an ordinary clip out of Pesto create temporary files removed after use (dragging a secret transfers in memory with no file).
+- Pesto never indexes clips in Spotlight (and cleans up legacy indexes from earlier builds).
 
-Backups are encrypted the same way before they are saved anywhere: with a passphrase you choose, or with a random
-recovery key alone (a backup is never left unencrypted, and there is no empty passphrase). If you switch on automatic
-backup (off by default, per Mac), the file goes to iCloud Drive or a folder you picked, and whatever syncs that folder
-sees only encrypted bytes. Pesto has no server of its own that receives it. The recovery key is kept in this Mac's
-Keychain so it can be shown again, only after Touch ID or your password.
+### Mac desktop widget and iOS extensions
+Extensions never open your history database or hold your history key. Each uses a narrow, separately keyed encrypted snapshot in the app group:
+- **Recent Clips widget (Mac signed widget builds & iOS):** encrypted snapshot of up to 8 newest and 6 pinned eligible clips plus your first 24 collections (names, icons, colors and up to 8 clips each, with no rules, secrets, adult, pending or expiring clips), under a widget-only Keychain key. Kept current while Widgets are enabled on iOS (and while a widget is installed on Mac); cleared on *Clear History* and wiped with its key when turned off.
+- **iOS Share sheet:** seals shared items to Pesto's app-only inbox key using quantum-resistant X-Wing HPKE on iOS/iPadOS 26+ (X25519 on iOS 18). Collection picking reads a tiny encrypted list of unlocked manual collection names/icons (zero clips, zero locked collections) under a Share-only key wiped on Lock or Clear.
+- **iOS AutoFill & Keyboard:** shares one encrypted quick-insert set (pinned, snippet and recent non-secret text/OCR plus app icons, sidecar thumbnails, up to 24 EXIF-stripped photos / 24 MB and up to 8 GIFs / 24 MB) under an AutoFill+Keyboard-only key. Clips saved while the keyboard is open wait in a separate encrypted additions file (never holding secrets) until Pesto ingests them; wiped on Lock, Clear or turning the keyboard off.
+- While History Lock is on, iOS widgets and the keyboard hide clips unless *Allow in Widgets and Keyboard while locked* is enabled.
 
-On iPhone and iPad a backup is made only when you tap *Back Up Now…* (Settings → Data → Backup). It is the same
-encrypted file, written to a temporary folder that is emptied when Pesto locks or closes, and saved only where you choose
-in Files. Its recovery key is kept in that device's Keychain, never synced, and shown again only after Face ID, Touch ID
-or the passcode. Clips with secrets stay out unless you include them. *Restore from Backup…* opens a backup from this
-device or from a Mac; a Mac's settings in it are not applied.
+### Backups and sync
+- **Backups:** always AES-256-GCM encrypted under a passphrase or random recovery key (never unencrypted). Recovery keys live in the device Keychain and display only after authentication. On iOS, *Back Up Now…* writes only on demand to a temporary folder emptied on lock/close until saved in Files. Backups preserve hidden flags but never device-local learned rules.
+- **Sync:** each device writes encrypted, signed, chained files to a shared folder under a separate sync key (your history key never leaves the device). In iCloud Drive, Apple sees file names, sizes and timestamps, never clip content. Signed builds share the sync key via iCloud Keychain; other builds use the recovery key, eight-word approval, or a 5-minute single-use pairing QR code (carries no key). On macOS 26 / iOS 26+, pairing uses quantum-resistant X-Wing (ML-KEM-768 + X25519) and sync files carry hybrid Ed25519 + ML-DSA-65 signatures with downgrade protection (staying compatible with macOS 15 / iOS 18 via X25519/Ed25519; *Reset Sync* rotates to fresh post-quantum grants once all devices upgrade). Tampered, replayed or truncated files are refused. Secrets stay local unless *Also sync clips with secrets* is enabled (arriving hidden). Learned rules, temporary password-manager allowances, settings, shortcuts, exclusions and any clip over 10 MB, are never sent.
 
-A backup keeps whether a clip is hidden, not the choices you made on that device. A clip you marked Sensitive comes
-back covered only if the content filter covers it. What Pesto learned from your choices is not in the file either.
-
-Sync (off by default, per Mac) works the same way: each Mac writes its own encrypted files into a folder in iCloud Drive, or one you choose, and reads the others'. In iCloud Drive, Apple sees file names, sizes and when they change, never your clips. Each file is sealed with AES-256-GCM under a sync key that is separate from the key that protects your history here; the history key never leaves this Mac. The sync key lives in iCloud Keychain when the app carries Apple's entitlement for it, and otherwise in this Mac's Keychain, joined by a recovery key, by approval from another Mac that shows the same eight words, or by a pairing code scanned inside Pesto on an iPhone or iPad. The code holds no key: it carries a one-time secret that only proves which two devices met, lives in memory for five minutes, and works once. The key still moves sealed to the joining device's own key. On macOS 26 and iOS and iPadOS 26 or later, pairing uses quantum-resistant hybrid key exchange (X-Wing: ML-KEM-768 + X25519). Sync files on those versions also carry hybrid Ed25519 + ML-DSA-65 signatures with downgrade protection. Devices on macOS 15 or iOS and iPadOS 18 stay compatible using X25519 and Ed25519. Files are signed, chained and checked, so a changed, replayed, downgraded or cut-off file is refused and shown as such. Once every device runs macOS 26 or iOS and iPadOS 26 or later, choosing *Reset Sync* replaces the sync key so no earlier X25519 grant protects the new key. Clips that hold secrets are not sent unless you choose *Also sync clips with secrets*; a clip that syncs that way arrives hidden on the other device, including one you hid with *Treat as Secret*. Choose
-*Not a Secret* for such a clip, and a later change from another device leaves it shown, unless it holds a card number
-or a key. What Pesto learned from your choices never syncs. A copy kept from a password manager under an allowance, and any clip over 10 MB, are never sent. Your settings, shortcuts and ignored apps never sync. *Reset Sync* replaces the key on every Mac; *Leave Sync* removes this Mac's own files from the folder.
-
-What that protects: someone who copies your database file or your disk. What it does not protect: someone who is
-logged in to your unlocked Mac as you, because your Mac can decrypt the history for you. If you lose the Keychain item
-(for example by erasing the Mac), the old history cannot be recovered. Pesto then offers to start with an empty history
-rather than silently creating a new key.
+### Threat model
+Encryption protects against someone copying your database or disk offline. It cannot stop another process running as your own user account on an unlocked Mac, because that user can read Keychain items and preferences. If you lose your Keychain key, Pesto refuses to overwrite history silently and lets you quit, restore a backup or start fresh.
 
 ## What is never captured
-- Anything a password manager marks as concealed or transient (the standard clipboard markers).
-- Copies made in apps on the exclusion list: 1Password, Bitwarden, Dashlane, LastPass, Keeper, KeePass-style apps,
-  Apple Passwords and Keychain Access, among others. The built-in apps that are installed on this Mac are shown in *Settings → Privacy → App exclusions*, with a count of the rest;
-  add your own apps there too, and remove them any time. The built-in list cannot be shortened, but you can allow one
-  app for 15 minutes, an hour, four hours or until Pesto quits, as you choose (after Touch ID or your password, unless you confirmed it recently). What
-  it marks as concealed meanwhile is kept hidden as a "Credential" and removed when the allowance ends (a day at the latest; pin a clip to keep it).
-- A copy made in an excluded app is dropped even after you switch away from it, so a password copied and then
-  pasted elsewhere does not slip in.
-- On iPhone and iPad, the Pesto keyboard saves a copy made while it is open only when *Save automatically* is on in Pesto's
-  *Keyboard & AutoFill* settings, and never one marked concealed or transient. Before it reads anything, it checks only
-  that the clipboard changed and what kinds of content it holds. What it saves is encrypted for the Pesto app alone
-  and waits for Pesto to open; the keyboard cannot read your history. Until then the keyboard shows what it saved, from
-  an encrypted file of its own that never holds a secret text and is removed when you clear your history, lock it or
-  turn the keyboard off. *Keep copies from other devices* controls whether the keyboard and Pesto keep copies
-  received from your Mac or another device through Apple's Universal Clipboard. The switch is under *Other
-  Devices* in Pesto's settings, beside Sync, on unless you turn it off. Pesto Sync receives clips from your synced
-  devices either way.
+- Copies marked concealed or transient by password managers or apps.
+- Copies from excluded apps (1Password, Bitwarden, Dashlane, LastPass, Keeper, KeePass apps, Apple Passwords, Keychain Access, plus any apps you add), even if you switch apps before pasting. Built-in exclusions are append-only; *Allow…* temporarily captures from one password manager for 15 minutes, an hour, four hours or until Pesto quits (authenticated), storing concealed items hidden as *Credential* until the allowance expires (24 hours max; pin to keep).
+- On iOS, the Pesto keyboard captures copies only when *Save automatically* is enabled, inspects pasteboard change counts/types before reading, drops concealed/transient copies, and seals saved items to Pesto's inbox. Universal Clipboard copies follow *Keep copies from other devices* (on by default).
 
 ## Secrets
 ![Hidden clips on the shelf: a card number, two API keys, and a password.](../images/sensitive-card.png)
 
-Credit card numbers, API keys, tokens and similar are detected and **masked** on the cards. To read one, click the eye
-on the card (or right-click it and choose *Show*): after Touch ID or your password (asked inside the shelf, and not again
-for 1, 5, 15 or 60 minutes, as you choose in Settings → Privacy) the text shows until you choose *Hide*, close the shelf, lock the history or cover the clips. Pasting a
-clip always pastes the real text.
+Credit cards, API keys, JWTs and similar secrets are automatically **masked** on cards, including photos whose OCR text contains a secret (pictures stay covered while OCR runs so cards never flash). Click the eye button or choose **Show** (authenticated via Touch ID/password inside the shelf, remembered for 1, 5, 15 or 60 minutes) to reveal until you hide, close, lock or cover. Pasting always writes the real value, keeps it off Universal Clipboard, and clears it from the clipboard after 30 seconds (two minutes on iOS).
 
-A **picture** gets the same cover when the text Pesto reads in it holds a secret, such as a photo of a card or a
-screenshot of a key. The card shows a lock, a *Picture* label, the dots and a badge such as *Card*, and no thumbnail is
-drawn. *Show* asks for Touch ID or your password like a text does, then draws the picture in place until you choose
-*Hide*. A picture also stays covered while Pesto is still reading its text, even with the content filter set to Show, so a
-photo of a card is never drawn first.
-
-**Your own call.** Right-click a text, code, or picture clip (or open **More** in Clip Details on iPhone and iPad) and
-choose **Privacy ▸ Treat as Secret** to hide one Pesto missed: its preview becomes dots, and any cached thumbnail or
-recognized text is cleared. **Not a Secret** shows a clip Pesto masked by mistake, such as a build number read as a key,
-after Touch ID, Face ID, or your password. Heuristic matches (`password:` lines, `name = secret` lines, long random
-strings) unmask directly and can be remembered locally. Card numbers, keys with a known prefix, tokens, ID numbers, and
-password hashes ask for an explicit warning confirmation and fresh authentication, unmask only that clip and its exact
-copies on this device, and never relax detection for future copies. Temporary password-manager copies always stay hidden,
-and Pesto says so. Both actions apply to matching clips, and **⌘Z** takes either back.
-
-**A password has no type of its own.** Pesto does not sort clips into a Password kind, and it is not a password
-manager. Choose **Treat as Secret** for a password you copied: its preview becomes dots, the real text shows only after
-Touch ID or your password, and a paste still writes it. A password manager's own copies are hidden for you already.
-
-**Cover anything.** **Privacy ▸ Mark as Sensitive** works on every clip, on the Mac and on iPhone and iPad, and the
-cover stays on whatever the content filter is set to: you chose it. It is a blur, so *Show* needs no Touch ID, unlike a
-secret. **Privacy ▸ Always Cover Clips from** *the app* covers every later copy from that app the same way, and Pesto
-still keeps the copy. Pesto never guesses an app: only that command, or *Add Rule…* in Settings, sets one. **⌘Z** takes
-the command back.
-
-Pesto remembers **Treat as Secret**, heuristic **Not a Secret** choices, and **Mark as Sensitive** on a link on this Mac
-only: copy the same text again and it is hidden or shown the same way (confirmed hard-match overrides apply only to that
-clip; future copies stay hidden); copy another link from a site you covered and it is covered too. A site you showed is
-no longer flagged by its address or page title, but its pictures are still screened. What it learned is
-encrypted with your history, never synced or backed up, and never stops Pesto from keeping a copy. *Settings → Privacy →
-Learned from your choices* lists it (a site or an app by its name; a text as "A copied text", with the app and the
-date), and lets you forget one item or everything, or stop learning. *Show* on a text lets you see what it is about
-after Touch ID or your password: Pesto looks the text up in your history, up to 500 characters, and shows it until you
-choose *Hide* or leave the pane. The rule never holds the text, so once the clip is gone it says "Not in your history
-now." *Add Rule…* adds a site or an app by hand; adding a site rule immediately covers matching links (and pending browser GIF stills) already in your history as well as future copies. *Clear Everything* forgets it too. To keep Pesto from
-saving anything copied in an app, use *App exclusions* instead.
-
-**Decode JWT.** A masked JWT (a login token) also has *Decode JWT* in its menu, under *Show*. It asks for Touch ID or your password the same way, then opens a popover on the card with the token's header and payload as readable JSON, its issue and expiry times as dates and whether it has expired. It never shows the signature and never checks it: the popover says *Not verified*. *Copy Payload* (or Return) copies the payload as a concealed copy, and Escape, hiding, closing the shelf, locking the history or covering the clips closes it. Nothing decoded is stored or sent anywhere, and the AI never sees it.
+- **Your own call:** choose **Privacy ▸ Treat as Secret** on any text, code or picture clip to mask it and purge cached previews/OCR. **Not a Secret** unmasks false positives after authentication: heuristic matches (`password:`, `name = secret`, high-entropy strings) unmask and can be remembered locally; hard matches (cards, prefixed keys, JWTs, IDs, hashes) require explicit warning confirmation and fresh authentication, unmask only that exact clip locally, and never relax future detection. Temporary password-manager copies cannot be unmasked. **⌘Z** undoes either choice.
+- **Cover anything:** **Privacy ▸ Mark as Sensitive** blurs any clip regardless of content-filter mode (no Touch ID needed to reveal). **Privacy ▸ Always Cover Clips from** an app covers future copies from that app without dropping them.
+- **Learned choices:** stored locally, sealed under your history key, never synced or backed up, and manageable in *Settings → Privacy → Learned from your choices* (*Show* reads up to 500 characters from live history after authentication; *Add Rule…* covers matching history links immediately; *Clear Everything* wipes learned rules).
+- **Decode JWT:** masked JWTs offer *Decode JWT* under *Show* (authenticated) to inspect header, payload and expiry locally (*Not verified*; *Copy Payload* copies concealed; never stored or sent to AI).
 
 ## Locking your history
 ![The shelf blurred behind a "History locked" panel with an Unlock with Touch ID button.](../images/history-locked.png)
 
-*Settings → Privacy → History lock* shows a lock screen over a blurred shelf with the Touch ID prompt inside it (or use
-your password). The history locks a set time after you last unlocked it. While it is locked, the shelf, the `pesto://`
-links, AppleScript, Shortcuts and the Control Center button cannot read or paste your clips, nothing in it can be
-edited or deleted, and turning on sync, adding a device or changing how long clips are kept asks you to unlock first.
-New copies are still saved, and sync waits until you unlock. With the
-lock on, turning it off, exporting and importing history ask for Touch ID or your password. Pasting a clip that
-contains a secret keeps it off Universal Clipboard and away from other clipboard managers that respect the mark, and removes it from the
-clipboard after 30 seconds unless you copied something else by then. History can also be cleared
-when you quit or when the screen locks (*Settings → Data*). Decrypted previews are removed from memory when the
-history locks.
-
-The lock stops someone at your unattended Mac. It defends against shoulder-surfing and unlocked-screen UI access, not
-another program running as you: a same-user process can edit preferences or query your login Keychain. Pesto encrypts
-what it stores, but a process running as you on an unlocked Mac is not a threat model any app can fully defend against.
+*Settings → Privacy → History lock* locks the shelf behind Touch ID or your password after your chosen window. While locked, the shelf, `pesto://` links, AppleScript, Shortcuts and Control Center cannot read, edit, delete or paste clips; decrypted previews purge from memory; new copies still save encrypted and sync pauses until unlock. Disabling the lock, exporting or importing requires authentication. History can also auto-clear on screen lock or quit (*Settings → Data*).
 
 ### Locking one collection
-Right-click a collection chip (on iPhone and iPad, touch and hold it) and choose **Lock Collection** to put that
-collection behind Touch ID, Face ID or your password while the rest of your history stays at hand. Its clips then show
-only on its own chip, after you choose **Unlock**, and never in *All*, Pinned, a search across everything or a smart
-collection. They never leave Pesto: widgets, the keyboard, AutoFill, Shortcuts, AppleScript and the `pesto` tool do
-not see them. What you opened closes again when the shelf closes or Pesto leaves the screen, when the History Lock
-locks and when the screen sleeps. Locking needs nothing; unlocking, deleting and exporting a locked collection ask
-first. The lock belongs to the device: a collection locked on your Mac is not locked on your iPhone until you lock it
-there too. Smart collections cannot be locked, because they are rules over your whole history.
+Right-click (or touch and hold on iOS) any manual collection chip and choose **Lock Collection** to require biometric/password unlock for that collection alone while the rest of Pesto stays open. Locked-collection clips never appear in *All*, *Pinned*, global search, smart collections, widgets, keyboard, AutoFill, Shortcuts, AppleScript, CLI or bulk JSON exports, and relock when Pesto closes or sleeps. Collection locks are per-device; smart collections cannot be locked.
 
-## Screen sharing and sensitive content (the blur)
-Hide during screen sharing is off until you turn it on (*Settings → Privacy*). With it on, clips are blurred while your screen is being shared or mirrored, or while a known sharing app is open. macOS gives apps no way to see that a share is under way, so Pesto watches for a mirrored display, for sharing or recording apps such as Zoom, Teams, FaceTime and OBS, and for the "sharing your screen" bar that Chrome, Firefox, Edge, Brave and Arc show while a page shares your screen or a window; a share of one tab, and shares from Safari, are not seen. For those, choose **Hide Clip Contents** in the menu bar before you share (and **Show Clip Contents** afterward; a single covered clip also has its own **Show**, in the clip's menu or on the cover), or use the *Hide Clip Contents* action in Shortcuts, where it can have a keyboard shortcut, or as a Focus filter. You can hide a browser's bar while you still share, so once Pesto has seen it, clips stay covered until that browser quits or you say the share ended: choose **Show Clip Contents** on the covered shelf or in the menu bar. The next share covers them again. For an app that is only open, or a mirrored display, that lasts until the shelf closes, at most five minutes, because Pesto cannot tell when the next share starts. The shortcut, the Shortcuts action and a Focus filter never lift the cover of a share. Links to adult sites are detected on your Mac by their address, and by their page title when link previews are on. Pictures, and the pictures on linked pages, are screened by your Mac's on-device model when Apple Intelligence is on (macOS 27): its safety guardrails refusing a picture is the signal, so it is best-effort and can miss things. Nothing is stored or sent anywhere by this. Matches are blurred, hidden or shown as you choose (*Settings → Privacy*); right-click any clip and choose **Mark as Sensitive** to blur one yourself. A covered clip shows only its **⌘** number (clips 1 to 9), its kind as one word (a hidden secret reads *Text*), how long ago you copied it, and the color mark you gave it (yours, so you can tell covered clips apart); never the app it came from, a title, a file name, a link's address, a size, a color or what kind of secret it is, and VoiceOver says no more than that. A clip the sensitive-content filter blurs, and a hidden secret, also show the title you gave them above the lock, because a name you chose is not the secret; so name a secret something that does not give it away. The screen-share cover and Hide Clip Contents show no title anywhere. Return, **⌘1** to **⌘9** and a double click paste a blurred clip without showing it; choose **Show** to look at it. After you reveal a blurred clip, its *Privacy* menu offers **Hide Again** or **Mark as Not Sensitive**.
+## Screen sharing and sensitive content
+Enable *Hide contents during screen sharing* (*Settings → Privacy*) to blur cards automatically when a display is mirrored, a sharing/recording app (Zoom, Teams, FaceTime, OBS) is running, or Chrome/Firefox/Edge/Brave/Arc displays a sharing bar. For Safari or single-tab shares, use **Hide Clip Contents** in the menu bar, Shortcuts, a global hotkey or a Focus filter. Browser-share covers persist until the browser quits or you click *Show Clip Contents*; app/mirror overrides last until the shelf closes (max five minutes).
 
-On iPhone and iPad, iOS controls whether Lock Screen widgets reveal clip previews while locked. Open
-**Face ID & Passcode** in iOS Settings and look under **Allow Access When Locked** to manage that access. When iOS hides the preview, the widget offers
-no clip-specific action.
+Adult links are checked locally by URL and page title; pictures are screened on-device via Apple Intelligence on macOS 27 / iOS 27 (best-effort). Covered cards show only **⌘** position (1–9), one-word kind, age and user color mark. They never show source app, link host, file name, size, color hex or secret type (custom titles show above secret/sensitive covers, never on screen-share covers). Blurred clips still paste directly with **Return**, **⌘1**–**⌘9** or double-click.
+
+On iOS, Lock Screen widget previews follow *Settings app → Face ID & Passcode → Allow Access When Locked*.
 
 ## Exports
+- **Export History (JSON):** writes an **unencrypted** JSON file of text, code, link and color clips (first 500 characters, secrets masked, no pictures/files). Requires authentication when History Lock is on; on iOS, excludes locked collections.
+- **Export Collection (`.pesto`):** writes a compressed **unencrypted** file with full text and pictures up to 4 MB each (up to 1,000 clips), excluding secrets, password-manager copies and file clips with a count. Opening a `.pesto` file always prompts (and authenticates if locked).
 
-On iPhone and iPad, *Settings → Data → Export History (JSON)…* asks for Face ID, Touch ID, or your passcode each
-time when the History Lock is on. Bulk JSON exports leave out clips in collections locked on this device.
-
-*Settings → Data → Import and export → Text history → Export…* writes a plain, **unencrypted** JSON file of your text, code, link and color clips: the first 500 characters of each, the app it came from, the time, and any title, note, tags and pin you added. Clips containing secrets are masked in it. Pictures and files are left out (a picture's text and a file's path would otherwise be in it), but keep the file as private as you would the text it holds. On Mac, Pesto checks the History Lock before opening the Save panel and asks for Touch ID or your password before writing the file.
-
-*Export Collection…* writes a compact compressed `.pesto` file (**unencrypted**) with the whole text of each clip and its pictures, up to 4 MB a clip (and Pesto still opens earlier JSON `.pesto` and `.json` collection files). A clip with a secret, a hidden copy from a password manager, a file clip (its path would name your folders) and a clip over the limit are left out, never masked into the file, and the alert after saving says how many. It also carries each clip's source app and the time it was copied, and your titles, notes and tags. The file is for whoever you give it to, so share it as you would the clips themselves. Opening a `.pesto` file asks before importing, and asks for Touch ID or your password first when the History Lock is on.
-
-## The Privacy pane
-*Settings → Privacy* opens with what stays on this Mac, shows how many copies Pesto has refused (excluded apps, concealed sources and other devices; counts only, never what was copied) and lets you turn link previews off.
-
-To speak from your own numbers ("Pesto skipped 5 copies from your other devices in the past two weeks"), Pesto also keeps a few counts per day for the past two weeks: copies from other devices it skipped, and whether you opened the shelf from the menu bar or with its shortcut. They are counts only, never what was copied, which app, or when in the day. They stay on this device, are never synced, exported or backed up, and are erased by Clear History, Clear Everything, Reset Suggestions and a restore.
-
-**Clear Everything** is in *Settings → Data → Start over*: it removes every clip, pinned ones too, and your collections and snippets, after authenticating.
-
-## Deleting
-- *Clear History* (menu bar) removes the last 5 minutes, the last hour, today, or everything except pinned clips and
-  clips in collections, after asking you to confirm. With sync on, it clears them on your synced devices too.
-  A backup made before the clear can bring them back, until newer automatic backups have replaced it. Update Pesto on
-  every synced device: an older version also deletes a cleared clip that you pinned there.
-  Use *Clear Everything* in *Settings → Data → Start over* to remove
-  pinned clips and collections too.
-- Recent searches are sealed on disk under the history key, skipped for secrets and widget links, and cleared by *Clear
-  History* and *Clear Everything*.
-- Deleting a clip removes its previews, its search entry and its file copies, not just the row.
-- **What Clear Everything guarantees, and what it does not.** Deleting a row does not overwrite the part of the database
-  file it sat in; the bytes stay there, and in the file's write-ahead log, until something else is written over them (we
-  measured this on macOS 27: the encrypted text of deleted clips was still in the files after a clear). So after it has
-  removed everything, Pesto replaces its encryption key with a new random one. What was encrypted under the old key can
-  no longer be opened by anyone, including you. What it cannot reach is anything that was never encrypted: the names of
-  the apps clips came from, their times, sizes and kinds, and collection names stay in those freed pages until they are reused. A backup file has its own key and is not touched (Clear
-  Everything pauses or removes it as you chose). An old copy of your login Keychain in a Time Machine backup or an APFS
-  snapshot still holds the old key, and so can a Keychain item made by a copy of Pesto with another signature, which macOS
-  opens only with your password and may not let Pesto change. If the key cannot be replaced, the clips are still removed and the old key stays.
-- Pesto never puts clips into Spotlight.
+## Local counts and deleting
+- **Local telemetry-free counts:** *Settings → Privacy* shows skipped-copy counts, and Pesto keeps 14-day local-only daily counts (skipped remote copies, menu-bar vs hotkey opens) solely for *Review Your Setup* tips. These never record content, app names or times, and are erased on *Clear History*, *Clear Everything*, *Reset Suggestions* or restore.
+- **Clear History** deletes unpinned clips outside collections (syncing across devices when sync is on). **Clear Everything** (*Settings → Data → Start over*) deletes all clips, pins, collections, snippets and sealed search history after authentication.
+- **Key rotation on Clear Everything:** because SQLite freed pages and WAL files can retain old ciphertext bytes until overwritten, *Clear Everything* generates a fresh random Keychain key so old encrypted bytes become permanently unreadable. Unencrypted metadata in freed pages overwrites over time, backup files keep their own keys, and old Time Machine/APFS snapshots or differently-signed Keychain items are outside Pesto's reach.
 
 ## Reporting a problem
-Found a security or privacy problem? Please report it privately rather than in a public issue: email
-security@copypesto.net, or see copypesto.net/security.
+Report security or privacy issues privately via `security@copypesto.net` or `copypesto.net/security`.
+
+---
+
+[← Automation](automation.md) · [User guide](README.md) · [FAQ →](faq.md)

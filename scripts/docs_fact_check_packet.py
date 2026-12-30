@@ -82,17 +82,27 @@ def main() -> int:
         "--oneline",
         f"{since}..HEAD",
         "--",
+        "Sources/ExtensionCore/",
         "Sources/Core/",
+        "Sources/CoreNetworking/",
         "Sources/Features/",
         "Sources/Mobile/",
+        "Sources/MobileShared/",
         "Sources/MobileKeyboard/",
+        "Sources/MobileAutoFill/",
+        "Sources/MobileShare/",
+        "Sources/MobileWidget/",
+        "Sources/Widget/",
     )
     for line in (commits.splitlines()[:60] or ["(none)"]):
         print(f"- {line}")
     print()
 
-    print("## Settings & Defaults (`Sources/Core/Runtime/Setting.swift`)")
-    for name, default in extract_settings(repo / "Sources/Core/Runtime/Setting.swift"):
+    setting_path = repo / "Sources/ExtensionCore/Runtime/Setting.swift"
+    if not setting_path.exists():
+        setting_path = repo / "Sources/Core/Runtime/Setting.swift"
+    print(f"## Settings & Defaults (`{setting_path.relative_to(repo)}`)")
+    for name, default in extract_settings(setting_path):
         print(f"- `{name}` = `{default}`")
     print()
 

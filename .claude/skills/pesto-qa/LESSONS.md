@@ -22,6 +22,9 @@ Read this before a run. Add to it after one (see "Learn from the run" in [SKILL.
 - 2026-12: when you can't install or sign in to an app, use a stand-in: a tiny app with its bundle ID that copies with its markers. Open it before Pesto starts.
 - 2026-12: a virtual display app gives the virtual Mac a second screen. A local page with `getDisplayMedia` shares the screen like a video call.
 - 2026-12: to see how busy Pesto is at rest, close its windows and read `ps -o cputime` twice, half a minute apart.
+- 2026-12: detach prior `/Volumes/Pesto*` mounts before attaching a new DMG, or `Pesto 1` installs the old copy.
+- 2026-12: use Apple Development signing (not `CODE_SIGN_IDENTITY="-"`) for macOS `-UITestMode` XCUITest runs so TCC allows container access; sign Release QA DMGs ad-hoc without `--options runtime` so embedded Sparkle loads.
+- 2026-12: check for the running dot under the Dock icon on macOS 15+, not just icon presence (Recent Apps keeps it visible).
 
 ## Simulators
 

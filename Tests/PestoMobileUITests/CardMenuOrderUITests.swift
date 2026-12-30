@@ -139,8 +139,8 @@ final class CardMenuOrderUITests: MobileUITestCase {
         pressForContextMenu(target, in: app)
 
         XCTAssertTrue(
-            app.buttons["Details"].firstMatch.waitForExistence(timeout: timeout),
-            "menu names the clip's details"
+            app.buttons["Edit"].firstMatch.waitForExistence(timeout: timeout),
+            "menu offers Edit for a text-editable clip"
         )
         XCTAssertFalse(app.buttons["Edit Details"].firstMatch.exists, "legacy Edit Details label must be gone")
 
@@ -148,15 +148,15 @@ final class CardMenuOrderUITests: MobileUITestCase {
         XCTAssertTrue(preview.waitForExistence(timeout: timeout))
         preview.tap()
 
-        let detailsInPreview = app.buttons["Details"].firstMatch
+        let editInPreview = app.buttons["Edit"].firstMatch
         XCTAssertTrue(
-            detailsInPreview.waitForExistence(timeout: timeout),
-            "ClipPreviewView offers the clip's details"
+            editInPreview.waitForExistence(timeout: timeout),
+            "ClipPreviewView offers Edit for a text-editable clip"
         )
-        detailsInPreview.tap()
+        editInPreview.tap()
         XCTAssertTrue(
             element(MobileAccessibilityID.clipTitleField, in: app).waitForExistence(timeout: timeout),
-            "tapping Details in the preview opens ClipDetailView"
+            "tapping Edit in the preview opens ClipDetailView"
         )
     }
 }

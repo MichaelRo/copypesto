@@ -6,9 +6,9 @@ import PestoCore
 extension AppState {
     /// Loads the signatures of clips that look alike into memory, then signs clips that have none, a few at a time,
     /// while the Mac is idle. It stops while the history is locked or Low Power Mode is on (ADR 0016).
-    func startSimilarityWork() {
+    func startSimilarityWork(forceReload: Bool = false) {
         guard LaunchMode.current.usesSystemIntegrations, let service = storageService else { return }
-        similarityBackfill.start(service: service) { [weak self] in
+        similarityBackfill.start(service: service, forceReload: forceReload) { [weak self] in
             self?.isSimilarityWorkPaused() ?? true
         }
     }

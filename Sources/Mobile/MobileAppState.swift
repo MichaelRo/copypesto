@@ -94,6 +94,8 @@ final class MobileAppState: ClipboardShortcutHandling {
     /// What the pictures were last brought in line with; nil while they are behind the set.
     @ObservationIgnored var quickInsertPicturesUse: QuickInsertPicturesUse?
     @ObservationIgnored var quickInsertGeneration: UInt64 = 0
+    @ObservationIgnored var quickInsertNeedsWrite = false
+    @ObservationIgnored var quickInsertBackfillDelay: Duration = .seconds(2)
     @ObservationIgnored var quickInsertObserver: (any NSObjectProtocol)?
     @ObservationIgnored var shareCollectionsObserver: (any NSObjectProtocol)?
     @ObservationIgnored var shareCollectionsWrite: Task<Void, Never>?
@@ -324,9 +326,14 @@ final class MobileAppState: ClipboardShortcutHandling {
     }
 
     private func finishBoot(container: ModelContainer, environment: (() -> StorageEnvironment)?) {
-        let store = HistoryStore(container: container, isHistoryLocked: { [weak self] in
-            self?.isHistoryLockedNow() ?? true
-        })
+        let initialLimit = LaunchMode.current == .hostedTests ? nil : 60
+        let store = HistoryStore(
+            container: container,
+            initialFetchLimit: initialLimit,
+            isHistoryLocked: { [weak self] in
+                self?.isHistoryLockedNow() ?? true
+            }
+        )
         store.setVisible(!historyLock.isLocked)
         historyStore = store
         var storageEnvironment = environment?() ?? .live(

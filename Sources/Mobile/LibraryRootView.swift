@@ -90,7 +90,16 @@ struct LibraryRootView: View {
             .modifier(ForcedSizeClass(forced: library.forcedSizeClassIfDebug, actual: sizeClass))
             .modelContainer(container)
             .transition(.asymmetric(insertion: .opacity, removal: .identity))
-            .onChange(of: scenePhase) { _, phase in if phase == .active { library.resort() } }
+            .onChange(of: scenePhase) { _, phase in
+                switch phase {
+                case .background:
+                    library.noteDidEnterBackground(at: appState.clock())
+                case .active:
+                    library.handleDidBecomeActive(at: appState.clock())
+                default:
+                    break
+                }
+            }
             .onChange(of: appState.linkedClip, initial: true) { _, linked in
                 guard let linked else { return }
                 library.show(linked.id, opensDetail: linked.opensDetail)
@@ -153,6 +162,17 @@ private struct ForcedSizeClass: ViewModifier {
             content.environment(\.horizontalSizeClass, forced)
         } else {
             content
+        }
+    }
+}
+
+extension View {
+    @ViewBuilder
+    func softBottomScrollEdge() -> some View {
+        if #available(iOS 26, *) {
+            scrollEdgeEffectStyle(.soft, for: .bottom)
+        } else {
+            self
         }
     }
 }

@@ -79,7 +79,7 @@ struct ClipDetailCard<Content: View>: View {
     private var foot: some View {
         let entry = isShown ? appState.sourceApps.entry(for: item.sourceAppLook.bundleID) : nil
         return HStack(alignment: .firstTextBaseline, spacing: 6) {
-            if let entry, let icon = ItemFootLineView.icon(entry) {
+            if let entry, let icon = ItemFootLineView.icon(entry, catalogRevision: appState.sourceApps.revision) {
                 Image(uiImage: icon)
                     .resizable()
                     .interpolation(.high)

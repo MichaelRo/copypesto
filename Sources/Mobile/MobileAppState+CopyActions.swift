@@ -14,6 +14,8 @@ extension MobileAppState {
     func copyActionFacts(for item: ClipboardItem) -> CardCopyActions.Facts {
         let concealment = secretReveal.concealment(for: item)
         let isLocked = isHistoryLocked || !canUseBeforeExpiry(item)
+        let canInspectText = !isLocked && !concealment.isConcealed
+            && item.sensitivityRaw == nil && !item.analysisPending
         return CardCopyActions.Facts(
             type: item.type, isSecret: item.sensitivityRaw != nil, isCovered: concealment.isConcealed,
             isFiltered: item.isNSFW, isPending: item.analysisPending,
@@ -22,7 +24,7 @@ extension MobileAppState {
             offersRecognizedText: item.type == .image && !isLocked && RecognizedText.isOffered(for: item),
             isJWT: item.sensitivity == .jwt && !isLocked, allowsDecode: concealment.allowsDecode,
             canAuthenticate: secretReveal.canAuthenticate,
-            structured: isLocked ? [] : StructuredPaste.offered(for: item)
+            structured: canInspectText ? StructuredPaste.offered(for: item) : []
         )
     }
 

@@ -39,12 +39,18 @@ struct CopyActionsMenu: View {
     }
 
     /// One Copy As: the formats, a color's formats, the text read in a picture, and a link's page title and picture.
+    /// When Recognized Text is the only Copy As option (every image with OCR), unwrap the 1-item submenu into a direct
+    /// top-level "Copy Recognized Text" button (D12).
     @ViewBuilder
     private func copyAsMenu(_ offer: CardCopyActions.Offer) -> some View {
         let hasLinkParts = item.type == .url && item.sensitivityRaw == nil && (pageTitle != nil || hasLinkPicture)
-        if !offer.structured.isEmpty || !offer.transforms.isEmpty || !offer.colorFormats.isEmpty
-            || offer.offersRecognizedText || hasLinkParts
-        {
+        let hasOtherCopyAs = !offer.structured.isEmpty || !offer.transforms.isEmpty
+            || !offer.colorFormats.isEmpty || hasLinkParts
+        if offer.offersRecognizedText, !hasOtherCopyAs {
+            Button("Copy Recognized Text", systemImage: "text.viewfinder") {
+                Task { await didCopy(appState.copyRecognizedText(of: item), flashes: false) }
+            }
+        } else if hasOtherCopyAs || offer.offersRecognizedText {
             Menu("Copy As", systemImage: Self.copyAsSymbol) {
                 if !offer.structured.isEmpty {
                     rows(offer.structured)

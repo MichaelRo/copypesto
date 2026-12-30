@@ -352,10 +352,12 @@ extension MobileScrollPerformanceTests {
         ) {
             withoutIdleAnimationWait(in: app) {
                 card.press(forDuration: 0.9)
+                let edit = app.buttons["Edit"].firstMatch
                 let details = app.buttons["Details"].firstMatch
-                XCTAssertTrue(details.waitForExistence(timeout: 5), "Expected context menu on heavy JSON card")
+                let item = edit.waitForExistence(timeout: 5) ? edit : details
+                XCTAssertTrue(item.exists, "Expected context menu on heavy JSON card")
                 safeDismiss.tap()
-                _ = details.waitForNonExistence(timeout: 3)
+                _ = item.waitForNonExistence(timeout: 3)
             }
         }
     }

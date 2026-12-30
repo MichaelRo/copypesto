@@ -15,13 +15,30 @@ struct MobileSelectionBar: View {
         library.selectedClipIDs.count
     }
 
+    /// Resolves all selected clips across scopes (D2): currently visible clips come first in grid order, followed by
+    /// selected clips from other scopes ordered newest-first.
+    static func orderedSelection(
+        ids: Set<UUID>,
+        in store: HistoryStore?,
+        indexByID: [UUID: Int]
+    )
+    -> [ClipboardItem] {
+        guard let store, !ids.isEmpty else { return [] }
+        let items = ids.compactMap { store.item(for: $0) }.filter { !$0.isDeleted }
+        return items.sorted { lhs, rhs in
+            let leftRank = indexByID[lhs.id]
+            let rightRank = indexByID[rhs.id]
+            switch (leftRank, rightRank) {
+            case let (left?, right?): return left < right
+            case (_?, nil): return true
+            case (nil, _?): return false
+            case (nil, nil): return lhs.timestamp > rhs.timestamp
+            }
+        }
+    }
+
     private func orderedSelectedItems(in store: HistoryStore?) -> [ClipboardItem] {
-        guard let store, !library.selectedClipIDs.isEmpty else { return [] }
-        let indexByID = listing.indexByID
-        return library.selectedClipIDs
-            .filter { indexByID[$0] != nil }
-            .sorted { (indexByID[$0] ?? .max) < (indexByID[$1] ?? .max) }
-            .compactMap { store.item(for: $0) }
+        Self.orderedSelection(ids: library.selectedClipIDs, in: store, indexByID: listing.indexByID)
     }
 
     var body: some View {
@@ -57,16 +74,30 @@ struct MobileSelectionBar: View {
         selected: [ClipboardItem], textual: [ClipboardItem], anyUnpinned: Bool
     )
     -> some View {
-        if textual.count >= 2 {
+        let hasNonTextual = selected.contains { $0.type != .text && $0.type != .code }
+        let canCopyJoined = textual.count >= 2 && !hasNonTextual
+        if selected.count >= 2, !textual.isEmpty {
             Button {
-                if appState.copyJoined(textual) {
-                    library.endSelection()
+                if canCopyJoined {
+                    if appState.copyJoined(textual) {
+                        library.endSelection()
+                    }
+                } else {
+                    let notice = String(localized: "Copy All joins text clips only.")
+                    appState.tell(notice)
+                    Announcer.announce(notice)
                 }
             } label: {
                 Image(systemName: "doc.on.doc")
                     .frame(minWidth: TouchTarget.minimum, maxWidth: .infinity, minHeight: TouchTarget.minimum)
+                    .opacity(canCopyJoined ? 1 : 0.4)
             }
             .accessibilityLabel(String(localized: "Copy All"))
+            .accessibilityHint(
+                canCopyJoined
+                    ? Text("Copies the selected text clips together.")
+                    : Text("Unavailable while non-text clips are selected.")
+            )
             .accessibilityIdentifier(MobileAccessibilityID.copyAllButton)
         }
 
@@ -185,11 +216,8 @@ struct MobileSelectionBar: View {
     /// The card menu's Privacy, for the whole selection: Show / Hide hidden clips (authenticating once when secrets
     /// are included, ADR 0003), Mark as Sensitive on what can be marked (hidden clips are left out and the person is
     /// told) and Treat as Secret on the unmasked texts. Not a Secret stays one clip at a time, behind Face ID.
-    @ViewBuilder
-    private func privacyMenu(_ selected: [ClipboardItem]) -> some View {
-        let mode = NSFWMode.current()
-        let reveal = revealPlan(for: selected, mode: mode)
-        let plan = ShelfBulk.sensitivityPlan(
+    private func sensitivityPlan(for selected: [ClipboardItem], mode: NSFWMode) -> ShelfBulk.SensitivityPlan {
+        ShelfBulk.sensitivityPlan(
             selected.map {
                 ShelfBulk.SensitivityCandidate(
                     id: $0.id, type: $0.type, isNSFW: $0.isCoveredByContentFilter(in: mode),
@@ -200,6 +228,14 @@ struct MobileSelectionBar: View {
             },
             platform: .iOS
         )
+    }
+
+    @ViewBuilder
+    private func privacyMenu(_ selected: [ClipboardItem]) -> some View {
+        let mode = NSFWMode.current()
+        let visibleSelected = selected.filter { listing.indexByID[$0.id] != nil }
+        let reveal = revealPlan(for: visibleSelected, mode: mode)
+        let plan = sensitivityPlan(for: selected, mode: mode)
         let secrets = ShelfBulk.treatAsSecretTargets(selected.map {
             ShelfBulk.SecretCandidate(
                 id: $0.id, type: $0.type, sensitivityRaw: $0.sensitivityRaw, analysisPending: $0.analysisPending
@@ -250,7 +286,7 @@ struct MobileSelectionBar: View {
     }
 
     private func applyReveal() {
-        let selected = orderedSelectedItems(in: appState.historyStore)
+        let selected = orderedSelectedItems(in: appState.historyStore).filter { listing.indexByID[$0.id] != nil }
         let plan = revealPlan(for: selected, mode: .current())
         guard !appState.isHistoryLockedNow(), !plan.isEmpty else { return }
         if !plan.willShow {

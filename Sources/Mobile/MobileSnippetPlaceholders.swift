@@ -15,7 +15,7 @@ enum MobileSnippetPlaceholders {
     }
 
     static func suggestsSnippet(for text: String) -> Bool {
-        text.contains("{{") || !FillInParser.detectedVariables(in: text).isEmpty
+        SnippetDraft.evaluate(text) == .ready || !FillInParser.detectedVariables(in: text).isEmpty
     }
 
     static func preparedTextForSave(_ text: String) -> String? {

@@ -136,6 +136,7 @@ extension MobilePasteboardGlobals {
                 isEnabled: { true }
             )
             let library = try await MobileTestLibrary(lock: lock)
+            await library.state.unlockHistory()
             ready(library)
             let note = try await library.add("text to summarize")
             library.state.lockHistory()

@@ -102,8 +102,10 @@ public final class WidgetSnapshotKeeper {
     private let container: ModelContainer
     private let inputs: Inputs
     private let rewriteDelay: Duration
+    private let backfillDelay: Duration
     private var observer: (any NSObjectProtocol)?
     private var rewrite: Task<Void, Never>?
+    private var pendingRewriteDeadline: ContinuousClock.Instant?
     private var writes: Task<Void, Never>?
     private var lastSnapshot: WidgetSnapshot?
     private var lastWritten: Written?
@@ -112,12 +114,14 @@ public final class WidgetSnapshotKeeper {
 
     public init(
         target: Target, container: ModelContainer, inputs: Inputs,
-        rewriteDelay: Duration = WidgetSnapshotPolicy.rewriteDelay
+        rewriteDelay: Duration = WidgetSnapshotPolicy.rewriteDelay,
+        backfillDelay: Duration = .seconds(2)
     ) {
         self.target = target
         self.container = container
         self.inputs = inputs
         self.rewriteDelay = rewriteDelay
+        self.backfillDelay = backfillDelay
     }
 
     isolated deinit {
@@ -167,10 +171,11 @@ public final class WidgetSnapshotKeeper {
             let expected = Written(gate: inputs.gate(), theme: inputs.theme())
             let hasPendingRewrite = rewrite != nil
             let expectedExpiry = inputs.expiresAt(inputs.now())
-            let expiryMoved = expectedExpiry != nil && lastSnapshot?.expiresAt != expectedExpiry
+            let expiryMoved = lastSnapshot != nil && lastSnapshot?.expiresAt != expectedExpiry
             if appeared || !target.file.exists || lastWritten != expected || hasPendingRewrite || expiryMoved {
                 rewrite?.cancel()
                 rewrite = nil
+                pendingRewriteDeadline = nil
                 await write()
             }
             return
@@ -180,20 +185,79 @@ public final class WidgetSnapshotKeeper {
         isInstalled = installed
         if installed {
             let expected = Written(gate: inputs.gate(), theme: inputs.theme())
-            if appeared || lastWritten != expected { await write() }
+            let hasPendingRewrite = rewrite != nil
+            if appeared || lastWritten != expected || hasPendingRewrite { await write() }
         } else if target.file.exists {
             remove()
         }
     }
 
     public func historyChanged() {
+        scheduleRewrite(delay: rewriteDelay, allowsShortening: false)
+    }
+
+    /// Strips deleted, covered, secret, or expired clips from disk immediately (0 ms privacy enforcement) and
+    /// schedules a debounced full backfill so replacements fill the vacated slots without a multi-context write storm.
+    public func narrow(removingClipIDs ids: Set<UUID>) {
+        guard !ids.isEmpty else { return }
+        narrowSnapshot { $0.removing(clipIDs: ids) }
+    }
+
+    /// Strips a newly locked collection (and every clip belonging to it) from disk immediately (0 ms privacy
+    /// enforcement) and schedules a debounced full backfill.
+    public func narrow(removingCollectionID id: UUID, clipIDs: Set<UUID> = []) {
+        narrowSnapshot { $0.removing(collectionID: id, clipIDs: clipIDs) }
+    }
+
+    /// Flushes any pending debounced backfill immediately (called when entering background).
+    public func flushPendingRewrite() async {
+        guard rewrite != nil else { return }
+        await write()
+    }
+
+    private func scheduleRewrite(delay: Duration, allowsShortening: Bool) {
         guard isInstalled, inputs.gate() != .disabled else { return }
+        let targetDeadline = ContinuousClock.now + delay
+        if !allowsShortening, rewrite != nil, let existing = pendingRewriteDeadline, existing > targetDeadline {
+            return
+        }
         rewrite?.cancel()
-        rewrite = Task { [weak self, rewriteDelay] in
-            try? await Task.sleep(for: rewriteDelay)
+        pendingRewriteDeadline = targetDeadline
+        rewrite = Task { [weak self] in
+            try? await Task.sleep(for: delay)
             guard !Task.isCancelled else { return }
+            self?.pendingRewriteDeadline = nil
             await self?.write()
         }
+    }
+
+    private func narrowSnapshot(_ transform: (WidgetSnapshot) -> WidgetSnapshot) {
+        rewrite?.cancel()
+        rewrite = nil
+        pendingRewriteDeadline = nil
+        let gate = inputs.gate()
+        if gate == .disabled {
+            removeIfKept()
+            return
+        }
+        guard isInstalled || target.file.exists else { return }
+        guard inputs.canRead() else {
+            dropFile()
+            return
+        }
+        if gate != .clips {
+            emptyNow()
+            return
+        }
+        writeGeneration &+= 1
+        if let current = lastSnapshot {
+            let narrowed = transform(current)
+            let theme = inputs.theme()
+            store(narrowed, as: Written(gate: gate, theme: theme))
+        } else {
+            performEmpty()
+        }
+        scheduleRewrite(delay: backfillDelay, allowsShortening: true)
     }
 
     /// The lock, the cover or the theme may have moved: a snapshot that no longer matches them is written again now.
@@ -214,6 +278,7 @@ public final class WidgetSnapshotKeeper {
     public func write() async {
         rewrite?.cancel()
         rewrite = nil
+        pendingRewriteDeadline = nil
         await enqueue { keeper in await keeper.performWrite() }
     }
 

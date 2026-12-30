@@ -9,6 +9,7 @@ import SwiftUI
 struct LockScreenView: View {
     @Environment(MobileAppState.self) private var appState
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.pestoSurface) private var ground
     @Environment(\.pestoAccent) private var accent
     @State private var askedThisVisit = false
@@ -17,16 +18,35 @@ struct LockScreenView: View {
     var body: some View {
         ZStack {
             ground.ignoresSafeArea()
+            RadialGradient(
+                colors: [
+                    accent.opacity(colorScheme == .dark ? 0.13 : 0.10),
+                    accent.opacity(0)
+                ],
+                center: UnitPoint(x: 0.12, y: 1.0),
+                startRadius: 0,
+                endRadius: 520
+            )
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
             VStack(spacing: 18) {
-                Image(systemName: DeviceAuthenticationWords.symbol(for: biometry))
-                    .font(.system(.largeTitle))
+                Image("PestoJar")
+                    .renderingMode(.template)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(height: 76)
                     .foregroundStyle(accent)
                     .accessibilityHidden(true)
                 Text("Your history is locked")
                     .font(.title2.weight(.semibold))
                 if appState.historyLock.canAuthenticate {
-                    Button(DeviceAuthenticationWords.unlockTitle(for: biometry)) {
+                    Button {
                         Task { await appState.unlockHistory() }
+                    } label: {
+                        Label(
+                            DeviceAuthenticationWords.unlockTitle(for: biometry),
+                            systemImage: DeviceAuthenticationWords.symbol(for: biometry)
+                        )
                     }
                     .buttonStyle(.pestoProminent)
                     .accessibilityIdentifier(MobileAccessibilityID.unlockButton)

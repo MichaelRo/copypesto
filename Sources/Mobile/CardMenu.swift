@@ -120,7 +120,7 @@ struct CardMenu: View {
         case .privacy:
             privacyMenu(facts)
         default:
-            organizeRow(entry)
+            organizeRow(entry, facts: facts)
         }
     }
 
@@ -161,17 +161,27 @@ struct CardMenu: View {
     }
 
     @ViewBuilder
-    private func organizeRow(_ entry: CardMenuEntry) -> some View {
+    private func organizeRow(_ entry: CardMenuEntry, facts: CardMenuFacts) -> some View {
         let item = card.item
         switch entry {
         case .moveToCollection:
-            AddToCollectionMenu(item: item, collections: card.collections)
+            AddToCollectionMenu(
+                item: item,
+                collections: card.appState.historyStore?.pinboards ?? card.collections
+            )
         case .mark:
             MarkMenu(item: item)
         case .showDetails:
-            Button("Details", systemImage: "info.circle") {
-                let id = item.id
-                card.library.presentAfterMenu { card.library.open(id) }
+            if CardMenuModel.textEditable(facts) {
+                Button("Edit", systemImage: "pencil") {
+                    let id = item.id
+                    card.library.presentAfterMenu { card.library.openForTyping(id) }
+                }
+            } else {
+                Button("Details", systemImage: "info.circle") {
+                    let id = item.id
+                    card.library.presentAfterMenu { card.library.open(id) }
+                }
             }
         case .setExpiry:
             ClipExpiryMenu(item: item)

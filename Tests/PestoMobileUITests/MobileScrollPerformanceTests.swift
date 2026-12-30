@@ -128,9 +128,11 @@ final class MobileScrollPerformanceTests: XCTestCase {
     func openDetails(of card: XCUIElement, in app: XCUIApplication) {
         withoutIdleAnimationWait(in: app) {
             card.press(forDuration: 0.9)
+            let editItem = app.buttons["Edit"].firstMatch
             let detailsItem = app.buttons["Details"].firstMatch
-            XCTAssertTrue(detailsItem.waitForExistence(timeout: 5), "Expected Details in card context menu")
-            detailsItem.tap()
+            let found = editItem.waitForExistence(timeout: 5) || detailsItem.waitForExistence(timeout: 1)
+            XCTAssertTrue(found, "Expected Edit or Details in card context menu")
+            (editItem.exists ? editItem : detailsItem).tap()
         }
         let detail = app.descendants(matching: .any)[MobileAccessibilityID.clipDetail].firstMatch
         XCTAssertTrue(detail.waitForExistence(timeout: 5), "Expected Clip Details sheet to open")

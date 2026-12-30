@@ -45,26 +45,106 @@ public extension StorageService {
             .compactMap { $0.blob?.decryptedData().flatMap { String(data: $0, encoding: .utf8) } }
     }
 
-    /// Loads the signatures already stored into the index, a page at a time. Run at launch and at unlock.
-    func loadSimilarityIndex() async throws {
+    private struct SealedMetadataDTO {
+        let id: UUID
+        let ciphertext: Data
+        let nonce: Data
+        let aad: Data?
+    }
+
+    private struct SealedMetadataPage {
+        let dtos: [SealedMetadataDTO]
+        let fetchedCount: Int
+        let nextCursor: Date?
+        let nextSkipping: Set<UUID>
+    }
+
+    /// Loads stored signatures in keyset-paginated batches using an ephemeral `ModelContext` and two-phase DTO
+    /// decryption (never decrypting or mutating `PreviewTextCache` inside `StoreMutationGate.withReadLock`), and
+    /// discards any ID deleted, secreted, or edited while paging yielded.
+    func loadSimilarityIndex(force: Bool = true) async throws {
+        if !force, hasLoadedSimilarityIndex { return }
         similarityEpoch &+= 1
         let epoch = similarityEpoch
-        similarity.removeAll()
+        similarity.beginLoad()
+        hasLoadedSimilarityIndex = false
+        let pageSize = 250
+        var cursor: Date?
+        var excluding: Set<UUID> = []
         var entries: [(id: UUID, signature: TextSignature)] = []
-        try await forEachClip(
-            matching: FetchDescriptor<ClipboardItem>(
-                predicate: #Predicate { $0.metadataCiphertext != nil && $0.sensitivityRaw == nil && !$0.isNSFW }
-            ),
-            saves: false
-        ) { item in
-            guard let values = item.metadata.signature, values.count == TextSignature.width else { return }
-            entries.append((item.id, TextSignature(values: values)))
+        let crypto = BlobEncryption()
+        let decoder = JSONDecoder()
+        while !Task.isCancelled, epoch == similarityEpoch {
+            let limit = max(pageSize, excluding.count + pageSize)
+            let page = try fetchSealedMetadataPage(cursor: cursor, excluding: excluding, limit: limit)
+            for dto in page.dtos {
+                guard let plain = try? crypto.decrypt(
+                    .init(ciphertext: dto.ciphertext, nonce: dto.nonce),
+                    associatedData: dto.aad
+                ),
+                    let meta = try? decoder.decode(ItemMetadata.self, from: plain),
+                    let values = meta.signature, values.count == TextSignature.width else { continue }
+                entries.append((dto.id, TextSignature(values: values)))
+            }
+            if page.fetchedCount < limit || page.dtos.isEmpty { break }
+            cursor = page.nextCursor
+            excluding = page.nextSkipping
+            await Task.yield()
         }
         guard epoch == similarityEpoch, !Task.isCancelled else {
             similarity.removeAll()
+            hasLoadedSimilarityIndex = false
             return
         }
-        similarity.insertBatch(entries)
+        similarity.finishLoad(entries)
+        hasLoadedSimilarityIndex = true
+    }
+
+    private func fetchSealedMetadataPage(
+        cursor: Date?,
+        excluding skipIDs: Set<UUID>,
+        limit: Int
+    ) throws
+    -> SealedMetadataPage {
+        let bound = cursor ?? Date.distantFuture
+        return try StoreMutationGate.withReadLock(for: modelContainer) {
+            try autoreleasepool {
+                let ephemeral = ModelContext(modelContainer)
+                var descriptor = FetchDescriptor<ClipboardItem>(
+                    predicate: #Predicate {
+                        $0.metadataCiphertext != nil && $0.sensitivityRaw == nil && !$0.isNSFW
+                            && $0.timestamp <= bound
+                    },
+                    sortBy: [SortDescriptor(\.timestamp, order: .reverse)]
+                )
+                descriptor.fetchLimit = limit
+                let batch = try ephemeral.fetch(descriptor)
+                var dtos: [SealedMetadataDTO] = []
+                dtos.reserveCapacity(batch.count)
+                var lastTimestamp = cursor
+                var seenAtLast = skipIDs
+                for item in batch where !skipIDs.contains(item.id) {
+                    if item.timestamp != lastTimestamp {
+                        lastTimestamp = item.timestamp
+                        seenAtLast = item.timestamp == cursor ? skipIDs : []
+                    }
+                    seenAtLast.insert(item.id)
+                    guard let cipher = item.metadataCiphertext, let nonce = item.metadataNonce else { continue }
+                    dtos.append(SealedMetadataDTO(
+                        id: item.id,
+                        ciphertext: StoreMutationGate.copyDetached(cipher),
+                        nonce: StoreMutationGate.copyDetached(nonce),
+                        aad: BlobEncryption.associatedData(itemID: item.id, field: .metadata)
+                    ))
+                }
+                return SealedMetadataPage(
+                    dtos: dtos,
+                    fetchedCount: batch.count,
+                    nextCursor: lastTimestamp,
+                    nextSkipping: seenAtLast
+                )
+            }
+        }
     }
 
     /// Signs up to `limit` eligible clips that have none, newest first, and returns how many were left to do. The app
@@ -137,6 +217,7 @@ public extension StorageService {
     func dropSimilarityIndex() {
         similarityEpoch &+= 1
         similarity.removeAll()
+        hasLoadedSimilarityIndex = false
     }
 
     private func signature(of id: UUID) -> TextSignature? {

@@ -16,6 +16,7 @@ struct ClipDetailView: View {
     @Environment(\.pestoSurface) private var ground
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Query(sort: \Pinboard.sortOrder) private var collections: [Pinboard]
+    @AppStorage(Setting.lockedCollections) private var lockedCollectionsStored: String
     @State private var content: ClipContent?
     @State private var revealedText: String?
     @State private var recognizedText: String?
@@ -24,6 +25,7 @@ struct ClipDetailView: View {
     @State var similarIDs: [UUID] = []
     @State var familyProposal: String?
     @State private var loadedID: UUID?
+    @State private var showsImagePreview = false
     @State var textIsActive = false
     @State private var editsLongText = false
     @State var textHandle = ClipTextHandle()
@@ -51,6 +53,14 @@ struct ClipDetailView: View {
             .sheet(item: snippetEditorBinding) { target in
                 MobileSnippetEditorView(target: target)
             }
+            .fullScreenCover(isPresented: $showsImagePreview) {
+                ClipPreviewView(
+                    store: store,
+                    itemID: itemID,
+                    onDismiss: { showsImagePreview = false },
+                    showsOpenDetail: false
+                )
+            }
         }
         #if DEBUG
         .overlay(alignment: .topTrailing) {
@@ -71,39 +81,56 @@ struct ClipDetailView: View {
         Binding(get: { isSheet ? library.snippetEditor : nil }, set: { library.snippetEditor = $0 })
     }
 
+    private func isCollectionAllowed(for item: ClipboardItem) -> Bool {
+        let lock = appState.secretReveal.collectionLock(locked: lockedCollectionsStored)
+        let activeCollectionID: UUID? = if case let .collection(cid) = library.filter.scope { cid } else { nil }
+        return lock.admits(collectionID: item.collectionID, in: activeCollectionID)
+    }
+
     private func detail(_ item: ClipboardItem) -> some View {
         let concealment = appState.secretReveal.concealment(for: item)
-        return detailScroll(item, concealment: concealment)
-            .background(ground.ignoresSafeArea())
-            .accessibilityIdentifier(MobileAccessibilityID.clipDetail)
-            .navigationTitle(item.type.presentation.label)
-            .toolbar { toolbar(item, concealment: concealment) }
-            .task(id: TaskKey(
-                id: item.id,
-                covered: concealment.isConcealed,
-                content: item.contentHash,
-                byteSize: item.byteSize,
-                analysisPending: item.analysisPending,
-                sensitivityRaw: item.sensitivityRaw
-            )) {
-                await reloadDetail(for: item, concealment: concealment)
+        let collectionAllowed = isCollectionAllowed(for: item)
+        return Group {
+            if collectionAllowed {
+                detailScroll(item, concealment: concealment)
+            } else {
+                ContentUnavailableView("Collection Locked", systemImage: "lock")
             }
-            .onChange(of: appState.secretReveal.isShown(item.id)) { _, shown in
-                if !shown { library.endTextEdit() }
-                guard let container = appState.historyContainer else { return }
-                let id = item.id
-                Task {
-                    let loaded = await revealed(id, type: item.type, isShown: shown, container: container)
-                    guard !Task.isCancelled, self.itemID == id, appState.secretReveal.isShown(id) == shown else {
-                        return
-                    }
-                    revealedText = loaded
+        }
+        .background(ground.ignoresSafeArea())
+        .accessibilityIdentifier(MobileAccessibilityID.clipDetail)
+        .navigationTitle(item.type.presentation.label)
+        .toolbar { toolbar(item, concealment: concealment) }
+        .onChange(of: collectionAllowed) { _, allowed in
+            if !allowed { clearSensitiveDetailState() }
+        }
+        .task(id: TaskKey(
+            id: item.id,
+            covered: concealment.isConcealed,
+            collectionAllowed: collectionAllowed,
+            content: item.contentHash,
+            byteSize: item.byteSize,
+            analysisPending: item.analysisPending,
+            sensitivityRaw: item.sensitivityRaw
+        )) {
+            await reloadDetail(for: item, concealment: concealment, collectionAllowed: collectionAllowed)
+        }
+        .onChange(of: appState.secretReveal.isShown(item.id)) { _, shown in
+            if !shown { library.endTextEdit() }
+            guard let container = appState.historyContainer else { return }
+            let id = item.id
+            Task {
+                let loaded = await revealed(id, type: item.type, isShown: shown, container: container)
+                guard !Task.isCancelled, self.itemID == id, appState.secretReveal.isShown(id) == shown else {
+                    return
                 }
+                revealedText = loaded
             }
-            .onChange(of: appState.isHistoryLocked) { _, locked in
-                if locked { clearSensitiveDetailState() }
-            }
-            .onChange(of: itemID) { clearLoadedDetail() }
+        }
+        .onChange(of: appState.isHistoryLocked) { _, locked in
+            if locked { clearSensitiveDetailState() }
+        }
+        .onChange(of: itemID) { clearLoadedDetail() }
     }
 
     private func detailScroll(_ item: ClipboardItem, concealment: CardConcealment) -> some View {
@@ -164,12 +191,20 @@ struct ClipDetailView: View {
                     .accessibilityIdentifier(MobileAccessibilityID.editTextButton)
             }
         case .readOnly:
-            ClipBodyView(item: item, content: content, concealment: concealment, revealedText: revealedText)
-                .accessibilityIdentifier(MobileAccessibilityID.clipDetailBody)
+            ClipBodyView(
+                item: item,
+                content: content,
+                concealment: concealment,
+                revealedText: revealedText,
+                onTapImage: item.type == .image && !concealment.isConcealed && item.sensitivityRaw == nil
+                    ? { showsImagePreview = true } : nil
+            )
+            .accessibilityIdentifier(MobileAccessibilityID.clipDetailBody)
         }
     }
 
     private func clearSensitiveDetailState() {
+        showsImagePreview = false
         library.endTextEdit()
         clearLoadedDetail()
     }
@@ -188,14 +223,18 @@ struct ClipDetailView: View {
         copiedRecognizedText = false
     }
 
-    private func reloadDetail(for item: ClipboardItem, concealment: CardConcealment) async {
+    private func reloadDetail(
+        for item: ClipboardItem,
+        concealment: CardConcealment,
+        collectionAllowed: Bool
+    ) async {
         guard !Task.isCancelled, library.openClipID == itemID else { return }
         let id = item.id
         // The same clip saved again (an edit here, a sync) keeps its card until the new text is read, so the editor
         // stays where the person is typing instead of blinking out.
         if loadedID != id { clearLoadedDetail() }
         let revision = item.contentHash
-        guard !concealment.isConcealed, !appState.isHistoryLockedNow(),
+        guard collectionAllowed, !concealment.isConcealed, !appState.isHistoryLockedNow(),
               let container = appState.historyContainer else
         {
             clearSensitiveDetailState()
@@ -210,8 +249,9 @@ struct ClipDetailView: View {
             let lock = appState.secretReveal.collectionLock(
                 locked: AppDefaults.store.value(for: Setting.lockedCollections)
             )
+            let activeCollectionID: UUID? = if case let .collection(cid) = library.filter.scope { cid } else { nil }
             let fetchedOCR = try? await service.hoverRecognizedText(
-                id: id, collectionLock: lock, scope: library.collectionIDForReordering
+                id: id, collectionLock: lock, scope: activeCollectionID
             )
             guard !Task.isCancelled else { return }
             recognizedText = fetchedOCR
@@ -222,39 +262,6 @@ struct ClipDetailView: View {
             id, type: item.type, isShown: appState.secretReveal.isShown(id), container: container
         )
         await loadSimilarClips(for: item)
-    }
-
-    private func recognizedTextCard(_ text: String, item: ClipboardItem) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .center, spacing: 8) {
-                Text("Text in the picture")
-                    .font(.caption.weight(.semibold))
-                    .pestoQuiet()
-                Spacer(minLength: 0)
-                Button(
-                    copiedRecognizedText ? "Copied" : "Copy Text",
-                    systemImage: copiedRecognizedText ? "checkmark" : "doc.on.doc"
-                ) {
-                    copyResetTask?.cancel()
-                    copyResetTask = Task {
-                        if await appState.copyRecognizedText(of: item) {
-                            copiedRecognizedText = true
-                            try? await Task.sleep(for: .seconds(1.5))
-                            guard !Task.isCancelled else { return }
-                            copiedRecognizedText = false
-                        }
-                    }
-                }
-                .font(.caption.weight(.medium))
-            }
-            Text(text)
-                .font(.callout)
-                .textSelection(.enabled)
-                .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .padding(12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 
     private func revealed(_ id: UUID, type: ClipboardType, isShown: Bool, container: ModelContainer) async -> String? {
@@ -268,6 +275,7 @@ struct ClipDetailView: View {
     private struct TaskKey: Hashable {
         let id: UUID
         let covered: Bool
+        let collectionAllowed: Bool
         let content: String
         let byteSize: Int
         let analysisPending: Bool
@@ -417,5 +425,40 @@ struct ClipDetailView: View {
     private func openExternallyIfAllowed(_ url: URL, for item: ClipboardItem) {
         guard !appState.isHistoryLockedNow(), appState.canUseBeforeExpiry(item) else { return }
         appState.openExternally(url)
+    }
+}
+
+private extension ClipDetailView {
+    func recognizedTextCard(_ text: String, item: ClipboardItem) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .center, spacing: 8) {
+                Text("Text in the picture")
+                    .font(.caption.weight(.semibold))
+                    .pestoQuiet()
+                Spacer(minLength: 0)
+                Button(
+                    copiedRecognizedText ? "Copied" : "Copy Text",
+                    systemImage: copiedRecognizedText ? "checkmark" : "doc.on.doc"
+                ) {
+                    copyResetTask?.cancel()
+                    copyResetTask = Task {
+                        if await appState.copyRecognizedText(of: item) {
+                            copiedRecognizedText = true
+                            try? await Task.sleep(for: .seconds(1.5))
+                            guard !Task.isCancelled else { return }
+                            copiedRecognizedText = false
+                        }
+                    }
+                }
+                .font(.caption.weight(.medium))
+            }
+            Text(text)
+                .font(.callout)
+                .textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 }

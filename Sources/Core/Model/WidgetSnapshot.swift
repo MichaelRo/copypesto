@@ -119,6 +119,54 @@ public struct WidgetSnapshot: Codable, Equatable, Sendable {
         )
     }
 
+    /// Returns a narrowed snapshot with `clipIDs` stripped immediately (0 ms privacy/deletion removal), pruning any
+    /// orphaned thumbnails and app icons while waiting for the debounced full backfill.
+    public func removing(clipIDs: Set<UUID>) -> WidgetSnapshot {
+        guard !clipIDs.isEmpty else { return self }
+        return pruned(
+            clips: clips.filter { !clipIDs.contains($0.id) },
+            pinned: pinned.filter { !clipIDs.contains($0.id) },
+            collections: collections,
+            collectionClipIDs: collectionClipIDs.mapValues { $0.filter { !clipIDs.contains($0) } },
+            collectionClips: collectionClips.filter { !clipIDs.contains($0.id) }
+        )
+    }
+
+    /// Returns a narrowed snapshot with a newly locked collection and all clips belonging to it (both those listed in
+    /// `collectionClipIDs[collectionID]` and any additional `clipIDs` from `clips`, `pinned`, or smart collections)
+    /// stripped immediately (0 ms privacy removal).
+    public func removing(collectionID: UUID, clipIDs: Set<UUID> = []) -> WidgetSnapshot {
+        let dropped = Set(collectionClipIDs[collectionID] ?? []).union(clipIDs)
+        var keptIDs = collectionClipIDs
+        keptIDs.removeValue(forKey: collectionID)
+        keptIDs = keptIDs.mapValues { $0.filter { !dropped.contains($0) } }
+        return pruned(
+            clips: clips.filter { !dropped.contains($0.id) },
+            pinned: pinned.filter { !dropped.contains($0.id) },
+            collections: collections.filter { $0.id != collectionID },
+            collectionClipIDs: keptIDs,
+            collectionClips: collectionClips.filter { !dropped.contains($0.id) }
+        )
+    }
+
+    private func pruned(
+        clips: [WidgetClip], pinned: [WidgetClip], collections: [WidgetCollection],
+        collectionClipIDs: [UUID: [UUID]], collectionClips: [WidgetClip]
+    )
+    -> WidgetSnapshot {
+        let remaining = clips + pinned + collectionClips
+        let keptIDs = Set(remaining.map(\.id))
+        let keptBundles = Set(remaining.compactMap(\.sourceBundleID))
+        return WidgetSnapshot(
+            createdAt: createdAt, theme: theme, clips: clips, pinned: pinned,
+            collections: collections, collectionClipIDs: collectionClipIDs,
+            collectionClips: collectionClips, isLocked: isLocked, isHidden: isHidden,
+            expiresAt: expiresAt,
+            appIcons: appIcons.filter { keptBundles.contains($0.key) },
+            thumbnails: thumbnails.filter { keptIDs.contains($0.key) }
+        )
+    }
+
     /// Returns the same snapshot with freshly decoded thumbnails merged once by clip id.
     public func attachingThumbnails(_ newThumbnails: [UUID: Data]) -> WidgetSnapshot {
         guard !newThumbnails.isEmpty else { return self }

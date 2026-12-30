@@ -129,7 +129,7 @@ extension MobileAppState {
             if summary.restored > 0 || summary.removedByTombstone > 0 {
                 writeQuickInsert()
                 await writeWidget()
-                startSimilarityWork()
+                startSimilarityWork(forceReload: true)
             }
             return summary
         } catch {

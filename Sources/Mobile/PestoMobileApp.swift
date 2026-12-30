@@ -45,15 +45,19 @@ struct PestoMobileApp: App {
                 ) { _ in
                     appState.deviceDidLock()
                 }
+                .onReceive(
+                    NotificationCenter.default
+                        .publisher(for: UIApplication.didReceiveMemoryWarningNotification)
+                ) { _ in
+                    appState.stopSimilarityWork()
+                }
         }
         .onChange(of: scenePhase) { _, phase in
             switch phase {
             case .active:
                 Task { await appState.activate() }
             case .inactive:
-                if appState.isActivated {
-                    appState.startQuickInsertWrite(makesPictures: false)
-                }
+                break
             case .background:
                 appState.didLeaveForeground()
                 appState.syncDidEnterBackground()

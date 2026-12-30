@@ -6,6 +6,7 @@ import SwiftUI
 struct LibraryEmptyState: View {
     let isEmpty: Bool
     let hasClips: Bool
+    let scope: LibraryScope
     @Environment(MobileAppState.self) private var appState
     @Environment(LibraryModel.self) private var library
     @Query(sort: \Pinboard.sortOrder) private var collections: [Pinboard]
@@ -146,13 +147,13 @@ struct LibraryEmptyState: View {
     }
 
     private var isSnippetsScope: Bool {
-        guard case let .collection(id) = library.filter.scope else { return false }
+        guard case let .collection(id) = scope else { return false }
         if id == PredicateRuleSet.snippetsCollectionID { return true }
         return collections.first(where: { $0.id == id })?.isSnippetsSmartCollection == true
     }
 
     private var searchedScopeName: String? {
-        switch library.filter.scope {
+        switch scope {
         case .all: nil
         case .pinned: String(localized: "Pinned")
         case let .collection(id): collections.first { $0.id == id }?.name
@@ -163,7 +164,7 @@ struct LibraryEmptyState: View {
         if library.isSearching, !library.filter.kinds.isEmpty {
             return String(localized: "No clip of this kind matches.")
         }
-        return switch library.filter.scope {
+        return switch scope {
         case .pinned: String(localized: "Pin a clip to keep it here for good.")
         case .collection: String(localized: "Add a clip to this collection from its menu.")
         case .all: String(localized: "Nothing matches.")

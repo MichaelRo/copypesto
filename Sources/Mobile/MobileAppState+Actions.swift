@@ -157,9 +157,10 @@ extension MobileAppState {
             try await service.deleteItems(ids: ids, reason: .user)
             ids.forEach(secretReveal.hide)
             offerUndo(since: mark)
-            // A deleted clip leaves AutoFill/keyboard immediately without blocking the main actor on a full rebuild.
-            removeClipsFromQuickInsert(ids: Set(ids))
-            await writeWidget()
+            // Deleted clips leave AutoFill/keyboard and widgets immediately (0 ms strip) with debounced backfill (I3).
+            let removed = Set(ids)
+            removeClipsFromQuickInsert(ids: removed)
+            narrowWidget(removingClipIDs: removed)
             if let sync, sync.isEnabled {
                 Task { await sync.syncNow() }
             }
@@ -269,7 +270,9 @@ extension MobileAppState {
         }
         HangDiagnostics.measure("clipboardWrite") {
             MobileClipboard.write(.text(joined.text), protected: joined.isProtected)
+            lastClipCopyAt = clock()
         }
+        noteCopiedBatch(textual)
         if joined.leftOut > 0 {
             let notice = String(localized: "Copy takes up to 10 MB of text. The first clips you selected were copied.")
             tell(notice)
@@ -351,22 +354,49 @@ extension MobileAppState {
         return true
     }
 
-    func moveToCollection(_ item: ClipboardItem, collectionID: UUID?) {
-        guard let context = item.modelContext else { return }
-        guard item.collectionID != collectionID else { return }
-        clipEditor(context: context).edit(item) {
-            $0.collectionID = collectionID
-            $0.collectionOrder = nil
+    /// Bumps timestamps of multi-selected clips copied together (D8) in selection order.
+    private func noteCopiedBatch(_ items: [ClipboardItem]) {
+        guard !items.isEmpty else { return }
+        let baseDate = clock()
+        if let service = storageService {
+            let ids = items.map(\.id)
+            Task { [weak self] in
+                do {
+                    try await service.noteUsedBatch(ids: ids, countPaste: true, baseDate: baseDate)
+                } catch {
+                    let message = error.localizedDescription
+                    Self.logger.error("Couldn\u{2019}t update joined timestamps: \(message, privacy: .public)")
+                    self?.tell(String(localized: "Couldn\u{2019}t save the change."), isProblem: true)
+                }
+            }
+            return
         }
+        guard let context = items.first?.modelContext else { return }
+        for (offset, item) in items.enumerated() {
+            item.notePasted(at: baseDate.addingTimeInterval(-Double(offset) * 0.001))
+        }
+        report("Couldn\u{2019}t save the change.") { try saveChanges(context) }
+    }
+
+    func moveToCollection(_ item: ClipboardItem, collectionID: UUID?) {
+        moveToCollection([item], collectionID: collectionID)
     }
 
     func moveToCollection(_ items: [ClipboardItem], collectionID: UUID?) {
         guard let context = items.first?.modelContext, !items.isEmpty else { return }
         let moving = items.filter { $0.collectionID != collectionID }
         guard !moving.isEmpty else { return }
+        let orders: [Int?] = if let collectionID {
+            CollectionOrder.ordersForNewlyAdded(
+                count: moving.count, into: collectionID, in: context, excluding: Set(moving.map(\.id))
+            )
+        } else {
+            Array(repeating: nil, count: moving.count)
+        }
+        let orderByID = Dictionary(uniqueKeysWithValues: zip(moving.map(\.id), orders))
         clipEditor(context: context).edit(moving) {
             $0.collectionID = collectionID
-            $0.collectionOrder = nil
+            $0.collectionOrder = orderByID[$0.id].flatMap(\.self)
         }
     }
 
@@ -382,19 +412,29 @@ extension MobileAppState {
     func setSensitive(_ items: [ClipboardItem], to sensitive: Bool) {
         guard let context = items.first?.modelContext else { return }
         clipEditor(context: context).setSensitive(items, to: sensitive)
-        removeCoveredFromQuickInsert(items)
+        removeCoveredFromOutsideSurfaces(items)
     }
 
     func alwaysCoverClips(fromAppOf item: ClipboardItem) {
         guard let context = item.modelContext else { return }
         clipEditor(context: context).alwaysCoverClips(fromAppOf: item)
-        removeCoveredFromQuickInsert([item])
+        removeCoveredFromOutsideSurfaces([item])
     }
 
     func toggleSensitive(_ item: ClipboardItem) {
         guard let context = item.modelContext else { return }
         clipEditor(context: context).toggleSensitive(item)
-        removeCoveredFromQuickInsert([item])
+        removeCoveredFromOutsideSurfaces([item])
+    }
+
+    private func removeCoveredFromOutsideSurfaces(_ items: [ClipboardItem]) {
+        let coveredIDs = Set(items.filter(\.isAlwaysCovered).map(\.id))
+        guard !coveredIDs.isEmpty else { return }
+        for id in coveredIDs {
+            ThumbnailCache.shared.remove(for: id)
+        }
+        removeClipsFromQuickInsert(ids: coveredIDs)
+        narrowWidget(removingClipIDs: coveredIDs)
     }
 
     func moveCollection(_ board: Pinboard, direction: Int, among collections: [Pinboard]) {
@@ -528,23 +568,27 @@ extension MobileAppState {
         }
         lastClipCopyAt = nil
         cancelPendingCollectionImport()
-        historyLock.didLeaveForeground(at: clock())
-        if historyLock.locksImmediatelyOnBackground {
-            lockHistory()
-        }
+        let now = clock()
+        historyLock.didLeaveForeground(at: now)
+        if historyLock.locksImmediatelyOnBackground { lockHistory() }
         closeAI()
-        stopSimilarityWork()
+        if !historyLock.isLocked { pauseSimilarityWork() }
         secretReveal.hideAll()
         decodedJWT = nil
+        let expectedExpiry = historyLock.outsideExpiresAt(at: now)
+        let expiryMoved = lastQuickInsertSet != nil && lastQuickInsertSet?.expiresAt != expectedExpiry
+        let needsQuickInsertFlush = !historyLock.holdsOutsideSurfaces
+            && (
+                quickInsertNeedsWrite || quickInsertRewrite != nil || lastQuickInsertSet == nil
+                    || quickInsertPicturesUse == nil || expiryMoved
+            )
         let hold = backgroundWork.hold("Widget snapshot") { [weak self] in self?.quickInsertPictures?.cancel() }
-        startQuickInsertWrite()
+        if needsQuickInsertFlush { startQuickInsertWrite() }
         Task {
-            await Task.detached(priority: .utility) {
-                LinkPreviewCache.shared.flush()
-            }.value
-            await quickInsertSettled()
+            await Task.detached(priority: .utility) { LinkPreviewCache.shared.flush() }.value
+            if needsQuickInsertFlush { await quickInsertSettled() }
             await refreshWidgetPresence()
-            await quickInsertPicturesSettled()
+            if needsQuickInsertFlush { await quickInsertPicturesSettled() }
             hold.finish()
         }
     }

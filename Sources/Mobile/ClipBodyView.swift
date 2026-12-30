@@ -13,6 +13,7 @@ struct ClipBodyView: View {
     /// The detail's in-place editor (ADR 0016), drawn where the text would be; a link keeps its title above it and a
     /// color its swatch.
     var textEditor: ClipTextEditor?
+    var onTapImage: (() -> Void)?
     @Environment(MobileAppState.self) private var appState
 
     var body: some View {
@@ -45,7 +46,7 @@ struct ClipBodyView: View {
     private var uncovered: some View {
         switch item.type {
         case .image:
-            ClipThumbnail(
+            let thumbnail = ClipThumbnail(
                 itemID: item.id, byteSize: item.byteSize, maxPixel: 2048,
                 accessibilityText: PictureLabel.make(
                     width: item.pixelWidth, height: item.pixelHeight,
@@ -54,6 +55,15 @@ struct ClipBodyView: View {
             )
             .frame(maxWidth: .infinity, minHeight: 160)
             .clipShape(.rect(cornerRadius: 10))
+            if let onTapImage {
+                thumbnail
+                    .contentShape(.rect)
+                    .onTapGesture(perform: onTapImage)
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityHint(Text("Opens full-screen zoomable preview."))
+            } else {
+                thumbnail
+            }
         case .url:
             link
         case .color:

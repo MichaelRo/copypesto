@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT
-import CryptoKit
 import PestoCore
 import SwiftUI
 
@@ -41,7 +40,7 @@ struct ItemFootLineView: View {
             showsGIF: !covered && showsGIF,
             trailingMark: covered ? nil : trailingMark,
             trailingSymbol: !covered && item.isTemplate ? "curlybraces" : nil,
-            appIcon: sourceApp.flatMap(Self.icon),
+            appIcon: sourceApp.flatMap { Self.icon($0, catalogRevision: sourceApps?.revision ?? 0) },
             mark: !showsMarkDot ? nil : CardMarkDisplay(
                 mark: item.mark,
                 differentiateWithoutColor: differentiateWithoutColorOverride ?? differentiateWithoutColor,
@@ -57,18 +56,27 @@ extension ItemFootLineView {
         covered ? nil : badge
     }
 
-    @MainActor private static let icons = NSCache<NSString, UIImage>()
+    @MainActor private static let icons: NSCache<NSString, UIImage> = {
+        let cache = NSCache<NSString, UIImage>()
+        cache.countLimit = SourceAppCatalogStore.maxEntries
+        return cache
+    }()
 
-    /// An app's icon, decoded once per app and icon.
     @MainActor
     static func icon(_ entry: SyncAppCatalog.Entry) -> UIImage? {
-        // The whole icon's digest: an app's new icon must not hit its old one in the cache.
-        let digest = SHA256.hash(data: entry.icon).prefix(8).map { String(format: "%02x", $0) }.joined()
-        let key = "\(entry.bundleID)#\(digest)" as NSString
+        icon(entry, catalogRevision: 0)
+    }
+
+    /// An app's icon, decoded once per `(bundleID, catalogRevision, byteCount)` with `preparingForDisplay()` — O(1)
+    /// lookup without per-frame SHA256 hashing on `@MainActor` (I1).
+    @MainActor
+    static func icon(_ entry: SyncAppCatalog.Entry, catalogRevision: Int) -> UIImage? {
+        let key = "\(entry.bundleID)#\(catalogRevision)#\(entry.icon.count)" as NSString
         if let cached = icons.object(forKey: key) { return cached }
-        guard let image = UIImage(data: entry.icon) else { return nil }
-        icons.setObject(image, forKey: key)
-        return image
+        guard let raw = UIImage(data: entry.icon) else { return nil }
+        let prepared = raw.preparingForDisplay() ?? raw
+        icons.setObject(prepared, forKey: key)
+        return prepared
     }
 }
 

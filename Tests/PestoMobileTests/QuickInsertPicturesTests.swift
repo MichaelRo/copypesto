@@ -189,6 +189,7 @@ struct QuickInsertPicturesTests {
             await gate.arrive()
         }
 
+        state.quickInsertPicturesUse = nil
         state.didLeaveForeground()
         await gate.arrived()
         await state.quickInsertSettled()

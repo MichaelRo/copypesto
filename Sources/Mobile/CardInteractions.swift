@@ -65,23 +65,39 @@ struct CardAccessibility: ViewModifier {
                     card.copy()
                 }
             }
-            .accessibilityAction(named: Text("Details")) { card.library.open(item.id) }
+            .accessibilityAction(named: Text(card.appState.canEditText(item) ? "Edit" : "Details")) {
+                if card.appState.canEditText(item) {
+                    card.library.openForTyping(item.id)
+                } else {
+                    card.library.open(item.id)
+                }
+            }
+            .modifier(OptionalAction(
+                name: "Copy Recognized Text",
+                isOffered: offersRecognizedText(item, concealment: concealment)
+            ) {
+                Task { await card.appState.copyRecognizedText(of: item) }
+            })
             .accessibilityAction(named: Text(item.isPinned ? "Unpin" : "Pin")) { card.togglePin() }
             .modifier(OptionalAction(
                 name: "Share", isOffered: !concealment.isConcealed && item.type != .file
             ) { card.share() })
-            .modifier(OptionalAction(
-                name: "Show",
-                isOffered: card.isCoveredForPrivacy
-                    || concealment.isNSFWBlurred
-                    || item.sensitivityRaw != nil && concealment.isConcealed
-            ) { card.show() })
-            .modifier(OptionalAction(
-                name: "Hide",
-                isOffered: (item.sensitivityRaw != nil && card.appState.secretReveal.isShown(item.id))
-                    || (item.isNSFW && card.appState.secretReveal.isNSFWShown(item.id))
-            ) { card.hide() })
+            .modifier(OptionalAction(name: "Show", isOffered: canShow(item, concealment: concealment)) { card.show() })
+            .modifier(OptionalAction(name: "Hide", isOffered: canHide(item)) { card.hide() })
             .accessibilityAction(named: Text("Delete")) { card.delete() }
+    }
+
+    private func canShow(_ item: ClipboardItem, concealment: CardConcealment) -> Bool {
+        card.isCoveredForPrivacy || concealment.isNSFWBlurred || (item.sensitivityRaw != nil && concealment.isConcealed)
+    }
+
+    private func canHide(_ item: ClipboardItem) -> Bool {
+        (item.sensitivityRaw != nil && card.appState.secretReveal.isShown(item.id))
+            || (item.isNSFW && card.appState.secretReveal.isNSFWShown(item.id))
+    }
+
+    private func offersRecognizedText(_ item: ClipboardItem, concealment: CardConcealment) -> Bool {
+        item.type == .image && !concealment.isConcealed && card.appState.copyOffer(for: item).offersRecognizedText
     }
 
     private func hint(selecting: Bool) -> LocalizedStringKey {

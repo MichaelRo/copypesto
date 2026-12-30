@@ -309,11 +309,6 @@ public struct QuickInsertMenu: Equatable, Sendable {
         return groups(matching: keywords, chip: chip, filter: filter, now: now, calendar: calendar)
     }
 
-    private static func hasTitlePrefix(_ entry: QuickInsertEntry, needle: String) -> Bool {
-        let primary = entry.customTitle ?? entry.ogTitle ?? entry.title
-        return foldForSearch(primary).hasPrefix(needle)
-    }
-
     private static func foldForSearch(_ raw: String) -> String {
         let folded = raw.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil)
         guard folded.unicodeScalars.contains(where: { $0.value >= 0x0591 && $0.value <= 0x05F4 }) else {

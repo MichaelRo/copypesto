@@ -97,12 +97,6 @@ public enum SnippetCardText {
         return result
     }
 
-    /// Paragraphs of typed snippet segments, splitting on blank lines (`\n\n`) just like `CardPreviewText.paragraphs`.
-    public static func paragraphSegments(_ template: String) -> [[Segment]] {
-        let cleaned = withoutCutToken(template)
-        return CardPreviewText.paragraphs(cleaned).map { segments($0) }
-    }
-
     /// The names are strongly emphasized, which a view may also tint.
     public static func attributed(_ template: String) -> AttributedString {
         var result = AttributedString()

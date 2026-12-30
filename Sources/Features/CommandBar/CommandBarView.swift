@@ -481,13 +481,6 @@ struct CommandBarView: View {
         }
     }
 
-    private var searchField: some View {
-        HStack(spacing: 8) {
-            searchInput
-            searchTrailingButtons
-        }
-    }
-
     private var searchInput: some View {
         HStack(spacing: 6) {
             Image(systemName: "magnifyingglass")

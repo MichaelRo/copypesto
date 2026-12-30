@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 import Foundation
 
-/// A clip dragged to the Desktop or a Finder window has to arrive as a file: those drops take files and file promises,
-/// not the data representations a text field or an editor accepts. The file is written when the drop asks for it, owner
-/// only, in a folder tracked per item ID and swept on clip deletion, short TTL, Quit, History Lock, and launch.
+/// Formats exported filenames and writes owner-only temporary files in `$TMPDIR` for Paste/Copy as File and Share
+/// sheet actions (`pesto-drag-*` folders are swept on Quit, History Lock, Clear History, and launch). Finder drags use
+/// `NSFilePromiseProvider` (`CardDragPayloadBuilder`) directly without staging through `$TMPDIR`.
 public enum DragFile {
     public static let folderPrefix = PestoTempFolders.dragPrefix
 
@@ -43,20 +43,6 @@ public enum DragFile {
         } catch {
             PestoTempFolders.remove(folder)
             return nil
-        }
-    }
-
-    /// Removes a specific `pesto-drag-*` folder after a short grace period so receiving apps can finish copying the
-    /// file while avoiding indefinite plaintext persistence in `$TMPDIR` (ADR 0002).
-    public static func scheduleCleanup(
-        of fileURL: URL, forItemID itemID: UUID? = nil, after delay: Duration = .seconds(60)
-    ) {
-        let folder = fileURL.deletingLastPathComponent()
-        guard folder.lastPathComponent.hasPrefix(folderPrefix) else { return }
-        Task.detached(priority: .utility) {
-            try? await Task.sleep(for: delay)
-            PestoTempFolders.remove(folder)
-            if let itemID { PestoTempFolders.untrackDragFolder(folder, forItemID: itemID) }
         }
     }
 

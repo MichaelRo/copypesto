@@ -425,11 +425,6 @@ extension MobileAppState {
         narrowQuickInsert { ($0.removing(entryIDs: ids), ids) }
     }
 
-    /// A clip the person just covered leaves at once, as a deleted one does.
-    func removeCoveredFromQuickInsert(_ items: [ClipboardItem]) {
-        removeClipsFromQuickInsert(ids: Set(items.filter(\.isAlwaysCovered).map(\.id)))
-    }
-
     /// Removes a newly locked collection and every clip belonging to it from disk immediately (even when the
     /// collection is not listed as a keyboard chip), then schedules a debounced full backfill.
     func removeCollectionFromQuickInsert(collectionID: UUID, clipIDs: Set<UUID> = []) {

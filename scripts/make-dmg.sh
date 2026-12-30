@@ -57,5 +57,5 @@ done
 sync
 hdiutil detach "/Volumes/$VOLUME" -quiet
 rm -f "$OUT"
-hdiutil convert "$RW" -format UDZO -imagekey zlib-level=9 -o "$OUT" > /dev/null
+hdiutil convert "$RW" -format ULMO -o "$OUT" > /dev/null
 echo "$OUT"

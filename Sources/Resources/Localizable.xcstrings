@@ -1373,29 +1373,6 @@
         }
       }
     },
-    "%lld shared clips couldn’t be added." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld shared clip couldn’t be added."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld shared clips couldn’t be added."
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "%lld shortcut conflicts: %@" : {
       "localizations" : {
         "en" : {
@@ -1612,29 +1589,6 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%lld were left out: a secret or a private app."
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "%lld were pictures Pesto can’t share." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld was a picture Pesto can’t share."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld were pictures Pesto can’t share."
                 }
               }
             }
@@ -1995,17 +1949,6 @@
         }
       }
     },
-    "After Recent, Pinned and Snippets, in this order. Drag to reorder, swipe to remove." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "After Recent, Pinned and Snippets, in this order. Drag to reorder, swipe to remove."
-          }
-        }
-      }
-    },
     "After inserting a clip" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -2013,17 +1956,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "After inserting a clip"
-          }
-        }
-      }
-    },
-    "After you copy something, the keyboard shows a Save to Pesto button. Use it to save the copy. Passwords and anything an app marks private are never saved." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "After you copy something, the keyboard shows a Save to Pesto button. Use it to save the copy. Passwords and anything an app marks private are never saved."
           }
         }
       }
@@ -2113,17 +2045,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "All of these"
-          }
-        }
-      }
-    },
-    "All, Pinned, and Snippets (pinned clips with placeholders like {{date}}) appear first, followed by your collections." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "All, Pinned, and Snippets (pinned clips with placeholders like {{date}}) appear first, followed by your collections."
           }
         }
       }
@@ -2408,39 +2329,6 @@
         }
       }
     },
-    "AutoFill and Pesto's keyboard use a sealed set of non-secret text clips. Turn on Pesto in Settings > General > AutoFill & Passwords, or add it in Settings > General > Keyboard > Keyboards and allow Full Access." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "AutoFill and Pesto's keyboard use a sealed set of non-secret text clips. Turn on Pesto in Settings > General > AutoFill & Passwords, or add it in Settings > General > Keyboard > Keyboards and allow Full Access."
-          }
-        }
-      }
-    },
-    "AutoFill and Pesto’s keyboard use a sealed set of non-secret text clips. Turn on Pesto in Settings > General > AutoFill & Passwords, or add it in Settings > General > Keyboard > Keyboards and allow Full Access." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "AutoFill and Pesto’s keyboard use a sealed set of non-secret text clips. Turn on Pesto in Settings > General > AutoFill & Passwords, or add it in Settings > General > Keyboard > Keyboards and allow Full Access."
-          }
-        }
-      }
-    },
-    "AutoFill is enabled." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "AutoFill is enabled."
-          }
-        }
-      }
-    },
     "Automatic fills" : {
       "localizations" : {
         "en" : {
@@ -2623,17 +2511,6 @@
         }
       }
     },
-    "Changes how large the clip cards are" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Changes how large the clip cards are"
-          }
-        }
-      }
-    },
     "Check for updates automatically" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2683,17 +2560,6 @@
     "Choose iCloud Drive or another place that is not only on this device." : {
       "comment" : "A description of the backup destination.",
       "isCommentAutoGenerated" : true
-    },
-    "Choose whether clips can appear on the Lock Screen and which source to show. Secrets never appear." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Choose whether clips can appear on the Lock Screen and which source to show. Secrets never appear."
-          }
-        }
-      }
     },
     "Clean up copied text" : {
       "extractionState" : "manual",
@@ -2850,17 +2716,6 @@
         }
       }
     },
-    "Clipboard, AutoFill & keyboard" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Clipboard, AutoFill & keyboard"
-          }
-        }
-      }
-    },
     "Clips" : {
       "localizations" : {
         "en" : {
@@ -2882,17 +2737,6 @@
         }
       }
     },
-    "Clips from your synced devices arrive through sync either way, and the same copy arriving both ways is one clip. This also keeps copies from your other Apple devices, like a work Mac." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Clips from your synced devices arrive through sync either way, and the same copy arriving both ways is one clip. This also keeps copies from your other Apple devices, like a work Mac."
-          }
-        }
-      }
-    },
     "Clips keep how they look now. New copies are judged by the scan and the filter alone." : {
       "comment" : "The text of the footer of the `LearnedRulesSettings` view.",
       "isCommentAutoGenerated" : true
@@ -2900,17 +2744,6 @@
     "Clips only, never passwords" : {
       "comment" : "A footer that explains that the clips are not for storing passwords.",
       "isCommentAutoGenerated" : true
-    },
-    "Clips past the new limit are deleted now. Pinned clips and clips in collections stay. It can’t be undone." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Clips past the new limit are deleted now. Pinned clips and clips in collections stay. It can’t be undone."
-          }
-        }
-      }
     },
     "Clips past the new limit are deleted now. Pinned clips stay. It can’t be undone." : {
       "extractionState" : "manual",
@@ -3070,17 +2903,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Continue"
-          }
-        }
-      }
-    },
-    "Copied — tap field to Paste" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Copied — tap field to Paste"
           }
         }
       }
@@ -3573,17 +3395,6 @@
         }
       }
     },
-    "Edit as Snippet…" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Edit as Snippet…"
-          }
-        }
-      }
-    },
     "Edit widget to pick one" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -3591,17 +3402,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Edit widget to pick one"
-          }
-        }
-      }
-    },
-    "Edit widget to show clips" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Edit widget to show clips"
           }
         }
       }
@@ -3844,17 +3644,6 @@
         }
       }
     },
-    "For Automatically, also set Paste from Other Apps to Allow in Pesto's iOS Settings. With Save Button, nothing else is needed." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "For Automatically, also set Paste from Other Apps to Allow in Pesto's iOS Settings. With Save Button, nothing else is needed."
-          }
-        }
-      }
-    },
     "For an app that is not installed on this Mac." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4063,17 +3852,6 @@
         }
       }
     },
-    "Hidden on Lock Screen" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hidden on Lock Screen"
-          }
-        }
-      }
-    },
     "Hidden picture" : {
       "localizations" : {
         "en" : {
@@ -4269,17 +4047,6 @@
         }
       }
     },
-    "In the keyboard" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "In the keyboard"
-          }
-        }
-      }
-    },
     "Include an optional section" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -4331,17 +4098,6 @@
         }
       }
     },
-    "Insert from Pesto in other apps" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Insert from Pesto in other apps"
-          }
-        }
-      }
-    },
     "Insert your clips in any app. Clips only, never passwords." : {
       "comment" : "A description of the AutoFill tip.",
       "isCommentAutoGenerated" : true
@@ -4374,17 +4130,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Inserts %@ filter"
-          }
-        }
-      }
-    },
-    "Inserts the first match" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Inserts the first match"
           }
         }
       }
@@ -4535,34 +4280,12 @@
         }
       }
     },
-    "Keyboard Collections" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Keyboard Collections"
-          }
-        }
-      }
-    },
     "Keyboard Settings" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Keyboard Settings"
-          }
-        }
-      }
-    },
-    "Keyboard collections" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Keyboard collections"
           }
         }
       }
@@ -4790,17 +4513,6 @@
         }
       }
     },
-    "Manage Keyboard & AutoFill…" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Manage Keyboard & AutoFill…"
-          }
-        }
-      }
-    },
     "Match" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4822,17 +4534,6 @@
         }
       }
     },
-    "Matching %@" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Matching %@"
-          }
-        }
-      }
-    },
     "Medium" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -4840,17 +4541,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Medium"
-          }
-        }
-      }
-    },
-    "Meeting moved to Thursday at 3" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Meeting moved to Thursday at 3"
           }
         }
       }
@@ -5417,17 +5107,6 @@
         }
       }
     },
-    "Open iOS Settings" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Open iOS Settings"
-          }
-        }
-      }
-    },
     "Open the shelf from anywhere" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5435,17 +5114,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Open the shelf from anywhere"
-          }
-        }
-      }
-    },
-    "Opened Settings. Turn on Pesto under AutoFill & Passwords." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Opened Settings. Turn on Pesto under AutoFill & Passwords."
           }
         }
       }
@@ -5477,17 +5145,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Options for %@"
-          }
-        }
-      }
-    },
-    "Order ships tomorrow by noon" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Order ships tomorrow by noon"
           }
         }
       }
@@ -5653,17 +5310,6 @@
         }
       }
     },
-    "Pesto Hidden" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pesto Hidden"
-          }
-        }
-      }
-    },
     "Pesto Keyboard" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -5796,17 +5442,6 @@
         }
       }
     },
-    "Pesto notices clips you paste often and offers a shortcut, suggests snippets for repeated text, and tidies unused shortcuts." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pesto notices clips you paste often and offers a shortcut, suggests snippets for repeated text, and tidies unused shortcuts."
-          }
-        }
-      }
-    },
     "Pesto opens quietly in the menu bar each time you log in." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5814,17 +5449,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pesto opens quietly in the menu bar each time you log in."
-          }
-        }
-      }
-    },
-    "Pesto saves what you copy when you open it." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pesto saves what you copy when you open it."
           }
         }
       }
@@ -5939,17 +5563,6 @@
         }
       }
     },
-    "Pin with %@" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pin with %@"
-          }
-        }
-      }
-    },
     "Pinned" : {
       "localizations" : {
         "en" : {
@@ -5967,17 +5580,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pinned clip shortcuts"
-          }
-        }
-      }
-    },
-    "Pinned clips and clips in a collection are never removed by retention or Clear History. To skip the iOS paste prompt when Pesto opens, set Paste from Other Apps to Allow in iOS Settings." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pinned clips and clips in a collection are never removed by retention or Clear History. To skip the iOS paste prompt when Pesto opens, set Paste from Other Apps to Allow in iOS Settings."
           }
         }
       }
@@ -6199,17 +5801,6 @@
         }
       }
     },
-    "Recent Clips Widgets" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Recent Clips Widgets"
-          }
-        }
-      }
-    },
     "Recent searches" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6341,17 +5932,6 @@
         }
       }
     },
-    "Resets what Pesto has suggested and re-arms all suggestions." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Resets what Pesto has suggested and re-arms all suggestions."
-          }
-        }
-      }
-    },
     "Restore from Backup" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6463,17 +6043,6 @@
         }
       }
     },
-    "Save copies" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Save copies"
-          }
-        }
-      }
-    },
     "Save pasted clips to" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -6522,34 +6091,12 @@
       "comment" : "A description of the export functionality.",
       "isCommentAutoGenerated" : true
     },
-    "Saves each copy as you make it. In iOS Settings, set Pesto's Paste from Other Apps to Allow; otherwise the keyboard shows a Save to Pesto button. Passwords and anything an app marks private are never saved." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Saves each copy as you make it. In iOS Settings, set Pesto's Paste from Other Apps to Allow; otherwise the keyboard shows a Save to Pesto button. Passwords and anything an app marks private are never saved."
-          }
-        }
-      }
-    },
     "Saves the selected text to Pesto" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Saves the selected text to Pesto"
-          }
-        }
-      }
-    },
-    "Saves what you copied to Pesto" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Saves what you copied to Pesto"
           }
         }
       }
@@ -6641,34 +6188,12 @@
         }
       }
     },
-    "Secrets and explicit clips never appear in widgets. Edit a Home Screen or Lock Screen widget to pick a collection or choose whether clips show while locked." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Secrets and explicit clips never appear in widgets. Edit a Home Screen or Lock Screen widget to pick a collection or choose whether clips show while locked."
-          }
-        }
-      }
-    },
     "Secrets and explicit clips never appear in widgets. Edit a widget to choose what it shows." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Secrets and explicit clips never appear in widgets. Edit a widget to choose what it shows."
-          }
-        }
-      }
-    },
-    "Secrets and explicit clips never appear in widgets. Long-press a widget on your Home Screen and choose Edit Widget to pick a collection or choose what opening a clip does." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Secrets and explicit clips never appear in widgets. Long-press a widget on your Home Screen and choose Edit Widget to pick a collection or choose what opening a clip does."
           }
         }
       }
@@ -6706,17 +6231,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Set Up Backup"
-          }
-        }
-      }
-    },
-    "Set Up Keyboard & AutoFill…" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Set Up Keyboard & AutoFill…"
           }
         }
       }
@@ -6859,28 +6373,6 @@
         }
       }
     },
-    "Show clips in widgets while locked" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Show clips in widgets while locked"
-          }
-        }
-      }
-    },
-    "Show clips in widgets, AutoFill and the keyboard while locked" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Show clips in widgets, AutoFill and the keyboard while locked"
-          }
-        }
-      }
-    },
     "Show suggestions on the shelf" : {
       "localizations" : {
         "en" : {
@@ -6891,34 +6383,12 @@
         }
       }
     },
-    "Show your latest clip on the Lock Screen when turned on in widget settings. Secrets never appear." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Show your latest clip on the Lock Screen when turned on in widget settings. Secrets never appear."
-          }
-        }
-      }
-    },
     "Shown in Keyboard & AutoFill" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Shown in Keyboard & AutoFill"
-          }
-        }
-      }
-    },
-    "Shows all clips again" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Shows all clips again"
           }
         }
       }
@@ -7176,17 +6646,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Suggestions are off. Turn them back on in Settings, under General."
-          }
-        }
-      }
-    },
-    "Switch Search Keyboard" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Switch Search Keyboard"
           }
         }
       }
@@ -7561,17 +7020,6 @@
         }
       }
     },
-    "This deletes every clip that is not pinned or in a collection. It can’t be undone." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This deletes every clip that is not pinned or in a collection. It can’t be undone."
-          }
-        }
-      }
-    },
     "This deletes every clip that is not pinned. It can’t be undone." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7697,28 +7145,6 @@
         }
       }
     },
-    "Turn on Insert from Pesto in other apps in Pesto's Settings." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Turn on Insert from Pesto in other apps in Pesto's Settings."
-          }
-        }
-      }
-    },
-    "Turn on Pesto Keyboard in Pesto's Settings." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Turn on Pesto Keyboard in Pesto's Settings."
-          }
-        }
-      }
-    },
     "Turn this into filters (⌘Return)" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7759,17 +7185,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Two choices, both optional. You can review all of them later in Settings."
-          }
-        }
-      }
-    },
-    "Type {{date}} for an automatic fill or {{name}} for a fill-in question, or pick from the menus above." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Type {{date}} for an automatic fill or {{name}} for a fill-in question, or pick from the menus above."
           }
         }
       }
@@ -7864,28 +7279,6 @@
       }
     },
     "Update your other devices to macOS 26 or iOS and iPadOS 26 or later before rotating to post-quantum sync keys." : {},
-    "Use %@" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Use %@"
-          }
-        }
-      }
-    },
-    "Use placeholders like {{date}} or fill-in questions, or save any clip as a snippet from its menu." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Use placeholders like {{date}} or fill-in questions, or save any clip as a snippet from its menu."
-          }
-        }
-      }
-    },
     "Waiting for the other device to allow it…" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7926,17 +7319,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "What you copy is encrypted on this Mac."
-          }
-        }
-      }
-    },
-    "What you copy on your other Apple devices appears here through Universal Clipboard. Off, Pesto keeps only what you copy on this one." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "What you copy on your other Apple devices appears here through Universal Clipboard. Off, Pesto keeps only what you copy on this one."
           }
         }
       }
@@ -8209,29 +7591,6 @@
         }
       }
     },
-    "You have pasted this clip %lld times. Make it a snippet?" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "You have pasted this clip %lld time. Make it a snippet?"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "You have pasted this clip %lld times. Make it a snippet?"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "You have pasted this clip %lld times. Paste it from any app with %@?" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -8412,17 +7771,6 @@
                 }
               }
             }
-          }
-        }
-      }
-    },
-    "Your Home Screen icon follows the theme when you leave Settings. iOS asks to confirm." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your Home Screen icon follows the theme when you leave Settings. iOS asks to confirm."
           }
         }
       }

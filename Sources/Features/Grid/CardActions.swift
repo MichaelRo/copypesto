@@ -39,9 +39,9 @@ struct CardActions: Equatable {
     /// Decode JWT on a hidden token: authenticates like Show, then reads the header and payload (ADR 0003). Nil when
     /// the person did not authenticate.
     var decodeJWT: (@MainActor (ClipboardItem) async -> JWTDecodeResult?)?
-    /// Copy Payload: puts text read from a hidden clip on the pasteboard, concealed.
     /// The Decode JWT popover opened (its keys) or closed (nil), so Escape closes it and Return copies the payload.
     var decodePopoverKeys: (@MainActor (DecodePopoverKeys?) -> Void)?
+    /// Copy Payload: puts text read from a hidden clip on the pasteboard, concealed.
     var copyProtectedText: (@MainActor (String) -> Void)?
     var pasteAs: (@MainActor (ClipboardItem, TextTransform) -> Void)?
     /// Pastes the parts of a text clip one by one, as a stack (ADR 0009).

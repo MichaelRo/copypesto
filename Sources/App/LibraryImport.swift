@@ -94,10 +94,6 @@ final class LibraryImport {
         await task?.value
     }
 
-    func clearMessage() {
-        message = nil
-    }
-
     private func run(
         _ preview: ImportPreview, _ includingHistory: Bool, _ container: ModelContainer, _ undoHistory: UndoHistory?
     ) async

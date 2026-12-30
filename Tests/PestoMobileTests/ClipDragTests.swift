@@ -8,38 +8,61 @@ import UniformTypeIdentifiers
 @Suite("A card dragged out of the grid")
 @MainActor
 struct ClipDragTests {
-    @Test("text goes out as text and a link as a URL, each with the clip's id for Pesto alone")
-    func whenDragged_thenOtherAppsGetTheContent() throws {
-        let id = UUID()
-        let text = ClipDrag.provider(for: .text("basil"), clipID: id)
-        #expect(text.hasItemConformingToTypeIdentifier(UTType.plainText.identifier))
+    private func internalProvider(for item: ClipboardItem) -> NSItemProvider {
+        ClipDrag.lazyProvider(for: item, container: nil, allowsExternal: false, resolvePolicy: { nil })
+    }
+
+    @Test("text goes out as text, links as URLs, and pictures as image representations, each with the clip's id")
+    func whenDragged_thenOtherAppsGetTheContent() async throws {
+        let library = try await MobileTestLibrary()
+        let openPolicy: @MainActor @Sendable () -> SealedClipLoader.Policy? = {
+            SealedClipLoader.Policy(lockedCollectionIDs: [])
+        }
+        let textItem = try await library.add("basil")
+        let text = ClipDrag.lazyProvider(
+            for: textItem, container: library.state.historyContainer, allowsExternal: true, resolvePolicy: openPolicy
+        )
+        #expect(text.hasItemConformingToTypeIdentifier(UTType.utf8PlainText.identifier))
         #expect(text.registeredTypeIdentifiers.contains(ClipDrag.clipIDType.identifier))
 
-        let url = try #require(URL(string: "https://copypesto.net/"))
-        let link = ClipDrag.provider(for: .link(url, text: url.absoluteString), clipID: id)
+        let linkItem = try await library.add("https://copypesto.net/")
+        let link = ClipDrag.lazyProvider(
+            for: linkItem, container: library.state.historyContainer, allowsExternal: true, resolvePolicy: openPolicy
+        )
         #expect(link.hasItemConformingToTypeIdentifier(UTType.url.identifier))
 
-        let png = ClipContent.picture(Data([1, 2, 3]), typeIdentifier: UTType.png.identifier)
-        let picture = ClipDrag.provider(for: png, clipID: id)
+        let pictureItem = ClipboardItem(
+            type: .image, previewText: "Photo", contentHash: "drag-png", byteSize: 3,
+            deviceID: "test", sequenceNumber: 99
+        )
+        let sealed = try BlobEncryption().encrypt(Data([1, 2, 3]))
+        pictureItem.blob = ClipboardBlob(
+            encryptedData: sealed.ciphertext, nonceData: sealed.nonce, mimeType: UTType.png.identifier
+        )
+        let picture = ClipDrag.lazyProvider(
+            for: pictureItem, container: library.state.historyContainer, allowsExternal: true, resolvePolicy: openPolicy
+        )
         #expect(picture.hasItemConformingToTypeIdentifier(UTType.png.identifier))
     }
 
     @Test("A locked collection drag carries an internal ID without public content")
-    func whenDragStaysInPesto_thenOnlyTheInternalIDIsRegistered() async {
-        let id = UUID()
-        let provider = ClipDrag.provider(for: nil, clipID: id)
+    func whenDragStaysInPesto_thenOnlyTheInternalIDIsRegistered() async throws {
+        let library = try await MobileTestLibrary()
+        let item = try await library.add("Locked clip")
+        let provider = internalProvider(for: item)
         #expect(provider.registeredTypeIdentifiers == [ClipDrag.clipIDType.identifier])
-        #expect(await ClipDrag.clipID(in: [provider]) == id)
+        #expect(await ClipDrag.clipIDs(in: [provider]) == [item.id])
     }
 
     @Test("a drop reads the clip's id back, and a drop from elsewhere has none")
-    func whenDropped_thenTheIdComesBack() async {
-        let id = UUID()
-        let own = ClipDrag.provider(for: .text("basil"), clipID: id)
-        #expect(await ClipDrag.clipID(in: [own]) == id)
+    func whenDropped_thenTheIdComesBack() async throws {
+        let library = try await MobileTestLibrary()
+        let item = try await library.add("basil")
+        let own = internalProvider(for: item)
+        #expect(await ClipDrag.clipIDs(in: [own]) == [item.id])
 
         let foreign = NSItemProvider(object: "from another app" as NSString)
-        #expect(await ClipDrag.clipID(in: [foreign]) == nil)
+        #expect(await ClipDrag.clipIDs(in: [foreign]).isEmpty)
         #expect(!ClipDrag.isOwnDrag([foreign]))
         #expect(ClipDrag.isOwnDrag([own]))
         #expect(ClipDrag.isOwnDrag([ClipDrag.collectionProvider(for: UUID())]))
@@ -57,7 +80,7 @@ struct ClipDragTests {
             resolvePolicy: { SealedClipLoader.Policy(lockedCollectionIDs: []) }
         )
         #expect(protected.registeredTypeIdentifiers == [ClipDrag.clipIDType.identifier])
-        #expect(await ClipDrag.clipID(in: [protected]) == secret.id)
+        #expect(await ClipDrag.clipIDs(in: [protected]) == [secret.id])
 
         @MainActor
         final class LockBox {
@@ -146,7 +169,7 @@ struct ClipDragTests {
         library.state.moveToCollection(item, collectionID: openBoard.id)
         #expect(item.collectionID == openBoard.id)
 
-        let provider = ClipDrag.provider(for: nil, clipID: item.id)
+        let provider = internalProvider(for: item)
         #expect(library.state.unfileDraggedClip(from: [provider]))
         for _ in 0..<40 where item.collectionID != nil {
             try? await Task.sleep(for: .milliseconds(25))
@@ -159,7 +182,7 @@ struct ClipDragTests {
         AppDefaults.store.set(LockedCollections.encode([lockedBoard.id]), for: Setting.lockedCollections)
         defer { AppDefaults.store.set(previousLocked, for: Setting.lockedCollections) }
 
-        let lockedProvider = ClipDrag.provider(for: nil, clipID: item.id)
+        let lockedProvider = internalProvider(for: item)
         #expect(library.state.unfileDraggedClip(from: [lockedProvider]))
         try? await Task.sleep(for: .milliseconds(150))
         #expect(item.collectionID == lockedBoard.id)
@@ -192,9 +215,9 @@ struct ClipDragTests {
         defer { AppDefaults.store.set(previousLocked, for: Setting.lockedCollections) }
 
         let providers = [
-            ClipDrag.provider(for: nil, clipID: first.id),
-            ClipDrag.provider(for: nil, clipID: second.id),
-            ClipDrag.provider(for: nil, clipID: lockedClip.id)
+            internalProvider(for: first),
+            internalProvider(for: second),
+            internalProvider(for: lockedClip)
         ]
         #expect(await ClipDrag.clipIDs(in: providers) == [first.id, second.id, lockedClip.id])
 

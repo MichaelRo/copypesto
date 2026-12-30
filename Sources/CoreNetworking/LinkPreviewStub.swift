@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-#if os(macOS)
+#if os(macOS) && (DEBUG || PESTO_TEST_HOOKS)
 import AppKit
 import CoreGraphics
 import ImageIO

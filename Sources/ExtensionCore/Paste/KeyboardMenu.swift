@@ -326,14 +326,6 @@ public struct KeyboardMenu: Equatable, Sendable {
                 && endsBefore.map { entry.date < $0 } ?? true
         }
     }
-
-    private static func belongs(_ entry: QuickInsertEntry, to chip: Chip) -> Bool {
-        switch chip {
-        case .pinned: entry.section == .pinned
-        case .snippets: entry.expandsOnInsert
-        case .all, .collection: false
-        }
-    }
 }
 
 public extension KeyboardMenu {

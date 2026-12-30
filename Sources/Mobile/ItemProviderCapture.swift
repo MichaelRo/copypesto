@@ -101,14 +101,6 @@ enum ItemProviderCapture {
         }
     }
 
-    private static func boundedPDFData(from provider: NSItemProvider) async throws -> Data {
-        try await boundedFileRepresentation(
-            of: UTType.pdf.identifier,
-            from: provider,
-            maxBytes: InboxPolicy.maxPDFBytes
-        )
-    }
-
     /// Reads via `loadFileRepresentation` + `CollectionFileReader.read(..., maxBytes:)` first so oversized external
     /// drops fail before allocating unbounded RAM; falls back to `loadDataRepresentation` with a post-read cap if the
     /// source app only exposes in-memory data.

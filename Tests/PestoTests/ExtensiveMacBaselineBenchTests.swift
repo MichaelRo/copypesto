@@ -231,14 +231,20 @@ final class ExtensiveMacBaselineBenchTests: XCTestCase {
         var txtSamples: [Double] = []
         for _ in 0..<8 {
             let t0 = clock.now
-            let imgProvider = ClipboardCard(item: imageItem).makeItemProvider()
+            let imgSession = CardDragPayloadBuilder.makeSession(
+                entries: [.init(item: imageItem, allowsExternal: true, offersFile: true, resolvePolicy: { nil })],
+                previewImage: nil, originInView: .zero, host: .shelf, appState: nil
+            )
             imgSamples.append(Self.ms(clock.now - t0))
-            XCTAssertFalse(imgProvider.registeredTypeIdentifiers.isEmpty)
+            XCTAssertNotNil(imgSession)
 
             let t1 = clock.now
-            let txtProvider = ClipboardCard(item: textItem).makeItemProvider()
+            let txtSession = CardDragPayloadBuilder.makeSession(
+                entries: [.init(item: textItem, allowsExternal: true, offersFile: false, resolvePolicy: { nil })],
+                previewImage: nil, originInView: .zero, host: .shelf, appState: nil
+            )
             txtSamples.append(Self.ms(clock.now - t1))
-            XCTAssertFalse(txtProvider.registeredTypeIdentifiers.isEmpty)
+            XCTAssertNotNil(txtSession)
         }
         let imgStats = Self.stats(imgSamples)
         let txtStats = Self.stats(txtSamples)

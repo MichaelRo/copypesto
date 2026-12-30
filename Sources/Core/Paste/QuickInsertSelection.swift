@@ -65,6 +65,8 @@ public enum QuickInsertSelection {
         public var capture: KeyboardCaptureSettings
         /// Pesto's Apple Intelligence switch, carried for the keyboard's Ask (ADR 0022).
         public var asksWithModel: Bool
+        /// Mirrors `Setting.screenSharingPrivacy` so the keyboard hides during screen capture only when enabled.
+        public var hidesWhileCaptured: Bool
 
         public var collectionIDs: [UUID] {
             if case let .custom(ids) = collectionMode { return ids }
@@ -83,7 +85,8 @@ public enum QuickInsertSelection {
             autoFillEnabled: Bool = true,
             rememberFillIns: Bool = true,
             capture: KeyboardCaptureSettings = .off,
-            asksWithModel: Bool = false
+            asksWithModel: Bool = false,
+            hidesWhileCaptured: Bool = false
         ) {
             self.collectionMode = collectionMode ?? .custom(collectionIDs)
             self.hiddenCollectionIDs = hiddenCollectionIDs
@@ -96,6 +99,7 @@ public enum QuickInsertSelection {
             self.rememberFillIns = rememberFillIns
             self.capture = capture
             self.asksWithModel = asksWithModel
+            self.hidesWhileCaptured = hidesWhileCaptured
         }
 
         /// As the settings hold them: `Setting.keyboardCollections` is `*` for all eligible collections, or ids
@@ -111,7 +115,8 @@ public enum QuickInsertSelection {
             autoFillEnabled: Bool = true,
             rememberFillIns: Bool = true,
             capture: KeyboardCaptureSettings = .off,
-            asksWithModel: Bool = false
+            asksWithModel: Bool = false,
+            hidesWhileCaptured: Bool = false
         ) {
             let trimmed = storedCollections.trimmingCharacters(in: .whitespacesAndNewlines)
             var seen: Set<UUID> = []
@@ -125,7 +130,7 @@ public enum QuickInsertSelection {
                 lockedCollectionIDs: lockedCollectionIDs, returnsAfterInsert: returnsAfterInsert,
                 keyboardSize: keyboardSize, accent: accent, keyboardEnabled: keyboardEnabled,
                 autoFillEnabled: autoFillEnabled, rememberFillIns: rememberFillIns, capture: capture,
-                asksWithModel: asksWithModel
+                asksWithModel: asksWithModel, hidesWhileCaptured: hidesWhileCaptured
             )
         }
 
@@ -214,7 +219,8 @@ public enum QuickInsertSelection {
             returnsAfterInsert: options.returnsAfterInsert,
             accent: options.accent, keyboardSize: options.keyboardSize,
             keyboardEnabled: options.keyboardEnabled, autoFillEnabled: options.autoFillEnabled,
-            capture: options.keyboardCapture, asksWithModel: options.asksWithModel
+            capture: options.keyboardCapture, asksWithModel: options.asksWithModel,
+            hidesWhileCaptured: options.hidesWhileCaptured
         )
     }
 

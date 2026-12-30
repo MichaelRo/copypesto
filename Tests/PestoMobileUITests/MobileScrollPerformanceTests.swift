@@ -50,6 +50,10 @@ final class MobileScrollPerformanceTests: XCTestCase {
         app.launchArguments = ["-UITestMode", "-UITestMotion", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launchEnvironment["PESTO_UITEST_SESSION"] = Self.sharedSessionID
         app.launchEnvironment["PESTO_UITEST_SEED"] = seed
+        if seed == "realistic" {
+            app.launchEnvironment["PESTO_UITEST_REALISTIC_COUNT"] =
+                ProcessInfo.processInfo.environment["PESTO_UITEST_REALISTIC_COUNT"] ?? "5000"
+        }
         app.launchEnvironment["PESTO_UITEST_DEFAULT_appearanceMode"] = "light"
         app.launchEnvironment["PESTO_UITEST_DEFAULT_linkPreviewsEnabled"] = "false"
         for (key, value) in extraEnv {
@@ -67,9 +71,20 @@ final class MobileScrollPerformanceTests: XCTestCase {
         app.launch()
         let ready = app.descendants(matching: .any)[MobileAccessibilityID.benchReady].firstMatch
         XCTAssertTrue(
-            ready.waitForExistence(timeout: 120),
-            "Expected 1,200-clip realistic seed to finish bootstrapping"
+            ready.waitForExistence(timeout: 240),
+            "Expected realistic seed to finish bootstrapping"
         )
+        if seed == "realistic",
+           let requestedRaw = app.launchEnvironment["PESTO_UITEST_REALISTIC_COUNT"],
+           let requested = Int(requestedRaw),
+           let reported = (ready.value as? String).flatMap(Int.init)
+        {
+            let expectedFloor = Int(Double(requested) * 0.90)
+            XCTAssertGreaterThanOrEqual(
+                reported, expectedFloor,
+                "Expected realistic seed count >= \(expectedFloor) for requested \(requested), got \(reported)"
+            )
+        }
         return app
     }
 

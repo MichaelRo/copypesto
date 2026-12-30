@@ -45,6 +45,67 @@ enqueue() { # <work dir> <command>
 }
 
 FAILED=0
+PID=""
+W=""
+TRACE=""
+TRACE_PID=""
+KTRACE_BEFORE=""
+snapshot_ktraces() {
+  local tmp_root="${TMPDIR:-/tmp}"
+  tmp_root="${tmp_root%/}"
+  KTRACE_BEFORE="$OUT/ktrace-before-$1.txt"
+  : > "$KTRACE_BEFORE"
+  for kt in "$tmp_root"/instruments*.ktrace; do
+    if [[ -e "$kt" ]]; then
+      printf '%s\n' "$kt" >> "$KTRACE_BEFORE"
+    fi
+  done
+}
+cleanup_new_ktraces() {
+  [[ -n "${KTRACE_BEFORE:-}" ]] || return 0
+  if [[ "${KEEP_TRACE:-0}" == "1" ]]; then
+    rm -f "$KTRACE_BEFORE"
+    KTRACE_BEFORE=""
+    return 0
+  fi
+  if [[ -f "$KTRACE_BEFORE" ]]; then
+    local tmp_root="${TMPDIR:-/tmp}"
+    tmp_root="${tmp_root%/}"
+    for kt in "$tmp_root"/instruments*.ktrace; do
+      [[ -e "$kt" ]] || continue
+      grep -Fxq -- "$kt" "$KTRACE_BEFORE" 2>/dev/null || rm -rf -- "$kt" 2>/dev/null || true
+    done
+    rm -f "$KTRACE_BEFORE"
+  fi
+  KTRACE_BEFORE=""
+}
+cleanup() {
+  if [[ -n "${TRACE_PID:-}" ]]; then
+    kill -INT "$TRACE_PID" 2>/dev/null || true
+    for _ in $(seq 1 10); do
+      kill -0 "$TRACE_PID" 2>/dev/null || break
+      sleep 0.5
+    done
+    kill -TERM "$TRACE_PID" 2>/dev/null || true
+    wait "$TRACE_PID" 2>/dev/null || true
+    TRACE_PID=""
+  fi
+  if [[ -n "${TRACE:-}" && "${KEEP_TRACE:-0}" != "1" ]]; then
+    rm -rf "$TRACE"
+    TRACE=""
+  fi
+  cleanup_new_ktraces
+  if [[ -n "${PID:-}" ]]; then
+    kill "$PID" 2>/dev/null || true
+    wait "$PID" 2>/dev/null || true
+    PID=""
+  fi
+  [[ -n "${W:-}" ]] && rm -rf "$W"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
 for seed in ${SEEDS:-imported mixed large}; do
   W="$OUT/pesto-work-$LABEL-$seed"
   mkdir -p "$W/commands"
@@ -64,9 +125,8 @@ for seed in ${SEEDS:-imported mixed large}; do
   env "${SHELF_ENV[@]}" "$APP/Contents/MacOS/Pesto" -UITestMode > "$OUT/$seed.app.log" 2>&1 &
   PID=$!
   TRACE_PID=""
-  trap '[[ -n "${TRACE_PID:-}" ]] && kill -INT "$TRACE_PID" 2>/dev/null || true; kill $PID 2>/dev/null || true; rm -rf "$W"' EXIT
   for _ in $(seq 1 900); do [ -f "$W/ready.json" ] && break; sleep 1; done
-  [ -f "$W/ready.json" ] || { echo "== $seed: the app never became ready" >&2; FAILED=1; kill $PID 2>/dev/null || true; continue; }
+  [ -f "$W/ready.json" ] || { echo "== $seed: the app never became ready" >&2; FAILED=1; kill "$PID" 2>/dev/null || true; wait "$PID" 2>/dev/null || true; PID=""; rm -rf "$W"; continue; }
   enqueue "$W" showOverlay
   sleep 8
   PREV_LINES=$(wc -l < "$W/perf-timeline.tsv" 2>/dev/null || echo 0)
@@ -91,6 +151,7 @@ for seed in ${SEEDS:-imported mixed large}; do
       TRACE=""
       if [ -n "${PROFILE:-}" ] && [ "$drive" = "${PROFILE_DRIVE:-benchCycleCollections}" ] && [ "$ATTEMPT" -eq 1 ]; then
         TRACE="$OUT/$LABEL-$seed-$drive.trace"
+        snapshot_ktraces "$seed-$drive"
         xcrun xctrace record --template 'Time Profiler' --attach "$PID" --time-limit "${PROFILE_SECONDS:-30}s" \
           --output "$TRACE" --no-prompt < /dev/null > "$OUT/$seed-$drive.xctrace.log" 2>&1 &
         TRACE_PID=$!
@@ -105,6 +166,11 @@ for seed in ${SEEDS:-imported mixed large}; do
           wait "$TRACE_PID" 2>/dev/null || true
           TRACE_PID=""
         fi
+        if [[ -n "$TRACE" && "${KEEP_TRACE:-0}" != "1" ]]; then
+          rm -rf "$TRACE"
+        fi
+        TRACE=""
+        cleanup_new_ktraces
         FAILED=1
         break
       fi
@@ -119,6 +185,8 @@ for seed in ${SEEDS:-imported mixed large}; do
         if [[ "${KEEP_TRACE:-0}" != "1" ]]; then
           rm -rf "$TRACE"
         fi
+        TRACE=""
+        cleanup_new_ktraces
       fi
       tail -n +"$((START + 1))" "$W/perf-timeline.tsv" > "$OUT/$LABEL-$seed-$drive.tsv"
       echo "== $LABEL / $seed / $drive (attempt $ATTEMPT/$MAX_ATTEMPTS)"

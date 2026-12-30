@@ -57,10 +57,15 @@ cleanup() {
 trap cleanup EXIT
 
 # Launch via `open -a` so LaunchServices applies Info.plist's LSEnvironment (MallocLargeCache=0).
+SOAK_REALISTIC_ARGS=()
+if [[ -n "${PESTO_UITEST_REALISTIC_COUNT:-}" ]]; then
+  SOAK_REALISTIC_ARGS+=(--env "PESTO_UITEST_REALISTIC_COUNT=$PESTO_UITEST_REALISTIC_COUNT")
+fi
 open -n -a "$APP" \
   --env "PESTO_UITEST_SESSION=soak" \
   --env "PESTO_UITEST_DIR=$WORK" \
   --env "PESTO_UITEST_SEED=$SEED" \
+  ${SOAK_REALISTIC_ARGS[@]+"${SOAK_REALISTIC_ARGS[@]}"} \
   --env "PESTO_UITEST_ACCESSIBILITY=trusted" \
   --env "PESTO_UITEST_REAL_PASTE=1" \
   --env "PESTO_UITEST_DEFAULT_hasOnboarded=true" \

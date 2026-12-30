@@ -56,8 +56,24 @@ func post(dx: Int32) {
 }
 
 let args = Array(CommandLine.arguments.dropFirst())
-let deep = args.contains("--deep")
-let sweeps = args.first(where: { !$0.hasPrefix("--") }).flatMap(Int.init) ?? (deep ? 24 : 6)
+let knownFlags: Set<String> = ["--deep", "--sustained"]
+var deep = false
+var sustained = false
+var positionalSweeps: Int?
+for arg in args {
+    if knownFlags.contains(arg) {
+        if arg == "--deep" { deep = true }
+        if arg == "--sustained" { sustained = true }
+    } else if positionalSweeps == nil, let parsed = Int(arg), parsed > 0 {
+        positionalSweeps = parsed
+    } else {
+        fputs("scroll: invalid argument '\(arg)' (expected positive sweep count, --deep, or --sustained)\n", stderr)
+        exit(2)
+    }
+}
+
+let continuous = deep || sustained
+let sweeps = positionalSweeps ?? (sustained ? 40 : deep ? 24 : 6)
 let sweepSteps = Int(displayHz.rounded())
 let decelSteps = Int((displayHz / 3.0).rounded())
 
@@ -66,15 +82,17 @@ for sweep in 0..<sweeps {
     // On the app's perf-timeline clock, so `scroll_cadence.py --input` can tell a late input from a late frame.
     let sweepStart = clock_gettime_nsec_np(CLOCK_UPTIME_RAW)
     print("sweep \(sweep) \(sweepStart)")
-    // Default mode alternates left/right; `--deep` drives half the sweeps continuously forward across hundreds of cards
-    // with minimal pause, then races back to test deep cache eviction, thumbnail decoding, and memory growth.
-    let direction: Int32 = if deep {
+    // Default mode alternates left/right; `--deep` drives half forward then races back; `--sustained` drives every
+    // sweep continuously forward without reversing to catch smoothness degradation across distance and pagination.
+    let direction: Int32 = if sustained {
+        -1
+    } else if deep {
         sweep < sweeps / 2 ? -1 : 1
     } else {
         sweep % 2 == 0 ? -1 : 1
     }
-    let peakBoost: Double = (deep ? 65 : 30) * scaleForRate
-    let baseSpeed: Double = (deep ? 60 : 40) * scaleForRate
+    let peakBoost: Double = (sustained ? 140 : deep ? 65 : 30) * scaleForRate
+    let baseSpeed: Double = (sustained ? 120 : deep ? 60 : 40) * scaleForRate
     var nextDeadline = sweepStart
     for step in 0..<sweepSteps {
         let speed = Int32(max(1, (baseSpeed + peakBoost * sin(Double(step) / Double(sweepSteps) * .pi)).rounded()))
@@ -82,7 +100,7 @@ for sweep in 0..<sweeps {
         nextDeadline &+= stepNanos
         sleepUntil(nextDeadline)
     }
-    if !deep {
+    if !continuous {
         for step in 0..<decelSteps {
             let speed = Int32(max(1, (Double(decelSteps - step) * 30.0 / Double(decelSteps) * scaleForRate).rounded()))
             post(dx: direction * speed)

@@ -61,7 +61,8 @@ struct QuickInsertTarget {
                 mode: KeyboardCaptureMode(stored: defaults.value(for: Setting.keyboardCapture)),
                 keepsRemoteCopies: defaults.value(for: Setting.keepsRemoteCopies)
             ),
-            asksWithModel: defaults.value(for: Setting.appleIntelligenceEnabled)
+            asksWithModel: defaults.value(for: Setting.appleIntelligenceEnabled),
+            hidesWhileCaptured: defaults.value(for: Setting.screenSharingPrivacy)
         )
     }
 

@@ -51,7 +51,7 @@ public extension QuickInsertSet {
             returnsAfterInsert: returnsAfterInsert, accent: accent, keyboardSize: keyboardSize,
             keyboardEnabled: keyboardEnabled, autoFillEnabled: autoFillEnabled,
             isLocked: isLocked, expiresAt: expiresAt, appIcons: appIcons, capture: capture,
-            asksWithModel: asksWithModel
+            asksWithModel: asksWithModel, hidesWhileCaptured: hidesWhileCaptured
         )
     }
 }

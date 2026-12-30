@@ -28,6 +28,9 @@ public struct KeyboardMenu: Equatable, Sendable {
     /// The person's Apple Intelligence switch, carried by the set (ADR 0022): Ask may use the model only while it is
     /// on.
     public let asksWithModel: Bool
+    /// Mirrors `Setting.screenSharingPrivacy`: blur/hide keyboard clips during screen recording or sharing only when
+    /// enabled.
+    public let hidesWhileCaptured: Bool
     /// The icons of the listed clips' apps (ADR 0022); none while locked.
     public let appIcons: [String: Data]
     private let entries: [QuickInsertEntry]
@@ -88,6 +91,7 @@ public struct KeyboardMenu: Equatable, Sendable {
             setCreatedAt = nil
             expiresAt = nil
             asksWithModel = false
+            hidesWhileCaptured = false
             appIcons = [:]
             entries = []
             collections = []
@@ -120,6 +124,7 @@ public struct KeyboardMenu: Equatable, Sendable {
         setCreatedAt = activeSet?.createdAt
         expiresAt = isLocked ? nil : activeSet?.expiresAt
         asksWithModel = activeSet?.asksWithModel ?? false
+        hidesWhileCaptured = isLocked ? false : (activeSet?.hidesWhileCaptured ?? false)
         if activeSet == nil {
             state = .unavailable
         } else if isLocked {

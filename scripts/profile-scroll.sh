@@ -35,7 +35,45 @@ fi
 env "${APP_ENV[@]}" "$APP/Contents/MacOS/Pesto" -UITestMode > "$OUT/$LABEL.app.log" 2>&1 &
 PID=$!
 TRACE=""
-trap 'if [[ -n "$TRACE" ]]; then rec=$(pgrep -P "$TRACE" -x xctrace || true); [[ -n "$rec" ]] && kill -INT "$rec" 2>/dev/null || true; kill -TERM "$TRACE" 2>/dev/null || true; fi; kill $PID 2>/dev/null || true; rm -rf "$W"' EXIT
+KTRACE_BEFORE="$OUT/ktrace-before-$LABEL.txt"
+snapshot_ktraces() {
+  local tmp_root="${TMPDIR:-/tmp}"
+  tmp_root="${tmp_root%/}"
+  : > "$KTRACE_BEFORE"
+  for kt in "$tmp_root"/instruments*.ktrace; do
+    if [[ -e "$kt" ]]; then
+      printf '%s\n' "$kt" >> "$KTRACE_BEFORE"
+    fi
+  done
+}
+cleanup_new_ktraces() {
+  [[ "${KEEP_TRACE:-0}" == "1" ]] && { rm -f "$KTRACE_BEFORE"; return 0; }
+  [[ -f "$KTRACE_BEFORE" ]] || return 0
+  local tmp_root="${TMPDIR:-/tmp}"
+  tmp_root="${tmp_root%/}"
+  for kt in "$tmp_root"/instruments*.ktrace; do
+    [[ -e "$kt" ]] || continue
+    grep -Fxq -- "$kt" "$KTRACE_BEFORE" 2>/dev/null || rm -rf -- "$kt" 2>/dev/null || true
+  done
+  rm -f "$KTRACE_BEFORE"
+}
+cleanup() {
+  if [[ -n "$TRACE" ]]; then
+    local rec
+    rec=$(pgrep -P "$TRACE" -x xctrace || true)
+    [[ -n "$rec" ]] && kill -INT "$rec" 2>/dev/null || true
+    kill -TERM "$TRACE" 2>/dev/null || true
+    wait "$TRACE" 2>/dev/null || true
+    TRACE=""
+  fi
+  kill "$PID" 2>/dev/null || true
+  wait "$PID" 2>/dev/null || true
+  rm -rf "$W"
+  cleanup_new_ktraces
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 for _ in $(seq 1 900); do [ -f "$W/ready.json" ] && break; sleep 1; done
 [ -f "$W/ready.json" ] || { echo "the app never became ready" >&2; exit 1; }
 printf showOverlay > "$W/commands/$(printf '%020d' "$(python3 -c 'import time;print(time.monotonic_ns())')")-$(uuidgen).cmd"
@@ -44,12 +82,15 @@ sleep 6
 # longer the longer it ran (a 40 s limit took 87 s to finish on the 5,000-text history, past the old deadline, and one
 # such run never finished at all; docs/perf/shelf-2026-11.md, 2026-12-02). The deadline still stops a stuck run.
 DEADLINE=${PROFILE_RECORD_DEADLINE:-180}
+snapshot_ktraces
 "$HERE/run-with-deadline.sh" "$DEADLINE" xcrun xctrace record --template 'Animation Hitches' --attach "$PID" \
   --output "$OUT/$LABEL.trace" --no-prompt < /dev/null > "$OUT/$LABEL.xctrace.log" 2>&1 &
 TRACE=$!
 sleep 6
 if [[ "${SCROLL_MODE:-standard}" == "deep" ]]; then
   "$OUT/scroll" "${SCROLL_SWEEPS:-24}" --deep > "$OUT/$LABEL.input"
+elif [[ "${SCROLL_MODE:-standard}" == "sustained" ]]; then
+  "$OUT/scroll" "${SCROLL_SWEEPS:-40}" --sustained > "$OUT/$LABEL.input"
 else
   "$OUT/scroll" "${SCROLL_SWEEPS:-6}" > "$OUT/$LABEL.input"
 fi

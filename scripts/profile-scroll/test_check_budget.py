@@ -49,6 +49,23 @@ class CheckBudgetTests(unittest.TestCase):
         _, failures = budget.evaluate("realistic", output)
         self.assertTrue(any("frame lifetime ms (Pesto" in f for f in failures))
 
+    def test_whenDisplayFrameLifetimeSummaryUsedOnMacOS27_thenPassesWithinBudget(self):
+        output = (
+            "pesto hitches: 12 total ms 210 worst 45 ms\n"
+            "frame lifetime ms (display, n=1373): median 16.1 p95 33.3 max 45.0\n"
+        )
+        summary, failures = budget.evaluate("mixed", output)
+        self.assertEqual(failures, [])
+        self.assertIn("display p95 33.3 ms", summary)
+
+    def test_whenDisplayFrameLifetimeP95Exceeds33ms_thenFails(self):
+        output = (
+            "pesto hitches: 12 total ms 210 worst 45 ms\n"
+            "frame lifetime ms (display, n=1373): median 16.1 p95 38.9 max 45.0\n"
+        )
+        _, failures = budget.evaluate("realistic", output)
+        self.assertTrue(any("display frame lifetime p95" in f for f in failures))
+
     def test_whenWorstHitchSummaryMissing_thenFailsClosed(self):
         output = (
             "pesto hitches: 0 total ms 0\n"

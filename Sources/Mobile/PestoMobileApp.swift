@@ -12,9 +12,12 @@ struct PestoMobileApp: App {
 
     init() {
         #if DEBUG || PESTO_TEST_HOOKS
-        if LaunchMode.current == .uiTest, !CommandLine.arguments.contains("-UITestMotion") {
-            Motion.reduceMotionOverride = true
-            UIView.setAnimationsEnabled(false)
+        if LaunchMode.current == .uiTest {
+            UIApplication.shared.isIdleTimerDisabled = true
+            if !CommandLine.arguments.contains("-UITestMotion") {
+                Motion.reduceMotionOverride = true
+                UIView.setAnimationsEnabled(false)
+            }
         }
         #endif
         let state = MobileAppState()

@@ -69,7 +69,12 @@ extension ExtensiveMacBaselineBenchTests {
         return item
     }
 
-    func buildMenuCases(in context: ModelContext, encryption: BlobEncryption) throws -> MenuFixtureSet {
+    func buildMenuCases(
+        in context: ModelContext,
+        container: ModelContainer,
+        encryption: BlobEncryption
+    ) throws
+    -> MenuFixtureSet {
         let json512K = Self.makeLargeJSON(targetBytes: 512_000)
         let html512K = Self.makeLargeHTML(targetBytes: 512_000)
         let pngNoisy = try Self.makeSynthetic1080pPNG()
@@ -105,7 +110,7 @@ extension ExtensiveMacBaselineBenchTests {
                 mimeType: "public.utf8-plain-text", sensitivity: "jwt", seq: 6
             ))
         ]
-        let actions = Self.productionMenuActions()
+        let actions = Self.productionMenuActions(container: container)
         var builtCases: [MenuCase] = []
         var imageItem: ClipboardItem?
         for (name, spec) in specs {
@@ -123,14 +128,18 @@ extension ExtensiveMacBaselineBenchTests {
             )
         }
         try context.save()
-        let multiActions = Self.productionMenuActions(multiTargets: multiSelection)
+        let multiActions = Self.productionMenuActions(container: container, multiTargets: multiSelection)
         builtCases.append(
             MenuCase(name: "multi_25clips", item: multiSelection[0], actions: multiActions)
         )
         return try MenuFixtureSet(cases: builtCases, imageItem: XCTUnwrap(imageItem), pngBytes: pngNoisy.count)
     }
 
-    static func productionMenuActions(multiTargets: [ClipboardItem] = []) -> CardActions {
+    static func productionMenuActions(
+        container: ModelContainer,
+        multiTargets: [ClipboardItem] = []
+    )
+    -> CardActions {
         var actions = CardActions()
         actions.paste = { _ in }
         actions.pasteAs = { _, _ in }
@@ -145,6 +154,9 @@ extension ExtensiveMacBaselineBenchTests {
         actions.copyRecognizedText = { _ in true }
         actions.recognizedTextOffered = { RecognizedText.isOffered(for: $0) }
         actions.structuredTransforms = { StructuredPaste.offered(for: $0) }
+        actions.barcodeContainer = container
+        actions.allowsLiveMenuContent = { !$0.isDeleted }
+        actions.decodeJWT = { _ in nil }
         actions.barcodesAllowed = { !$0.isNSFW && $0.sensitivityRaw == nil && !$0.analysisPending }
         actions.imageBytesForBarcodes = { item in
             guard item.sensitivityRaw == nil, !item.isNSFW, !item.analysisPending else { return nil }
@@ -247,6 +259,7 @@ extension ExtensiveMacBaselineBenchTests {
 
     struct QuickInsertStormMetrics {
         let buildMs: Double
+        let warmBuildMs: Double
         let fileBytes: Int
         let buildPeakMB: Double
         let readStats: LatencyStats
@@ -260,28 +273,38 @@ extension ExtensiveMacBaselineBenchTests {
         let peakMB: Double
     }
 
+    private struct QuickInsertRun {
+        let metrics: QuickInsertStormMetrics
+        let cache: QuickInsertSelection.CleanTextCache
+        let options: QuickInsertSelection.Options
+    }
+
     private func measureQuickInsertAndAutoFill(
         in container: ModelContainer,
+        recognizedTexts: RecognizedTextStore,
         root: URL,
         key: SymmetricKey,
         icons: [String: Data]
     ) throws
-    -> QuickInsertStormMetrics {
+    -> QuickInsertRun {
         let clock = ContinuousClock()
         var buildMs = 0.0
         var writeBytes = 0
         let qiFile = QuickInsertFile(root: root)
+        let sharedCache = QuickInsertSelection.CleanTextCache()
+        let options = QuickInsertSelection.Options(
+            collectionMode: .all, lockedCollectionIDs: LockedCollections.current(),
+            keyboardEnabled: true, autoFillEnabled: true
+        )
+        PreviewTextCache.shared.clear()
         let buildPeak = try measureFootprintGrowth {
             let start = clock.now
             let rawSet = try QuickInsertSelection.set(
-                in: ModelContext(container), now: .now,
-                options: QuickInsertSelection.Options(
-                    collectionMode: .all, lockedCollectionIDs: [],
-                    keyboardEnabled: true, autoFillEnabled: true
-                ),
+                in: container, now: .now, options: options,
+                recognizedTexts: recognizedTexts,
                 source: { _ in (name: nil, isThisDevice: true) },
                 sourceApp: { $0.sourceAppLook },
-                cleanTextCache: QuickInsertSelection.CleanTextCache()
+                cleanTextCache: sharedCache
             ).attachingAppIcons { icons[$0] }
             try qiFile.write(rawSet, with: key)
             buildMs = Self.ms(clock.now - start)
@@ -295,14 +318,17 @@ extension ExtensiveMacBaselineBenchTests {
                 readSamples.append(Self.ms(clock.now - start))
             }
         }
-        return QuickInsertStormMetrics(
-            buildMs: buildMs, fileBytes: writeBytes, buildPeakMB: Double(buildPeak) / 1_048_576.0,
+        let metrics = QuickInsertStormMetrics(
+            buildMs: buildMs, warmBuildMs: 0, fileBytes: writeBytes,
+            buildPeakMB: Double(buildPeak) / 1_048_576.0,
             readStats: Self.stats(readSamples), readPeakMB: Double(readPeak) / 1_048_576.0
         )
+        return QuickInsertRun(metrics: metrics, cache: sharedCache, options: options)
     }
 
     private func measureWidgetSnapshot(
         in container: ModelContainer,
+        recognizedTexts: RecognizedTextStore,
         root: URL,
         key: SymmetricKey
     ) throws
@@ -316,7 +342,9 @@ extension ExtensiveMacBaselineBenchTests {
             let start = clock.now
             let snap = try WidgetSnapshotSelection.snapshot(
                 in: ModelContext(container), now: .now, theme: .brand,
-                lockedCollections: [], source: { _ in nil }
+                recognizedTexts: recognizedTexts,
+                lockedCollections: LockedCollections.current(),
+                source: { _ in nil }
             )
             try widgetSealed.write(snap, with: key)
             buildMs = Self.ms(clock.now - start)
@@ -333,7 +361,7 @@ extension ExtensiveMacBaselineBenchTests {
         )
     }
 
-    func measureCrossSurfaceWriteStorm(in container: ModelContainer) throws {
+    func measureCrossSurfaceWriteStorm(in container: ModelContainer, recognizedTexts: RecognizedTextStore) throws {
         let tempRoot = FileManager.default.temporaryDirectory
             .appendingPathComponent("pesto-ext-storm-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: tempRoot, withIntermediateDirectories: true)
@@ -342,18 +370,41 @@ extension ExtensiveMacBaselineBenchTests {
         let key = SymmetricKey(size: .bits256)
         let icons = Dictionary(uniqueKeysWithValues: RealisticSeed.sourceApps.map { ($0.bundleID, $0.iconData) })
         let writesBefore = Self.logicalWriteBytes()
-        let qiMetrics = try measureQuickInsertAndAutoFill(in: container, root: tempRoot, key: key, icons: icons)
-        let wdMetrics = try measureWidgetSnapshot(in: container, root: tempRoot, key: key)
+        let qiRun = try measureQuickInsertAndAutoFill(
+            in: container, recognizedTexts: recognizedTexts, root: tempRoot, key: key, icons: icons
+        )
+        let wdMetrics = try measureWidgetSnapshot(
+            in: container, recognizedTexts: recognizedTexts, root: tempRoot, key: key
+        )
         let writesAfter = Self.logicalWriteBytes()
         let logicalDeltaKB = Double(writesAfter >= writesBefore ? writesAfter - writesBefore : 0) / 1024.0
+
+        // Measure warm QuickInsert rebuild after logical_writes so the single-storm write total is not double-counted,
+        // and under the same footprint-sampler harness as cold so wall times remain directly comparable.
+        let clock = ContinuousClock()
+        let qiFile = QuickInsertFile(root: tempRoot)
+        var warmBuildMs = 0.0
+        _ = try measureFootprintGrowth {
+            let warmStart = clock.now
+            let warmSet = try QuickInsertSelection.set(
+                in: container, now: .now, options: qiRun.options,
+                recognizedTexts: recognizedTexts,
+                source: { _ in (name: nil, isThisDevice: true) },
+                sourceApp: { $0.sourceAppLook },
+                cleanTextCache: qiRun.cache
+            ).attachingAppIcons { icons[$0] }
+            try qiFile.write(warmSet, with: key)
+            warmBuildMs = Self.ms(clock.now - warmStart)
+        }
+        let qiMetrics = qiRun.metrics
         let fmt = "cross_surface_storm logical_writes=%.1fKB | "
-            + "quickinsert build=%.1fms size=%dKB peak=+%.1fMB | "
+            + "quickinsert cold=%.1fms warm=%.1fms size=%dKB peak=+%.1fMB | "
             + "autofill_sync_read p50=%.2fms p95=%.2fms max=%.2fms peak=+%.1fMB | "
             + "widget build=%.1fms size=%dKB decode_p50=%.2fms decode_max=%.2fms peak=+%.1fMB"
         emit(
             String(
                 format: fmt, logicalDeltaKB,
-                qiMetrics.buildMs, qiMetrics.fileBytes / 1024, qiMetrics.buildPeakMB,
+                qiMetrics.buildMs, warmBuildMs, qiMetrics.fileBytes / 1024, qiMetrics.buildPeakMB,
                 qiMetrics.readStats.p50, qiMetrics.readStats.p95, qiMetrics.readStats.max, qiMetrics.readPeakMB,
                 wdMetrics.buildMs, wdMetrics.fileBytes / 1024,
                 wdMetrics.decodeStats.p50, wdMetrics.decodeStats.max, wdMetrics.peakMB

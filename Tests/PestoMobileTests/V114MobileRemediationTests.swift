@@ -61,6 +61,7 @@ struct V114MobileRemediationTests {
         #expect(MobileCardSpecimenPalette.languageLabel("dockerfile") == "Dockerfile")
     }
 
+    #if DEBUG
     @Test("Brain #4: Marketing source apps seed non-empty PNG icons and colors into SourceAppCatalogStore")
     func whenSeedingMarketingSourceApps_thenCatalogHoldsIconsAndColors() {
         let tempDir = FileManager.default.temporaryDirectory
@@ -77,6 +78,7 @@ struct V114MobileRemediationTests {
         #expect(safari?.icon.starts(with: [0x89, 0x50, 0x4E, 0x47]) == true)
         #expect(catalog.entry(for: "com.apple.mail")?.name == "Mail")
     }
+    #endif
 
     @Test("Brain #7: presentAfterMenu yields once and cancels if closeEverything runs before the next turn")
     func whenPresentAfterMenuCalled_thenMutationRunsOnNextMainActorTurnUnlessClosed() async {

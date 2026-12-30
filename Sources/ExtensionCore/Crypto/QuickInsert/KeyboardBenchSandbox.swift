@@ -32,6 +32,7 @@ public enum KeyboardBenchSandbox {
         public let availableMemoryMB: Double
         public let entryCount: Int
         public let predecodedCount: Int
+        public let liveVCCount: Int
 
         public init(
             timestamp: Date = .now,
@@ -48,7 +49,8 @@ public enum KeyboardBenchSandbox {
             physFootprintMB: Double,
             availableMemoryMB: Double,
             entryCount: Int,
-            predecodedCount: Int
+            predecodedCount: Int,
+            liveVCCount: Int = 0
         ) {
             self.timestamp = timestamp
             self.isCold = isCold
@@ -65,6 +67,7 @@ public enum KeyboardBenchSandbox {
             self.availableMemoryMB = availableMemoryMB
             self.entryCount = entryCount
             self.predecodedCount = predecodedCount
+            self.liveVCCount = liveVCCount
         }
     }
 

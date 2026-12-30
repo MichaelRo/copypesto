@@ -45,4 +45,47 @@ struct QuickInsertAskFlagTests {
         #expect(stored.asksWithModel)
         #expect(!QuickInsertSelection.Options().asksWithModel, "the model is used only when the app says so")
     }
+
+    @Test("screen-sharing privacy defaults to off and survives encoding and set transforms")
+    func whenHidesWhileCapturedIsSet_thenItRoundTripsAndDefaultsToFalse() throws {
+        let set = QuickInsertSet(createdAt: now, entries: [], hidesWhileCaptured: true)
+        var json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(set)) as? [String: Any])
+        #expect(json["hidesWhileCaptured"] as? Bool == true)
+        json.removeValue(forKey: "hidesWhileCaptured")
+        let legacy = try JSONDecoder().decode(QuickInsertSet.self, from: JSONSerialization.data(withJSONObject: json))
+        #expect(!legacy.hidesWhileCaptured)
+
+        #expect(try JSONDecoder().decode(QuickInsertSet.self, from: JSONEncoder().encode(set)).hidesWhileCaptured)
+        #expect(set.withExpiresAt(now).hidesWhileCaptured)
+        #expect(set.withCapture(KeyboardCaptureSettings(mode: .automatic, keepsRemoteCopies: false)).hidesWhileCaptured)
+        #expect(set.attachingAppIcons { _ in nil }.hidesWhileCaptured)
+        let copied = QuickInsertEntry(
+            id: UUID(), section: .recent, kind: .text, title: "copied", text: "copied", expandsOnInsert: false,
+            date: now
+        )
+        #expect(set.showing([KeyboardAddition(entry: copied, inboxFile: "a")]).hidesWhileCaptured)
+        #expect(set.removing(entryIDs: [UUID()]).hidesWhileCaptured)
+        #expect(set.removing(collectionID: UUID()).hidesWhileCaptured)
+        #expect(KeyboardMenu(hasFullAccess: true, now: now, loadSet: { set }).hidesWhileCaptured)
+        #expect(!KeyboardMenu(hasFullAccess: true, now: now, loadSet: { legacy }).hidesWhileCaptured)
+        #expect(!KeyboardMenu(hasFullAccess: false, now: now, loadSet: { set }).hidesWhileCaptured)
+        #expect(!KeyboardMenu(hasFullAccess: true, now: now, loadSet: { nil }).hidesWhileCaptured)
+
+        let lockedSet = QuickInsertSet(createdAt: now, entries: [], isLocked: true, hidesWhileCaptured: true)
+        #expect(!KeyboardMenu(hasFullAccess: true, now: now, loadSet: { lockedSet }).hidesWhileCaptured)
+        let expiredSet = set.withExpiresAt(now.addingTimeInterval(-60))
+        #expect(!KeyboardMenu(hasFullAccess: true, now: now, loadSet: { expiredSet }).hidesWhileCaptured)
+        #expect(!expiredSet.showing([], at: now).hidesWhileCaptured)
+
+        let context = try ModelContext(ModelContainerSetup.makeInMemory())
+        let on = QuickInsertSelection.Options(returnsAfterInsert: true, hidesWhileCaptured: true)
+        let off = QuickInsertSelection.Options(returnsAfterInsert: true, hidesWhileCaptured: false)
+        let stored = QuickInsertSelection.Options(
+            storedCollections: "*", returnsAfterInsert: true, hidesWhileCaptured: true
+        )
+        #expect(try QuickInsertSelection.set(in: context, now: now, options: on).hidesWhileCaptured)
+        #expect(try !QuickInsertSelection.set(in: context, now: now, options: off).hidesWhileCaptured)
+        #expect(stored.hidesWhileCaptured)
+        #expect(!QuickInsertSelection.Options().hidesWhileCaptured)
+    }
 }

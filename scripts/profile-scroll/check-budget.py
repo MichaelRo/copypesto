@@ -40,15 +40,23 @@ def parse(text):
     total_ms = int(match.group(2))
     worst_ms = float(match.group(3)) if match.group(3) is not None else None
     p95_match = re.search(
-        r"frame lifetime ms \(Pesto, n=\d+\): median [0-9.]+ p95 ([0-9.]+) max [0-9.]+",
+        r"frame lifetime ms \(Pesto, n=\d+\): median \d+(?:\.\d+)? p95 (\d+(?:\.\d+)?) max \d+(?:\.\d+)?",
         text,
     )
+    scope = "Pesto" if p95_match else None
+    if not p95_match:
+        p95_match = re.search(
+            r"frame lifetime ms \(display, n=\d+\): median \d+(?:\.\d+)? p95 (\d+(?:\.\d+)?) max \d+(?:\.\d+)?",
+            text,
+        )
+        if p95_match:
+            scope = "display"
     pesto_p95_ms = float(p95_match.group(1)) if p95_match else None
-    return hitches, total_ms, worst_ms, pesto_p95_ms
+    return hitches, total_ms, worst_ms, pesto_p95_ms, scope
 
 
 def evaluate(seed, text, max_p95_ms=DEFAULT_MAX_P95_MS, max_worst_ms=DEFAULT_MAX_WORST_HITCH_MS):
-    hitches, ms, worst_ms, pesto_p95_ms = parse(text)
+    hitches, ms, worst_ms, pesto_p95_ms, scope = parse(text)
     failures = []
     if seed in BASELINE:
         max_hitches, max_ms = limits(seed)
@@ -66,11 +74,11 @@ def evaluate(seed, text, max_p95_ms=DEFAULT_MAX_P95_MS, max_worst_ms=DEFAULT_MAX
         if worst_ms > max_worst_ms:
             failures.append(f"worst single hitch {worst_ms:.0f} ms > {max_worst_ms:.0f} ms")
     if pesto_p95_ms is None:
-        failures.append("missing 'frame lifetime ms (Pesto, n=...)' summary in benchmark output")
+        failures.append("missing 'frame lifetime ms (Pesto|display, n=...)' summary in benchmark output")
     else:
-        extras.append(f"Pesto p95 {pesto_p95_ms:.1f} ms <= {max_p95_ms:.1f} ms")
+        extras.append(f"{scope} p95 {pesto_p95_ms:.1f} ms <= {max_p95_ms:.1f} ms")
         if pesto_p95_ms > max_p95_ms:
-            failures.append(f"Pesto frame lifetime p95 {pesto_p95_ms:.1f} ms > {max_p95_ms:.1f} ms")
+            failures.append(f"{scope} frame lifetime p95 {pesto_p95_ms:.1f} ms > {max_p95_ms:.1f} ms")
     if extras:
         summary += " | " + ", ".join(extras)
     return summary, failures

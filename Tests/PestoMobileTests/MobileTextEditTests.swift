@@ -177,6 +177,7 @@ struct MobileTextEditTests {
         #expect(library.state.notice?.isProblem == true)
     }
 
+    #if DEBUG
     @Test("a merge that arrives after drawAgain's initial wait still redraws the grid card")
     func whenMergeArrivesAfterInitialWait_thenGridStillRedrawsOnceItArrives() async throws {
         let library = try await MobileTestLibrary()
@@ -318,4 +319,5 @@ struct MobileTextEditTests {
         #expect(library.state.pendingTextArrivals.isEmpty)
         #expect(library.state.pendingArrivalTask == nil)
     }
+    #endif
 }

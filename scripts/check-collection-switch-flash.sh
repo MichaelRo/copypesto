@@ -30,7 +30,8 @@ APP="$DERIVED/Build/Products/Profile/Pesto.app"
 BUNDLE_ENV="$(/usr/libexec/PlistBuddy -c 'Print :LSEnvironment' "$APP/Contents/Info.plist" | sed -n 's/^ *\(.*\) = \(.*\)$/\1=\2/p' | tr '\n' ' ')"
 swiftc -O -parse-as-library -o "$OUT/check-flash" scripts/check-collection-switch-flash.swift
 
-PESTO_UITEST_SESSION="flash" PESTO_UITEST_DIR="$WORK" PESTO_UITEST_SEED="large" PESTO_UITEST_ACCESSIBILITY=trusted \
+FLASH_SEED="${FLASH_SEED:-large}"
+PESTO_UITEST_SESSION="flash" PESTO_UITEST_DIR="$WORK" PESTO_UITEST_SEED="$FLASH_SEED" PESTO_UITEST_ACCESSIBILITY=trusted \
   PESTO_UITEST_DEFAULT_hasOnboarded=true PESTO_UITEST_DEFAULT_linkPreviewsEnabled=false \
   env $BUNDLE_ENV "$APP/Contents/MacOS/Pesto" -UITestMode >"$OUT/app.log" 2>&1 &
 PID=$!

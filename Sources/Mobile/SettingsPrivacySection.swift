@@ -67,7 +67,10 @@ struct SettingsPrivacySection: View {
             }
             Toggle("Hide clips while the screen is recorded or shared", isOn: $coversWhileCaptured)
                 .accessibilityIdentifier(MobileAccessibilityID.captureCoverToggle)
-                .onChange(of: coversWhileCaptured) { _, on in appState.secretReveal.coversWhileCaptured = on }
+                .onChange(of: coversWhileCaptured) { _, on in
+                    appState.secretReveal.coversWhileCaptured = on
+                    appState.writeQuickInsert()
+                }
             Toggle("Hide clip contents now", isOn: hiddenByHand)
                 .accessibilityIdentifier(MobileAccessibilityID.hideContentsToggle)
             Toggle("Strip photo metadata when dragging out", isOn: $stripMetadataOnDragOut)

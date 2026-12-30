@@ -3,28 +3,46 @@ import PestoCore
 import SwiftUI
 import UIKit
 
-/// What every step has in common: the art (hidden at accessibility sizes), the title that says which step this is to
-/// VoiceOver, the line under it, then the step's own content, all in a scroll view above the pinned buttons.
+/// What both welcome steps share: optional header/art (art hides at accessibility sizes), a VoiceOver-focused title
+/// naming the step, a quiet subtitle, and the step's content inside a scroll view with a soft lower fade above the
+/// pinned primary button.
 struct WelcomePage<Art: View, Content: View>: View {
+    private static var bottomPadding: CGFloat {
+        10
+    }
+
+    private static var overflowExtraBottom: CGFloat {
+        30
+    }
+
     let stepNumber: Int
     let isActive: Bool
     let title: String
     let line: String
+    var showsBrand = false
     @ViewBuilder var art: Art
     @ViewBuilder var content: Content
     @Environment(\.dynamicTypeSize) private var typeSize
     @AccessibilityFocusState private var titleIsFocused: Bool
     @State private var contentHeight: CGFloat = 0
 
+    private var isPad: Bool {
+        UIDevice.current.userInterfaceIdiom == .pad
+    }
+
     var body: some View {
         GeometryReader { proxy in
             let overflows = isOverflowing(proxy.size.height)
             ScrollView {
-                VStack(spacing: 18) {
-                    if !typeSize.isAccessibilitySize {
-                        art.frame(maxWidth: artWidth(in: proxy.size.height)).padding(.bottom, 4)
+                VStack(spacing: isPad ? 12 : 16) {
+                    if showsBrand {
+                        MobileWelcomeBrand()
+                            .padding(.top, isPad ? 0 : 2)
                     }
-                    VStack(spacing: 10) {
+                    if !typeSize.isAccessibilitySize {
+                        art.frame(maxWidth: artWidth(in: proxy.size.height))
+                    }
+                    VStack(spacing: isPad ? 4 : 8) {
                         Text(title)
                             .font(.title.bold())
                             .multilineTextAlignment(.center)
@@ -33,43 +51,45 @@ struct WelcomePage<Art: View, Content: View>: View {
                             .accessibilityAddTraits(.isHeader)
                             .accessibilityFocused($titleIsFocused)
                         Text(line)
-                            .font(.body)
+                            .font(.subheadline)
                             .pestoQuiet()
                             .multilineTextAlignment(.center)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     content
                 }
-                .padding(.horizontal, 24)
-                .padding(.top, 8)
-                .padding(.bottom, overflows ? 40 : 16)
-                .frame(maxWidth: 520)
+                .padding(.horizontal, 20)
+                .padding(.top, isPad ? 0 : 6)
+                .padding(.bottom, Self.bottomPadding + (overflows ? Self.overflowExtraBottom : 0))
+                .frame(maxWidth: 500)
                 .frame(maxWidth: .infinity, minHeight: proxy.size.height)
             }
             .scrollBounceBehavior(.basedOnSize)
             .onScrollGeometryChange(for: CGFloat.self, of: \.contentSize.height) { _, height in
-                // The room the fade needs is not counted, or a page that just fits would switch it on and off.
-                contentHeight = height - (overflows ? 24 : 0)
+                // Subtract the exact overflow padding so a page that just fits never latches the fade on.
+                contentHeight = height - (overflows ? Self.overflowExtraBottom : 0)
             }
             .mask(alignment: .top) { scrollFade(overflows) }
-            .onChange(of: isActive) { _, active in
-                guard active else { return }
-                Task { titleIsFocused = true }
+            .task(id: isActive) {
+                guard isActive else { return }
+                try? await Task.sleep(for: .milliseconds(Motion.reduceMotion ? 50 : 280))
+                guard !Task.isCancelled, isActive else { return }
+                titleIsFocused = true
             }
         }
     }
 
-    /// The art gives way first on a short screen: at most a third of the page's height, so the words stay on it.
+    /// Keeps the jar art compact so Page 1 fits comfortably above the fold on 6.1-inch iPhones and iPad form sheets.
     private func artWidth(in height: CGFloat) -> CGFloat {
-        let widest: CGFloat = UIDevice.current.userInterfaceIdiom == .pad ? 220 : 340
-        return min(widest, max(160, height * 0.42))
+        let widest: CGFloat = isPad ? 185 : 215
+        return min(widest, max(145, height * 0.34))
     }
 
     private func isOverflowing(_ height: CGFloat) -> Bool {
         typeSize.isAccessibilitySize || contentHeight > height + 1
     }
 
-    /// Text that runs under the buttons fades out at its lower edge instead of being cut.
+    /// Text that runs under the footer button fades out cleanly instead of cutting off.
     @ViewBuilder
     private func scrollFade(_ overflows: Bool) -> some View {
         if overflows {
@@ -92,12 +112,13 @@ struct WelcomeRow: View {
 
     var body: some View {
         let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
-            : AnyLayout(HStackLayout(alignment: .top, spacing: 14))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
         layout {
             Image(systemName: symbol)
                 .font(.title3)
                 .foregroundStyle(accent)
-                .frame(width: 32, alignment: typeSize.isAccessibilitySize ? .leading : .center)
+                .frame(width: 28, alignment: typeSize.isAccessibilitySize ? .leading : .center)
+                .padding(.top, typeSize.isAccessibilitySize ? 0 : 1)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)

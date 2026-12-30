@@ -2,8 +2,8 @@
 import UIKit
 import XCTest
 
-/// The first-run welcome (ADR 0012) on a seeded, isolated launch that asks for it, and the one-time AutoFill tip.
-/// Every step attaches a screenshot, in light and dark and at a large accessibility text size.
+/// The two-page first-run welcome (ADR 0012) on a seeded, isolated launch that asks for it, and the one-time AutoFill
+/// tip. Every step attaches a screenshot, in light and dark and at a large accessibility text size.
 @MainActor
 final class WelcomeUITests: MobileUITestCase {
     private var idiom: String {
@@ -50,38 +50,46 @@ final class WelcomeUITests: MobileUITestCase {
 
     private func walkThrough(_ label: String, in app: XCUIApplication) {
         XCTAssertTrue(element(MobileAccessibilityID.welcomeKeepStep, in: app).waitForExistence(timeout: timeout))
-        XCTAssertTrue(app.staticTexts["Step 1 of 3. Keep what you copy"].exists, "the title says which step this is")
-        XCTAssertFalse(app.staticTexts["Step 2 of 3. Two choices"].exists, "VoiceOver reaches only the step in view")
+        XCTAssertTrue(app.staticTexts["Step 1 of 2. Keep what you copy"].exists, "the title says which step this is")
+        XCTAssertFalse(app.staticTexts["Step 2 of 2. Set up Pesto"].exists, "VoiceOver reaches only the step in view")
         captureWelcome("\(label)-step1-keep")
         tap(MobileAccessibilityID.welcomeContinue, in: app)
-        XCTAssertTrue(element(MobileAccessibilityID.welcomeChoicesStep, in: app).waitForExistence(timeout: timeout))
-        captureWelcome("\(label)-step2-choices")
-        tap(MobileAccessibilityID.welcomeContinue, in: app)
-        XCTAssertTrue(element(MobileAccessibilityID.welcomeSyncStep, in: app).waitForExistence(timeout: timeout))
-        captureWelcome("\(label)-step3-sync")
+        XCTAssertTrue(element(MobileAccessibilityID.welcomeSetupStep, in: app).waitForExistence(timeout: timeout))
+        captureWelcome("\(label)-step2-setup")
     }
 
-    func test_whenFirstLaunch_thenThreeStepsLeadToTheLibraryAndAreNotShownAgain() {
+    func test_whenFirstLaunch_thenTwoStepsLeadToTheLibraryAndAreNotShownAgain() {
         let app = launchWelcome()
         XCTAssertTrue(element(MobileAccessibilityID.welcomeKeepStep, in: app).waitForExistence(timeout: timeout))
-        XCTAssertTrue(element(MobileAccessibilityID.welcomeSkip, in: app).exists, "Skip is on the first step")
+        XCTAssertTrue(element(MobileAccessibilityID.welcomeSkip, in: app).exists, "Skip is on step one")
         tap(MobileAccessibilityID.welcomeContinue, in: app)
 
-        XCTAssertTrue(element(MobileAccessibilityID.welcomeChoicesStep, in: app).waitForExistence(timeout: timeout))
+        XCTAssertTrue(element(MobileAccessibilityID.welcomeSetupStep, in: app).waitForExistence(timeout: timeout))
+        XCTAssertFalse(element(MobileAccessibilityID.welcomeSkip, in: app).exists, "Done replaces Skip on step two")
+        XCTAssertTrue(element(MobileAccessibilityID.welcomeTurnOnSync, in: app).exists)
+        XCTAssertTrue(element(MobileAccessibilityID.welcomeKeyboardAutoFill, in: app).exists)
+
         let previews = app.switches[MobileAccessibilityID.welcomeLinkPreviews].firstMatch
         XCTAssertTrue(previews.waitForExistence(timeout: timeout))
         XCTAssertEqual(previews.value as? String, "1", "link previews are on, in view, when step two appears")
         let lock = app.switches[MobileAccessibilityID.welcomeLock].firstMatch
         XCTAssertEqual(lock.value as? String, "0", "the lock is offered off")
-        XCTAssertTrue(element(MobileAccessibilityID.welcomeSkip, in: app).exists, "Skip is on every step")
-        tap(MobileAccessibilityID.welcomeContinue, in: app)
 
-        XCTAssertTrue(element(MobileAccessibilityID.welcomeSyncStep, in: app).waitForExistence(timeout: timeout))
-        XCTAssertTrue(element(MobileAccessibilityID.welcomeTurnOnSync, in: app).exists)
-        XCTAssertTrue(element(MobileAccessibilityID.welcomeSkip, in: app).exists, "Skip is on every step")
-        tap(MobileAccessibilityID.welcomeNotNow, in: app)
+        // Verify More Options sheet exposes 90-day ("3 months") new-install retention and closes cleanly.
+        tap(MobileAccessibilityID.welcomeMoreOptions, in: app)
+        XCTAssertTrue(
+            element(MobileAccessibilityID.retentionAgePicker, in: app).waitForExistence(timeout: timeout),
+            "More Options exposes clip retention"
+        )
+        XCTAssertTrue(
+            app.staticTexts["3 months"].waitForExistence(timeout: timeout),
+            "new installs default to 90 days (3 months)"
+        )
+        tap(MobileAccessibilityID.welcomeMoreOptionsDone, in: app)
+
+        tap(MobileAccessibilityID.welcomeDone, in: app)
         waitForLibrary(in: app)
-        XCTAssertFalse(element(MobileAccessibilityID.welcomeSyncStep, in: app).exists)
+        XCTAssertFalse(element(MobileAccessibilityID.welcomeSetupStep, in: app).exists)
         XCTAssertEqual(linkPreviewsValue(in: app), "1", "Settings shows the choice the welcome made")
         app.terminate()
 
@@ -103,7 +111,7 @@ final class WelcomeUITests: MobileUITestCase {
         XCTAssertEqual(linkPreviewsValue(in: app), "0", "a welcome skipped on step one switches nothing on")
     }
 
-    func test_whenShowWelcomeAgainIsChosen_thenItOpensAgainWithTheStoredChoice() {
+    func test_whenShowWelcomeScreenIsChosen_thenItOpensAgainWithoutFlippingDefaults() {
         let app = launchWelcome()
         XCTAssertTrue(element(MobileAccessibilityID.welcomeKeepStep, in: app).waitForExistence(timeout: timeout))
         tap(MobileAccessibilityID.welcomeSkip, in: app)
@@ -122,8 +130,8 @@ final class WelcomeUITests: MobileUITestCase {
         XCTAssertTrue(previews.waitForExistence(timeout: timeout))
         XCTAssertEqual(
             previews.value as? String,
-            "1",
-            "the first welcome never switched it on, so it does now: nothing was stored"
+            "0",
+            "reopening Welcome from Settings must never silently flip skipped defaults on"
         )
     }
 
@@ -143,73 +151,39 @@ final class WelcomeUITests: MobileUITestCase {
             arguments: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
         )
         walkThrough("large-text", in: app)
-        XCTAssertTrue(element(MobileAccessibilityID.welcomeTurnOnSync, in: app).isHittable, "buttons stay pinned")
-        XCTAssertTrue(element(MobileAccessibilityID.welcomeNotNow, in: app).isHittable, "buttons stay pinned")
+        XCTAssertTrue(element(MobileAccessibilityID.welcomeDone, in: app).isHittable, "Done stays pinned")
         XCTAssertFalse(
             element(MobileAccessibilityID.welcomeSkip, in: app).exists,
-            "at accessibility sizes the last step drops Skip, since Not Now does the same"
+            "step two uses Done instead of Skip"
         )
-        tap(MobileAccessibilityID.welcomeNotNow, in: app)
+        tap(MobileAccessibilityID.welcomeDone, in: app)
         waitForLibrary(in: app)
     }
 
-    func test_whenOnALaterStep_thenBackReturnsOneStepWithoutADrag() {
+    func test_whenOnStepTwo_thenBackReturnsToStepOneWithoutADrag() {
         let app = launchWelcome()
         XCTAssertTrue(element(MobileAccessibilityID.welcomeKeepStep, in: app).waitForExistence(timeout: timeout))
-        XCTAssertFalse(element(MobileAccessibilityID.welcomeBack, in: app).exists, "no Back on the first step")
+        XCTAssertFalse(element(MobileAccessibilityID.welcomeBack, in: app).exists, "no Back on step one")
         tap(MobileAccessibilityID.welcomeContinue, in: app)
-        XCTAssertTrue(app.staticTexts["Step 2 of 3. Two choices"].waitForExistence(timeout: timeout))
-        tap(MobileAccessibilityID.welcomeContinue, in: app)
-        XCTAssertTrue(element(MobileAccessibilityID.welcomeSyncStep, in: app).waitForExistence(timeout: timeout))
+        XCTAssertTrue(app.staticTexts["Step 2 of 2. Set up Pesto"].waitForExistence(timeout: timeout))
 
         tap(MobileAccessibilityID.welcomeBack, in: app)
-        XCTAssertTrue(app.staticTexts["Step 2 of 3. Two choices"].waitForExistence(timeout: timeout))
-        tap(MobileAccessibilityID.welcomeBack, in: app)
-        XCTAssertTrue(app.staticTexts["Step 1 of 3. Keep what you copy"].waitForExistence(timeout: timeout))
+        XCTAssertTrue(app.staticTexts["Step 1 of 2. Keep what you copy"].waitForExistence(timeout: timeout))
         XCTAssertFalse(element(MobileAccessibilityID.welcomeBack, in: app).exists)
-    }
-
-    private func tapDot(_ index: Int, in app: XCUIApplication) {
-        let dots = element(MobileAccessibilityID.welcomeDots, in: app)
-        XCTAssertTrue(dots.waitForExistence(timeout: timeout), "no progress dots")
-        dots.coordinate(withNormalizedOffset: CGVector(dx: (22 + 44 * Double(index - 1)) / 132, dy: 0.5)).tap()
     }
 
     func test_whenSwiped_thenTheStepAdvancesAndGoesBack() {
         let app = launchWelcome()
-        XCTAssertTrue(app.staticTexts["Step 1 of 3. Keep what you copy"].waitForExistence(timeout: timeout))
+        XCTAssertTrue(app.staticTexts["Step 1 of 2. Keep what you copy"].waitForExistence(timeout: timeout))
 
         app.swipeRight()
-        XCTAssertTrue(app.staticTexts["Step 1 of 3. Keep what you copy"].exists, "nothing is before step one")
+        XCTAssertTrue(app.staticTexts["Step 1 of 2. Keep what you copy"].exists, "nothing is before step one")
 
         app.swipeLeft()
-        XCTAssertTrue(app.staticTexts["Step 2 of 3. Two choices"].waitForExistence(timeout: timeout))
+        XCTAssertTrue(app.staticTexts["Step 2 of 2. Set up Pesto"].waitForExistence(timeout: timeout))
 
         app.swipeRight()
-        XCTAssertTrue(app.staticTexts["Step 1 of 3. Keep what you copy"].waitForExistence(timeout: timeout))
-    }
-
-    func test_whenADotIsTapped_thenReachedStepsJumpAndLaterOnesDoNothing() {
-        let app = launchWelcome()
-        XCTAssertTrue(element(MobileAccessibilityID.welcomeKeepStep, in: app).waitForExistence(timeout: timeout))
-        XCTAssertEqual(
-            element(MobileAccessibilityID.welcomeDots, in: app).frame.width, 3 * 44, accuracy: 1,
-            "three whole 44-point targets: overlapping ones gave a tap near an edge to the neighbor"
-        )
-
-        tapDot(3, in: app)
-        XCTAssertTrue(app.staticTexts["Step 1 of 3. Keep what you copy"].exists, "step three is not reached")
-
-        tap(MobileAccessibilityID.welcomeContinue, in: app)
-        XCTAssertTrue(app.staticTexts["Step 2 of 3. Two choices"].waitForExistence(timeout: timeout))
-        tapDot(3, in: app)
-        XCTAssertTrue(app.staticTexts["Step 2 of 3. Two choices"].exists, "still not reached from step two")
-
-        tapDot(1, in: app)
-        XCTAssertTrue(app.staticTexts["Step 1 of 3. Keep what you copy"].waitForExistence(timeout: timeout))
-        tapDot(2, in: app)
-        XCTAssertTrue(app.staticTexts["Step 2 of 3. Two choices"].waitForExistence(timeout: timeout))
-        XCTAssertEqual(element(MobileAccessibilityID.welcomeDots, in: app).value as? String, "Step 2 of 3")
+        XCTAssertTrue(app.staticTexts["Step 1 of 2. Keep what you copy"].waitForExistence(timeout: timeout))
     }
 
     func test_onIPad_whenTheSheetIsSwipedDown_thenItCountsAsSkip() throws {

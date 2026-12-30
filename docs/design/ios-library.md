@@ -134,7 +134,7 @@ is not in the line: it sits above the content as a kicker (a link also shows the
 ## Search and filters
 Search reads the history index, then adds clips that match by meaning (`SemanticSearch`, the Mac's threshold and
 order: after the text matches) when the on-device model is available. While searching the chip row also offers `When` (Today, Yesterday, Last 7/30 Days, Last 1/3/12 Hours, or a Custom Date Range sheet), `From` (source apps with clip counts), `Sensitive`, `Other Devices` (clips that arrived by sync), and `Ask` (`PadLibraryView` keeps the filter chips visible while searching even with the sidebar open). `Copy All` in `MobileSelectionBar` joins multiple selected text/code clips (`⌘C` or the action bar button) while preserving secret protection. `ClipDetailView` surfaces look-alike clips (`Similar Clips` + `Save as Snippet…`), peer device names, and source apps, while `Settings → Data → Insights` presents `MobileInsightsView`. Link previews are fetched once for a
-link card on screen (`LinkPreviewLoader`), only with Settings → Privacy → Load link previews on (off until the welcome's step two switches it on, with the switch in view, or the person does; ADR 0012) and never while locked. A GIF copied in Safari arrives as a still and its address,
+link card on screen (`LinkPreviewLoader`), only with Settings → Privacy → Load link previews on (off until the welcome's step two switches it on, with the switch in view, or the person does; ADR 0012) and never while locked or while the welcome is open. A GIF copied in Safari arrives as a still and its address,
 and the whole GIF is fetched under the same switch (`RemoteGIFFetcher`), only after the still's content-filter verdict, and screened itself when the still passed (ADR 0006). Settings → History has Keep clips for and Keep
 at most with the Mac's choices and defaults, swept at launch and, at most hourly, on return to the foreground.
 
@@ -192,7 +192,7 @@ Allow. A locked history (Face ID) adds nothing until you unlock.
   New Blank Automation → add "Add Clipboard to Pesto". Copy in Safari, close it, and the clip is waiting.
 
 ## The welcome (ADR 0012)
-Three steps once over the library (iPhone full screen, iPad form sheet; Skip on every step; Settings → Show Welcome Again). Continue, a swipe left or right, or a tap on a dot for a step already reached moves between them (ADR 0012); VoiceOver adjusts the dots as one control, then a one-time AutoFill tip after the first pin or snippet. `-UITest` launches skip it unless `uitestShowsWelcome` / `uitestShowsAutoFillTip` is set.
+Two steps once over the library, mirroring the Mac welcome's flow (iPhone full screen, iPad form sheet; Skip on step 1, Back and Done on step 2; Settings → Show Welcome Screen). Continue, Back or a horizontal swipe moves between them (ADR 0012), with Sync, Keyboard & AutoFill, History Lock, Load link previews and More Options… (Universal Clipboard and 90-day new-install retention) on step 2, then a one-time AutoFill tip after the first pin or snippet. `-UITest` launches skip it unless `uitestShowsWelcome` / `uitestShowsAutoFillTip` is set.
 
 ## What pass 3 brought over (ADR 0020)
 - **Decode JWT**: in the menu of a hidden token, after the same Face ID question as Show; a sheet with the header, the payload, the times and "Not verified"; Copy Payload copies it as a secret.

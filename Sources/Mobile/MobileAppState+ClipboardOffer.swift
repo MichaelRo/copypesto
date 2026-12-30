@@ -11,7 +11,7 @@ extension MobileAppState {
         pasteboard: UIPasteboard = AppPasteboard.general, defaults: UserDefaults = AppDefaults.store,
         permitsAutomaticCapture: Bool = true
     ) async {
-        guard historyContainer != nil, !isHistoryLockedNow() else {
+        guard !showsWelcome, historyContainer != nil, !isHistoryLockedNow() else {
             hasSupportedPasteboardContent = false
             clipboardOfferCount = nil
             return

@@ -123,7 +123,7 @@ struct SettingsHistorySection: View {
     }
 }
 
-private struct PendingRetention {
+struct PendingRetention {
     enum Limit {
         case age, count
     }
@@ -136,7 +136,7 @@ private struct PendingRetention {
 
 /// iOS may put the question away, and with it `change`, before it runs the button, so the button is given the change it
 /// was drawn for.
-private struct RetentionConfirmation: ViewModifier {
+struct RetentionConfirmation: ViewModifier {
     let change: PendingRetention?
     let keepsCollections: Bool
     let delete: (PendingRetention) -> Void

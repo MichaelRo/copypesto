@@ -187,8 +187,8 @@ struct SetupReviewTests {
     @Test("setup and the welcome show a fixed subset, with no notes at all")
     func whenSetupSubset_thenFixedRows() {
         #expect(SetupReview.setupChoices(for: .mac) == [.remoteCopies, .linkPreviews, .retention, .updateChecks])
-        #expect(SetupReview.setupChoices(for: .iPhone) == [.linkPreviews, .historyLock])
-        #expect(SetupReview.setupChoices(for: .iPad) == [.linkPreviews, .historyLock])
+        #expect(SetupReview.setupChoices(for: .iPhone) == [.remoteCopies, .retention])
+        #expect(SetupReview.setupChoices(for: .iPad) == [.remoteCopies, .retention])
     }
 
     @Test("an iPhone lists Capture, Privacy, Other devices and History, with no Mac-only rows")

@@ -138,7 +138,8 @@ struct ClipCard: View {
                 contentHash: item.contentHash,
                 isConcealed: concealment.isConcealed,
                 isPending: item.analysisPending,
-                linkPreviews: linkPreviews
+                linkPreviews: linkPreviews,
+                allowsLinkPreview: item.type == .url && linkPreviews ? !appState.showsWelcome : true
             )) {
                 await media.load(
                     item, container: appState.historyContainer, isShown: appState.secretReveal.isShown(item.id),

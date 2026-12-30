@@ -47,7 +47,7 @@ No. Pesto never uploads your history. Its only network traffic is documented in 
 Not from password managers: concealed copies are dropped and common password managers are excluded. Standalone cards, keys and tokens are masked on screen. An unlabeled password copied as plain text may not be detected, so copy passwords from a password manager.
 
 ### How much space does Pesto keep, and what happens to very large copies?
-By default Pesto keeps 90 days of clips on Mac (30 days on iPhone and iPad), up to 5,000 clips (*Settings → Data*). Pinned clips stay forever. Size caps are 10 MB for text and 100 MB for pictures; Finder files store only their path regardless of size. Oversized copies are skipped with a two-minute shelf notice. Secret masking inspects the full copy.
+By default Pesto keeps 90 days of clips on new installs, up to 5,000 clips (*Settings → Data*). Pinned clips stay forever. Size caps are 10 MB for text and 100 MB for pictures; Finder files store only their path regardless of size. Oversized copies are skipped with a two-minute shelf notice. Secret masking inspects the full copy.
 
 ## Moving and uninstalling
 

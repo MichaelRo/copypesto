@@ -59,7 +59,7 @@ struct ShelfEmptyStateView: View {
     private func adviceButton(_ advice: NoResultsAdvice) -> some View {
         let button = Button(advice.buttonTitle) { onAdvice?(advice.action) }
             .controlSize(.regular)
-            .overlay(Capsule().strokeBorder(accent, lineWidth: hasKeyboardCursor ? 2 : 0).padding(-2))
+            .overlay(Capsule(style: .circular).strokeBorder(accent, lineWidth: hasKeyboardCursor ? 2 : 0).padding(-2))
             .help(advice.buttonTitle)
             .accessibilityIdentifier(AccessibilityID.shelfEmptyStateAdvice)
         if asksFirst { button.buttonStyle(.bordered) } else { button.buttonStyle(.pestoProminent) }

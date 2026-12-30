@@ -44,13 +44,19 @@ struct PinboardChipView: View {
         appState.draggingPinboardID == pinboard.id
     }
 
+    private var isClipDropHighlighted: Bool {
+        isDropTarget && appState.isDragging && appState.draggingPinboardID == nil
+    }
+
     var body: some View {
+        let chipColor = Color(hex: pinboard.colorHex) ?? accent
         CollectionChip(
             name: pinboard.name,
             symbolName: pinboard.symbolName,
-            color: Color(hex: pinboard.colorHex) ?? accent,
+            color: chipColor,
             isSelected: isSelected,
             isLocked: isLocked,
+            isDropTargeted: isClipDropHighlighted,
             onSelect: onSelect
         )
         // The chip being dragged stays in the row at 35% opacity so the row never changes width, and one accent bar
@@ -73,30 +79,21 @@ struct PinboardChipView: View {
                     )
                 }
             }
-            .overlay {
-                if isDropTarget, appState.isDragging, appState.draggingPinboardID == nil {
-                    Capsule().strokeBorder(
-                        Color(hex: pinboard.colorHex) ?? accent,
-                        lineWidth: 1.5
-                    )
-                }
-            }
             .onDrag {
                 appState.beginPinboardDrag(pinboard.id)
                 return NSItemProvider(object: pinboard.id.uuidString as NSString)
             } preview: {
-                HStack(spacing: 4) {
-                    CollectionIcon(symbolName: pinboard.symbolName)
-                        .foregroundStyle(Color(hex: pinboard.colorHex) ?? accent)
-                    Text(pinboard.name).font(.callout)
-                }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 5)
-                .background(Capsule().fill(Color.opaqueSurface))
-                .overlay(Capsule().strokeBorder(accent, lineWidth: 1))
-                .opacity(0.9)
-                .scaleEffect(Motion.reduceMotion ? 1 : 1.04)
-                .shadow(color: .black.opacity(0.28), radius: 14, y: 6)
+                // Keep the drag preview in the exact CollectionChip geometry on an opaque capsule with 2 pt margin so
+                // AppKit's drag snapshot never clips the curved stroke or drops contrast over dark/light surfaces.
+                CollectionChip(
+                    name: pinboard.name,
+                    symbolName: pinboard.symbolName,
+                    color: chipColor,
+                    isSelected: true,
+                    isLocked: isLocked
+                )
+                .background(Capsule(style: .circular).fill(Color.opaqueSurface))
+                .padding(2)
             }
             .onDrop(
                 of: [UTType.text, UTType.data],
@@ -139,11 +136,13 @@ struct PinboardChipView: View {
             .accessibilityAction(named: "Export") { onExport() }
             .accessibilityAction(named: "Import") { appState.importCollection?() }
             .accessibilityAction(named: "Delete") { onDelete() }
-            .accessibilityAction(named: isLocked ? "Unlock Collection" : "Lock Collection") {
-                if !pinboard.isSmart { toggleLock() }
-            }
-            .accessibilityAction(named: "Move Left") { if canMoveLeft { onMove?(-1) } }
-            .accessibilityAction(named: "Move Right") { if canMoveRight { onMove?(1) } }
+            .optionalAccessibilityAction(
+                enabled: !pinboard.isSmart,
+                name: isLocked ? "Unlock Collection" : "Lock Collection",
+                action: toggleLock
+            )
+            .optionalAccessibilityAction(enabled: canMoveLeft, name: "Move Left", action: { onMove?(-1) })
+            .optionalAccessibilityAction(enabled: canMoveRight, name: "Move Right", action: { onMove?(1) })
             .help("\(pinboard.name) — right-click for options")
             .popover(isPresented: $isEditing, arrowEdge: .bottom) {
                 CollectionEditPopover(
@@ -155,6 +154,17 @@ struct PinboardChipView: View {
                 )
                 .environment(appState)
             }
+    }
+}
+
+private extension View {
+    @ViewBuilder
+    func optionalAccessibilityAction(enabled: Bool, name: String, action: @escaping () -> Void) -> some View {
+        if enabled {
+            accessibilityAction(named: name, action)
+        } else {
+            self
+        }
     }
 }
 

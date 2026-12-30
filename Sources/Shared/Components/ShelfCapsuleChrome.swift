@@ -15,7 +15,7 @@ struct ShelfCapsuleChrome: ViewModifier {
     func body(content: Content) -> some View {
         content
             .background(background)
-            .overlay(Capsule().strokeBorder(accent.opacity(strongBorder ? 0.7 : 0.35), lineWidth: 1))
+            .overlay(Capsule(style: .circular).strokeBorder(accent.opacity(strongBorder ? 0.7 : 0.35), lineWidth: 1))
             .shadow(color: .black.opacity(scheme == .dark ? 0.28 : 0.1), radius: 10, y: 3)
             .shadow(color: .black.opacity(0.08), radius: 1)
     }
@@ -23,10 +23,10 @@ struct ShelfCapsuleChrome: ViewModifier {
     private var background: some View {
         ZStack {
             if scheme == .dark {
-                Capsule().fill(Color.black.opacity(0.85))
+                Capsule(style: .circular).fill(Color.black.opacity(0.85))
             }
-            Capsule().adaptiveMaterialFill()
-            Capsule().fill(accent.opacity(0.12))
+            Capsule(style: .circular).adaptiveMaterialFill()
+            Capsule(style: .circular).fill(accent.opacity(0.12))
         }
     }
 }

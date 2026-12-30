@@ -89,7 +89,12 @@ struct ClipWindowChips: View {
             .frame(width: 80, height: Self.tagLineHeight, alignment: .top)
             .padding(.horizontal, 9)
             .frame(minHeight: 24)
-            .overlay(Capsule().strokeBorder(.secondary.opacity(0.6), style: StrokeStyle(lineWidth: 1, dash: [3, 3])))
+            .overlay(
+                Capsule(style: .circular).strokeBorder(
+                    .secondary.opacity(0.6),
+                    style: StrokeStyle(lineWidth: 1, dash: [3, 3])
+                )
+            )
             .focused($tagFocused)
             .onSubmit(addTag)
             .onKeyPress(.delete) {

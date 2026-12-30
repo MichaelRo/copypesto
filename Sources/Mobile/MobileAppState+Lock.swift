@@ -58,6 +58,20 @@ extension MobileAppState {
         return true
     }
 
+    /// Turning the lock on after a fresh Face ID / Touch ID / passcode prompt already verified the person right now,
+    /// so keep the current screen open while engaging the lock policy for the next background / device-lock transition.
+    func historyLockEnabledAfterFreshAuth(defaults: UserDefaults = AppDefaults.store) {
+        guard historyLock.isEnabled else { return }
+        HistoryLockPolicy.lockWasSwitchedOn(defaults: defaults)
+        offersAutoFillTip = false
+        addCopiesTipCount = nil
+        if !isActivated, historyLock.locksImmediatelyOnBackground {
+            lockHistory()
+        } else {
+            writeOutsideSurfaces()
+        }
+    }
+
     func historyLockSettingChanged() {
         if historyLock.isEnabled {
             HistoryLockPolicy.lockWasSwitchedOn()
@@ -74,6 +88,8 @@ extension MobileAppState {
 
     private func forgetUnlockedState() {
         showsWelcome = false
+        welcomeIsFirstRun = false
+        welcomeAgainRequested = false
         syncSetUpRequested = false
         ShareFile.removeAll()
         Self.clearImportStaging()

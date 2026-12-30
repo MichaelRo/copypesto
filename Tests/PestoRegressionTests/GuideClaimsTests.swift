@@ -109,8 +109,7 @@ struct GuideClaimsTests {
 
         for path in ["docs/guide/moving-from.md", "docs/guide/faq.md", "docs/guide/settings.md"] {
             let text = try guide(path)
-            #expect(text.contains("90 days"), "\(path) must name the 90-day Mac retention default")
-            #expect(text.contains("30 days"), "\(path) must name the 30-day iOS retention default")
+            #expect(text.contains("90 days"), "\(path) must name the 90-day new-install retention default")
         }
         let faq = try guide("docs/guide/faq.md")
         #expect(faq.contains("5,000"))

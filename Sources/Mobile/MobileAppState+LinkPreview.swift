@@ -5,13 +5,14 @@ import PestoCore
 /// (ADR 0005) and never while the history is locked.
 extension MobileAppState {
     func loadLinkPreview(for item: ClipboardItem, hasStoredImage: Bool = false) async -> Bool {
-        guard let container = historyContainer,
+        guard !showsWelcome,
+              let container = historyContainer,
               NSFWMode.Selection.current().allowsLinkPreview(
                   url: item.displayPreviewText, isFlagged: item.isNSFW
               ) else { return false }
         let editor = clipEditor(context: container.mainContext)
         return await linkPreviewLoader.load(item, hasStoredImage: hasStoredImage, isHistoryLocked: { [weak self] in
-            self?.isHistoryLockedNow() ?? true
+            (self?.isHistoryLockedNow() ?? true) || (self?.showsWelcome ?? true)
         }, editor: editor)
     }
 }

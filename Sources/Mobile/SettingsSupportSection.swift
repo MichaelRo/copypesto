@@ -77,7 +77,7 @@ struct SettingsSetupSection: View {
         Section {
             NavigationLink("Review Your Setup\u{2026}", value: LibraryModel.SettingsDestination.setupReview)
                 .accessibilityIdentifier(MobileAccessibilityID.setupReviewButton)
-            Button("Show Welcome Again") {
+            Button("Show Welcome Screen") {
                 appState.requestWelcomeAgain()
                 close()
             }

@@ -107,4 +107,22 @@ struct OnboardingDefaultsTests {
         OnboardingDefaults.applyOnce(defaults: defaults, isLive: true)
         #expect(defaults.value(for: Setting.retentionDays) == 7)
     }
+
+    @Test("iOS passes its own onboarding state so fresh iPhones get 90 days while existing installs keep theirs")
+    func whenAlreadyOnboardedOverrideProvided_thenRespected() {
+        let freshIOS = ThrowawayDefaults.make()
+        OnboardingDefaults.applyOnce(defaults: freshIOS, isLive: true, alreadyOnboarded: false)
+        #expect(freshIOS.value(for: Setting.linkPreviews))
+        #expect(freshIOS.value(for: Setting.keepsRemoteCopies))
+        #expect(freshIOS.value(for: Setting.retentionDays) == 90)
+        #expect(freshIOS.value(for: Setting.onboardingDefaultsOffered))
+
+        let upgradedIOS = ThrowawayDefaults.make()
+        OnboardingDefaults.applyOnce(defaults: upgradedIOS, isLive: true, alreadyOnboarded: true)
+        #expect(!upgradedIOS.value(for: Setting.linkPreviews))
+        #expect(!upgradedIOS.value(for: Setting.keepsRemoteCopies))
+        #expect(!upgradedIOS.hasValue(for: Setting.retentionDays))
+        #expect(upgradedIOS.value(for: Setting.retentionDays) == 30)
+        #expect(upgradedIOS.value(for: Setting.onboardingDefaultsOffered))
+    }
 }

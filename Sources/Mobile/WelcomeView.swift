@@ -2,22 +2,26 @@
 import PestoCore
 import SwiftUI
 
-/// The first-run welcome (ADR 0012): three steps moved by Continue, a swipe or a dot, with Skip on every step. It
-/// asks iOS for no permission and fetches nothing while it is open.
+/// The first-run welcome (ADR 0012): two pages mirroring Mac's flow (how Pesto captures on iPhone/iPad, then Sync and
+/// quick setup choices), navigated by Continue/Back or horizontal swipe. It asks iOS for no permission and fetches
+/// nothing while it is open.
 struct WelcomeView: View {
     @Environment(MobileAppState.self) private var appState
     @Environment(\.pestoSurface) private var ground
-    @Environment(\.pestoAccent) private var accent
     @Environment(\.layoutDirection) private var layoutDirection
-    @Environment(\.dynamicTypeSize) private var typeSize
-    @State private var model = WelcomeModel()
+    @State private var model: WelcomeModel
+    @State private var isPresentingChildSheet = false
+
+    init(isFirstRun: Bool = true) {
+        _model = State(initialValue: WelcomeModel(isFirstRun: isFirstRun))
+    }
 
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
                 pages
                     .simultaneousGesture(swipe)
-                    .accessibilityAction(named: Text("Back")) { model.goToPreviousStep() }
+                    .modifier(BackAccessibilityAction(enabled: model.canGoBack, back: model.goToPreviousStep))
                 footer
             }
             .background(ground.ignoresSafeArea())
@@ -29,26 +33,46 @@ struct WelcomeView: View {
                             .accessibilityIdentifier(MobileAccessibilityID.welcomeBack)
                     }
                 }
-                if !hidesSkip {
+                if model.step == .keep {
                     ToolbarItem(placement: .topBarTrailing) {
                         Button("Skip") { appState.closeWelcome() }
-                            .keyboardShortcut(.cancelAction)
                             .accessibilityIdentifier(MobileAccessibilityID.welcomeSkip)
                     }
                 }
             }
         }
-        .accessibilityAction(.escape) { appState.closeWelcome() }
-        .modifier(BackArrowKey(isEnabled: UIDevice.current.userInterfaceIdiom == .pad, back: model.goToPreviousStep))
+        // Persistent Esc / iPad Back shortcuts suppressed while a child sheet (More Options / Keyboard setup) is open.
+        .background {
+            if !isPresentingChildSheet {
+                Button("Close") { appState.closeWelcome() }
+                    .keyboardShortcut(.cancelAction)
+                    .opacity(0)
+                    .focusable(false)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+                if UIDevice.current.userInterfaceIdiom == .pad, model.canGoBack {
+                    Button("Back") { model.goToPreviousStep() }
+                        .keyboardShortcut(layoutDirection == .rightToLeft ? .rightArrow : .leftArrow, modifiers: [])
+                        .opacity(0)
+                        .focusable(false)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                    Button("Back") { model.goToPreviousStep() }
+                        .keyboardShortcut("[", modifiers: .command)
+                        .opacity(0)
+                        .focusable(false)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
+            }
+        }
+        .accessibilityAction(.escape) {
+            if !isPresentingChildSheet { appState.closeWelcome() }
+        }
     }
 
-    /// At accessibility sizes the last step drops Skip, since Not Now does the same.
-    private var hidesSkip: Bool {
-        typeSize.isAccessibilitySize && model.step == .sync
-    }
-
-    /// The three steps sit side by side and the row slides to the one in view; the others are hidden from VoiceOver
-    /// and the screen, so a step that is not shown is not in the accessibility tree either.
+    /// Both steps sit side by side and slide into view; SwiftUI mirrors both `HStack` and `.offset(x:)` automatically
+    /// in right-to-left locales. The inactive step is hidden from VoiceOver and hit testing.
     private var pages: some View {
         GeometryReader { proxy in
             HStack(spacing: 0) {
@@ -59,8 +83,7 @@ struct WelcomeView: View {
                         .allowsHitTesting(step == model.step)
                 }
             }
-            .offset(x: -CGFloat(model.step.rawValue - 1) * proxy.size
-                .width * (layoutDirection == .rightToLeft ? -1 : 1))
+            .offset(x: -CGFloat(model.step.rawValue - 1) * proxy.size.width)
             .animation(Motion.animation(.pestoMove), value: model.step)
         }
         .clipped()
@@ -70,84 +93,37 @@ struct WelcomeView: View {
     private func page(_ step: WelcomeStep) -> some View {
         switch step {
         case .keep: WelcomeKeepStep(isActive: model.step == .keep)
-        case .choices: WelcomeChoicesStep(isActive: model.step == .choices)
-        case .sync: WelcomeSyncStep(isActive: model.step == .sync)
+        case .setup: WelcomeSetupStep(
+                isActive: model.step == .setup,
+                isPresentingChildSheet: $isPresentingChildSheet
+            )
         }
     }
 
     private var footer: some View {
-        VStack(spacing: 16) {
-            if !typeSize.isAccessibilitySize { dots }
-            VStack(spacing: 12) {
-                if model.step == .sync {
-                    if appState.sync?.isEnabled == true {
-                        Button { appState.closeWelcome() } label: { buttonLabel("Done") }
-                            .buttonStyle(.pestoProminent)
-                            .keyboardShortcut(.defaultAction)
-                            .accessibilityIdentifier(MobileAccessibilityID.welcomeNotNow)
-                    } else {
-                        Button { appState.closeWelcome(startingSync: true) } label: { buttonLabel("Turn On Sync") }
-                            .buttonStyle(.pestoProminent)
-                            .keyboardShortcut(.defaultAction)
-                            .accessibilityIdentifier(MobileAccessibilityID.welcomeTurnOnSync)
-                        Button { appState.closeWelcome() } label: { buttonLabel("Not Now") }
-                            .buttonStyle(.bordered)
-                            .buttonBorderShape(.roundedRectangle(radius: 9))
-                            .accessibilityIdentifier(MobileAccessibilityID.welcomeNotNow)
-                    }
-                } else {
-                    Button { advance() } label: { buttonLabel("Continue") }
-                        .buttonStyle(.pestoProminent)
-                        .keyboardShortcut(.defaultAction)
-                        .accessibilityIdentifier(MobileAccessibilityID.welcomeContinue)
-                }
+        VStack(spacing: 0) {
+            if model.step == .setup {
+                Button { appState.closeWelcome() } label: { buttonLabel("Done") }
+                    .buttonStyle(.pestoProminent)
+                    .modifier(DefaultActionShortcut(enabled: !isPresentingChildSheet))
+                    .accessibilityIdentifier(MobileAccessibilityID.welcomeDone)
+            } else {
+                Button { model.goToNextStep() } label: { buttonLabel("Continue") }
+                    .buttonStyle(.pestoProminent)
+                    .modifier(DefaultActionShortcut(enabled: !isPresentingChildSheet))
+                    .accessibilityIdentifier(MobileAccessibilityID.welcomeContinue)
             }
-            .controlSize(.large)
-            .frame(maxWidth: 420)
         }
-        .padding(.horizontal, 24)
-        .padding(.top, 12)
+        .controlSize(.large)
+        .frame(maxWidth: 420)
+        .padding(.horizontal, 20)
+        .padding(.top, 10)
         .padding(.bottom, 16)
         .frame(maxWidth: .infinity)
     }
 
     private func buttonLabel(_ title: LocalizedStringKey) -> some View {
-        Text(title).frame(maxWidth: .infinity, minHeight: 28)
-    }
-
-    /// One adjustable element for VoiceOver; for touch each dot is a whole 44-point target of its own, side by side, so
-    /// a tap near a capsule's end never goes to its neighbor.
-    private var dots: some View {
-        HStack(spacing: 0) {
-            ForEach(WelcomeStep.allCases, id: \.self) { step in
-                Button { jump(to: step) } label: {
-                    Capsule()
-                        .fill(step.rawValue <= model.step.rawValue ? accent : Color.primary.opacity(0.25))
-                        .frame(width: 28, height: 4)
-                        .frame(width: 44, height: 44)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-            }
-        }
-        .frame(height: 44)
-        .padding(.vertical, -8)
-        .animation(Motion.animation(.pestoQuick), value: model.step)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text("Steps"))
-        .accessibilityValue(Text(model.stepValue))
-        .accessibilityIdentifier(MobileAccessibilityID.welcomeDots)
-        .accessibilityAdjustableAction { direction in
-            model.adjust(direction == .increment ? .increment : .decrement)
-        }
-    }
-
-    private func jump(to step: WelcomeStep) {
-        model.jump(to: step)
-    }
-
-    private func advance() {
-        model.goToNextStep()
+        Text(title).frame(maxWidth: .infinity, minHeight: 34)
     }
 
     private var swipe: some Gesture {
@@ -161,20 +137,25 @@ struct WelcomeView: View {
     }
 }
 
-private struct BackArrowKey: ViewModifier {
-    @Environment(\.layoutDirection) private var layoutDirection
-    let isEnabled: Bool
+private struct DefaultActionShortcut: ViewModifier {
+    let enabled: Bool
+
+    func body(content: Content) -> some View {
+        if enabled {
+            content.keyboardShortcut(.defaultAction)
+        } else {
+            content
+        }
+    }
+}
+
+private struct BackAccessibilityAction: ViewModifier {
+    let enabled: Bool
     let back: () -> Void
 
     func body(content: Content) -> some View {
-        if isEnabled {
-            content
-                .focusable()
-                .focusEffectDisabled()
-                .onKeyPress(layoutDirection == .rightToLeft ? .rightArrow : .leftArrow) {
-                    back()
-                    return .handled
-                }
+        if enabled {
+            content.accessibilityAction(named: Text("Back"), back)
         } else {
             content
         }

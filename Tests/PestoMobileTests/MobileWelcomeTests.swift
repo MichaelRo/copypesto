@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: MIT
 import Foundation
 import LocalAuthentication
+import PestoCoreNetworking
+import SwiftData
 import Testing
+import UIKit
 @testable import PestoCore
 @testable import PestoMobile
 
@@ -31,9 +34,11 @@ struct MobileWelcomeTests {
 
         state.presentWelcomeOnFirstLaunch(defaults: defaults, isLive: true)
         #expect(state.showsWelcome)
+        #expect(state.welcomeIsFirstRun)
         #expect(defaults.value(for: Setting.welcomeShown))
 
-        state.closeWelcome()
+        state.closeWelcome(defaults: defaults)
+        #expect(!state.welcomeIsFirstRun)
         state.presentWelcomeOnFirstLaunch(defaults: defaults, isLive: true)
         #expect(!state.showsWelcome)
     }
@@ -64,56 +69,72 @@ struct MobileWelcomeTests {
         #expect(!defaults.value(for: Setting.welcomeShown))
     }
 
-    @Test("Show Welcome Again shows it with the stored values and applies no default")
+    @Test("Show Welcome Screen shows it with the stored values and never applies defaults")
     func whenShownAgain_thenValuesUntouched() {
         let defaults = ThrowawayDefaults.make()
         defaults.set(true, for: Setting.welcomeShown)
-        defaults.set(false, for: Setting.linkPreviews)
         let state = state(defaults)
 
         state.requestWelcomeAgain()
         #expect(state.takeWelcomeAgainRequest())
         #expect(!state.takeWelcomeAgainRequest())
         state.showWelcomeAgain()
-        let model = WelcomeModel(defaults: defaults)
+        #expect(!state.welcomeIsFirstRun)
+
+        let model = WelcomeModel(defaults: defaults, isFirstRun: state.welcomeIsFirstRun, isLive: true)
         model.goToNextStep()
 
         #expect(state.showsWelcome)
         #expect(!defaults.value(for: Setting.linkPreviews))
+        #expect(!defaults.hasValue(for: Setting.keepsRemoteCopies))
+        #expect(defaults.value(for: Setting.retentionDays) == 30)
     }
 
-    @Test("link previews are switched on when step two appears, and not before")
-    func whenStepTwoAppears_thenLinkPreviewsOn() {
+    @Test("new-install defaults apply when step two appears on first run, and not before")
+    func whenStepTwoAppearsOnFirstRun_thenOnboardingDefaultsApply() {
         let defaults = ThrowawayDefaults.make()
-        let model = WelcomeModel(defaults: defaults)
+        let model = WelcomeModel(defaults: defaults, isFirstRun: true, isLive: true)
         #expect(model.step == .keep)
         #expect(!defaults.hasValue(for: Setting.linkPreviews))
+        #expect(!defaults.hasValue(for: Setting.keepsRemoteCopies))
+        #expect(!defaults.hasValue(for: Setting.retentionDays))
 
         model.goToNextStep()
 
-        #expect(model.step == .choices)
+        #expect(model.step == .setup)
         #expect(defaults.value(for: Setting.linkPreviews))
+        #expect(defaults.value(for: Setting.keepsRemoteCopies))
+        #expect(defaults.value(for: Setting.retentionDays) == 90)
+        #expect(defaults.value(for: Setting.onboardingDefaultsOffered))
     }
 
-    @Test("a welcome skipped on step one leaves link previews off and unset")
-    func whenSkippedOnStepOne_thenLinkPreviewsStayOff() {
+    @Test("a welcome skipped on step one leaves defaults off and prevents Show Welcome Screen from flipping them on")
+    func whenSkippedOnStepOne_thenDefaultsStayOffEvenWhenReopened() {
         let defaults = ThrowawayDefaults.make()
         let state = state(defaults)
-        let model = WelcomeModel(defaults: defaults)
+        let model = WelcomeModel(defaults: defaults, isFirstRun: true, isLive: true)
         state.presentWelcomeOnFirstLaunch(defaults: defaults, isLive: true)
 
-        state.closeWelcome()
+        state.closeWelcome(defaults: defaults)
 
         #expect(model.step == .keep)
         #expect(!defaults.hasValue(for: Setting.linkPreviews))
         #expect(!defaults.value(for: Setting.linkPreviews))
+        #expect(defaults.value(for: Setting.onboardingDefaultsOffered))
+
+        state.showWelcomeAgain()
+        let reopened = WelcomeModel(defaults: defaults, isFirstRun: state.welcomeIsFirstRun, isLive: true)
+        reopened.goToNextStep()
+        #expect(!defaults.value(for: Setting.linkPreviews))
+        #expect(!defaults.hasValue(for: Setting.keepsRemoteCopies))
+        #expect(defaults.value(for: Setting.retentionDays) == 30)
     }
 
     @Test("a stored answer is never overwritten, however often step two appears")
     func whenAnAnswerIsStored_thenStepTwoKeepsIt() {
         let defaults = ThrowawayDefaults.make()
         defaults.set(false, for: Setting.linkPreviews)
-        let model = WelcomeModel(defaults: defaults)
+        let model = WelcomeModel(defaults: defaults, isFirstRun: true, isLive: true)
         model.goToNextStep()
         #expect(!defaults.value(for: Setting.linkPreviews))
 
@@ -124,18 +145,21 @@ struct MobileWelcomeTests {
         #expect(!defaults.value(for: Setting.linkPreviews))
     }
 
-    @Test("the steps run keep, choices, sync, and stop at both ends")
+    @Test("the two steps run keep then setup, and stop at both ends")
     func whenSteppingThrough_thenTheOrderHolds() {
-        let model = WelcomeModel(defaults: ThrowawayDefaults.make())
+        let model = WelcomeModel(defaults: ThrowawayDefaults.make(), isFirstRun: true, isLive: true)
+        #expect(WelcomeModel.stepCount == 2)
+        #expect(!model.canGoBack)
         model.goToPreviousStep()
         #expect(model.step == .keep)
         model.goToNextStep()
+        #expect(model.step == .setup)
+        #expect(model.canGoBack)
         model.goToNextStep()
-        #expect(model.step == .sync)
-        model.goToNextStep()
-        #expect(model.step == .sync)
+        #expect(model.step == .setup)
         model.goToPreviousStep()
-        #expect(model.step == .choices)
+        #expect(model.step == .keep)
+        #expect(!model.canGoBack)
     }
 
     @Test("turning the lock on asks first, and a refusal leaves it off")
@@ -150,12 +174,48 @@ struct MobileWelcomeTests {
         #expect(!state.historyLock.isEnabled)
     }
 
-    @Test("an accepted prompt turns the lock on, and a device that cannot authenticate cannot")
-    func whenAuthenticationIsGranted_thenTheLockIsOn() async {
+    @Test("turning on lock inside Welcome keeps it open, and subsequent lock events engage")
+    func whenAuthenticationIsGrantedInWelcome_thenWelcomeStaysOpenAndLockEngagesLater() async {
         let defaults = ThrowawayDefaults.make()
-        let granted = state(defaults)
+        let clockBox = ClockBox(Date(timeIntervalSince1970: 1_800_000_000))
+        let granted = MobileAppState(
+            historyLock: MobileHistoryLock(
+                authenticator: StubUserAuthenticator(available: true, grants: true),
+                grace: AuthenticationGrace(),
+                isEnabled: { defaults.value(for: Setting.biometricLockEnabled) },
+                timeoutMinutes: { 5 }
+            ),
+            defaults: defaults,
+            clock: { clockBox.now }
+        )
+        granted.quickInsert = nil
+        granted.widget = nil
+        granted.isActivated = true
+        granted.presentWelcomeOnFirstLaunch(defaults: defaults, isLive: true)
+        #expect(granted.showsWelcome)
+
         #expect(await granted.turnOnHistoryLock(defaults: defaults))
         #expect(defaults.value(for: Setting.biometricLockEnabled))
+        #expect(granted.historyLock.isEnabled)
+        #expect(granted.showsWelcome, "turning on lock inside Welcome must not kick the user to LockScreenView")
+        #expect(!granted.isHistoryLocked, "fresh authentication just succeeded")
+
+        // Leaving foreground past the timeout locks history and dismisses Welcome.
+        granted.didLeaveForeground()
+        clockBox.now = clockBox.now.addingTimeInterval(6 * 60)
+        granted.lockDidBecomeActive()
+        #expect(granted.isHistoryLocked)
+        #expect(!granted.showsWelcome)
+
+        // Device lock also engages immediately when lock was turned on in Welcome.
+        let deviceDefaults = ThrowawayDefaults.make()
+        let deviceState = state(deviceDefaults)
+        deviceState.isActivated = true
+        deviceState.presentWelcomeOnFirstLaunch(defaults: deviceDefaults, isLive: true)
+        #expect(await deviceState.turnOnHistoryLock(defaults: deviceDefaults))
+        deviceState.deviceDidLock()
+        #expect(deviceState.isHistoryLocked)
+        #expect(!deviceState.showsWelcome)
 
         let other = ThrowawayDefaults.make()
         let unavailable = state(other, available: false)
@@ -163,14 +223,90 @@ struct MobileWelcomeTests {
         #expect(!other.value(for: Setting.biometricLockEnabled))
     }
 
-    @Test("Turn On Sync asks the library to open the flow once, and Not Now or Skip asks for nothing")
-    func whenTurnOnSyncIsChosen_thenOneRequestIsLeft() {
-        let state = state(ThrowawayDefaults.make())
+    @Test("locking history clears a waiting Show Welcome Screen request and blocks showWelcomeAgain")
+    func whenHistoryLocks_thenWelcomeAgainRequestIsDroppedAndShowIsBlocked() {
+        let defaults = ThrowawayDefaults.make()
+        defaults.set(true, for: Setting.biometricLockEnabled)
+        let state = state(defaults)
+        state.requestWelcomeAgain()
 
-        state.closeWelcome()
+        state.lockHistory()
+        #expect(!state.takeWelcomeAgainRequest())
+
+        state.showWelcomeAgain()
+        #expect(!state.showsWelcome)
+    }
+
+    @Test("link previews never fire while the welcome is open, and resume once it closes")
+    func whenWelcomeIsOpen_thenLinkPreviewDoesNotLoadUntilWelcomeCloses() async throws {
+        let defaults = ThrowawayDefaults.make()
+        let state = state(defaults)
+        let counter = FetchCounter()
+        state.linkPreviewLoader = LinkPreviewLoader(
+            fetch: { _ in
+                await counter.increment()
+                return URLPreviewResult(title: "Pesto", ogImageData: nil, faviconData: nil, siteName: nil)
+            },
+            isEnabled: { true }
+        )
+        let container = try ModelContainerSetup.makeInMemory()
+        state.boot(openers: .init(clips: { container }, inMemory: { container }))
+        state.presentWelcomeOnFirstLaunch(defaults: defaults, isLive: true)
+
+        let item = ClipboardItem(
+            type: .url,
+            previewText: "https://copypesto.net",
+            contentHash: UUID().uuidString,
+            byteSize: 21,
+            deviceID: "test",
+            sequenceNumber: 1
+        )
+        container.mainContext.insert(item)
+
+        let duringWelcome = await state.loadLinkPreview(for: item)
+        #expect(!duringWelcome)
+        #expect(await counter.calls == 0)
+
+        state.closeWelcome(defaults: defaults)
+        _ = await state.loadLinkPreview(for: item)
+        #expect(await counter.calls == 1)
+        #expect(item.ogTitle == "Pesto")
+    }
+
+    @Test(
+        "clipboard offers stay suspended on cold-launch activate while Welcome is open, and offer once Welcome closes"
+    )
+    func whenWelcomeIsOpen_thenClipboardOfferDoesNotTriggerUntilWelcomeCloses() async throws {
+        let defaults = ThrowawayDefaults.make()
+        defaults.set(true, for: Setting.uitestShowsWelcome)
+        let state = state(defaults)
+        let container = try ModelContainerSetup.makeInMemory()
+        state.boot(openers: .init(clips: { container }, inMemory: { container }))
+
+        let pasteboard = UIPasteboard.withUniqueName()
+        defer { UIPasteboard.remove(withName: pasteboard.name) }
+        pasteboard.string = "hello from another app"
+
+        await state.activate(pasteboard: pasteboard, defaults: defaults)
+        #expect(state.showsWelcome)
+        #expect(state.clipboardOfferCount == nil)
+        #expect(!state.hasSupportedPasteboardContent)
+
+        state.closeWelcome(defaults: defaults)
+        await state.clipboardDidBecomeActive(pasteboard: pasteboard, defaults: defaults)
+        #expect(state.clipboardOfferCount == pasteboard.changeCount)
+        #expect(state.hasSupportedPasteboardContent)
+    }
+
+    @Test("Turn On Sync asks the library to open the flow once, and Done or Skip asks for nothing")
+    func whenTurnOnSyncIsChosen_thenOneRequestIsLeft() {
+        let defaults = ThrowawayDefaults.make()
+        let state = state(defaults)
+
+        state.closeWelcome(defaults: defaults)
         #expect(!state.takeSyncSetUpRequest())
 
-        state.closeWelcome(startingSync: true)
+        state.closeWelcome(startingSync: true, defaults: defaults)
         #expect(!state.showsWelcome)
         #expect(state.takeSyncSetUpRequest())
         #expect(!state.takeSyncSetUpRequest())
@@ -216,7 +352,7 @@ struct MobileWelcomeTests {
         defaults.set(true, for: Setting.biometricLockEnabled)
         let state = state(defaults)
         state.showsWelcome = true
-        state.closeWelcome(startingSync: true)
+        state.closeWelcome(startingSync: true, defaults: defaults)
         state.showsWelcome = true
 
         state.lockHistory()
@@ -231,95 +367,35 @@ struct MobileWelcomeTests {
         let defaults = ThrowawayDefaults.make()
         defaults.set(true, for: Setting.biometricLockEnabled)
         let state = state(defaults)
-        state.closeWelcome(startingSync: true)
+        state.closeWelcome(startingSync: true, defaults: defaults)
 
         #expect(state.isHistoryLocked)
         #expect(!state.takeSyncSetUpRequest())
     }
 
-    @Test("going back from the first step stays on it, and Back from step three lands on step two")
-    func whenGoingBack_thenTheModelMovesOneStep() {
-        let model = WelcomeModel(defaults: ThrowawayDefaults.make())
-        #expect(!model.canGoBack)
-        model.goToNextStep()
-        model.goToNextStep()
-        #expect(model.canGoBack)
-        model.goToPreviousStep()
-        #expect(model.step == .choices)
-        model.goToPreviousStep()
-        #expect(!model.canGoBack)
-    }
-
-    @Test("a dot for a step already reached jumps there, and a dot ahead of the furthest step does nothing")
-    func whenADotIsTapped_thenOnlyReachedStepsAreJumpedTo() {
-        let model = WelcomeModel(defaults: ThrowawayDefaults.make())
-
-        model.jump(to: .sync)
-        #expect(model.step == .keep, "nothing past step one is reached yet")
-
-        model.goToNextStep()
-        model.jump(to: .sync)
-        #expect(model.step == .choices)
-
-        model.jump(to: .keep)
-        #expect(model.step == .keep)
-        model.jump(to: .choices)
-        #expect(model.step == .choices, "a step reached earlier can be jumped back to")
-        #expect(model.furthestStep == .choices)
-    }
-
-    @Test("jumping back keeps the furthest step reached, so the dots after it stay reachable")
-    func whenJumpingBack_thenFurthestStays() {
-        let model = WelcomeModel(defaults: ThrowawayDefaults.make())
-        model.goToNextStep()
-        model.goToNextStep()
-
-        model.jump(to: .keep)
-
-        #expect(model.furthestStep == .sync)
-        model.jump(to: .sync)
-        #expect(model.step == .sync)
-    }
-
     @Test("a swipe left goes on, a swipe right goes back, and both stop at the ends")
     func whenSwiped_thenTheStepMovesAndClamps() {
-        let model = WelcomeModel(defaults: ThrowawayDefaults.make())
+        let model = WelcomeModel(defaults: ThrowawayDefaults.make(), isFirstRun: true, isLive: true)
 
         model.swipe(.previous)
         #expect(model.step == .keep)
         model.swipe(.next)
         model.swipe(.next)
-        model.swipe(.next)
-        #expect(model.step == .sync)
+        #expect(model.step == .setup)
         model.swipe(.previous)
-        #expect(model.step == .choices)
+        #expect(model.step == .keep)
     }
 
-    @Test("a swipe on to step two still switches link previews on where nothing is stored")
-    func whenSwipedToStepTwo_thenLinkPreviewsFollowTheSameRule() {
+    @Test("a swipe on to step two still applies new-install defaults")
+    func whenSwipedToStepTwo_thenOnboardingDefaultsApply() {
         let defaults = ThrowawayDefaults.make()
-        let model = WelcomeModel(defaults: defaults)
+        let model = WelcomeModel(defaults: defaults, isFirstRun: true, isLive: true)
 
         model.swipe(.next)
 
         #expect(defaults.value(for: Setting.linkPreviews))
-    }
-
-    @Test("a screen reader's adjust moves within the reached steps and says which step it is on")
-    func whenAdjusted_thenTheValueNamesTheStep() {
-        let model = WelcomeModel(defaults: ThrowawayDefaults.make())
-        model.goToNextStep()
-        model.jump(to: .keep)
-
-        model.adjust(.increment)
-        #expect(model.step == .choices)
-        model.adjust(.increment)
-        #expect(model.step == .choices, "step three is not reached yet")
-        #expect(model.stepValue == "Step 2 of 3")
-        model.adjust(.decrement)
-        model.adjust(.decrement)
-        #expect(model.step == .keep)
-        #expect(model.stepValue == "Step 1 of 3")
+        #expect(defaults.value(for: Setting.keepsRemoteCopies))
+        #expect(defaults.value(for: Setting.retentionDays) == 90)
     }
 
     @Test("the welcome's markers are registered per device and start off")
@@ -328,5 +404,22 @@ struct MobileWelcomeTests {
             #expect(key.defaultValue == false)
             #expect(Setting.allNames.contains(key.name))
         }
+    }
+}
+
+private actor FetchCounter {
+    var calls = 0
+
+    func increment() {
+        calls += 1
+    }
+}
+
+@MainActor
+private final class ClockBox {
+    var now: Date
+
+    init(_ now: Date) {
+        self.now = now
     }
 }

@@ -48,6 +48,15 @@ struct PestoChip: View {
         return isHovered ? 0.18 : 0.10
     }
 
+    private var borderOpacity: Double {
+        if isActive { return contrast == .increased ? 0.85 : 0.55 }
+        let inactive = AdaptiveContrast.inactiveOutlineOpacity(
+            contrast: contrast, differentiateWithoutColor: differentiateOverride ?? systemDifferentiate
+        )
+        if isHovered { return max(inactive, contrast == .increased ? 0.65 : 0.28) }
+        return inactive
+    }
+
     var body: some View {
         control
             .focused($isKeyboardFocused)
@@ -111,20 +120,17 @@ struct PestoChip: View {
         .padding(.trailing, collapsesLabel && !isLabelVisible ? 5 : 9)
         .frame(minWidth: 24, minHeight: 24)
         .fixedSize(horizontal: true, vertical: false)
-        .background(Capsule().fill(color.opacity(fillOpacity)))
-        // At standard contrast the tint alone marks an inactive chip; under
-        // Increase Contrast it also gets a border, and its text goes to full opacity, instead
-        // of leaning only on a low-opacity fill and dimmed text.
-        .overlay(Capsule().strokeBorder(
-            isActive ? color.opacity(0.5) : color.opacity(AdaptiveContrast.inactiveOutlineOpacity(
-                contrast: contrast, differentiateWithoutColor: differentiateOverride ?? systemDifferentiate
-            )),
-            lineWidth: differentiateOverride ?? systemDifferentiate ? 1 : 0.5
+        .background(Capsule(style: .circular).fill(color.opacity(fillOpacity)))
+        // At standard contrast the tint alone marks an inactive chip; under Increase Contrast it gets a border.
+        // `.circular` avoids a macOS CoreAnimation `.continuous` capsule strokeBorder artifact (vertical bars at ends).
+        .overlay(Capsule(style: .circular).strokeBorder(
+            color.opacity(borderOpacity),
+            lineWidth: 1
         ))
         // Primary text on a light tint of the accent always reads; accent-colored text could not for every accent.
         .foregroundStyle(isActive || isHovered || hasFocus || contrast == .increased ? Color.primary : Color.primary
             .opacity(0.75))
-        .contentShape(Capsule())
-        .overlay(Capsule().strokeBorder(accent, lineWidth: hasFocus ? 2 : 0).padding(-2))
+        .contentShape(Capsule(style: .circular))
+        .overlay(Capsule(style: .circular).strokeBorder(accent, lineWidth: hasFocus ? 2 : 0).padding(-2))
     }
 }

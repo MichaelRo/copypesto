@@ -33,12 +33,39 @@ struct CollectionOrderTests {
         #expect(CollectionOrder.sorted([third, first, second]).map(\.previewText) == ["a", "b", "c"])
     }
 
-    @Test("clips never placed follow the placed ones, newest first")
-    func whenUnordered_thenAfterOrderedNewestFirst() {
+    @Test("clips never placed come first (newest first), followed by placed ones in hand order")
+    func whenUnordered_thenBeforeOrderedNewestFirst() {
         let old = clip("old", at: 1)
         let placed = clip("placed", at: 2, order: 5)
         let new = clip("new", at: 9)
-        #expect(CollectionOrder.sorted([old, new, placed]).map(\.previewText) == ["placed", "new", "old"])
+        #expect(CollectionOrder.sorted([old, new, placed]).map(\.previewText) == ["new", "old", "placed"])
+    }
+
+    @Test("a placed clip at Int.min still sorts after unplaced clips")
+    func whenPlacedAtIntMin_thenUnplacedStillComesFirst() {
+        let placedMin = clip("placed-min", at: 100, order: Int.min)
+        let unplaced = clip("unplaced", at: 1)
+        #expect(CollectionOrder.sorted([placedMin, unplaced]).map(\.previewText) == ["unplaced", "placed-min"])
+    }
+
+    @Test("dragging inside a mixed unplaced-and-placed collection preserves visible order")
+    func whenReorderingMixedUnplacedAndPlaced_thenResultMatchesDropOrder() {
+        let oldPlaced = clip("old-placed", at: 1, order: 0)
+        let legacyNew = clip("legacy-new", at: 10)
+        let brandNew = clip("brand-new", at: 20)
+        let updates = CollectionOrder.reorderUpdates(
+            in: [oldPlaced, legacyNew, brandNew],
+            moving: oldPlaced.id,
+            relativeTo: brandNew.id,
+            side: .after
+        )
+        for item in [oldPlaced, legacyNew, brandNew] {
+            if let order = updates[item.id] { item.collectionOrder = order }
+        }
+        #expect(
+            CollectionOrder.sorted([oldPlaced, legacyNew, brandNew]).map(\.previewText)
+                == ["brand-new", "old-placed", "legacy-new"]
+        )
     }
 
     @Test("two clips with the same position fall back to newest first")

@@ -125,7 +125,10 @@ struct ClipWindowChips: View {
 
     private func setCollection(_ id: UUID?) {
         guard canSave, item.collectionID != id else { return }
-        editor.edit(item) { $0.collectionID = id }
+        editor.edit(item) {
+            $0.collectionID = id
+            $0.collectionOrder = nil
+        }
     }
 
     // MARK: Color

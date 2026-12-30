@@ -43,7 +43,10 @@ extension StorageService {
             )
         }
         if let collectionID, try !assignCollectionOnlyIfUnfiled || isUnfiled(existing.collectionID) {
-            existing.collectionID = collectionID
+            if existing.collectionID != collectionID {
+                existing.collectionID = collectionID
+                existing.collectionOrder = nil
+            }
         }
         if recordsLocalCapture {
             lastIngestedHash = (hash, now)

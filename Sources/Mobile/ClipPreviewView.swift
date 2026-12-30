@@ -16,7 +16,6 @@ struct ClipPreviewView: View {
     @Environment(MobileAppState.self) private var appState
     @Environment(LibraryModel.self) private var library
     @Environment(\.pestoSurface) private var ground
-    @Environment(\.pestoAccent) private var accent
     @State private var loaded: Loaded?
     @State private var isChromeHidden = false
     @AppStorage(Setting.linkPreviews) private var linkPreviews: Bool
@@ -234,14 +233,12 @@ struct ClipPreviewView: View {
             }
             ToolbarItem(placement: .primaryAction) {
                 let isEditable = appState.canEditText(item)
-                Button {
+                Button(
+                    isEditable ? "Edit" : "Details",
+                    systemImage: isEditable ? "pencil" : "info.circle"
+                ) {
                     library.openFromPreview(item.id, forTyping: isEditable)
-                } label: {
-                    Label(isEditable ? "Edit" : "Details", systemImage: isEditable ? "pencil" : "info.circle")
-                        .labelStyle(.titleAndIcon)
                 }
-                .buttonStyle(.pestoProminent)
-                .tint(accent)
             }
         }
     }

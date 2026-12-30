@@ -19,9 +19,9 @@ deprecated alias). Smart collections store typed rules (`SmartCollectionPredicat
 `NSPredicate` format strings).
 - `timestamp` means **last used** (orders All history, search and smart collections).
 - `ItemMetadata.copiedAt` (sealed, written lazily on first use via `ClipboardItem.bringToFront(at:)`; never bare
-  `item.timestamp = …`, enforced by `TimestampWritersTests`) means **first copied**. Regular collections order by
-  manual `collectionOrder` first, then `copiedAt` newest first (`CollectionOrder.sorted`), so pasting a clip never
-  reorders its collection. Cards display `timestamp` (last used) consistently across All history and collections (`CardAge`),
+  `item.timestamp = …`, enforced by `TimestampWritersTests`) means **first copied**. Regular collections order unplaced
+  clips by `copiedAt` newest first, followed by manually placed clips in `collectionOrder` (`CollectionOrder.sorted`),
+  so newly added clips always appear at the top and pasting a clip never reorders its collection. Cards display `timestamp` (last used) consistently across All history and collections (`CardAge`),
   while detail views show `copiedAt`. Sync (`SyncCuration.copiedAt`,
   earliest wins via `adoptFirstCopy`) and backups (`copiedAt` + `collectionOrder`) preserve it.
 

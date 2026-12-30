@@ -71,7 +71,7 @@ struct QuickInsertCollectionsTests {
         let work = try store.collection("Work", order: 0)
         store.add("placed by hand", in: work).collectionOrder = 0
         for index in 0..<150 {
-            store.add("note \(index)", in: work)
+            store.add("note \(index)", in: work).collectionOrder = index + 1
         }
 
         let set = try store.set([work.id])

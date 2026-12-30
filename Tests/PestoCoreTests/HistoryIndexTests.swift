@@ -226,8 +226,8 @@ struct HistoryIndexTests {
         #expect(index.matching(HistoryCriteria(now: now)) == [distantPast.id, pinnedExpired.id, active.id])
     }
 
-    @Test("a plain collection sorts placed clips by collectionOrder then unplaced clips newest first")
-    func whenPlainCollection_thenOrderedByCollectionOrderThenTimestamp() throws {
+    @Test("a plain collection sorts unplaced clips newest first, then placed clips by collectionOrder")
+    func whenPlainCollection_thenOrderedByUnplacedNewestFirstThenCollectionOrder() throws {
         let fixture = try Fixture()
         let collection = UUID()
         let unplacedOld = try fixture.add("unplaced-old", at: 1, collection: collection)
@@ -241,12 +241,30 @@ struct HistoryIndexTests {
         let index = try HistoryIndex(items: fixture.items())
         #expect(
             index.matching(HistoryCriteria(collectionID: collection)) == [
-                placedFirst.id,
-                placedSecond.id,
                 unplacedNew.id,
-                unplacedOld.id
+                unplacedOld.id,
+                placedFirst.id,
+                placedSecond.id
             ]
         )
+    }
+
+    @Test("changing collectionOrder without changing timestamp marks filter scope changed")
+    func whenCollectionOrderChanges_thenApplyReportsScopeChange() throws {
+        let fixture = try Fixture()
+        let collection = UUID()
+        let first = try fixture.add("first", at: 10, collection: collection)
+        let second = try fixture.add("second", at: 20, collection: collection)
+        try fixture.context.save()
+
+        var index = try HistoryIndex(items: fixture.items())
+        first.collectionOrder = 0
+        second.collectionOrder = 1024
+        try fixture.context.save()
+
+        let changed = index.apply(upserting: [first, second])
+        #expect(changed)
+        #expect(index.matching(HistoryCriteria(collectionID: collection)) == [first.id, second.id])
     }
 
     @Test("Pinned lists every pinned clip, also one in a collection, and no snippet")

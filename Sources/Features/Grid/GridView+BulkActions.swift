@@ -43,21 +43,9 @@ extension GridView {
             .map(CollectionTargets.accepts) != true { return }
         let items = clips(ids).filter { $0.collectionID != collectionID }
         guard !items.isEmpty else { return }
-        let assignedOrders: [UUID: Int] = {
-            guard let collectionID else { return [:] }
-            let movingIDs = Set(items.map(\.id))
-            let newOrders = CollectionOrder.ordersForNewlyAdded(
-                count: items.count, into: collectionID, in: modelContext, excluding: movingIDs
-            )
-            var map: [UUID: Int] = [:]
-            for (clip, order) in zip(items, newOrders) {
-                if let order { map[clip.id] = order }
-            }
-            return map
-        }()
         clipEditor.edit(items) { clip in
             clip.collectionID = collectionID
-            clip.collectionOrder = assignedOrders[clip.id]
+            clip.collectionOrder = nil
         }
     }
 

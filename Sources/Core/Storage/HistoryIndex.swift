@@ -120,6 +120,8 @@ public struct HistoryRow: Sendable {
             && flags == other.flags
             && expiresAt == other.expiresAt
             && collectionID == other.collectionID
+            && collectionOrder == other.collectionOrder
+            && copiedAt == other.copiedAt
             && tagsLowercased == other.tagsLowercased
             && mark == other.mark
     }

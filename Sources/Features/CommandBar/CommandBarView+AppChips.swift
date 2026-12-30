@@ -174,21 +174,9 @@ extension CommandBarView {
                 && appState.collectionLock.admits(collectionID: item.collectionID, in: admitScope)
         }
         guard !moving.isEmpty else { return }
-        let orderByID: [UUID: Int?] = if let collectionID {
-            Dictionary(
-                uniqueKeysWithValues: zip(
-                    moving.map(\.id),
-                    CollectionOrder.ordersForNewlyAdded(
-                        count: moving.count, into: collectionID, in: modelContext, excluding: Set(moving.map(\.id))
-                    )
-                )
-            )
-        } else {
-            [:]
-        }
         appState.clipEditor(context: modelContext).edit(moving) { clip in
             clip.collectionID = collectionID
-            clip.collectionOrder = orderByID[clip.id].flatMap(\.self)
+            clip.collectionOrder = nil
         }
         if targetIsLocked {
             for item in moving {

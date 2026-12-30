@@ -172,10 +172,8 @@ struct Wave4MobileTests {
         state.moveToCollection(incoming, collectionID: boardID)
 
         #expect(incoming.collectionID == boardID)
-        #expect(incoming.collectionOrder != nil)
-        if let incomingOrder = incoming.collectionOrder, let existingOrder = existing.collectionOrder {
-            #expect(incomingOrder < existingOrder)
-        }
+        #expect(incoming.collectionOrder == nil)
+        #expect(CollectionOrder.sorted([existing, incoming]).map(\.id) == [incoming.id, existing.id])
     }
 
     @Test("I2: HistoryStore initialFetchLimit returns newest N first and hydrates full store when unlocked")

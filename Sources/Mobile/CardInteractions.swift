@@ -18,14 +18,22 @@ struct CardDragSource: ViewModifier {
                       lock.admits(collectionID: collectionID, in: collectionID) else { return NSItemProvider() }
                 let isInLockedCollection = collectionID.map { lock.isLocked($0) } ?? false
                 let allowsExternal = card.concealment.allowsExternalDrag && !isInLockedCollection
+                let itemID = card.item.id
                 return ClipDrag.lazyProvider(
                     for: card.item,
                     container: state.historyContainer,
                     allowsExternal: allowsExternal,
-                    allowsNSFW: !card.concealment.isNSFWBlurred,
-                    isAllowed: { [weak state] in
-                        guard let state else { return false }
-                        return !state.isHistoryLockedNow()
+                    resolvePolicy: { [weak state] in
+                        guard let state, !state.isHistoryLockedNow(),
+                              !state.secretReveal.isHiddenByHand else { return nil }
+                        let mode = NSFWMode(rawValue: AppDefaults.store.value(for: Setting.nsfwMode)) ?? .blur
+                        return SealedClipLoader.Policy(
+                            lockedCollectionIDs: LockedCollections.current(),
+                            requiresNonSecret: !state.secretReveal.isShown(itemID),
+                            nsfwMode: mode,
+                            isNSFWRevealed: state.secretReveal.isNSFWShown(itemID),
+                            rejectsCredentials: true
+                        )
                     }
                 )
             }
@@ -125,5 +133,28 @@ private struct OptionalAction: ViewModifier {
         } else {
             content
         }
+    }
+}
+
+/// A card's identity in the grid: its clip and that clip's content, so an edited card is a new view.
+struct SelectionAwareCard: View {
+    let item: ClipboardItem
+    let width: CGFloat
+    let height: CGFloat?
+    let collections: [Pinboard]
+    let isFocused: Bool
+    let collectionBadge: CardCollectionBadge?
+    let nsfwMode: NSFWMode
+    let revision: ClipCard.Revision
+    @Environment(LibraryModel.self) private var library
+
+    var body: some View {
+        ClipCard(
+            item: item, width: width, height: height, collections: collections, isFocused: isFocused,
+            collectionBadge: collectionBadge,
+            isSelected: library.isSelecting && library.selectedClipIDs.contains(item.id),
+            nsfwMode: nsfwMode, revision: revision
+        )
+        .equatable()
     }
 }

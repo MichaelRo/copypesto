@@ -79,8 +79,9 @@ public enum CollectionOrder {
     /// Computes `collectionOrder` values for `count` clips newly added or moved into `collectionID` so they land at
     /// the top of the collection (in order) instead of sinking to the bottom behind manually reordered clips.
     ///
-    /// When `collectionID` already has manually ordered clips (minimum order `m`), returns `[m - count, ..., m - 1]`,
-    /// which stays compatible with older synced clients that treat `nil` as `Int.max`. When the collection has no
+    /// When `collectionID` already has manually ordered clips (minimum order `m`), returns `rankStride`-spaced ranks
+    /// strictly below `m` (`[m - count * rankStride, ..., m - rankStride]`), staying compatible with older synced
+    /// clients that treat `nil` as `Int.max` while keeping room for O(1) midpoint reorders. When the collection has no
     /// manual order yet, returns `nil` for each slot so natural newest-first ordering applies.
     public static func ordersForNewlyAdded(
         count: Int, into collectionID: UUID, in context: ModelContext, excluding movingIDs: Set<UUID> = []

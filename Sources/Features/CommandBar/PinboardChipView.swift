@@ -105,7 +105,12 @@ struct PinboardChipView: View {
                 .padding(2)
             }
             .onDrop(
-                of: [UTType.text, UTType.data],
+                of: [
+                    UTType(exportedAs: DragTypes.collectionIDType),
+                    UTType(exportedAs: DragTypes.clipIDType),
+                    UTType.text,
+                    UTType.data
+                ],
                 delegate: ChipDropDelegate(
                     appState: appState,
                     targetID: pinboard.id,

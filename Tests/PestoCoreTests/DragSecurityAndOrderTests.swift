@@ -74,6 +74,32 @@ struct DragSecurityAndOrderTests {
         #expect(actualOrder == expectedOrder)
     }
 
+    @MainActor
+    private func makePersisted(
+        in context: ModelContext,
+        text: String, collectionID: UUID? = nil, sensitivity: SensitivityCategory? = nil,
+        isNSFW: Bool = false, expiry: Date? = nil
+    ) throws
+    -> ClipboardItem {
+        let item = ClipboardItem(
+            type: .text, previewText: text, contentHash: UUID().uuidString,
+            byteSize: text.utf8.count, deviceID: "test", sequenceNumber: 1,
+            collectionID: collectionID
+        )
+        item.sensitivityRaw = sensitivity?.rawValue
+        item.isNSFW = isNSFW
+        item.expiresAt = expiry
+        let aad = BlobEncryption.associatedData(itemID: item.id, field: .blob)
+        let sealed = try BlobEncryption().encrypt(Data(text.utf8), associatedData: aad)
+        let blob = ClipboardBlob(
+            encryptedData: sealed.ciphertext, nonceData: sealed.nonce, mimeType: "public.utf8-plain-text"
+        )
+        blob.aadBound = true
+        item.blob = blob
+        context.insert(item)
+        return item
+    }
+
     @Test("SealedClipLoader refuses locked collections, credentials, secrets, NSFW, and expired clips")
     @MainActor
     func whenPolicyForbidsClip_thenSealedClipLoaderReturnsNil() async throws {
@@ -81,44 +107,21 @@ struct DragSecurityAndOrderTests {
         let context = container.mainContext
         let lockedBoardID = UUID()
 
-        func makePersisted(
-            text: String, collectionID: UUID? = nil, sensitivity: SensitivityCategory? = nil,
-            isNSFW: Bool = false, expiry: Date? = nil
-        ) throws
-        -> ClipboardItem {
-            let item = ClipboardItem(
-                type: .text, previewText: text, contentHash: UUID().uuidString,
-                byteSize: text.utf8.count, deviceID: "test", sequenceNumber: 1,
-                collectionID: collectionID
-            )
-            item.sensitivityRaw = sensitivity?.rawValue
-            item.isNSFW = isNSFW
-            item.expiresAt = expiry
-            let aad = BlobEncryption.associatedData(itemID: item.id, field: .blob)
-            let sealed = try BlobEncryption().encrypt(Data(text.utf8), associatedData: aad)
-            let blob = ClipboardBlob(
-                encryptedData: sealed.ciphertext,
-                nonceData: sealed.nonce,
-                mimeType: "public.utf8-plain-text"
-            )
-            blob.aadBound = true
-            item.blob = blob
-            context.insert(item)
-            return item
-        }
-
-        let normal = try makePersisted(text: "open text")
-        let locked = try makePersisted(text: "vault text", collectionID: lockedBoardID)
-        let secret = try makePersisted(text: "sk_live_123", sensitivity: .apiKey)
-        let cred = try makePersisted(text: "hunter2", sensitivity: .credential)
-        let nsfw = try makePersisted(text: "nsfw", isNSFW: true)
-        let expired = try makePersisted(text: "old", expiry: Date.now.addingTimeInterval(-60))
+        let normal = try makePersisted(in: context, text: "open text")
+        let locked = try makePersisted(in: context, text: "vault text", collectionID: lockedBoardID)
+        let secret = try makePersisted(in: context, text: "sk_live_123", sensitivity: .apiKey)
+        let cred = try makePersisted(in: context, text: "hunter2", sensitivity: .credential)
+        let concealedAPIKey = try makePersisted(in: context, text: "sk_live_pw_mgr", sensitivity: .apiKey)
+        concealedAPIKey.updateMetadata { $0.isConcealedCopy = true }
+        let nsfw = try makePersisted(in: context, text: "nsfw", isNSFW: true)
+        let expired = try makePersisted(in: context, text: "old", expiry: Date.now.addingTimeInterval(-60))
         try context.save()
 
         let policy = SealedClipLoader.Policy(
             lockedCollectionIDs: [lockedBoardID],
             requiresNonSecret: true,
-            allowsNSFW: false,
+            nsfwMode: .blur,
+            isNSFWRevealed: false,
             rejectsCredentials: true
         )
 
@@ -127,6 +130,18 @@ struct DragSecurityAndOrderTests {
         #expect(await SealedClipLoader.load(itemID: locked.id, container: container, policy: policy) == nil)
         #expect(await SealedClipLoader.load(itemID: secret.id, container: container, policy: policy) == nil)
         #expect(await SealedClipLoader.load(itemID: cred.id, container: container, policy: policy) == nil)
+        #expect(await SealedClipLoader.load(itemID: concealedAPIKey.id, container: container, policy: policy) == nil)
+        // Even with requiresNonSecret == false (user tapped Show), kept concealed copies from password managers stay
+        // blocked:
+        let revealedPolicy = SealedClipLoader.Policy(
+            lockedCollectionIDs: [lockedBoardID],
+            requiresNonSecret: false,
+            nsfwMode: .blur,
+            isNSFWRevealed: false,
+            rejectsCredentials: true
+        )
+        #expect(await SealedClipLoader
+            .load(itemID: concealedAPIKey.id, container: container, policy: revealedPolicy) == nil)
         #expect(await SealedClipLoader.load(itemID: nsfw.id, container: container, policy: policy) == nil)
         #expect(await SealedClipLoader.load(itemID: expired.id, container: container, policy: policy) == nil)
     }

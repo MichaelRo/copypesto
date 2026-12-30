@@ -511,7 +511,7 @@ public actor StorageService: ModelActor {
         recognizedTexts.delete(ids: deletedIDs)
         linkPreviewCache.remove(pages)
         lastItemStore.clear(ifItemIDIn: Set(deletedIDs))
-        if hadImage { sweepDragTempFiles() }
+        sweepDragTempFiles(reason: reason, hadImage: hadImage, deletedIDs: deletedIDs)
         return deletedIDs.count
     }
 }
@@ -525,11 +525,11 @@ private extension StorageService {
         expired.forEach { modelContext.delete($0) }
     }
 
-    func sweepDragTempFiles() {
-        let tempDir = FileManager.default.temporaryDirectory
-        let names = (try? FileManager.default.contentsOfDirectory(atPath: tempDir.path)) ?? []
-        for name in names where name.hasPrefix(PestoTempFolders.dragPrefix) {
-            try? FileManager.default.removeItem(at: tempDir.appendingPathComponent(name))
+    func sweepDragTempFiles(reason: DeletionReason, hadImage: Bool, deletedIDs: [UUID]) {
+        if reason == .clear {
+            PestoTempFolders.sweepAllDragFolders()
+        } else if hadImage {
+            PestoTempFolders.sweepDragFolders(forItemIDs: deletedIDs)
         }
     }
 

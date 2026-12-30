@@ -43,8 +43,8 @@ enum ItemProviderCapture {
     static func captureAll(
         from providers: [NSItemProvider], pasteboardTypes: [String] = []
     ) async throws
-    -> [PasteboardCapture] {
-        guard !isConcealed(providers, pasteboardTypes: pasteboardTypes) else { return [] }
+    -> (captures: [PasteboardCapture], firstError: (any Error)?) {
+        guard !isConcealed(providers, pasteboardTypes: pasteboardTypes) else { return ([], nil) }
         var captures: [PasteboardCapture] = []
         var firstError: (any Error)?
         for provider in providers.prefix(maxBatchCount) {
@@ -58,7 +58,7 @@ enum ItemProviderCapture {
             }
         }
         if captures.isEmpty, let firstError { throw firstError }
-        return captures
+        return (captures, firstError)
     }
 
     private static func capture(_ choice: Choice, from provider: NSItemProvider) async throws -> PasteboardCapture? {
@@ -76,11 +76,11 @@ enum ItemProviderCapture {
             return await ClipCapture.picture(png, typeIdentifier: UTType.png.identifier)?
                 .with(sourceImageURL: animatedAddress(from: provider))
         case .pdf:
-            if let pdfData = try? await boundedPDFData(from: provider), !pdfData.isEmpty {
+            let pdfData = try await boundedData(
+                of: UTType.pdf.identifier, from: provider, maxBytes: InboxPolicy.maxPDFBytes
+            )
+            if !pdfData.isEmpty {
                 return ClipCapture.picture(pdfData, typeIdentifier: UTType.pdf.identifier)
-            }
-            if let direct = try? await loadFileURLObject(from: provider) {
-                return ClipCapture.fileReference(direct)
             }
             return nil
         case .link:
@@ -120,8 +120,12 @@ enum ItemProviderCapture {
             return try await boundedFileRepresentation(of: typeIdentifier, from: provider, maxBytes: maxBytes)
         } catch CollectionFileReader.ReadError.fileTooLarge {
             throw ClipSizePolicy.TooLarge(message: ClipSizePolicy.message(
-                byteCount: maxBytes + 1, typeIdentifier: typeIdentifier
+                byteCount: maxBytes + 1_048_576, typeIdentifier: typeIdentifier
             ))
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch CollectionFileReader.ReadError.notARegularFile {
+            throw Unreadable()
         } catch {
             let loaded = try await data(of: typeIdentifier, from: provider)
             guard loaded.count <= maxBytes else {

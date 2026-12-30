@@ -316,12 +316,10 @@ struct ClipDetailView: View {
         if concealment.isConcealed || item.sensitivityRaw != nil {
             EmptyView()
         } else if item.type == .image, let container = appState.historyContainer {
-            let transfer = DeferredPictureTransfer(
-                itemID: item.id, container: container, isGIF: item.mimeType?.contains("gif") == true,
-                isPDF: item.mimeType == UTType.pdf.identifier, allowsNSFW: !concealment.isNSFWBlurred,
-                isHistoryLocked: { [weak appState] in appState?.isHistoryLockedNow() ?? true }
+            ShareLink(
+                item: DeferredPictureTransfer.make(for: item, container: container, appState: appState),
+                preview: SharePreview(item.type.presentation.label)
             )
-            ShareLink(item: transfer, preview: SharePreview(item.type.presentation.label))
         } else if let content {
             ShareLink(item: ClipTransfer(content: content), preview: SharePreview(item.type.presentation.label))
         }

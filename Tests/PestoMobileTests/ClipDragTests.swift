@@ -53,16 +53,19 @@ struct ClipDragTests {
         let secret = try await library.settle()
 
         let protected = ClipDrag.lazyProvider(
-            for: secret, container: library.state.historyContainer, allowsExternal: false, allowsNSFW: false,
-            isAllowed: { true }
+            for: secret, container: library.state.historyContainer, allowsExternal: false,
+            resolvePolicy: { SealedClipLoader.Policy(lockedCollectionIDs: []) }
         )
         #expect(protected.registeredTypeIdentifiers == [ClipDrag.clipIDType.identifier])
         #expect(await ClipDrag.clipID(in: [protected]) == secret.id)
 
         var unlocked = true
         let normal = ClipDrag.lazyProvider(
-            for: item, container: library.state.historyContainer, allowsExternal: true, allowsNSFW: true,
-            isAllowed: { unlocked }
+            for: item, container: library.state.historyContainer, allowsExternal: true,
+            resolvePolicy: {
+                guard unlocked else { return nil }
+                return SealedClipLoader.Policy(lockedCollectionIDs: [], requiresNonSecret: true, nsfwMode: .blur)
+            }
         )
         #expect(normal.hasItemConformingToTypeIdentifier(UTType.utf8PlainText.identifier))
 

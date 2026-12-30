@@ -16,6 +16,10 @@ extension MobileAppState {
         guard !isHistoryLockedNow() else { return false }
         return ClipDrag.loadClipID(from: providers) { [weak self] sourceID in
             guard let self, let sourceID, !isHistoryLockedNow() else { return }
+            let lock = secretReveal.collectionLock(locked: AppDefaults.store.value(for: Setting.lockedCollections))
+            if let item = historyStore?.item(for: sourceID), !lock.admits(collectionID: item.collectionID, in: nil) {
+                return
+            }
             library.beginNewCollection(with: [sourceID])
         }
     }
@@ -89,6 +93,37 @@ extension MobileAppState {
             let mark = undoHistory?.recordedCount ?? 0
             moveToCollection(item, collectionID: collectionID)
             offerUndo(since: mark)
+        }
+    }
+
+    func moveToCollection(_ item: ClipboardItem, collectionID: UUID?) {
+        moveToCollection([item], collectionID: collectionID)
+    }
+
+    func moveToCollection(_ items: [ClipboardItem], collectionID: UUID?) {
+        guard let context = items.first?.modelContext, !items.isEmpty else { return }
+        let moving = items.filter { $0.collectionID != collectionID }
+        guard !moving.isEmpty else { return }
+        let orders: [Int?] = if let collectionID {
+            CollectionOrder.ordersForNewlyAdded(
+                count: moving.count, into: collectionID, in: context, excluding: Set(moving.map(\.id))
+            )
+        } else {
+            Array(repeating: nil, count: moving.count)
+        }
+        let orderByID = Dictionary(uniqueKeysWithValues: zip(moving.map(\.id), orders))
+        clipEditor(context: context).edit(moving) {
+            $0.collectionID = collectionID
+            $0.collectionOrder = orderByID[$0.id].flatMap(\.self)
+        }
+        if let collectionID, LockedCollections.current().contains(collectionID) {
+            let movedIDs = Set(moving.map(\.id))
+            for id in movedIDs {
+                ThumbnailCache.shared.remove(for: id)
+            }
+            CardMedia.clearAnimationCache()
+            removeClipsFromQuickInsert(ids: movedIDs)
+            narrowWidget(removingClipIDs: movedIDs)
         }
     }
 }

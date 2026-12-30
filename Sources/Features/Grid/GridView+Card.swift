@@ -107,6 +107,7 @@ extension GridView {
             secretRevealedFromOutside: appState.revealedSecretIDs.contains(item.id),
             previewsAllowed: !appState.isHistoryLocked,
             mayFetchPreview: { [weak appState] in appState?.isHistoryLockedNow() == false },
+            resolveDragPolicy: dragPolicyResolver(for: item.id),
             hideSecretsGeneration: hideSecretsGeneration,
             canRevealHidden: appState.authenticationAvailability == .available,
             isSuggested: isSuggested,
@@ -381,13 +382,33 @@ extension GridView {
         .environment(\.clipEditor, editor)
     }
 
+    func dragPolicyResolver(for itemID: UUID) -> @MainActor @Sendable () -> SealedClipLoader.Policy? {
+        { [weak appState] in
+            guard let appState, !appState.isHistoryLockedNow(),
+                  !appState.isContentCovered(
+                      screenSharingPrivacy: AppDefaults.store.value(for: Setting.screenSharingPrivacy)
+                  ) else { return nil }
+            let mode = NSFWMode(rawValue: AppDefaults.store.value(for: Setting.nsfwMode)) ?? .blur
+            return SealedClipLoader.Policy(
+                lockedCollectionIDs: LockedCollections.current(),
+                requiresNonSecret: !appState.revealedSecretIDs.contains(itemID),
+                nsfwMode: mode,
+                isNSFWRevealed: revealedIDs.contains(itemID),
+                rejectsCredentials: true
+            )
+        }
+    }
+
     func reorderItem(from sourceID: UUID, relativeTo targetID: UUID, side: CollectionReorder.Side) {
-        guard appState.historyStore != nil, cachedIsStaticCollectionSelected else { return }
+        guard appState.historyStore != nil, cachedIsStaticCollectionSelected,
+              let collectionID = appState.selectedCollectionID else { return }
+        let descriptor = FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.collectionID == collectionID })
+        let allInCollection = (try? modelContext.fetch(descriptor)) ?? cachedFilteredItems
         let updates = CollectionOrder.reorderUpdates(
-            in: cachedFilteredItems, moving: sourceID, relativeTo: targetID, side: side
+            in: allInCollection, moving: sourceID, relativeTo: targetID, side: side
         )
         guard !updates.isEmpty else { return }
-        let changing = cachedFilteredItems.filter { updates[$0.id] != nil }
+        let changing = allInCollection.filter { updates[$0.id] != nil }
         guard !changing.isEmpty else { return }
         clipEditor.edit(changing) { $0.collectionOrder = updates[$0.id] }
     }
@@ -415,6 +436,7 @@ private struct ConditionalCardDropModifier: ViewModifier {
     let onReorder: (UUID, CollectionReorder.Side) -> Void
 
     private static let dropTypes: [String] = [
+        DragTypes.clipIDType,
         UTType.utf8PlainText.identifier, UTType.plainText.identifier,
         UTType.png.identifier, UTType.tiff.identifier, UTType.fileURL.identifier,
         UTType.data.identifier

@@ -35,12 +35,16 @@ extension CommandBarView {
             appState.showPinnedOnly = false
         }
         .id(Self.allChipID)
-        .onDrop(of: [UTType.data], isTargeted: $isAllDropTarget) { _ in
+        .onDrop(
+            of: [UTType(exportedAs: DragTypes.clipIDType), UTType.data],
+            isTargeted: $isAllDropTarget
+        ) { _ in
+            guard let itemID = appState.draggingItemID else { return false }
             defer {
                 appState.draggingItemID = nil
-                appState.isDragging = false
+                if appState.draggingPinboardID == nil { appState.isDragging = false }
             }
-            guard let itemID = appState.draggingItemID, !appState.isHistoryLockedNow() else { return false }
+            guard !appState.isHistoryLockedNow() else { return false }
             moveItem(id: itemID, toCollectionID: nil)
             return true
         }
@@ -70,7 +74,10 @@ extension CommandBarView {
             appState.showPinnedOnly = true
         }
         .id(Self.pinnedChipID)
-        .onDrop(of: [UTType.data], isTargeted: $isPinnedDropTarget) { _ in
+        .onDrop(
+            of: [UTType(exportedAs: DragTypes.clipIDType), UTType.data],
+            isTargeted: $isPinnedDropTarget
+        ) { _ in
             appState.pinDroppedClip(in: modelContext)
         }
         .transition(.scale(scale: 0.85).combined(with: .opacity))
@@ -172,6 +179,9 @@ extension CommandBarView {
         appState.clipEditor(context: modelContext).edit(item) {
             $0.collectionID = collectionID
             $0.collectionOrder = nextOrder
+        }
+        if let collectionID, LockedCollections.current().contains(collectionID) {
+            ThumbnailService.invalidate(id: item.id)
         }
     }
 }

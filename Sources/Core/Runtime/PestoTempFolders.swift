@@ -23,7 +23,43 @@ public enum PestoTempFolders {
     public static let allPrefixes: [String] = alwaysSweepPrefixes + importPrefixes
 
     private static let inUse = Mutex(Set<String>())
+    private static let dragFoldersByItem = Mutex<[UUID: Set<URL>]>([:])
     private static let logger = Logger(subsystem: AppIdentity.logSubsystem, category: "TempFolders")
+
+    public static func trackDragFolder(_ folder: URL, forItemID itemID: UUID) {
+        dragFoldersByItem.withLock { _ = $0[itemID, default: []].insert(folder) }
+    }
+
+    public static func untrackDragFolder(_ folder: URL, forItemID itemID: UUID) {
+        dragFoldersByItem.withLock { map in
+            map[itemID]?.remove(folder)
+            if map[itemID]?.isEmpty == true { map.removeValue(forKey: itemID) }
+        }
+    }
+
+    public static func sweepDragFolders(forItemIDs itemIDs: [UUID]) {
+        guard !itemIDs.isEmpty else { return }
+        let folders: [URL] = dragFoldersByItem.withLock { map in
+            var found: [URL] = []
+            for id in itemIDs {
+                if let set = map.removeValue(forKey: id) { found.append(contentsOf: set) }
+            }
+            return found
+        }
+        for folder in folders {
+            remove(folder)
+        }
+    }
+
+    public static func sweepAllDragFolders(in directory: URL? = nil) {
+        guard directory != nil || LaunchMode.current == .normal else { return }
+        let target = directory ?? FileManager.default.temporaryDirectory
+        dragFoldersByItem.withLock { $0.removeAll() }
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: target.path)) ?? []
+        for name in names where name.hasPrefix(dragPrefix) {
+            remove(target.appendingPathComponent(name))
+        }
+    }
 
     /// An import's copy of a library is not swept while it is being read. `remove` lets go of it.
     public static func hold(_ folder: URL) {

@@ -6,7 +6,7 @@ import SwiftData
 import UniformTypeIdentifiers
 
 /// A picture or PDF clip handed to Share from the detail: the original is opened only when a share is chosen,
-/// re-checking History Lock, Collection Lock, and concealment invariants at export time.
+/// re-checking History Lock, Collection Lock, Hide Clip Contents, and concealment invariants live at export time.
 struct DeferredPictureTransfer: Transferable {
     struct Missing: Error {}
 
@@ -14,8 +14,30 @@ struct DeferredPictureTransfer: Transferable {
     let container: ModelContainer
     var isGIF = false
     var isPDF = false
-    var allowsNSFW = false
-    var isHistoryLocked: @MainActor @Sendable () -> Bool = { false }
+    var resolvePolicy: @MainActor @Sendable () -> SealedClipLoader.Policy?
+
+    @MainActor
+    static func make(for item: ClipboardItem, container: ModelContainer, appState: MobileAppState) -> Self {
+        let itemID = item.id
+        return Self(
+            itemID: itemID,
+            container: container,
+            isGIF: item.mimeType?.contains("gif") == true,
+            isPDF: item.mimeType == UTType.pdf.identifier,
+            resolvePolicy: { [weak appState] in
+                guard let appState, !appState.isHistoryLockedNow(), !appState.secretReveal.isHiddenByHand else {
+                    return nil
+                }
+                return SealedClipLoader.Policy(
+                    lockedCollectionIDs: LockedCollections.current(),
+                    requiresNonSecret: true,
+                    nsfwMode: NSFWMode(rawValue: AppDefaults.store.value(for: Setting.nsfwMode)) ?? .blur,
+                    isNSFWRevealed: appState.secretReveal.isNSFWShown(itemID),
+                    rejectsCredentials: true
+                )
+            }
+        )
+    }
 
     static var transferRepresentation: some TransferRepresentation {
         DataRepresentation(exportedContentType: .pdf) { transfer in
@@ -33,16 +55,8 @@ struct DeferredPictureTransfer: Transferable {
     }
 
     private func loadBytes() async throws -> Data {
-        let lockedHistory = await MainActor.run { isHistoryLocked() }
-        guard !lockedHistory else { throw Missing() }
-        let lockedCollections = await MainActor.run { LockedCollections.current() }
-        let policy = SealedClipLoader.Policy(
-            lockedCollectionIDs: lockedCollections,
-            requiresNonSecret: true,
-            allowsNSFW: allowsNSFW,
-            rejectsCredentials: true
-        )
-        guard let loaded = await SealedClipLoader.load(itemID: itemID, container: container, policy: policy),
+        guard let policy = await MainActor.run(body: resolvePolicy),
+              let loaded = await SealedClipLoader.load(itemID: itemID, container: container, policy: policy),
               !loaded.payload.isEmpty else { throw Missing() }
         return loaded.payload
     }

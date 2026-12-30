@@ -68,7 +68,7 @@ public struct CardConcealment: Equatable, Sendable {
                 type: item.type, analysisPending: item.analysisPending, nsfwMode: nsfwMode,
                 readsPictureText: readsPictureText
             ),
-            isCredential: item.sensitivityRaw == SensitivityCategory.credential.rawValue
+            isCredential: item.sensitivityRaw != nil && item.isKeptConcealedCopy
         )
     }
 
@@ -81,7 +81,7 @@ public struct CardConcealment: Equatable, Sendable {
             maskedSecret: item.sensitivityRaw != nil,
             secretShown: false,
             pendingAnalysis: item.analysisPending,
-            isCredential: item.sensitivityRaw == SensitivityCategory.credential.rawValue
+            isCredential: item.sensitivityRaw != nil && item.isKeptConcealedCopy
         )
     }
 

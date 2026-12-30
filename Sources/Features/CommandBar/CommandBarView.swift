@@ -281,11 +281,14 @@ struct CommandBarView: View {
             }
             .modifier(SearchButtonStyle())
             .overlay {
-                if isNewCollectionDropTarget, appState.isDragging {
+                if isNewCollectionDropTarget, appState.isDragging, appState.draggingItemID != nil {
                     Capsule(style: .circular).strokeBorder(accent, lineWidth: 2)
                 }
             }
-            .onDrop(of: [UTType.data], isTargeted: $isNewCollectionDropTarget) { _ in dropOnNewCollection() }
+            .onDrop(
+                of: [UTType(exportedAs: DragTypes.clipIDType), UTType.data],
+                isTargeted: $isNewCollectionDropTarget
+            ) { _ in dropOnNewCollection() }
             .contextMenu {
                 Button("Import Collection\u{2026}") { appState.importCollection?() }
             }

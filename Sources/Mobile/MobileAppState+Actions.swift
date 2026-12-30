@@ -122,25 +122,47 @@ extension MobileAppState {
         reportEmpty: Bool = true
     ) async
     -> Bool {
-        guard !ItemProviderCapture.isConcealed(providers, pasteboardTypes: pasteboardTypes) else { return false }
+        guard !isHistoryLockedNow(),
+              !ItemProviderCapture.isConcealed(providers, pasteboardTypes: pasteboardTypes) else { return false }
         let isRemote = KeyboardCapture.isFromAnotherDevice(
             types: pasteboardTypes + providers.flatMap(\.registeredTypeIdentifiers)
         )
         do {
-            let captured = try await ItemProviderCapture.capture(from: providers, pasteboardTypes: pasteboardTypes)?
-                .with(captureMethod: method).with(isRemote: isRemote)
+            let capturedList: [PasteboardCapture] = if method == .drop {
+                try await ItemProviderCapture.captureAll(from: providers, pasteboardTypes: pasteboardTypes)
+                    .map { $0.with(captureMethod: method).with(isRemote: isRemote) }
+            } else if let single = try await ItemProviderCapture.capture(
+                from: providers, pasteboardTypes: pasteboardTypes
+            ) {
+                [single.with(captureMethod: method).with(isRemote: isRemote)]
+            } else {
+                []
+            }
             guard !isHistoryLockedNow() else { return false }
-            let added = await add(
-                captured,
-                into: collectionID,
-                assignCollectionOnlyIfUnfiled: assignCollectionOnlyIfUnfiled,
-                reportEmpty: reportEmpty
-            )
-            if added, let kind = UsageEvidence.kind(forAddedBy: method) {
+            guard !capturedList.isEmpty else {
+                return await add(
+                    nil, into: collectionID, assignCollectionOnlyIfUnfiled: assignCollectionOnlyIfUnfiled,
+                    reportEmpty: reportEmpty
+                )
+            }
+            var anyAdded = false
+            for captured in capturedList {
+                let added = await add(
+                    captured,
+                    into: collectionID,
+                    assignCollectionOnlyIfUnfiled: assignCollectionOnlyIfUnfiled,
+                    reportEmpty: reportEmpty && !anyAdded
+                )
+                anyAdded = anyAdded || added
+            }
+            if anyAdded, let kind = UsageEvidence.kind(forAddedBy: method) {
                 UsageEvidenceStore().record(kind)
                 noteCopyAddedByHand()
             }
-            return added
+            return anyAdded
+        } catch let refusal as ClipSizePolicy.TooLarge {
+            tell(refusal.message, isProblem: true)
+            return false
         } catch {
             Self.logger.error("Reading a paste or drop failed: \(error.localizedDescription, privacy: .public)")
             if reportEmpty {
@@ -401,6 +423,15 @@ extension MobileAppState {
         clipEditor(context: context).edit(moving) {
             $0.collectionID = collectionID
             $0.collectionOrder = orderByID[$0.id].flatMap(\.self)
+        }
+        if let collectionID, LockedCollections.current().contains(collectionID) {
+            let movedIDs = Set(moving.map(\.id))
+            for id in movedIDs {
+                ThumbnailCache.shared.remove(for: id)
+            }
+            CardMedia.clearAnimationCache()
+            removeClipsFromQuickInsert(ids: movedIDs)
+            narrowWidget(removingClipIDs: movedIDs)
         }
     }
 

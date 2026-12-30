@@ -16,10 +16,18 @@ struct CardDragSource: ViewModifier {
                 let collectionID = card.item.collectionID
                 guard !state.isHistoryLockedNow(), state.canUseBeforeExpiry(card.item), card.concealment.allowsDrag,
                       lock.admits(collectionID: collectionID, in: collectionID) else { return NSItemProvider() }
-                if let collectionID, lock.isLocked(collectionID) {
-                    return ClipDrag.provider(for: nil, clipID: card.item.id)
-                }
-                return ClipDrag.provider(for: ClipContent.of(card.item), clipID: card.item.id)
+                let isInLockedCollection = collectionID.map { lock.isLocked($0) } ?? false
+                let allowsExternal = card.concealment.allowsExternalDrag && !isInLockedCollection
+                return ClipDrag.lazyProvider(
+                    for: card.item,
+                    container: state.historyContainer,
+                    allowsExternal: allowsExternal,
+                    allowsNSFW: !card.concealment.isNSFWBlurred,
+                    isAllowed: { [weak state] in
+                        guard let state else { return false }
+                        return !state.isHistoryLockedNow()
+                    }
+                )
             }
         } else {
             content

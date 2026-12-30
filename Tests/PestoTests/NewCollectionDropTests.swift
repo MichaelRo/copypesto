@@ -165,5 +165,39 @@ extension HostedGlobals {
             #expect(state.draggingItemID == nil)
             #expect(!state.isDragging)
         }
+
+        @Test("dropping a clip from an opened locked collection onto Pinned refuses extraction")
+        func whenClipInOpenedLockedCollectionDroppedOnPinned_thenRefused() throws {
+            let container = try ModelContainerSetup.makeInMemory()
+            let context = container.mainContext
+            let lockedBoard = Pinboard(name: "Vault", symbolName: "lock", colorHex: "#2F7A49", sortOrder: 0)
+            context.insert(lockedBoard)
+            let item = ClipboardItem(
+                type: .text,
+                previewText: "Vault clip",
+                contentHash: "pin-drop-vault",
+                byteSize: 10,
+                deviceID: "test",
+                sequenceNumber: 1,
+                collectionID: lockedBoard.id
+            )
+            context.insert(item)
+            try context.save()
+
+            let previousLocked = AppDefaults.store.value(for: Setting.lockedCollections)
+            AppDefaults.store.set(LockedCollections.encode([lockedBoard.id]), for: Setting.lockedCollections)
+            defer { AppDefaults.store.set(previousLocked, for: Setting.lockedCollections) }
+
+            let state = AppState()
+            state.historyContainer = container
+            state.selectedCollectionID = lockedBoard.id
+            state.openedLockedCollections.insert(lockedBoard.id)
+            state.isDragging = true
+            state.draggingItemID = item.id
+
+            #expect(!state.pinDroppedClip(in: context))
+            #expect(!item.isPinned)
+            #expect(item.collectionID == lockedBoard.id)
+        }
     }
 }

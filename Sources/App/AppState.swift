@@ -247,11 +247,13 @@ final class AppState {
         descriptor.fetchLimit = 1
         guard let item = try? context.fetch(descriptor).first else { return false }
         guard !item.isTemplate else { return false }
-        guard collectionLock.admits(collectionID: item.collectionID, in: selectedCollectionID) else { return false }
+        // Never allow dragging a clip out of a locked collection into public Pinned (ADR 0003).
+        guard collectionLock.admits(collectionID: item.collectionID, in: nil) else { return false }
         if !item.isPinned || item.collectionID != nil {
             clipEditor(context: context).edit(item) {
                 $0.isPinned = true
                 $0.collectionID = nil
+                $0.collectionOrder = nil
             }
         }
         return true

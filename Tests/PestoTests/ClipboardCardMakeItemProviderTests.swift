@@ -239,5 +239,73 @@ extension HostedGlobals {
             item.isNSFW = true
             #expect(!ClipboardCard.offersFileRepresentation(for: item))
         }
+
+        @Test("unrevealed secret, credential, locked collection, and remote file fall back to internal clip-id only")
+        func whenProtectedOrLockedOrRemoteFile_thenExternalDragIsBlocked() throws {
+            let clipIDType = DragTypes.clipIDType
+
+            let secret = try makeEncryptedItem(type: .text, text: "sk_live_secret")
+            secret.sensitivityRaw = SensitivityCategory.apiKey.rawValue
+            let secretProvider = ClipboardCard(item: secret).makeItemProvider()
+            #expect(secretProvider.registeredTypeIdentifiers == [clipIDType])
+
+            let credential = try makeEncryptedItem(type: .text, text: "pw_12345")
+            credential.sensitivityRaw = SensitivityCategory.credential.rawValue
+            let credProvider = ClipboardCard(item: credential, secretRevealedFromOutside: true).makeItemProvider()
+            #expect(credProvider.registeredTypeIdentifiers == [clipIDType])
+
+            let lockedBoard = UUID()
+            let previousLocked = AppDefaults.store.value(for: Setting.lockedCollections)
+            AppDefaults.store.set(LockedCollections.encode([lockedBoard]), for: Setting.lockedCollections)
+            defer { AppDefaults.store.set(previousLocked, for: Setting.lockedCollections) }
+            let lockedItem = try makeEncryptedItem(type: .text, text: "inside vault")
+            lockedItem.collectionID = lockedBoard
+            let lockedProvider = ClipboardCard(item: lockedItem).makeItemProvider()
+            #expect(lockedProvider.registeredTypeIdentifiers == [clipIDType])
+
+            let remoteFile = ClipboardItem(
+                type: .file,
+                previewText: FileClip.encode([URL(fileURLWithPath: "/Users/other/secret.txt")]),
+                contentHash: UUID().uuidString,
+                byteSize: 28,
+                deviceID: "other-mac",
+                sequenceNumber: 1
+            )
+            remoteFile.isRemote = true
+            let remoteProvider = ClipboardCard(item: remoteFile).makeItemProvider()
+            #expect(remoteProvider.registeredTypeIdentifiers == [clipIDType])
+        }
+
+        @Test("lazy provider refuses delivery if History Lock activates mid-drag")
+        func whenHistoryLocksMidDrag_thenLazyProviderDeliversNothing() async throws {
+            let item = try makeEncryptedItem(type: .text, text: "mid-drag lock")
+            var isUnlocked = true
+            let provider = ClipboardCard(item: item, mayFetchPreview: { isUnlocked }).makeItemProvider()
+            #expect(provider.registeredTypeIdentifiers == [UTType.utf8PlainText.identifier])
+
+            isUnlocked = false
+            do {
+                _ = try await loadData(from: provider, typeIdentifier: UTType.utf8PlainText.identifier)
+                Issue.record("Expected lazy provider to refuse delivery after History Lock")
+            } catch {
+                // Expected refusal
+            }
+        }
+
+        @Test("PDF clip registers com.adobe.pdf and loads PDF bytes cleanly")
+        func whenPDFClip_thenRegistersPDFUTI() async throws {
+            let pdf = Data("%PDF-1.4\n%%EOF".utf8)
+            let item = try makeEncryptedItem(
+                type: .image,
+                text: "Document",
+                data: pdf,
+                mimeType: UTType.pdf.identifier,
+                customTitle: "Invoice"
+            )
+            let provider = ClipboardCard(item: item).makeItemProvider()
+            #expect(provider.registeredTypeIdentifiers == [UTType.pdf.identifier])
+            let loaded = try await loadData(from: provider, typeIdentifier: UTType.pdf.identifier)
+            #expect(loaded == pdf)
+        }
     }
 }

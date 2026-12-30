@@ -18,6 +18,8 @@ public struct CardConcealment: Equatable, Sendable {
     /// may still be dragged to organize collections or drop in-memory (matching paste semantics, never writing temp
     /// files to disk for secrets).
     private let allowsUnblockedDrag: Bool
+    /// Password-manager credential copies (ADR 0004) are never exported via drag-and-drop to external apps.
+    private let isCredential: Bool
 
     public init(screenShareBlur: Bool, sensitiveBlur: Bool) {
         isConcealed = screenShareBlur || sensitiveBlur
@@ -26,6 +28,7 @@ public struct CardConcealment: Equatable, Sendable {
         showsPersonTitle = !screenShareBlur
         allowsFootGlow = !screenShareBlur && !sensitiveBlur
         allowsUnblockedDrag = !screenShareBlur
+        isCredential = false
     }
 
     /// `nsfwBlurred` is a picture or clip blurred by the content filter; `maskedSecret` is a clip whose preview is a
@@ -34,7 +37,8 @@ public struct CardConcealment: Equatable, Sendable {
     /// covered
     /// until the verdict, because what it holds might be what the verdict hides.
     public init(
-        screenShareBlur: Bool, nsfwBlurred: Bool, maskedSecret: Bool, secretShown: Bool, pendingAnalysis: Bool = false
+        screenShareBlur: Bool, nsfwBlurred: Bool, maskedSecret: Bool, secretShown: Bool, pendingAnalysis: Bool = false,
+        isCredential: Bool = false
     ) {
         isConcealed = screenShareBlur || pendingAnalysis || nsfwBlurred || (maskedSecret && !secretShown)
         isNSFWBlurred = nsfwBlurred
@@ -42,6 +46,7 @@ public struct CardConcealment: Equatable, Sendable {
         showsPersonTitle = !screenShareBlur
         allowsFootGlow = !screenShareBlur && !nsfwBlurred && !pendingAnalysis
         allowsUnblockedDrag = !screenShareBlur && !pendingAnalysis
+        self.isCredential = isCredential
     }
 
     /// Standard surface concealment for a stored clip. Uses `sensitivityRaw != nil` so an unknown future category
@@ -62,7 +67,8 @@ public struct CardConcealment: Equatable, Sendable {
             pendingAnalysis: Self.waitsForVerdict(
                 type: item.type, analysisPending: item.analysisPending, nsfwMode: nsfwMode,
                 readsPictureText: readsPictureText
-            )
+            ),
+            isCredential: item.sensitivityRaw == SensitivityCategory.credential.rawValue
         )
     }
 
@@ -74,7 +80,8 @@ public struct CardConcealment: Equatable, Sendable {
             nsfwBlurred: item.isCoveredByContentFilter(in: nsfwMode),
             maskedSecret: item.sensitivityRaw != nil,
             secretShown: false,
-            pendingAnalysis: item.analysisPending
+            pendingAnalysis: item.analysisPending,
+            isCredential: item.sensitivityRaw == SensitivityCategory.credential.rawValue
         )
     }
 
@@ -104,5 +111,13 @@ public struct CardConcealment: Equatable, Sendable {
 
     public var allowsDrag: Bool {
         allowsUnblockedDrag
+    }
+
+    /// Whether the clip's content may be handed out to external apps on drag-and-drop.
+    /// Unrevealed masked secrets, Always Cover, blurred NSFW, screen-share covers, pending clips, and
+    /// password-manager credential copies may only carry internal own-process clip IDs (so organizing into collections
+    /// still works without risking an accidental unauthenticated leak to Slack/Chrome/Notes).
+    public var allowsExternalDrag: Bool {
+        !isConcealed && !isCredential
     }
 }

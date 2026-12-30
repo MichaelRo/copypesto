@@ -7,6 +7,10 @@ import SwiftData
 /// history puts it in front). The hand order lives in sealed metadata, so it is read once per clip rather than inside
 /// the comparison, which read it about 20,000 times to sort 1,000 clips.
 public enum CollectionOrder {
+    /// Gap between consecutive hand-placed ranks so typical single-clip reorders mutate only 1 row instead of
+    /// re-sealing every clip in the collection. Renormalizes automatically if a gap is ever exhausted.
+    public static let rankStride = 1024
+
     private struct Keyed {
         let item: ClipboardItem
         let order: Int
@@ -97,11 +101,72 @@ public enum CollectionOrder {
         guard let floor = minOrder else {
             return Array(repeating: nil, count: count)
         }
-        let (rawStart, overflowed) = floor.subtractingReportingOverflow(count)
-        if overflowed {
-            // Re-baseline safely if an imported/synced clip ever carried an extreme negative order.
-            return (0..<count).map { Int.min + $0 }
+        let (totalSpan, mulOverflow) = rankStride.multipliedReportingOverflow(by: count)
+        let (rawStart, subOverflow) = floor.subtractingReportingOverflow(totalSpan)
+        if mulOverflow || subOverflow {
+            let (fallbackStart, fallbackOverflow) = floor.subtractingReportingOverflow(count)
+            if fallbackOverflow {
+                return (0..<count).map { Int.min + $0 }
+            }
+            return (0..<count).map { fallbackStart + $0 }
         }
-        return (0..<count).map { rawStart + $0 }
+        return (0..<count).map { rawStart + $0 * rankStride }
+    }
+
+    /// Computes minimal `collectionOrder` updates for moving `sourceID` relative to `targetID` inside `items`.
+    /// When neighboring ranks already have a gap, returns a single `[sourceID: midpoint]` update (O(1) AES-GCM seals,
+    /// Undo snapshots, and Sync outbox rows); otherwise assigns clean `rankStride`-spaced ranks to changed rows.
+    public static func reorderUpdates(
+        in items: [ClipboardItem],
+        moving sourceID: UUID,
+        relativeTo targetID: UUID,
+        side: CollectionReorder.Side
+    )
+    -> [UUID: Int] {
+        let sortedItems = sorted(items)
+        let currentIDs = sortedItems.map(\.id)
+        let reordered = CollectionReorder.order(currentIDs, moving: sourceID, relativeTo: targetID, side: side)
+        guard reordered != currentIDs, let newIndex = reordered.firstIndex(of: sourceID) else { return [:] }
+
+        let byID = Dictionary(sortedItems.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let allOthersRanked = reordered.allSatisfy { id in
+            id == sourceID || byID[id]?.collectionOrder != nil
+        }
+
+        if allOthersRanked, reordered.count > 1 {
+            if newIndex == 0,
+               let nextRank = byID[reordered[1]]?.collectionOrder,
+               nextRank > Int.min + rankStride
+            {
+                return [sourceID: nextRank - rankStride]
+            }
+            if newIndex == reordered.count - 1,
+               let prevRank = byID[reordered[newIndex - 1]]?.collectionOrder,
+               prevRank < Int.max - rankStride
+            {
+                return [sourceID: prevRank + rankStride]
+            }
+            if newIndex > 0, newIndex < reordered.count - 1,
+               let prevRank = byID[reordered[newIndex - 1]]?.collectionOrder,
+               let nextRank = byID[reordered[newIndex + 1]]?.collectionOrder
+            {
+                let (gap, overflow) = nextRank.subtractingReportingOverflow(prevRank)
+                if overflow {
+                    return [sourceID: prevRank / 2 + nextRank / 2]
+                }
+                if gap > 1 {
+                    return [sourceID: prevRank + gap / 2]
+                }
+            }
+        }
+
+        var updates: [UUID: Int] = [:]
+        for (offset, id) in reordered.enumerated() {
+            let targetRank = offset * rankStride
+            if byID[id]?.collectionOrder != targetRank {
+                updates[id] = targetRank
+            }
+        }
+        return updates
     }
 }

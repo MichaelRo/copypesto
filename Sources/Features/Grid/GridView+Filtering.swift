@@ -200,9 +200,14 @@ extension GridView {
         cachedCollections = pinboards.map {
             CollectionRef(id: $0.id, name: $0.name, symbolName: $0.symbolName, isSmart: $0.isSmart)
         }
-        cachedIsStaticCollectionSelected = appState.selectedCollectionID.flatMap { pid in
+        let isUnfilteredCollectionView = !appState.isSearchActive
+            && appState.searchText.isEmpty
+            && appState.appChipFilter.isEmpty
+            && !appState.showPinnedOnly
+            && !appState.isHistoryLocked
+        cachedIsStaticCollectionSelected = isUnfilteredCollectionView && (appState.selectedCollectionID.flatMap { pid in
             pinboards.first { $0.id == pid }?.isSmart == false
-        } ?? false
+        } ?? false)
         let sliced = Array(filtered.items.prefix(displayLimit))
         let indexByID = Dictionary(
             sliced.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first }

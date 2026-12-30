@@ -81,7 +81,16 @@ struct PinboardChipView: View {
             }
             .onDrag {
                 appState.beginPinboardDrag(pinboard.id)
-                return NSItemProvider(object: pinboard.id.uuidString as NSString)
+                let provider = NSItemProvider()
+                let idData = Data(pinboard.id.uuidString.utf8)
+                provider.registerDataRepresentation(
+                    forTypeIdentifier: DragTypes.collectionIDType,
+                    visibility: .ownProcess
+                ) { done in
+                    done(idData, nil)
+                    return nil
+                }
+                return provider
             } preview: {
                 // Keep the drag preview in the exact CollectionChip geometry on an opaque capsule with 2 pt margin so
                 // AppKit's drag snapshot never clips the curved stroke or drops contrast over dark/light surfaces.

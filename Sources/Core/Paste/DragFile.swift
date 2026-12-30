@@ -40,4 +40,24 @@ public enum DragFile {
             return nil
         }
     }
+
+    /// Removes a specific `pesto-drag-*` folder after a short grace period so receiving apps can finish copying the
+    /// file while avoiding indefinite plaintext persistence in `$TMPDIR` (ADR 0002).
+    public static func scheduleCleanup(of fileURL: URL, after delay: Duration = .seconds(60)) {
+        let folder = fileURL.deletingLastPathComponent()
+        guard folder.lastPathComponent.hasPrefix(folderPrefix) else { return }
+        Task.detached(priority: .utility) {
+            try? await Task.sleep(for: delay)
+            try? FileManager.default.removeItem(at: folder)
+        }
+    }
+
+    /// Immediately sweeps all `pesto-drag-*` folders from the temporary directory without touching active Quick Look
+    /// previews.
+    public static func sweepAll(in directory: URL = FileManager.default.temporaryDirectory) {
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []
+        for name in names where name.hasPrefix(folderPrefix) {
+            try? FileManager.default.removeItem(at: directory.appendingPathComponent(name))
+        }
+    }
 }

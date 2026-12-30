@@ -171,9 +171,10 @@ struct LibraryGrid: View {
             }
         }
         .task(id: library.query) { await updateMeaningMatches() }
-        .onDrop(of: ItemProviderCapture.acceptedTypes + [ClipDrag.clipIDType], isTargeted: nil) { providers in
-            guard !ClipDrag.isOwnDrag(providers) else { return false }
-            Task { await appState.add(from: providers, method: .drop) }
+        .onDrop(of: ClipDrag.externalDropTypes, isTargeted: nil) {
+            guard !ClipDrag.isOwnDrag($0) else { return false }
+            let target = library.targetCollectionID(in: collections)
+            Task { await appState.add(from: $0, method: .drop, into: target) }
             return true
         }
         .onKeyPress(.escape) {

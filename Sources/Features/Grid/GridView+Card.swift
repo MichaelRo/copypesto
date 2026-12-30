@@ -382,14 +382,14 @@ extension GridView {
     }
 
     func reorderItem(from sourceID: UUID, relativeTo targetID: UUID, side: CollectionReorder.Side) {
-        guard appState.historyStore != nil else { return }
-        let ids = cachedFilteredItems.map(\.id)
-        let reorderedIDs = CollectionReorder.order(ids, moving: sourceID, relativeTo: targetID, side: side)
-        guard reorderedIDs != ids else { return }
-        let byID = Dictionary(cachedFilteredItems.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        let currentItems = reorderedIDs.compactMap { byID[$0] }
-        let order = Dictionary(reorderedIDs.enumerated().map { ($1, $0) }, uniquingKeysWith: { first, _ in first })
-        clipEditor.edit(currentItems) { $0.collectionOrder = order[$0.id] }
+        guard appState.historyStore != nil, cachedIsStaticCollectionSelected else { return }
+        let updates = CollectionOrder.reorderUpdates(
+            in: cachedFilteredItems, moving: sourceID, relativeTo: targetID, side: side
+        )
+        guard !updates.isEmpty else { return }
+        let changing = cachedFilteredItems.filter { updates[$0.id] != nil }
+        guard !changing.isEmpty else { return }
+        clipEditor.edit(changing) { $0.collectionOrder = updates[$0.id] }
     }
 
     private func copyAsFile(_ item: ClipboardItem) {

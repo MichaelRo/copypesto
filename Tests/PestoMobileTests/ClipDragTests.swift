@@ -42,6 +42,38 @@ struct ClipDragTests {
         #expect(await ClipDrag.clipID(in: [foreign]) == nil)
         #expect(!ClipDrag.isOwnDrag([foreign]))
         #expect(ClipDrag.isOwnDrag([own]))
+        #expect(ClipDrag.isOwnDrag([ClipDrag.collectionProvider(for: UUID())]))
+    }
+
+    @Test("lazyProvider blocks external content for unrevealed secrets and locked collections")
+    func whenProtectedClipUsesLazyProvider_thenOnlyInternalClipIDIsRegistered() async throws {
+        let library = try await MobileTestLibrary()
+        let item = try await library.add("open text")
+        try await library.service.ingest(#require(ClipCapture.text("ghp_8fK2mQ9xLr4TzW7nB1vC6yH3sJ5dE0aGpU2i")))
+        let secret = try await library.settle()
+
+        let protected = ClipDrag.lazyProvider(
+            for: secret, container: library.state.historyContainer, allowsExternal: false, allowsNSFW: false,
+            isAllowed: { true }
+        )
+        #expect(protected.registeredTypeIdentifiers == [ClipDrag.clipIDType.identifier])
+        #expect(await ClipDrag.clipID(in: [protected]) == secret.id)
+
+        var unlocked = true
+        let normal = ClipDrag.lazyProvider(
+            for: item, container: library.state.historyContainer, allowsExternal: true, allowsNSFW: true,
+            isAllowed: { unlocked }
+        )
+        #expect(normal.hasItemConformingToTypeIdentifier(UTType.utf8PlainText.identifier))
+
+        // Mid-drag History Lock refuses fulfillment cleanly:
+        unlocked = false
+        let refused: Bool = await withCheckedContinuation { continuation in
+            normal.loadDataRepresentation(forTypeIdentifier: UTType.utf8PlainText.identifier) { data, error in
+                continuation.resume(returning: data == nil || error != nil)
+            }
+        }
+        #expect(refused)
     }
 
     @Test("masked secrets and NSFW cards allow drag on iOS while screen-share cover still blocks it")

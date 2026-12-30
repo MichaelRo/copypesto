@@ -18,13 +18,14 @@ extension MobileAppState {
             let items = try context.fetch(FetchDescriptor<ClipboardItem>(
                 predicate: #Predicate { $0.collectionID == collectionID }
             ))
-            let current = CollectionOrder.sorted(items).map(\.id)
-            let reordered = CollectionReorder.order(current, moving: source, relativeTo: target, side: side)
-            guard current != reordered else { return }
-
-            let positions = Dictionary(uniqueKeysWithValues: reordered.enumerated().map { ($1, $0) })
+            let updates = CollectionOrder.reorderUpdates(
+                in: items, moving: source, relativeTo: target, side: side
+            )
+            guard !updates.isEmpty else { return }
+            let changing = items.filter { updates[$0.id] != nil }
+            guard !changing.isEmpty else { return }
             let mark = undoHistory?.recordedCount ?? 0
-            clipEditor(context: context).edit(items) { $0.collectionOrder = positions[$0.id] }
+            clipEditor(context: context).edit(changing) { $0.collectionOrder = updates[$0.id] }
             offerUndo(since: mark)
         }
     }

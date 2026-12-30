@@ -419,6 +419,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         watcherTask?.cancel()
         retentionTimer?.invalidate()
         appState.hotkeyController.unregister()
+        DragFile.sweepAll()
         flushPendingShutdownWrites()
     }
 

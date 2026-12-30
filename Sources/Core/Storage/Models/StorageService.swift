@@ -485,6 +485,7 @@ public actor StorageService: ModelActor {
         if reason == .user {
             try recordUserDeletionTombstones(for: doomed, survivors: survivors)
         }
+        let hadImage = doomed.contains { $0.type == .image }
         let deletedIDs = doomed.map(\.id)
         try StoreMutationGate.withWriteLock(for: modelContainer) {
             for item in doomed {
@@ -510,6 +511,7 @@ public actor StorageService: ModelActor {
         recognizedTexts.delete(ids: deletedIDs)
         linkPreviewCache.remove(pages)
         lastItemStore.clear(ifItemIDIn: Set(deletedIDs))
+        if hadImage { sweepDragTempFiles() }
         return deletedIDs.count
     }
 }
@@ -521,6 +523,14 @@ private extension StorageService {
             predicate: #Predicate { $0.deletedAt < cutoff }
         ))
         expired.forEach { modelContext.delete($0) }
+    }
+
+    func sweepDragTempFiles() {
+        let tempDir = FileManager.default.temporaryDirectory
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: tempDir.path)) ?? []
+        for name in names where name.hasPrefix(PestoTempFolders.dragPrefix) {
+            try? FileManager.default.removeItem(at: tempDir.appendingPathComponent(name))
+        }
     }
 
     func applyRules(to capture: PasteboardCapture, clipType: ClipboardType) -> (Data, String?) {

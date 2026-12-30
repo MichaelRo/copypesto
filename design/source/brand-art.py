@@ -171,9 +171,6 @@ def bars(x, y, accent, widths=(50, 44, 48)):
                     for i, w in enumerate(widths))
     return f'<rect x="{x}" y="{y}" width="34" height="6" rx="3" fill="{accent}" opacity="0.9"/>' + lines
 
-slot = lambda x, y, w, h: (f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="8" fill="none" stroke="{C["basil"]}" '
-                           f'stroke-width="2" stroke-dasharray="5 5" opacity="0.55"/>')
-
 def basil_icon(x, y, size):
     ground = f'<rect x="100" y="100" width="824" height="824" rx="185" fill="url(#bg)"/>'
     jar_mark = (f'<path d="{RRW(291, 162, 442, 113, 56.5)}" fill="{C["garlic"]}"/><path d="{JAR}" fill="{C["garlic"]}"/>'
@@ -206,18 +203,9 @@ MOBILE_ART = {
                      + pine(54, 180, 10) + pine(72, 181, -20) + pine(306, 180, 15)),
     "WelcomeLeaf": SV(leaf(238, 172, 18, 0, C['garlic'])),
     "WelcomeCard": SV(cardshape(86, 86, 70, 98) + bars(96, 100, C['basil'])),
-    "SyncMac": SV(cardshape(28, 84, 100, 100) + "".join(f'<circle cx="{42 + 10 * i}" cy="96" r="3" fill="{C["mortar"]}" opacity="0.25"/>' for i in range(3))
-                  + f'<rect x="28" y="106" width="100" height="2" fill="#D9CFAE"/>' + slot(56, 118, 44, 56)),
-    "SyncPhone": SV(f'<rect x="240" y="64" width="72" height="120" rx="18" fill="{C["garlic"]}" stroke="#D9CFAE" stroke-width="2"/>'
-                    f'<rect x="264" y="73" width="24" height="6" rx="3" fill="{C["mortar"]}" opacity="0.25"/>'
-                    f'<rect x="254" y="90" width="44" height="5" rx="2.5" fill="{C["mortar"]}" opacity="0.16"/>'
-                    f'<rect x="254" y="100" width="32" height="5" rx="2.5" fill="{C["mortar"]}" opacity="0.16"/>' + slot(254, 118, 44, 56)),
     "SyncBasil": SV(basil_icon(140, 104, 80)),
     "PestoWordmark": wordmark_svg("#000000"),
     "PestoJar": jar_svg("#000000"),
-    "SyncCard": SV(cardshape(56, 118, 44, 56) + f'<rect x="64" y="127" width="18" height="5" rx="2.5" fill="{C["basil"]}" opacity="0.9"/>'
-                   + f'<rect x="64" y="139" width="28" height="4" rx="2" fill="{C["mortar"]}" opacity="0.16"/>'
-                   + f'<rect x="64" y="148" width="22" height="4" rx="2" fill="{C["mortar"]}" opacity="0.16"/>'),
 }
 
 

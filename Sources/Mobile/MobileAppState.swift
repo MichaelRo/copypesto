@@ -131,6 +131,8 @@ final class MobileAppState: ClipboardShortcutHandling {
     @ObservationIgnored var linkPreviewLoader = LinkPreviewLoader()
     /// The first-run welcome is up (`MobileAppState+Welcome.swift`).
     var showsWelcome = false
+    /// True while the welcome on screen is the one-time first-run welcome (never set for Show Welcome Screen).
+    @ObservationIgnored var welcomeIsFirstRun = false
     /// The welcome's Turn On Sync asked the library to open the sync flow once the welcome has gone.
     @ObservationIgnored var syncSetUpRequested = false
     @ObservationIgnored var welcomeAgainRequested = false
@@ -341,7 +343,7 @@ final class MobileAppState: ClipboardShortcutHandling {
         var storageEnvironment = environment?() ?? .live(
             rules: ClipboardRules.fromUserDefaults(),
             remoteGIFFetcher: RemoteGIFFetcher.make(isHistoryLocked: { [weak self] in
-                await MainActor.run { self?.isHistoryLockedNow() ?? true }
+                await MainActor.run { (self?.isHistoryLockedNow() ?? true) || (self?.showsWelcome ?? true) }
             })
         )
         #if DEBUG

@@ -23,21 +23,26 @@ public struct PestoProminentButtonStyle: ButtonStyle {
             switch controlSize {
             case .mini: Metrics(font: .caption, horizontal: 8, vertical: 2, radius: 5)
             case .small: Metrics(font: .callout, horizontal: 10, vertical: 3, radius: 6)
+            #if os(iOS)
+            case .large: Metrics(font: .body, horizontal: 16, vertical: 7, radius: 14)
+            #else
             case .large: Metrics(font: .body, horizontal: 16, vertical: 7, radius: 9)
+            #endif
             default: Metrics(font: .body, horizontal: 12, vertical: 4, radius: 7)
             }
         }
 
         var body: some View {
             let size = metrics
+            let shape = RoundedRectangle(cornerRadius: size.radius, style: .continuous)
             configuration.label
                 .font(size.font.weight(.medium))
                 .foregroundStyle(label)
                 .padding(.horizontal, size.horizontal)
                 .padding(.vertical, size.vertical)
-                .background(accent.opacity(configuration.isPressed ? 0.8 : 1), in: .rect(cornerRadius: size.radius))
+                .background(accent.opacity(configuration.isPressed ? 0.8 : 1), in: shape)
                 .opacity(isEnabled ? 1 : 0.4)
-                .contentShape(.rect(cornerRadius: size.radius))
+                .contentShape(shape)
         }
     }
 }

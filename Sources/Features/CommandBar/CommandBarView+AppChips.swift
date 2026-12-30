@@ -26,17 +26,13 @@ extension CommandBarView {
             symbolName: "tray.full",
             color: .primary,
             isSelected: appState.selectedCollectionID == nil && !appState.showPinnedOnly,
+            isDropTargeted: isAllDropTarget && appState.isDragging && appState.draggingItemID != nil,
             spokenName: "All collections"
         ) {
             appState.selectedCollectionID = nil
             appState.showPinnedOnly = false
         }
         .id(Self.allChipID)
-        .overlay {
-            if isAllDropTarget, appState.isDragging, appState.draggingItemID != nil {
-                Capsule().strokeBorder(Color.primary.opacity(0.5), lineWidth: 1.5)
-            }
-        }
         .onDrop(of: [UTType.data], isTargeted: $isAllDropTarget) { _ in
             defer {
                 appState.draggingItemID = nil
@@ -66,16 +62,12 @@ extension CommandBarView {
             symbolName: "pin",
             color: .primary,
             isSelected: appState.showPinnedOnly,
+            isDropTargeted: isPinnedDropTarget && appState.isDragging && appState.draggingItemID != nil,
             spokenName: String(localized: "Pinned clips")
         ) {
             appState.showPinnedOnly = true
         }
         .id(Self.pinnedChipID)
-        .overlay {
-            if isPinnedDropTarget, appState.isDragging, appState.draggingItemID != nil {
-                Capsule().strokeBorder(Color.primary.opacity(0.5), lineWidth: 1.5)
-            }
-        }
         .onDrop(of: [UTType.data], isTargeted: $isPinnedDropTarget) { _ in
             appState.pinDroppedClip(in: modelContext)
         }
@@ -120,19 +112,24 @@ extension CommandBarView {
             ScrollViewReader { proxy in
                 ScrollView(.horizontal, showsIndicators: false) {
                     scrollableChips
-                        .onGeometryChange(for: CGFloat.self, of: \.size.width) { width in
-                            // The first measurement is placed as is; later ones (the creator opening) glide.
-                            if chipsContentWidth == nil {
-                                chipsContentWidth = width
-                            } else {
-                                withAnimation(Motion.animation(.pestoMove)) { chipsContentWidth = width }
+                        // Room for focus ring, drop-target lift, and trailing reorder bar; taken back below.
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 3)
+                            .onGeometryChange(for: CGFloat.self, of: \.size.width) { width in
+                                // The first measurement is placed as is; later ones (the creator opening) glide.
+                                if chipsContentWidth == nil {
+                                    chipsContentWidth = width
+                                } else {
+                                    withAnimation(Motion.animation(.pestoMove)) { chipsContentWidth = width }
+                                }
                             }
-                        }
                 }
                 .layoutPriority(1)
                 // Hugs its chips so the app chips sit right after the last collection, and only scrolls (with the app
                 // chips held at the bar's end) once the collections run past the room there is.
                 .frame(maxWidth: chipsContentWidth.map { $0 + Self.scrollSlack } ?? .infinity, alignment: .leading)
+                .padding(.horizontal, -6)
+                .padding(.vertical, -3)
                 .accessibilityLabel("Collections")
                 .onChange(of: appState.selectedCollectionID) { scrollToSelection(proxy) }
                 .onChange(of: appState.showPinnedOnly) { scrollToSelection(proxy) }

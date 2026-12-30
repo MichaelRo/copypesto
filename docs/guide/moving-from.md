@@ -9,7 +9,7 @@ Bring your clipboard history, pinned clips or snippets into Pesto from other app
 - **⇧⌘V may collide with your old app.** Paste also uses ⇧⌘V (Maccy uses ⇧⌘C; some apps use ⇧⌘V for plain-text paste). Quit the old app first or pick another shortcut in *Settings → Shortcuts*.
 - **Search reads the first 500 characters** of each clip (plus titles, notes, tags, link titles and picture text), with semantic search in English. There is no regex or fuzzy mode.
 - **Excluded-app lists do not transfer.** Pesto excludes password managers by default; add more apps in *Settings → Privacy*.
-- **Check retention first.** Pesto keeps 90 days of clips by default on Mac (30 days on iPhone and iPad) in *Settings → Data*. Imported clips keep their original dates, so clips older than *Keep clips for* are skipped. Raise that limit before importing older history.
+- **Check retention first.** Pesto keeps 90 days of clips by default on new installs in *Settings → Data*. Imported clips keep their original dates, so clips older than *Keep clips for* are skipped. Raise that limit before importing older history.
 
 ## How import works
 [Watch an import](https://copypesto.net/features/#import). Nothing comes over until you review the preview sheet.

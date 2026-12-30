@@ -24,12 +24,15 @@ extension MobileAppState {
         isActivated = true
         activationCount += 1
         lockDidBecomeActive()
+        presentWelcomeOnFirstLaunch(defaults: defaults)
         reconcileKeyboardSize()
         reconcileQuickInsertPictures()
         await clipboardDidBecomeActive(pasteboard: pasteboard, defaults: defaults)
         await Task.yield()
         await syncDidBecomeActiveAsync()
-        inboxDidBecomeActive()
+        if !showsWelcome {
+            inboxDidBecomeActive()
+        }
         if !isBootstrapping {
             await refreshWidgetPresence()
         }

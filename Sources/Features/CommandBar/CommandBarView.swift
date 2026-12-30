@@ -237,7 +237,6 @@ struct CommandBarView: View {
         .background { chipRowDropLayer }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Collections and filters")
-        .frame(minHeight: 26)
     }
 
     var rightToolbar: some View {
@@ -265,10 +264,11 @@ struct CommandBarView: View {
                     .pestoQuiet()
             }
             .modifier(SearchButtonStyle())
-            .overlay { if isNewCollectionDropTarget, appState.isDragging { Circle().strokeBorder(
-                Color.primary.opacity(0.5),
-                lineWidth: 1.5
-            ) } }
+            .overlay {
+                if isNewCollectionDropTarget, appState.isDragging {
+                    Capsule(style: .circular).strokeBorder(accent, lineWidth: 2)
+                }
+            }
             .onDrop(of: [UTType.data], isTargeted: $isNewCollectionDropTarget) { _ in dropOnNewCollection() }
             .contextMenu {
                 Button("Import Collection\u{2026}") { appState.importCollection?() }

@@ -11,6 +11,8 @@ struct MobileSetupReviewView: View {
     @State private var review: SetupReview?
     @State private var resolved: Set<SetupChoice> = []
     @State private var showsQuickInsertSetup = false
+    @State private var pendingRetention: PendingRetention?
+    @State private var retentionCheckTask: Task<Void, Never>?
     @State private var biometry = DeviceAuthenticationWords.biometry()
     @AppStorage(Setting.addsCopiesOnOpen) private var addsCopiesOnOpen: Bool
     @AppStorage(Setting.linkPreviews) private var linkPreviews: Bool
@@ -18,6 +20,7 @@ struct MobileSetupReviewView: View {
     @AppStorage(Setting.biometricLockEnabled) private var lockEnabled: Bool
     @AppStorage(Setting.keyboardCapture) private var keyboardCapture: String
     @AppStorage(Setting.retentionDays) private var retentionDays: Int
+    @AppStorage(Setting.retentionMaxItems) private var retentionMaxItems: Int
     @AppStorage(Setting.syncEnabled) private var syncEnabled: Bool
     private var keyboardIsSetUp: Bool {
         appState.quickInsertStatus.isAnyOn
@@ -53,7 +56,7 @@ struct MobileSetupReviewView: View {
             }
         }
         .navigationTitle("Review Your Setup")
-        .presentsInSettings(showsQuickInsertSetup)
+        .presentsInSettings(showsQuickInsertSetup || pendingRetention != nil)
         .tint(accent)
         .task { await load() }
         .follows(appState.quickInsertStatus)
@@ -114,12 +117,33 @@ struct MobileSetupReviewView: View {
                 }
             case .sync: link(row, value: syncEnabled ? String(localized: "On") : String(localized: "Off"), to: .sync)
             case .backup: link(row, value: backupValue, to: .backup)
-            case .retention:
-                status(row, value: RetentionChoices.ageLabel(retentionDays)) { EmptyView() }
+            case .retention: retentionRow(row)
             default: EmptyView()
             }
         }
         .accessibilityIdentifier(MobileAccessibilityID.setupChoice(row.choice.rawValue))
+    }
+
+    private func retentionRow(_ row: SetupRow) -> some View {
+        HStack(alignment: .center, spacing: 12) {
+            text(row)
+            Spacer(minLength: 8)
+            Picker("Keep clips for", selection: retentionChoice) {
+                ForEach(RetentionChoices.ageDays, id: \.self) { Text(RetentionChoices.ageLabel($0)).tag($0) }
+                if !RetentionChoices.isPresetAge(retentionDays) {
+                    Text(String(localized: "Custom (\(retentionDays) days)")).tag(retentionDays)
+                }
+            }
+            .labelsHidden()
+            .tint(accent)
+            .id(accent)
+        }
+        .modifier(RetentionConfirmation(
+            change: pendingRetention,
+            keepsCollections: true,
+            delete: applyRetention,
+            cancel: { pendingRetention = nil }
+        ))
     }
 
     private var backupValue: String {
@@ -197,5 +221,23 @@ struct MobileSetupReviewView: View {
                 if wantsOn { _ = await appState.turnOnHistoryLock() } else { _ = await appState.turnOffHistoryLock() }
             }
         })
+    }
+
+    private var retentionChoice: Binding<Int> {
+        Binding(get: { retentionDays }, set: { days in
+            retentionCheckTask?.cancel()
+            retentionCheckTask = Task {
+                let count = await appState.clipsLeaving(days: days, maxItems: retentionMaxItems)
+                guard !Task.isCancelled else { return }
+                let change = PendingRetention(limit: .age, days: days, maxItems: retentionMaxItems, count: count)
+                if count > 0 { pendingRetention = change } else { applyRetention(change) }
+            }
+        })
+    }
+
+    private func applyRetention(_ change: PendingRetention) {
+        pendingRetention = nil
+        retentionDays = change.days
+        Task { await appState.pruneHistory() }
     }
 }

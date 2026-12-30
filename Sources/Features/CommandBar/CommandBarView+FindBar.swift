@@ -11,9 +11,12 @@ extension CommandBarView {
                 scrollableChips
                 if !appChips.isEmpty { pinnedAppChips }
             }
-            .padding(.vertical, 1)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 3) // room for focus ring, drop-target lift, and capsule end caps; taken back below
         }
         .mask(Self.edgeFade(leading: false))
+        .padding(.horizontal, -6)
+        .padding(.vertical, -3)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Collections and apps")
     }

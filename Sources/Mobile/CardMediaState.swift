@@ -39,6 +39,7 @@ final class CardMediaState {
         var isConcealed: Bool = false
         var isPending: Bool = false
         var linkPreviews: Bool = false
+        var allowsLinkPreview: Bool = true
     }
 
     /// A picture that holds a secret is decoded only while it is shown (ADR 0003); every other picture, once nothing

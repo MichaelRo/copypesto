@@ -11,14 +11,16 @@ struct WelcomePresentation: ViewModifier {
     func body(content: Content) -> some View {
         if UIDevice.current.userInterfaceIdiom == .pad {
             content.sheet(isPresented: isPresented, onDismiss: onDismiss) {
-                WelcomeView().presentationSizing(.form)
+                WelcomeView(isFirstRun: appState.welcomeIsFirstRun).presentationSizing(.form)
             }
         } else {
-            content.fullScreenCover(isPresented: isPresented, onDismiss: onDismiss) { WelcomeView() }
+            content.fullScreenCover(isPresented: isPresented, onDismiss: onDismiss) {
+                WelcomeView(isFirstRun: appState.welcomeIsFirstRun)
+            }
         }
     }
 
     private var isPresented: Binding<Bool> {
-        Binding(get: { appState.showsWelcome }, set: { if !$0 { appState.showsWelcome = false } })
+        Binding(get: { appState.showsWelcome }, set: { if !$0, appState.showsWelcome { appState.closeWelcome() } })
     }
 }

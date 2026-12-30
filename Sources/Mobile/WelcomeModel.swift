@@ -5,21 +5,16 @@ import PestoCore
 
 enum WelcomeStep: Int, CaseIterable {
     case keep = 1
-    case choices
-    case sync
-
-    var next: WelcomeStep? {
-        WelcomeStep(rawValue: rawValue + 1)
-    }
+    case setup
 
     var previous: WelcomeStep? {
         WelcomeStep(rawValue: rawValue - 1)
     }
 }
 
-/// Where the welcome is (ADR 0012). Link previews are switched on when the second step appears, with the switch in
-/// view, and only where nothing is stored: the first step, or a welcome skipped there, leaves them off. The person
-/// moves by Continue, a swipe or a dot, and a dot reaches only a step already shown (ADR 0012).
+/// Where the two-page iPhone and iPad welcome is (ADR 0012). On a brand-new install, moving from step one to step two
+/// applies `OnboardingDefaults.applyOnce` (link previews, Universal Clipboard, and 90-day retention) right before the
+/// switches appear in view; skipping on step one or reopening Show Welcome Screen later leaves stored choices intact.
 @MainActor
 @Observable
 final class WelcomeModel {
@@ -27,29 +22,25 @@ final class WelcomeModel {
 
     private var navigation = StepNavigation(stepCount: WelcomeModel.stepCount)
     @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored private let isFirstRun: Bool
+    @ObservationIgnored private let isLive: Bool
 
-    init(defaults: UserDefaults = AppDefaults.store) {
+    init(
+        defaults: UserDefaults = AppDefaults.store,
+        isFirstRun: Bool = true,
+        isLive: Bool? = nil
+    ) {
         self.defaults = defaults
+        self.isFirstRun = isFirstRun
+        self.isLive = isLive ?? (LaunchMode.current == .normal || defaults.value(for: Setting.uitestShowsWelcome))
     }
 
     var step: WelcomeStep {
         WelcomeStep(rawValue: navigation.current) ?? .keep
     }
 
-    var furthestStep: WelcomeStep {
-        WelcomeStep(rawValue: navigation.furthest) ?? .keep
-    }
-
     var canGoBack: Bool {
         step.previous != nil
-    }
-
-    var stepValue: String {
-        String(localized: "Step \(step.rawValue) of \(Self.stepCount)")
-    }
-
-    func canJump(to target: WelcomeStep) -> Bool {
-        navigation.canJump(to: target.rawValue)
     }
 
     func goToNextStep() {
@@ -60,10 +51,6 @@ final class WelcomeModel {
         moved(navigation.retreat())
     }
 
-    func jump(to target: WelcomeStep) {
-        moved(navigation.jump(to: target.rawValue))
-    }
-
     func swipe(_ swipe: StepSwipe) {
         switch swipe {
         case .next: goToNextStep()
@@ -71,14 +58,10 @@ final class WelcomeModel {
         }
     }
 
-    func adjust(_ adjustment: StepNavigation.Adjustment) {
-        moved(navigation.adjust(adjustment))
-    }
-
     private func moved(_ didMove: Bool) {
         guard didMove else { return }
-        if step == .choices, !defaults.hasValue(for: Setting.linkPreviews) {
-            defaults.set(true, for: Setting.linkPreviews)
+        if step == .setup {
+            OnboardingDefaults.applyOnce(defaults: defaults, isLive: isLive, alreadyOnboarded: !isFirstRun)
         }
     }
 }

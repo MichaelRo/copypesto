@@ -29,9 +29,9 @@ struct AskButton: View {
             .padding(.horizontal, 8)
             .padding(.vertical, 3)
             .background {
-                Capsule().strokeBorder(isQuestion ? accent.opacity(0.45) : .clear, lineWidth: 1)
+                Capsule(style: .circular).strokeBorder(isQuestion ? accent.opacity(0.45) : .clear, lineWidth: 1)
             }
-            .contentShape(.capsule)
+            .contentShape(Capsule(style: .circular))
         }
         .buttonStyle(.plain)
         .disabled(isAsking)

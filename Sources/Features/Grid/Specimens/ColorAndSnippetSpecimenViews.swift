@@ -41,8 +41,8 @@ struct ColorSwatchBackdrop: View {
                     .foregroundStyle(colorScheme == .dark ? Color.white : Color.black)
                     .padding(.horizontal, 6)
                     .padding(.vertical, 2)
-                    .background(surface.opacity(PictureScrim.pillOpacity), in: Capsule())
-                    .overlay(Capsule().strokeBorder(Color.primary.opacity(0.24), lineWidth: 0.5))
+                    .background(surface.opacity(PictureScrim.pillOpacity), in: Capsule(style: .circular))
+                    .overlay(Capsule(style: .circular).strokeBorder(Color.primary.opacity(0.24), lineWidth: 0.5))
                     .padding(8)
             } else {
                 swatchColor

@@ -38,9 +38,14 @@ and setup-review experience across Mac and iOS that helps users discover useful 
   Accessibility).
 
 **Onboarding (Mac & iOS) and Review Your Setup (`SetupReview`).**
-- The **iOS welcome** (`Setting.welcomeShown`) is **three steps**, navigated by buttons, reached page dots (adjustable
-  VoiceOver control) and horizontal swipe (`StepNavigation`, `StepSwipe`; jumping ahead of the furthest reached step is
-  refused so choices are not skipped).
+- The **iOS welcome** (`Setting.welcomeShown`) is **two steps** (amended 2026-12-30, it was three), mirroring the Mac
+  welcome's two-page structure while tailored for iPhone and iPad: Page 1 (*Keep what you copy*) explains Paste, Share
+  and *Add Clipboard to Pesto* with Skip in the toolbar; Page 2 (*Set up Pesto*) offers a Sync invitation card above
+  *Check these settings* (Keyboard & AutoFill, History Lock, inline *Load link previews* and *More Options…* for
+  Universal Clipboard and clip retention), with Back in the toolbar and Done pinned at the bottom. Navigated by
+  Continue/Back or horizontal swipe (`StepNavigation`, `StepSwipe`). Turning on History Lock during the welcome verifies
+  biometrics/passcode and enables the lock policy without dismissing the welcome. Link-preview network loads and
+  clipboard offers stay suspended while the welcome is open.
 - The **Mac welcome** is **two pages** (`OnboardingProgress`; amended 2026-12-26, it was three). Page 1 says what Pesto
   does, with a demo that plays once and is then the person's to try (the shelf's own cards and
   gestures, `DemoShelf`), and asks for Accessibility; every way off it creates the encryption key, and a failure
@@ -67,15 +72,17 @@ and setup-review experience across Mac and iOS that helps users discover useful 
 - **New-install defaults applied once (`OnboardingDefaults.applyOnce`, `LoginItemSetupDefault.applyOnce`):**
   - On leaving the Mac welcome's first page, *Launch Pesto at login* turns on once (real state shown, opt-out; skipped in tests;
     `Setting.loginItemOffered`).
-  - On new Mac installs (never overwriting restored or existing choices), setup turns on *Link previews* and *Copies
-    from other devices* inside "More options" (with captions stating what is sent) and sets **Keep clips for** to
-    **90 days** (`SettingKey` default stays 30 so existing Macs keep 30 days). On iOS, link previews turn on only when
-    step 2 appears (skipped welcome leaves them off); History Lock starts off; Sync is offered, never started; AutoFill
-    is an in-context tip on first pin/snippet (`Setting.autoFillTipShown`).
+  - On new Mac and iOS installs (never overwriting restored or existing choices), leaving step 1 for step 2 calls
+    `OnboardingDefaults.applyOnce` to turn on *Link previews* and *Copies from other devices* (with captions stating
+    what is sent) and set **Keep clips for** to **90 days** (`SettingKey` default stays 30 so existing installs keep
+    30 days). Skipping step 1 leaves them off and marks `Setting.onboardingDefaultsOffered` so reopening *Show Welcome
+    Screen* never flips them on later. History Lock starts off; Sync is offered, never started; AutoFill is an
+    in-context tip on first pin/snippet (`Setting.autoFillTipShown`).
   - Never auto-enabled: auto-install updates, extra global shortcuts, iOS auto-paste on open, or keyboard Save
     automatically.
-- **Review Your Setup (`SetupReview`, Core):** accessible from Settings → General (Mac) and beside Show Welcome Again
-  (iOS), sharing one choice list with onboarding. At most 3 "Worth a look" rows at top (attention items first, then
+- **Review Your Setup (`SetupReview`, Core):** accessible from Settings → General (Mac) and beside *Show Welcome
+  Screen* (iOS), sharing one choice list with onboarding. At most 3 "Worth a look" rows at top (attention items first,
+  then
   evidence-backed rows; closing unchanged marks an evidence row seen). Fixed "Recommended: On" appears *only* for Launch
   at login and Check for updates when off; link previews, remote copies, backup and shelf shortcut use local
   `UsageEvidence` (14 days of per-day counts only under `Setting.usageEvidence` — zero content, apps or device names,
@@ -86,7 +93,7 @@ and setup-review experience across Mac and iOS that helps users discover useful 
 
 ## Consequences
 - Every new searchable setting needs `SettingsIndex` + `.settingsRow`; every new shortcut is a `GlobalShortcut` case.
-- Existing installs keep their stored choices; new Macs get 90-day retention and discoverable link previews/remote copies.
+- Existing installs keep their stored choices; new installs get 90-day retention and discoverable link previews/remote copies.
 - Tests: `SettingsIndexDriftTests`, `SettingsRegistryTests`, `SettingDefaultsAgreeTests`, `GlobalShortcutTests`,
   `HotkeyRecordingTests`, `OnboardingDefaultsTests`, `OnboardingProgressTests`, `PermissionCompanionTests`,
   `CompanionPlacementTests`, `WelcomePracticeTests`, `StepNavigationTests`, `SetupReviewTests`, `UsageEvidenceTests`,

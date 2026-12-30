@@ -11,10 +11,13 @@ extension MobileAppState {
         guard isLive || defaults.value(for: Setting.uitestShowsWelcome) else { return }
         guard !showsWelcome, !isHistoryLocked, !defaults.value(for: Setting.welcomeShown) else { return }
         defaults.set(true, for: Setting.welcomeShown)
+        welcomeIsFirstRun = true
         showsWelcome = true
     }
 
     func showWelcomeAgain() {
+        guard !isHistoryLockedNow() else { return }
+        welcomeIsFirstRun = false
         showsWelcome = true
     }
 
@@ -25,10 +28,15 @@ extension MobileAppState {
 
     func takeWelcomeAgainRequest() -> Bool {
         defer { welcomeAgainRequested = false }
-        return welcomeAgainRequested
+        return welcomeAgainRequested && !isHistoryLockedNow()
     }
 
-    func closeWelcome(startingSync: Bool = false) {
+    func closeWelcome(startingSync: Bool = false, defaults: UserDefaults = AppDefaults.store) {
+        if welcomeIsFirstRun {
+            // Even when skipped on step one, mark defaults offered so reopening Welcome later never flips them on.
+            defaults.set(true, for: Setting.onboardingDefaultsOffered)
+            welcomeIsFirstRun = false
+        }
         syncSetUpRequested = startingSync
         showsWelcome = false
     }
@@ -39,14 +47,15 @@ extension MobileAppState {
         return syncSetUpRequested && !isHistoryLocked
     }
 
-    /// Turning the lock on from the welcome asks for Face ID, Touch ID or the passcode first; a refusal leaves it off.
+    /// Turning the lock on from Welcome or Setup Review asks for fresh Face ID, Touch ID or passcode first; a refusal
+    /// leaves it off, and a grant enables the lock without double-prompting or kicking the user off the current screen.
     func turnOnHistoryLock(defaults: UserDefaults = AppDefaults.store) async -> Bool {
         guard await HistoryLockPolicy.permitsSensitiveAction(
             using: historyLock.authenticator, reason: String(localized: "Turn on the history lock"),
             requireFresh: true, grace: historyLock.grace
         ) else { return false }
         defaults.set(true, for: Setting.biometricLockEnabled)
-        historyLockSettingChanged()
+        historyLockEnabledAfterFreshAuth(defaults: defaults)
         return true
     }
 }

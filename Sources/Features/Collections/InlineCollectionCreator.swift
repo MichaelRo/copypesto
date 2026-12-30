@@ -72,8 +72,8 @@ struct InlineCollectionCreator: View {
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 4)
-        .glassPanelBackground(in: Capsule(), interactive: true)
-        .overlay(Capsule().strokeBorder(accent.opacity(0.4), lineWidth: 0.5))
+        .glassPanelBackground(in: Capsule(style: .circular), interactive: true)
+        .overlay(Capsule(style: .circular).strokeBorder(accent.opacity(0.4), lineWidth: 1))
         .onAppear { appState.isEditingCollection = true }
         .task {
             // The field is inserted in the same update that starts the creator; focusing in that pass finds no

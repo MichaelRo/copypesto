@@ -34,6 +34,8 @@ struct NewClipView: View {
 
     @State private var title = ""
     @State private var text = ""
+    @State private var textHandle = SnippetTextHandle()
+    @State private var pendingInsertion: SnippetInsertionRequest?
     @State private var selectedCollectionID: UUID?
     @State private var isSaving = false
     @State private var errorMessage: String?
@@ -89,24 +91,38 @@ struct NewClipView: View {
             .textFieldStyle(.roundedBorder)
 
             ZStack(alignment: .topLeading) {
-                TextEditor(text: $text)
-                    .font(.body)
-                    .scrollContentBackground(.hidden)
-                    .padding(6)
-                    .background(
-                        RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .fill(Color(hex: theme.cardHex(dark: colorScheme == .dark)) ?? Color(.textBackgroundColor))
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .strokeBorder(Color.primary.opacity(0.12), lineWidth: 1)
-                    )
+                Group {
+                    if mode == .snippet {
+                        SnippetBodyEditor(
+                            text: $text,
+                            pendingInsertion: $pendingInsertion,
+                            focusOnAppear: false,
+                            accent: NSColor(accent),
+                            font: .systemFont(ofSize: NSFont.preferredFont(forTextStyle: .body).pointSize),
+                            highlights: true,
+                            handle: textHandle
+                        )
+                    } else {
+                        TextEditor(text: $text)
+                            .font(.body)
+                            .scrollContentBackground(.hidden)
+                    }
+                }
+                .padding(6)
+                .background(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(Color(hex: theme.cardHex(dark: colorScheme == .dark)) ?? Color(.textBackgroundColor))
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .strokeBorder(Color.primary.opacity(0.12), lineWidth: 1)
+                )
                 if text.isEmpty {
                     Text(mode == .snippet ? "Write a snippet with {{placeholders}}\u{2026}" : "Write a clip\u{2026}")
                         .font(.body)
                         .foregroundStyle(.tertiary)
                         .padding(.horizontal, 12)
-                        .padding(.vertical, 10)
+                        .padding(.vertical, mode == .snippet ? 6 : 10)
                         .allowsHitTesting(false)
                 }
             }
@@ -124,15 +140,18 @@ struct NewClipView: View {
             } else if mode == .snippet {
                 HStack(spacing: 10) {
                     SnippetFieldMenu(
-                        insert: { token in text += token },
+                        insert: { token in pendingInsertion = SnippetInsertionRequest(token: token) },
                         inCardFoot: false,
-                        makeQuestion: { text += "{{input:Question}}" }
+                        makeQuestion: { pendingInsertion = SnippetInsertionRequest(token: "{{input:Question}}") }
                     )
                     Menu("Starters") {
                         ForEach(SnippetStarters.all) { starter in
                             Button(starter.name) {
                                 if title.isEmpty { title = starter.name }
-                                text = starter.text
+                                textHandle.show(
+                                    starter.text,
+                                    selecting: NSRange(location: (starter.text as NSString).length, length: 0)
+                                )
                             }
                         }
                     }

@@ -38,15 +38,16 @@ These work while the shelf is open.
 | **⌘A** | Select every clip shown |
 | **⌘1** to **⌘9** | Paste the clip in that position |
 | **⌘Return** | In search, ask Pesto. On a covered clip, show or hide it. |
+| **⌥Return** | In search, select or deselect the focused result without leaving the search field |
 | **⌘E** | Show or hide the focused covered clip, in search or not |
 | **⌘I** | Show the focused clip's details (its title, text, chips and note) in the Clip window, with nothing focused |
 | **⌘K** | Open the focused clip's actions, the same menu a right-click shows. **Return** runs the highlighted row. |
-| **⌘C** | Copy the focused clip to the clipboard without pasting (it moves to the front); with several text clips selected, copy them joined by a blank line as Paste All does; in the search field it copies the selected text |
+| **⌘C** | Copy the focused clip to the clipboard without pasting (it moves to the front); with several text clips selected, copy them joined together as Paste All does; in the search field it copies the selected text |
 | **⌘Y** | Quick Look the focused clip (not for a covered or hidden one); **⌘Y**, **Space** or **Esc** closes the preview and leaves the shelf open |
 | **⌘[** **⌘]** | Switch collections |
 | **⌥⌘[** **⌥⌘]** or **⌥⌘←** **⌥⌘→** | Switch app filter: no filter, then each app chip in turn |
 | **⌘N** | Add a collection |
-| **⌘P** | Paste the selected clips all at once, joined by a blank line |
+| **⌘P** | Paste the selected clips all at once, joined together |
 | **⇧⌘P** | Paste the selected clips one by one, one for each ⌘V |
 | **⌘Z** | Undo the last delete or change to a clip or collection (in search, only while the field is empty) |
 | **⇧⌘Z** | Redo what you undid |

@@ -53,19 +53,14 @@ struct ClipboardCard: View {
     var analysisPending = false
     var byteSize = 0
     var detectedLanguage: String?
-
-    @AppStorage(Setting.cardSize) var cardSizeRaw: String
-    @AppStorage(Setting.cardWidth) var cardWidth: Int
-
-    var cardDimensions: CGSize {
-        CardSize.dimensions(sizeRaw: cardSizeRaw, customWidth: cardWidth)
-    }
+    var settings: CardSettings = .current()
 
     /// Files of a file clip that are gone, read off the main thread (see `FileClip.missing(inText:)`).
     @State var missingFileCount = 0
     @State var rawHover = CardHoverTracker()
     @State var isHovered = false
     @State var thumbnail: NSImage?
+    @State var thumbnailBackdrop: NSImage?
     @State var thumbnailIsAnimated = false
     /// The clip's size when `thumbnail` was made (a still that becomes its GIF has another).
     @State var thumbnailByteSize = 0
@@ -93,8 +88,6 @@ struct ClipboardCard: View {
     @State var isNSFWRevealed = false
     @State var revealedSecret: HiddenClipReveal.RevealedClip?
     @State var decodedJWT: JWTDecodeResult?
-    @AppStorage(Setting.nsfwMode) var nsfwModeRaw: String
-    @AppStorage(Setting.linkPreviews) var linkPreviews: Bool
     @Environment(\.modelContext) var modelContext
     @Environment(\.clipEditor) var clipEditor: ClipEditor?
 
@@ -446,7 +439,8 @@ struct ClipboardCard: View {
 
     /// Built from gridPreview so a masked secret is never read out or exposed to automation.
     var playsAnimations: Bool {
-        AnimatedImagePlayback.shouldAnimate(autoPlayAllowed: autoPlayAllowed, isActive: isPointed || isFocused)
+        !isScrolling
+            && AnimatedImagePlayback.shouldAnimate(autoPlayAllowed: autoPlayAllowed, isActive: isPointed || isFocused)
     }
 
     func reveal() {

@@ -79,6 +79,10 @@ public enum ShelfKeyReference {
             requiresSearch: true
         ),
         ShelfKey(
+            keys: ["⌥", "Return"], action: "In search, select the focused result", keyCodes: [36],
+            needsCommand: false, needsOption: true, requiresSearch: true
+        ),
+        ShelfKey(
             keys: ["⌘", "E"], action: "Show or hide a covered clip (⌘Return does too)", keyCodes: [14, 36],
             needsCommand: true
         ),

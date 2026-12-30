@@ -317,24 +317,20 @@ extension ClipboardCard {
     }
 
     private func buildShowDetailsPair(ctx: MenuBuildContext) -> [NSMenuItem] {
+        if CardMenuModel.textEditable(ctx.facts), let editText = ctx.actions.editText {
+            return [makeItem(
+                .showDetails,
+                title: String(localized: "Edit"),
+                symbol: CardMenuSymbols.edit,
+                ctx: ctx
+            ) { editText(item) }]
+        }
         guard let showDetails = ctx.actions.showDetails else { return [] }
-        var items = [makeItem(
+        return [makeItem(
             .showDetails,
             title: String(localized: "Show Details"),
             symbol: CardMenuSymbols.showDetails,
             ctx: ctx
         ) { showDetails(item) }]
-        if CardMenuModel.alternate(of: .showDetails, in: ctx.facts) == .editText,
-           let editText = ctx.actions.editText
-        {
-            items.append(ctx.session.item(
-                title: String(localized: "Edit Text"),
-                symbol: CardMenuSymbols.editText,
-                keyEquivalent: "i",
-                modifiers: [.command, .option],
-                isAlternate: true
-            ) { editText(item) })
-        }
-        return items
     }
 }

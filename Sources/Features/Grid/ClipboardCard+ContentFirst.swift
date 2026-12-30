@@ -110,7 +110,7 @@ extension ClipboardCard {
                PictureBackdrop.decide(hasTransparency: signals?.hasTransparency == true)
                == .blurredCopy
             {
-                pictureBackdrop(shown.image)
+                pictureBackdrop(shown.image, preRendered: shown.backdrop)
             }
             pictureLayer(fit: fit, hasMatte: needsMatte)
             contentFirstChrome(
@@ -229,7 +229,7 @@ extension ClipboardCard {
 
     @ViewBuilder
     private func pictureImage(
-        _ shown: (image: NSImage, isAnimated: Bool), aspect: Double, contentMode: ContentMode
+        _ shown: ShownThumbnail, aspect: Double, contentMode: ContentMode
     )
     -> some View {
         if shown.isAnimated {
@@ -247,17 +247,30 @@ extension ClipboardCard {
         }
     }
 
-    private func pictureBackdrop(_ image: NSImage) -> some View {
-        Color.clear
-            .overlay {
-                Image(nsImage: image)
-                    .resizable()
-                    .aspectRatio(contentMode: .fill)
-            }
-            .clipped()
-            .blur(radius: 14, opaque: true)
-            .overlay(Color.black.opacity(0.35))
-            .clipped()
+    @ViewBuilder
+    private func pictureBackdrop(_ image: NSImage, preRendered: NSImage?) -> some View {
+        if let preRendered {
+            Color.clear
+                .overlay {
+                    Image(nsImage: preRendered)
+                        .resizable()
+                        .interpolation(.medium)
+                        .aspectRatio(contentMode: .fill)
+                }
+                .clipped()
+                .overlay(Color.black.opacity(0.35))
+        } else {
+            Color.clear
+                .overlay {
+                    Image(nsImage: image)
+                        .resizable()
+                        .aspectRatio(contentMode: .fill)
+                }
+                .clipped()
+                .blur(radius: 14, opaque: true)
+                .overlay(Color.black.opacity(0.35))
+                .clipped()
+        }
     }
 
     private func contentFirstChrome(

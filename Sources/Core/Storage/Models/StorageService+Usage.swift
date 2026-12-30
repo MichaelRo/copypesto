@@ -15,4 +15,30 @@ public extension StorageService {
         try saveOrRollback()
         return true
     }
+
+    /// Moves a batch of clips to the front of history in selection order (`ids[0]` newest at `baseDate`, each next clip
+    /// 1 ms earlier), recording a paste when `countPaste` is true or a copy otherwise.
+    func noteUsedBatch(ids: [UUID], countPaste: Bool, baseDate: Date = .now) throws {
+        guard !ids.isEmpty else { return }
+        let unique = Set(ids)
+        let descriptor = FetchDescriptor<ClipboardItem>(predicate: #Predicate { unique.contains($0.id) })
+        let byID = try Dictionary(
+            modelContext.fetch(descriptor).map { ($0.id, $0) },
+            uniquingKeysWith: { first, _ in first }
+        )
+        var changed = false
+        for (index, id) in ids.enumerated() {
+            guard let item = byID[id] else { continue }
+            let stamped = baseDate.addingTimeInterval(-0.001 * Double(index))
+            if countPaste {
+                item.notePasted(at: stamped)
+            } else {
+                item.bringToFront(at: stamped)
+            }
+            changed = true
+        }
+        if changed {
+            try saveOrRollback()
+        }
+    }
 }

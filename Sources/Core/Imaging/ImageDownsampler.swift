@@ -45,6 +45,16 @@ public enum ImageDownsampler {
         return CGImageSourceCreateThumbnailAtIndex(source, 0, options)
     }
 
+    /// Decodes a trusted app-icon PNG eagerly to a `CGImage` so AppKit never decodes lazily during scroll.
+    public static func decodeTrustedPNG(_ data: Data) -> CGImage? {
+        guard let source = imageSource(data) else { return nil }
+        return CGImageSourceCreateImageAtIndex(
+            source,
+            0,
+            [kCGImageSourceShouldCacheImmediately: true] as CFDictionary
+        )
+    }
+
     /// Decodes straight to a downsampled `CGImage` without materializing the full-resolution bitmap or round-tripping
     /// through PNG encoding (used by in-process iOS thumbnails).
     public static func thumbnailCGImage(from data: Data, maxPixel: Int) -> CGImage? {

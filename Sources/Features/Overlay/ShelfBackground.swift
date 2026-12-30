@@ -8,6 +8,7 @@ import SwiftUI
 struct ShelfBackground: View {
     var glow = ShelfGlow()
     @State private var animatedColor: Color = .clear
+    @State private var pendingWashTask: Task<Void, Never>?
     @AppStorage(Setting.appTheme) private var themeRaw: String
     @AppStorage(Setting.appThemeDark) private var darkThemeRaw: String
     @Environment(\.shelfDrawsGlass) private var drawsGlassSetting
@@ -21,7 +22,16 @@ struct ShelfBackground: View {
         base
             .overlay { wash }
             .onChange(of: glow.color) { _, newColor in
-                withAnimation(Motion.animation(.pestoWash)) { animatedColor = newColor }
+                pendingWashTask?.cancel()
+                pendingWashTask = Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(60))
+                    guard !Task.isCancelled else { return }
+                    withAnimation(Motion.animation(.pestoWash)) { animatedColor = newColor }
+                }
+            }
+            .onDisappear {
+                pendingWashTask?.cancel()
+                pendingWashTask = nil
             }
     }
 
@@ -91,9 +101,14 @@ private struct ShelfSurfaceEnvironment: ViewModifier {
         let theme = AppTheme.resolve(light: themeRaw, dark: darkThemeRaw, isDark: dark)
         return content
             .environment(\.shelfDrawsGlass, drawsGlass)
+            .environment(\.pestoResolvedTheme, theme)
             .environment(
                 \.pestoCardFill,
                 theme.solidShelfCardHex(dark: dark, drawsGlass: drawsGlass).flatMap { Color(hex: $0) }
             )
     }
+}
+
+extension EnvironmentValues {
+    @Entry var pestoResolvedTheme: AppTheme?
 }

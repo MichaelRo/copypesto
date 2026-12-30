@@ -228,11 +228,14 @@ extension GridView {
         focusedID = filtered.ids.indices.contains(focusedIndex) ? filtered.ids[focusedIndex] : nil
     }
 
-    /// Whether a selected clip may still be acted on: not deleted, not expired and not behind a collection's lock.
+    /// Whether a selected clip may still be acted on: not deleted, not expired and admitted by the active collection
+    /// lock scope (so leaving an opened locked collection never carries its clips into All or another collection).
     private func isStillOffered(_ id: UUID) -> Bool {
         guard let item = appState.historyStore?.item(for: id) else { return false }
         let hasExpired = item.timedExpiry.map { $0 <= .now } ?? false
-        return !hasExpired && !appState.isWithheldByCollectionLock(item)
+        guard !hasExpired else { return false }
+        let lockScope: UUID? = smartCollectionRule == nil ? appState.selectedCollectionID : nil
+        return appState.collectionLock.admits(collectionID: item.collectionID, in: lockScope)
     }
 
     /// When sensitive clips are hidden they stay hidden, except in search mode where the person can opt in to seeing

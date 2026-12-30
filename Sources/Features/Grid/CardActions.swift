@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 import Foundation
 import PestoCore
+import SwiftData
 import SwiftUI
 
 /// What a card can ask the shelf to do. The shelf builds one value for all its cards and puts it in the environment;
@@ -89,6 +90,10 @@ struct CardActions: Equatable {
     var share: (@MainActor (ClipboardItem, NSView) -> Void)?
     /// Whether QR/barcode menu actions may be read and shown for a clip.
     var barcodesAllowed: (@MainActor (ClipboardItem) -> Bool)?
+    /// Live lock, collection-lock, and cover check evaluated when lazy submenus open or async rows insert.
+    var allowsLiveMenuContent: (@MainActor (ClipboardItem) -> Bool)?
+    /// ModelContainer used to read & decrypt barcode image bytes completely off the main thread.
+    var barcodeContainer: ModelContainer?
     /// Decrypted image bytes for on-demand QR/barcode menu detection (nil while locked, concealed, or pending).
     var imageBytesForBarcodes: (@MainActor (ClipboardItem) -> Data?)?
     /// Opens a safe URL resolved from a clip or QR code.

@@ -230,8 +230,10 @@ struct CardContextMenuBuilderTests {
         #expect(!pendingMenu.items.contains { $0.title == "Share\u{2026}" })
     }
 
-    @Test("editable text clip with blob pairs Show Details (⌘I) with Option alternate Edit Text (⌥⌘I)")
-    func whenEditableTextClipBuilt_thenShowDetailsHasEditTextAlternate() throws {
+    @Test(
+        "editable text clip with blob offers primary Edit (⌘I) with no Option alternate, and populates Paste As lazily"
+    )
+    func whenEditableTextClipBuilt_thenOffersPrimaryEditAndLazySubmenu() throws {
         let item = ClipboardItem(
             type: .text, previewText: "Editable note", contentHash: "ed1", byteSize: 13,
             deviceID: "d", sequenceNumber: 8
@@ -243,12 +245,20 @@ struct CardContextMenuBuilderTests {
         )
         let menu = buildMenu(for: item)
 
-        let detailsIndex = try #require(menu.items.firstIndex { $0.title == "Show Details" })
-        let editAlt = menu.items[detailsIndex + 1]
-        #expect(editAlt.isAlternate)
-        #expect(editAlt.title == "Edit Text")
-        #expect(editAlt.keyEquivalent == "i")
-        #expect(editAlt.keyEquivalentModifierMask == [.command, .option])
+        let editIndex = try #require(menu.items.firstIndex { $0.title == "Edit" })
+        #expect(menu.items[editIndex].keyEquivalent == "i")
+        #expect(menu.items[editIndex].keyEquivalentModifierMask == [.command])
+        #expect(!menu.items.contains { $0.title == "Show Details" })
+        #expect(!menu.items.contains { $0.title == "Edit Text" })
+        if menu.items.indices.contains(editIndex + 1) {
+            #expect(!menu.items[editIndex + 1].isAlternate)
+        }
+
+        // Lazy Paste As submenu starts empty on root build and populates on menuNeedsUpdate.
+        let pasteAsSubmenu = try #require(menu.items.first { $0.title == "Paste As" }?.submenu)
+        #expect(pasteAsSubmenu.items.isEmpty)
+        pasteAsSubmenu.delegate?.menuNeedsUpdate?(pasteAsSubmenu)
+        #expect(!pasteAsSubmenu.items.isEmpty)
     }
 
     @Test("multi-select menu uses section header, ⌘P/⇧⌘P shortcuts, and accessible Color multi-select Remove Color")

@@ -78,7 +78,10 @@ extension AppDelegate {
         appState.pasteCoordinator.focusRestoration.capture()
         runPasteTask(.stackAdvance(position: position)) { delegate in
             let outcome = await delegate.appState.pasteCoordinator.executePaste(payload: item.payloadKind)
-            delegate.stackAfterFirstPaste(updatedStack)
+            if outcome != .requiresManualPaste, let sourceID = item.sourceItemID {
+                Task { await delegate.appState.noteAnswerPasted(from: sourceID) }
+            }
+            delegate.stackAfterFirstPaste(delegate.appState.activeStack ?? updatedStack)
             return outcome
         }
     }

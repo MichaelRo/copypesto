@@ -73,7 +73,7 @@ struct SelectionActionBar: View {
             .accessibilityElement(children: .ignore)
             .accessibilityAddTraits(.isStaticText)
             // Spoken as the clips are picked by `SelectionAnnouncement`; the label is for a swipe onto the bar.
-            .accessibilityLabel("\(count) clips selected")
+            .accessibilityLabel("\(CountText.clips(count)) selected")
             .accessibilityValue(hiddenCount > 0 ? Text("\(hiddenCount) not shown") : Text(verbatim: ""))
             .accessibilityHint(showsHint ? "Press Escape to clear" : "")
             if showsHint {
@@ -114,7 +114,7 @@ struct SelectionActionBar: View {
                 actionButton(
                     BarAction(
                         title: "Paste All", icon: "text.append", role: .primary,
-                        help: "Join the selected clips with a blank line and paste them at once (\u{2318}P)",
+                        help: "Join the selected clips and paste them at once (\u{2318}P)",
                         shortcut: "\u{2318}P"
                     ),
                     iconOnly: iconOnly, action: onPasteAll

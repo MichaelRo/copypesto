@@ -52,6 +52,8 @@ final class KeyNavCoordinator {
     var onReturnFromSearch: (() -> Void)?
     /// ⇧Return in search: the focused result, pasted as plain text.
     var onReturnPlainFromSearch: (() -> Void)?
+    /// ⌥Return in search: toggle selection of the focused result without leaving the search field.
+    var onOptionReturnFromSearch: (() -> Void)?
     /// Return on the lock screen, when no button has the focus: the same unlock the button offers.
     var onUnlock: (() -> Void)?
     /// Toolbar shortcuts: Settings, +, Paste All and Paste One by One are otherwise reachable only by mouse,
@@ -483,7 +485,14 @@ private extension KeyNavCoordinator {
     }
 
     func handleSearchReturn(_ event: NSEvent) -> NSEvent? {
+        if (event.window?.firstResponder as? any NSTextInputClient)?.hasMarkedText() == true { return event }
         if onFilterChipToggle?() == true { return nil }
+        if event.modifierFlags.contains(.option),
+           event.modifierFlags.isDisjoint(with: [.command, .control, .shift])
+        {
+            onOptionReturnFromSearch?()
+            return nil
+        }
         if event.modifierFlags.contains(.shift) {
             onReturnPlainFromSearch?()
         } else {

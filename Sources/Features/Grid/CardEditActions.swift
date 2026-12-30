@@ -15,7 +15,7 @@ struct CardEditActions: ViewModifier {
     func body(content: Content) -> some View {
         content
             .accessibilityActions {
-                if offers(.editText), let editText { Button("Edit Text", action: editText) }
+                if offers(.editText), let editText { Button("Edit", action: editText) }
                 if offers(.rename) { Button("Rename", action: rename) }
                 if offers(.note) { Button("Add Note", action: addNote) }
                 if offers(.tag) { Button("Add Tag", action: addTag) }

@@ -10,12 +10,20 @@ final class CardMenuSession: NSObject, NSMenuDelegate {
 
     private var actions: [() -> Void] = []
     private var openHooks: [() -> Void] = []
+    private var lazySubmenus: [ObjectIdentifier: (NSMenu) -> Void] = [:]
     private var asyncTasks: [Task<Void, Never>] = []
     var isTracking = false
 
     func attach(to menu: NSMenu) {
         menu.delegate = self
         objc_setAssociatedObject(menu, &Self.associatedKey, self, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
+    }
+
+    /// Registers a submenu whose rows are populated lazily on first `menuNeedsUpdate(_:)` (hover/open) so opening the
+    /// root context menu stays O(1) even on megabyte clips.
+    func registerLazySubmenu(_ submenu: NSMenu, populate: @escaping (NSMenu) -> Void) {
+        submenu.delegate = self
+        lazySubmenus[ObjectIdentifier(submenu)] = populate
     }
 
     func item(
@@ -99,6 +107,12 @@ final class CardMenuSession: NSObject, NSMenuDelegate {
         actions[sender.tag]()
     }
 
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        let key = ObjectIdentifier(menu)
+        guard let populate = lazySubmenus.removeValue(forKey: key) else { return }
+        populate(menu)
+    }
+
     func menuWillOpen(_: NSMenu) {
         isTracking = true
         let hooks = openHooks
@@ -108,9 +122,12 @@ final class CardMenuSession: NSObject, NSMenuDelegate {
         }
     }
 
-    func menuDidClose(_: NSMenu) {
+    func menuDidClose(_ menu: NSMenu) {
+        // Submenu closure must not tear down the root menu's tracking state or deferred actions.
+        guard objc_getAssociatedObject(menu, &Self.associatedKey) as AnyObject? === self else { return }
         isTracking = false
         openHooks.removeAll()
+        lazySubmenus.removeAll()
         for task in asyncTasks {
             task.cancel()
         }

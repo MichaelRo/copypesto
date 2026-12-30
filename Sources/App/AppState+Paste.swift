@@ -46,6 +46,50 @@ extension AppState {
         attempt("Couldn’t save the change") { try context.saveOrRollback() }
     }
 
+    /// Moves a multi-selection to the front of history in selection order (first selected newest, 1 ms apart), running
+    /// off the main thread when a storage actor is available so large Select All copies never stall the UI.
+    func noteCopiedBatch(_ items: [ClipboardItem], in context: ModelContext) {
+        guard !items.isEmpty else { return }
+        let baseDate = Date()
+        guard let service = storageService else {
+            for (index, item) in items.enumerated() {
+                item.bringToFront(at: baseDate.addingTimeInterval(-0.001 * Double(index)))
+            }
+            attempt("Couldn’t save the change") { try context.saveOrRollback() }
+            return
+        }
+        let ids = items.map(\.id)
+        Task {
+            await attempt("Couldn\u{2019}t save the change") {
+                try await service.noteUsedBatch(ids: ids, countPaste: false, baseDate: baseDate)
+            }
+        }
+    }
+
+    /// Records a multi-clip paste in selection order (first selected newest, 1 ms apart) off the main thread when a
+    /// storage actor is running, or synchronously in tests.
+    func notePastedBatchInBackground(_ items: [ClipboardItem], in context: ModelContext) {
+        guard !items.isEmpty else { return }
+        for item in items {
+            shelfPasteTally[item.id, default: 0] += 1
+        }
+        guard let service = storageService else {
+            let baseDate = Date()
+            for (index, item) in items.enumerated() {
+                item.notePasted(at: baseDate.addingTimeInterval(-0.001 * Double(index)))
+            }
+            attempt("Couldn’t save the change") { try context.saveOrRollback() }
+            return
+        }
+        let ids = items.map(\.id)
+        let baseDate = Date()
+        Task {
+            await attempt("Couldn\u{2019}t save the change") {
+                try await service.noteUsedBatch(ids: ids, countPaste: true, baseDate: baseDate)
+            }
+        }
+    }
+
     /// An AI answer made from this clip was pasted: the clip moves to the front, as a paste of the clip itself does.
     /// Not noted when the person still has to press ⌘V, because nothing was pasted yet.
     func noteAnswerPasted(from itemID: UUID) async {

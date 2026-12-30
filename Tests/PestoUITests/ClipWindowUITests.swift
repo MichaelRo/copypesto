@@ -26,8 +26,8 @@ final class ClipWindowUITests: PestoUITestCase {
     private func openWindowFromMenu(containing text: String) {
         let target = focusCard(containing: text)
         target.rightClick()
-        let item = app.menuItems["Show Details"]
-        XCTAssertTrue(item.waitForExistence(timeout: 5), "the card's menu has no Show Details")
+        let item = app.menuItems["Edit"]
+        XCTAssertTrue(item.waitForExistence(timeout: 5), "the card's menu has no Edit")
         item.click()
         XCTAssertTrue(clipWindow.waitForExistence(timeout: 10), "the Clip window did not open")
     }

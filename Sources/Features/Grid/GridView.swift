@@ -57,9 +57,10 @@ struct GridView: View {
     @AppStorage(Setting.cardWidth) var cardWidth: Int
     @AppStorage(Setting.nsfwMode) var nsfwModeRaw: String
     @AppStorage(Setting.skipSensitiveMedia) var skipSensitiveMedia: Bool
+    @AppStorage(Setting.linkPreviews) var linkPreviews: Bool
     @AppStorage(Setting.lockedCollections) var lockedCollectionsStored: String
     @State var previousCollectionID: UUID?
-    @State var collectionShift: CGFloat = 0
+    @State var collectionTransition = ShelfCollectionTransition()
     @State var detail = ShelfDetail()
     @State var switchPolicy = SwitchQualityPolicy()
     @State var settleTask: Task<Void, Never>?
@@ -67,7 +68,6 @@ struct GridView: View {
     @State var lastCycleApplied = ContinuousClock.now - .seconds(1)
     @State var cycleTask: Task<Void, Never>?
     @State var collectionSwitchTask: Task<Void, Never>?
-    @State var collectionOpacity: Double = 1
     /// Number of filtered items currently shown. Extends by 200 when the user reaches the
     /// last visible card, giving infinite-scroll pagination.
     static let initialDisplayLimit = ShelfPagination.initialLimit
@@ -213,6 +213,7 @@ struct GridView: View {
                 onSelectAll: selectAllShown,
                 onReturnFromSearch: handleReturnFromSearch,
                 onReturnPlainFromSearch: pastePlainFromSearch,
+                onOptionReturnFromSearch: toggleSelectionFromSearch,
                 cardSpan: cardDimensions.width + 8,
                 onOpenSettings: { appState.openSettingsFromOverlay?() },
                 onNewCollection: { appState.isCreatingCollection = true },
@@ -235,18 +236,19 @@ struct GridView: View {
                 onQuickLookKey: { quickLookController.handlePanelKey($0) },
                 onReturnPlain: pastePlainFocused,
                 content: {
-                    ShelfScrollContainer(trigger: scrollTrigger) {
-                        cardStack
+                    ShelfCollectionTransitionView(transition: collectionTransition) {
+                        ShelfScrollContainer(trigger: scrollTrigger) {
+                            cardStack
+                        }
+                        // The margin belongs to the scroll view, not the row: scrolling a card to the start then keeps
+                        // it,
+                        // where padding on the row let the first card sit flush against the screen edge.
+                        .contentMargins(.horizontal, 16, for: .scrollContent)
+                        .overlay { shelfMenuOverlay }
                     }
-                    // The margin belongs to the scroll view, not the row: scrolling a card to the start then keeps
-                    // it,
-                    // where padding on the row let the first card sit flush against the screen edge.
-                    .contentMargins(.horizontal, 16, for: .scrollContent)
-                    .overlay { shelfMenuOverlay }
-                    .offset(x: collectionShift)
-                    .opacity(collectionOpacity)
                     .onScrollPhaseChange { _, phase in
                         let scrolling = phase == .interacting || phase == .decelerating
+                        if scrolling { ActivityGate.shared.noteActivity() }
                         if scrollState.isScrolling != scrolling { scrollState.isScrolling = scrolling }
                         // Only user-initiated scrolling clears keyboard/hover dwell state; programmatic
                         // `scrollToFocused(animated: true)` enters `.decelerating` and would re-trigger `GridView`.
@@ -362,14 +364,12 @@ struct GridView: View {
         .onChange(of: appState.selectedCollectionID) { old, new in
             appState.cancelHardSecretConfirmation(for: confirmationSurface)
             displayLimit = Self.initialDisplayLimit
-            selection.clear()
             previousCollectionID = new
             collectionSwitched(from: old, to: new)
         }
         .onChange(of: appState.showPinnedOnly) { _, _ in
             appState.cancelHardSecretConfirmation(for: confirmationSurface)
             displayLimit = Self.initialDisplayLimit
-            selection.clear()
             focusedIndex = 0
         }
         .onChange(of: appState.isPinnedWindowVisible) { _, visible in
@@ -412,13 +412,10 @@ struct GridView: View {
             onFocusChanged?(color, CGFloat(idx) / max(1, CGFloat(displayedItems.count - 1)))
             quickLookController.reconcileWithPanel()
             if quickLookController.isOpen {
-                if ShelfKeyGate.quickLookAllowed(
-                    isHidden: item.sensitivityRaw != nil,
-                    isFilteredContent: item.isNSFW,
-                    isPendingAnalysis: item.analysisPending,
-                    isCoveredForSharing: isPrivacyBlurred
-                ) {
-                    quickLookController.show(item: item)
+                if allowsQuickLook(for: item) {
+                    quickLookController.show(item: item, container: modelContext.container) {
+                        allowsQuickLook(for: item)
+                    }
                 } else {
                     quickLookController.close()
                 }
@@ -442,8 +439,8 @@ struct GridView: View {
             if !visible {
                 collectionSwitchTask?.cancel()
                 collectionSwitchTask = nil
-                collectionShift = 0
-                collectionOpacity = 1
+                collectionTransition.shift = 0
+                collectionTransition.opacity = 1
                 return
             }
             syncFilterIfNeeded(isUpdate: false)

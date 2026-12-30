@@ -27,6 +27,7 @@ struct KeyboardNavigationWrapper<Content: View>: View {
     var onSelectAll: (() -> Void)?
     var onReturnFromSearch: (() -> Void)?
     var onReturnPlainFromSearch: (() -> Void)?
+    var onOptionReturnFromSearch: (() -> Void)?
     var cardSpan: CGFloat = 0
     var onOpenSettings: (() -> Void)?
     var onNewCollection: (() -> Void)?
@@ -135,6 +136,7 @@ struct KeyboardNavigationWrapper<Content: View>: View {
         coordinator.onSelectAll = onSelectAll
         coordinator.onReturnFromSearch = onReturnFromSearch
         coordinator.onReturnPlainFromSearch = onReturnPlainFromSearch
+        coordinator.onOptionReturnFromSearch = onOptionReturnFromSearch
         coordinator.onUnlock = { [appState] in Task { await appState.performBiometricUnlock() } }
         coordinator.onOpenSettings = onOpenSettings
         coordinator.onNewCollection = onNewCollection

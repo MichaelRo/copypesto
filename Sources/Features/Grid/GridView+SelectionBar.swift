@@ -95,10 +95,11 @@ extension GridView {
         selection.clear()
     }
 
-    /// ⌘C with several clips selected copies them the way Paste All pastes them: joined by a blank line.
+    /// ⌘C with several clips selected copies them the way Paste All pastes them: joined together.
     func copySelectedJoined() {
-        guard let joined = ClipJoin.join(selectedItems) else {
-            if selectedItems.count > 1 {
+        let chosen = selectedItems
+        guard let joined = ClipJoin.join(chosen) else {
+            if chosen.count > 1 {
                 appState.showUserMessage(
                     String(localized: "Couldn\u{2019}t copy these clips. Saved data will not open.")
                 )
@@ -106,6 +107,8 @@ extension GridView {
             return
         }
         appState.writeText(joined.text, protected: joined.isProtected)
+        let included = Array(chosen.prefix(max(0, chosen.count - joined.leftOut)))
+        appState.noteCopiedBatch(included, in: modelContext)
         if joined.leftOut > 0 {
             appState.showUserMessage("Copy takes up to 10 MB of text. The first clips you selected were copied.")
         }
@@ -134,6 +137,8 @@ extension GridView {
             )
         }
         appState.writeText(joined.text, protected: joined.isProtected)
+        let included = Array(chosen.prefix(max(0, chosen.count - joined.leftOut)))
+        appState.notePastedBatchInBackground(included, in: modelContext)
         // Use the first selected item as the representative — its expiresAt is checked
         // by handleOverlayHidden, and since these clips typically have no TTL it no-ops.
         selection.clear()

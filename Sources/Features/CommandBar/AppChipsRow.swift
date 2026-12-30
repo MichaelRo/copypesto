@@ -47,8 +47,7 @@ struct AppChipsRow: View {
     }
 
     private static func installedAppName(for bundleID: String) -> String? {
-        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) else { return nil }
-        return FileManager.default.displayName(atPath: url.path).replacingOccurrences(of: ".app", with: "")
+        InstalledAppNameCache.shared.name(for: bundleID)
     }
 
     var body: some View {
@@ -185,5 +184,38 @@ private struct ChipWidthKey: PreferenceKey {
 
     static func reduce(value: inout [String: CGFloat], nextValue: () -> [String: CGFloat]) {
         value.merge(nextValue()) { $1 }
+    }
+}
+
+@MainActor
+private final class InstalledAppNameCache {
+    static let shared = InstalledAppNameCache()
+
+    private var names: [String: String?] = [:]
+    private var observers: [any NSObjectProtocol] = []
+
+    private init() {
+        let center = NSWorkspace.shared.notificationCenter
+        for name in [
+            NSWorkspace.didLaunchApplicationNotification,
+            NSWorkspace.didTerminateApplicationNotification,
+            NSWorkspace.didMountNotification,
+            NSWorkspace.didUnmountNotification
+        ] {
+            let token = center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.names.removeAll(keepingCapacity: true) }
+            }
+            observers.append(token)
+        }
+    }
+
+    func name(for bundleID: String) -> String? {
+        if let cached = names[bundleID] { return cached }
+        let resolved: String? = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID).map { url in
+            FileManager.default.displayName(atPath: url.path).replacingOccurrences(of: ".app", with: "")
+        }
+        if names.count >= 256 { names.removeAll(keepingCapacity: true) }
+        names[bundleID] = resolved
+        return resolved
     }
 }

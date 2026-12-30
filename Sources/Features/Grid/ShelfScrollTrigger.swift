@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 import PestoCore
 import SwiftUI
+import Synchronization
 
 /// Holds programmatic scroll requests and `scrollPosition` outside `GridView`'s `@State`, so neither setting a
 /// target nor SwiftUI writing back `$scrollPosition` during a scroll re-runs `GridView.body`.
@@ -13,7 +14,12 @@ final class ShelfScrollTrigger {
     /// Stored outside `@State` and `@Observable` so live scroll geometry updates never invalidate
     /// `ShelfScrollContainer.body` or rebuild `cardRow`.
     @ObservationIgnored var scrolledPastStart = false
-    @ObservationIgnored var scrollOffsetX: CGFloat = 0
+    @ObservationIgnored private let liveOffsetX = Mutex<CGFloat>(0)
+
+    nonisolated var scrollOffsetX: CGFloat {
+        get { liveOffsetX.withLock { $0 } }
+        set { liveOffsetX.withLock { $0 = newValue } }
+    }
 
     func scrollToStart(firstItemID: UUID? = nil) {
         request = nil
@@ -22,12 +28,32 @@ final class ShelfScrollTrigger {
     }
 }
 
-private struct ShelfScrollSample: Equatable {
-    let offsetX: CGFloat
-    let rawContentOffsetX: Double
+/// Keeps collection-switch slide/fade state out of `GridView.body` so switching collections does not rebuild the
+/// entire grid three times per animation.
+@MainActor
+@Observable
+final class ShelfCollectionTransition {
+    var shift: CGFloat = 0
+    var opacity: Double = 1
+}
+
+struct ShelfCollectionTransitionView<Content: View>: View {
+    let transition: ShelfCollectionTransition
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        content()
+            .offset(x: transition.shift)
+            .opacity(transition.opacity)
+    }
 }
 
 struct ShelfScrollContainer<Content: View>: View {
+    private struct ScrollSample: Equatable {
+        let offsetX: CGFloat
+        let rawContentOffsetX: Double
+    }
+
     let trigger: ShelfScrollTrigger
     @ViewBuilder let content: () -> Content
     @Environment(\.layoutDirection) private var layoutDirection
@@ -41,66 +67,91 @@ struct ShelfScrollContainer<Content: View>: View {
         return configuration.recordsPerfTimeline || configuration.usesRealPasteboard
     }()
 
+    private func leadingOffset(for geometry: ScrollGeometry) -> CGFloat {
+        if layoutDirection == .rightToLeft {
+            max(0, geometry.contentSize.width + geometry.contentInsets.leading - geometry.visibleRect.maxX)
+        } else {
+            max(0, geometry.visibleRect.minX + geometry.contentInsets.leading)
+        }
+    }
+
     var body: some View {
         ScrollViewReader { proxy in
-            ScrollView(.horizontal, showsIndicators: false) {
-                content()
-            }
-            .id(deepResetToken)
-            .scrollPosition($scrollPosition)
-            .onScrollGeometryChange(
-                for: ShelfScrollSample.self,
-                of: { geometry in
-                    let offset: CGFloat = if layoutDirection == .rightToLeft {
-                        max(0, geometry.contentSize.width + geometry.contentInsets.leading - geometry.visibleRect.maxX)
+            scrollView
+                .id(deepResetToken)
+                .scrollPosition($scrollPosition)
+                .reportsScrollPhase(isRecording: isRecordingScroll)
+                .onChange(of: trigger.scrollToStartToken) { _, _ in
+                    if trigger.scrolledPastStart {
+                        trigger.scrolledPastStart = false
+                        trigger.scrollOffsetX = 0
+                        scrollPosition = ScrollPosition(edge: .leading)
+                        deepResetToken &+= 1
                     } else {
-                        max(0, geometry.visibleRect.minX + geometry.contentInsets.leading)
-                    }
-                    return ShelfScrollSample(offsetX: offset, rawContentOffsetX: Double(geometry.contentOffset.x))
-                },
-                action: { _, sample in
-                    trigger.scrollOffsetX = sample.offsetX
-                    trigger.scrolledPastStart = sample.offsetX > 200
-                    ActivityGate.shared.noteActivity()
-                    if isRecordingScroll {
-                        PerfSignposts.shelf.event("scrollFrame", ScrollReport.bodyTotals())
-                        scrollReport.note(sample.rawContentOffsetX)
+                        scrollPosition.scrollTo(edge: .leading)
+                        if let firstID = trigger.leadingItemID {
+                            proxy.scrollTo(firstID, anchor: .leading)
+                        }
                     }
                 }
-            )
-            .reportsScrollPhase(isRecording: isRecordingScroll)
-            .onChange(of: trigger.scrollToStartToken) { _, _ in
-                if trigger.scrolledPastStart {
-                    trigger.scrolledPastStart = false
-                    trigger.scrollOffsetX = 0
-                    scrollPosition = ScrollPosition(edge: .leading)
-                    deepResetToken &+= 1
-                } else {
+                .task(id: trigger.scrollToStartToken) {
+                    guard trigger.scrollToStartToken > 0 else { return }
+                    await Task.yield()
+                    guard !Task.isCancelled, trigger.request == nil else { return }
                     scrollPosition.scrollTo(edge: .leading)
                     if let firstID = trigger.leadingItemID {
                         proxy.scrollTo(firstID, anchor: .leading)
                     }
                 }
-            }
-            .task(id: trigger.scrollToStartToken) {
-                guard trigger.scrollToStartToken > 0 else { return }
-                await Task.yield()
-                guard !Task.isCancelled, trigger.request == nil else { return }
-                scrollPosition.scrollTo(edge: .leading)
-                if let firstID = trigger.leadingItemID {
-                    proxy.scrollTo(firstID, anchor: .leading)
-                }
-            }
-            .onChange(of: trigger.request) { _, request in
-                guard let request else { return }
-                if request.animated {
-                    withAnimation(Motion.animation(.pestoMove)) {
+                .onChange(of: trigger.request) { _, request in
+                    guard let request else { return }
+                    if request.animated {
+                        withAnimation(Motion.animation(.pestoMove)) {
+                            proxy.scrollTo(request.id, anchor: .center)
+                        }
+                    } else {
                         proxy.scrollTo(request.id, anchor: .center)
                     }
-                } else {
-                    proxy.scrollTo(request.id, anchor: .center)
                 }
+        }
+    }
+
+    @ViewBuilder
+    private var scrollView: some View {
+        if isRecordingScroll {
+            ScrollView(.horizontal, showsIndicators: false) {
+                content()
             }
+            .onScrollGeometryChange(
+                for: ScrollSample.self,
+                of: { geometry in
+                    ScrollSample(
+                        offsetX: leadingOffset(for: geometry),
+                        rawContentOffsetX: Double(geometry.contentOffset.x)
+                    )
+                },
+                action: { _, sample in
+                    trigger.scrollOffsetX = sample.offsetX
+                    trigger.scrolledPastStart = sample.offsetX > 200
+                    PerfSignposts.shelf.event("scrollFrame", ScrollReport.bodyTotals())
+                    scrollReport.note(sample.rawContentOffsetX)
+                }
+            )
+        } else {
+            ScrollView(.horizontal, showsIndicators: false) {
+                content()
+            }
+            .onScrollGeometryChange(
+                for: Bool.self,
+                of: { geometry in
+                    let offset = leadingOffset(for: geometry)
+                    trigger.scrollOffsetX = offset
+                    return offset > 200
+                },
+                action: { _, pastStart in
+                    trigger.scrolledPastStart = pastStart
+                }
+            )
         }
     }
 }

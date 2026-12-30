@@ -13,6 +13,10 @@ struct QuickMenuView: View {
     @Environment(\.modelContext) private var modelContext
     @AppStorage(Setting.screenSharingPrivacy) private var screenSharingPrivacy: Bool
     @AppStorage(Setting.lockedCollections) private var lockedCollectionsStored: String
+    @AppStorage(Setting.cardSize) private var cardSizeRaw: String
+    @AppStorage(Setting.cardWidth) private var cardWidth: Int
+    @AppStorage(Setting.nsfwMode) private var nsfwModeRaw: String
+    @AppStorage(Setting.linkPreviews) private var linkPreviews: Bool
 
     /// Called with the chosen item and raw payload kind when the user selects an item.
     var onSelect: ((ClipboardItem, PasteCoordinator.PayloadKind) -> Void)?
@@ -86,6 +90,12 @@ struct QuickMenuView: View {
         let mayFetchPreview: @MainActor @Sendable () -> Bool = { [weak appState] in
             appState?.isHistoryLockedNow() == false
         }
+        let settings = CardSettings(
+            cardSizeRaw: cardSizeRaw,
+            cardWidth: cardWidth,
+            nsfwModeRaw: nsfwModeRaw,
+            linkPreviews: linkPreviews
+        )
         return LazyHStack(spacing: QuickMenuMetrics.spacing) {
             ForEach(displayItems) { item in
                 ClipboardCard(
@@ -93,7 +103,8 @@ struct QuickMenuView: View {
                     isFocused: false,
                     isPrivacyBlurred: appState.isContentCovered(screenSharingPrivacy: screenSharingPrivacy),
                     previewsAllowed: !appState.isHistoryLocked,
-                    mayFetchPreview: mayFetchPreview
+                    mayFetchPreview: mayFetchPreview,
+                    settings: settings
                 )
             }
         }

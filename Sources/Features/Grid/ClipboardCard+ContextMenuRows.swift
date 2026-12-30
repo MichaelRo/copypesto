@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 import AppKit
 import PestoCore
+import SwiftData
 import SwiftUI
 
 // MARK: - Native menu rows (Facts, Paste As, Copy As, Open)
@@ -90,7 +91,15 @@ extension ClipboardCard {
     }
 
     func computeRevealableFiles() -> [URL] {
-        FileClip.revealable(inText: item.displayPreviewText) { FileManager.default.fileExists(atPath: $0.path) }
+        FileClip.revealable(inText: item.displayPreviewText) { url in
+            if url.path.hasPrefix("/Volumes/"),
+               let local = (try? url.resourceValues(forKeys: [.volumeIsLocalKey]))?.volumeIsLocal,
+               !local
+            {
+                return false
+            }
+            return FileManager.default.fileExists(atPath: url.path)
+        }
     }
 
     /// What this host cannot do (a copy-only floating window has no paste; a preview has no actions at all).
@@ -130,8 +139,7 @@ extension ClipboardCard {
         drop(.pin, if: menuActions.togglePin == nil)
         drop(.moveToCollection, if: menuActions.moveToCollection == nil)
         drop(.mark, if: menuActions.setMark == nil)
-        drop(.editText, if: menuActions.editText == nil)
-        drop(.showDetails, if: menuActions.showDetails == nil)
+        drop(.showDetails, if: menuActions.showDetails == nil && menuActions.editText == nil)
         drop(.pasteShortcut, if: menuActions.assignHotkey == nil)
         drop(.setExpiry, if: menuActions.setExpiry == nil)
         drop(
@@ -147,45 +155,35 @@ extension ClipboardCard {
     func buildPasteAsItem(actions menuActions: CardActions, session: CardMenuSession) -> NSMenuItem? {
         let transforms = menuActions.pasteAs == nil
             ? [] : TextTransform.available(for: item.type).filter { $0 != .stripFormatting }
-        let structured = concealment.isConcealed ? [] : (menuActions.structuredTransforms?(item) ?? [])
         let splits = menuActions.pasteSplit == nil ? [] : StackSplit.offered(for: item)
         let canPasteFile = item.type != .file && item.type != .color && !concealment.isConcealed
             && item.sensitivityRaw == nil && !item.analysisPending && menuActions.pasteAsFile != nil
 
-        // Unwrap 1-item Paste As submenus (e.g. Image/Color with only "As File") directly to top-level.
-        if structured.isEmpty, transforms.isEmpty, splits.isEmpty, canPasteFile,
-           let pasteAsFile = menuActions.pasteAsFile
-        {
-            return session.item(title: String(localized: "Paste as File"), symbol: CardMenuSymbols.asFile) {
-                pasteAsFile(item)
+        // Fast-path 1-item unwrap when no text transforms or splits apply (e.g. Image → "Paste as File"), avoiding
+        // any structured payload scan on root menu open.
+        if transforms.isEmpty, splits.isEmpty {
+            let structured = concealment.isConcealed ? [] : (menuActions.structuredTransforms?(item) ?? [])
+            if structured.isEmpty, canPasteFile, let pasteAsFile = menuActions.pasteAsFile {
+                return session.item(title: String(localized: "Paste as File"), symbol: CardMenuSymbols.asFile) {
+                    pasteAsFile(item)
+                }
             }
+            guard !structured.isEmpty || canPasteFile else { return nil }
         }
 
         let submenu = NSMenu(title: String(localized: "Paste As"))
         submenu.autoenablesItems = false
-        let hasAfterStructured = !transforms.isEmpty || !splits.isEmpty || canPasteFile
-        if !concealment.isConcealed {
-            StructuredTransformRows(item: item, entries: structured, perform: menuActions.pasteAs)
-                .append(to: submenu, via: session, addTrailingDivider: hasAfterStructured)
+        let card = self
+        session.registerLazySubmenu(submenu) { [weak session] target in
+            guard let session else { return }
+            card.populatePasteAsSubmenu(
+                target,
+                splits: splits,
+                canPasteFile: canPasteFile,
+                actions: menuActions,
+                session: session
+            )
         }
-        TransformRows(transforms: transforms) { menuActions.pasteAs?(item, $0) }.append(to: submenu, via: session)
-        if let pasteSplit = menuActions.pasteSplit, !splits.isEmpty {
-            if !submenu.items.isEmpty { submenu.addItem(.separator()) }
-            for split in splits {
-                let title = split == .lines
-                    ? String(localized: "Lines One by One")
-                    : String(localized: "Cells One by One")
-                let symbol = split == .lines ? CardMenuSymbols.splitLines : CardMenuSymbols.splitCells
-                submenu.addItem(session.item(title: title, symbol: symbol) { pasteSplit(item, split) })
-            }
-        }
-        if canPasteFile, let pasteAsFile = menuActions.pasteAsFile {
-            if !submenu.items.isEmpty { submenu.addItem(.separator()) }
-            submenu.addItem(session.item(title: String(localized: "As File"), symbol: CardMenuSymbols.asFile) {
-                pasteAsFile(item)
-            })
-        }
-        guard !submenu.items.isEmpty else { return nil }
         return session.submenuItem(
             title: String(localized: "Paste As"),
             symbol: CardMenuSymbols.pasteAs,
@@ -193,9 +191,44 @@ extension ClipboardCard {
         )
     }
 
+    private func populatePasteAsSubmenu(
+        _ target: NSMenu,
+        splits: [StackSplit],
+        canPasteFile: Bool,
+        actions menuActions: CardActions,
+        session: CardMenuSession
+    ) {
+        guard !item.isDeleted, menuActions.allowsLiveMenuContent?(item) != false else { return }
+        let transforms = menuActions.pasteAs == nil
+            ? [] : TextTransform.available(for: item.type).filter { $0 != .stripFormatting }
+        let structured = concealment.isConcealed ? [] : (menuActions.structuredTransforms?(item) ?? [])
+        let hasAfterStructured = !transforms.isEmpty || !splits.isEmpty || canPasteFile
+        if !concealment.isConcealed {
+            StructuredTransformRows(item: item, entries: structured, perform: menuActions.pasteAs)
+                .append(to: target, via: session, addTrailingDivider: hasAfterStructured)
+        }
+        TransformRows(transforms: transforms) { menuActions.pasteAs?(item, $0) }
+            .append(to: target, via: session)
+        if let pasteSplit = menuActions.pasteSplit, !splits.isEmpty {
+            if !target.items.isEmpty { target.addItem(.separator()) }
+            for split in splits {
+                let title = split == .lines
+                    ? String(localized: "Lines One by One")
+                    : String(localized: "Cells One by One")
+                let symbol = split == .lines ? CardMenuSymbols.splitLines : CardMenuSymbols.splitCells
+                target.addItem(session.item(title: title, symbol: symbol) { pasteSplit(item, split) })
+            }
+        }
+        if canPasteFile, let pasteAsFile = menuActions.pasteAsFile {
+            if !target.items.isEmpty { target.addItem(.separator()) }
+            target.addItem(session.item(title: String(localized: "As File"), symbol: CardMenuSymbols.asFile) {
+                pasteAsFile(item)
+            })
+        }
+    }
+
     func buildCopyAsItem(actions menuActions: CardActions, session: CardMenuSession) -> NSMenuItem? {
         let transforms = menuActions.copyTransformed == nil ? [] : TextTransform.available(for: item.type)
-        let structured = concealment.isConcealed ? [] : (menuActions.structuredTransforms?(item) ?? [])
         let colorFormats: [ColorCopyFormat] = if item.type == .color, item.sensitivityRaw == nil,
                                                  menuActions.copyText != nil,
                                                  ColorLiteralParser.color(fromWholeString: item.displayPreviewText)
@@ -207,45 +240,73 @@ extension ClipboardCard {
         }
 
         let extras = buildCopyAsExtras(actions: menuActions, session: session)
-        // Unwrap 1-item Copy As submenus (e.g. Image with only "As File" or only "Recognized Text").
-        if colorFormats.isEmpty, structured.isEmpty, transforms.isEmpty, extras.count == 1 {
-            let single = extras[0]
-            if single.title == String(localized: "As File") {
-                single.title = String(localized: "Copy as File")
-            } else if single.title == String(localized: "Recognized Text") {
-                single.title = String(localized: "Copy Recognized Text")
+        // Fast-path 1-item unwrap (e.g. Image with only "As File" or only "Recognized Text") without scanning text.
+        if colorFormats.isEmpty, transforms.isEmpty {
+            let structured = concealment.isConcealed ? [] : (menuActions.structuredTransforms?(item) ?? [])
+            if structured.isEmpty, extras.count == 1 {
+                let single = extras[0]
+                if single.title == String(localized: "As File") {
+                    single.title = String(localized: "Copy as File")
+                } else if single.title == String(localized: "Recognized Text") {
+                    single.title = String(localized: "Copy Recognized Text")
+                }
+                return single
             }
-            return single
+            guard !structured.isEmpty || !extras.isEmpty else { return nil }
         }
 
         let submenu = NSMenu(title: String(localized: "Copy As"))
         submenu.autoenablesItems = false
-        if !colorFormats.isEmpty, let copyText = menuActions.copyText,
-           let color = ColorLiteralParser.color(fromWholeString: item.displayPreviewText)
-        {
-            for format in colorFormats {
-                submenu.addItem(session.item(title: format.title) { copyText(item, format.string(for: color)) })
-            }
+        let card = self
+        session.registerLazySubmenu(submenu) { [weak session] target in
+            guard let session else { return }
+            card.populateCopyAsSubmenu(
+                target,
+                colorFormats: colorFormats,
+                extras: extras,
+                actions: menuActions,
+                session: session
+            )
         }
-        let hasAfterStructured = !transforms.isEmpty || !extras.isEmpty
-        if !concealment.isConcealed {
-            StructuredTransformRows(item: item, entries: structured, perform: menuActions.copyTransformed)
-                .append(to: submenu, via: session, addTrailingDivider: hasAfterStructured)
-        }
-        TransformRows(transforms: transforms) { menuActions.copyTransformed?(item, $0) }
-            .append(to: submenu, via: session)
-        if !extras.isEmpty {
-            if !submenu.items.isEmpty { submenu.addItem(.separator()) }
-            for extra in extras {
-                submenu.addItem(extra)
-            }
-        }
-        guard !submenu.items.isEmpty else { return nil }
         return session.submenuItem(
             title: String(localized: "Copy As"),
             symbol: CardMenuSymbols.copyAs,
             submenu: submenu
         )
+    }
+
+    private func populateCopyAsSubmenu(
+        _ target: NSMenu,
+        colorFormats: [ColorCopyFormat],
+        extras: [NSMenuItem],
+        actions menuActions: CardActions,
+        session: CardMenuSession
+    ) {
+        guard !item.isDeleted, menuActions.allowsLiveMenuContent?(item) != false else { return }
+        let transforms = menuActions.copyTransformed == nil ? [] : TextTransform.available(for: item.type)
+        if !colorFormats.isEmpty, let copyText = menuActions.copyText,
+           let color = ColorLiteralParser.color(fromWholeString: item.displayPreviewText)
+        {
+            for format in colorFormats {
+                target.addItem(session.item(title: format.title) {
+                    copyText(item, format.string(for: color))
+                })
+            }
+        }
+        let structured = concealment.isConcealed ? [] : (menuActions.structuredTransforms?(item) ?? [])
+        let hasAfterStructured = !transforms.isEmpty || !extras.isEmpty
+        if !concealment.isConcealed {
+            StructuredTransformRows(item: item, entries: structured, perform: menuActions.copyTransformed)
+                .append(to: target, via: session, addTrailingDivider: hasAfterStructured)
+        }
+        TransformRows(transforms: transforms) { menuActions.copyTransformed?(item, $0) }
+            .append(to: target, via: session)
+        if !extras.isEmpty {
+            if !target.items.isEmpty { target.addItem(.separator()) }
+            for extra in extras {
+                target.addItem(extra)
+            }
+        }
     }
 
     private func buildCopyAsExtras(actions menuActions: CardActions, session: CardMenuSession) -> [NSMenuItem] {
@@ -329,11 +390,12 @@ extension ClipboardCard {
     /// Unwraps a 1-item AI Actions list (e.g. Image → `Describe Image`) directly to top-level (M2).
     func buildAIActionItems(actions menuActions: CardActions, session: CardMenuSession) -> [NSMenuItem] {
         guard let onAIAction = menuActions.aiAction else { return [] }
-        let availability = AIAvailability.current
+        let capabilities = MenuAICapabilityCache.shared.current()
+        let availability = capabilities.availability
         guard availability.presentation != .hidden else { return [] }
         let aiList = AIAction.actions(for: item.type)
         guard !aiList.isEmpty else { return [] }
-        let supportsVision = AppleIntelligenceClient.supportsVision
+        let supportsVision = capabilities.supportsVision
 
         if aiList.count == 1 {
             let action = aiList[0]
@@ -379,6 +441,9 @@ extension ClipboardCard {
         }
 
         let itemRef = item
+        let itemID = item.id
+        let itemHash = item.contentHash
+        let container = menuActions.barcodeContainer
         let coveredAtBuild = isCoveredForPrivacy
         let insertionAnchor = NSMenuItem.separator()
         insertionAnchor.isHidden = true
@@ -387,13 +452,20 @@ extension ClipboardCard {
             let task = Task { @MainActor [weak menu, weak activeSession] in
                 guard let currentSession = activeSession, !Task.isCancelled, currentSession.isTracking,
                       !itemRef.isDeleted, !coveredAtBuild,
-                      menuActions.barcodesAllowed?(itemRef) == true,
-                      let data = loadImageData(itemRef) else { return }
-                let detected = await BarcodeDetector.detect(
-                    id: itemRef.id,
-                    contentHash: itemRef.contentHash,
-                    imageData: { data }
-                )
+                      menuActions.barcodesAllowed?(itemRef) == true else { return }
+                let detected: [BarcodePayload]
+                if let container {
+                    detected = await BarcodeDetector.detect(id: itemID, contentHash: itemHash) {
+                        Self.decryptImageBytesOffMain(itemID: itemID, in: container)
+                    }
+                } else {
+                    guard let data = loadImageData(itemRef) else { return }
+                    detected = await BarcodeDetector.detect(
+                        id: itemID,
+                        contentHash: itemHash,
+                        imageData: { data }
+                    )
+                }
                 guard let menu, let currentSession = activeSession, !Task.isCancelled, currentSession.isTracking,
                       !itemRef.isDeleted, menuActions.barcodesAllowed?(itemRef) == true,
                       !detected.isEmpty else { return }
@@ -412,6 +484,34 @@ extension ClipboardCard {
             activeSession.track(task)
         }
         return [insertionAnchor]
+    }
+
+    private nonisolated static func decryptImageBytesOffMain(itemID: UUID, in container: ModelContainer) -> Data? {
+        struct SealedDTO {
+            let ciphertext: Data
+            let nonce: Data
+            let aad: Data?
+        }
+        let dto: SealedDTO? = StoreMutationGate.withReadLock(for: container) {
+            autoreleasepool { () -> SealedDTO? in
+                let context = ModelContext(container)
+                var descriptor = FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.id == itemID })
+                descriptor.fetchLimit = 1
+                descriptor.relationshipKeyPathsForPrefetching = [\.blob]
+                guard let clip = (try? context.fetch(descriptor))?.first,
+                      clip.sensitivityRaw == nil, !clip.isNSFW, !clip.analysisPending,
+                      let blob = clip.blob,
+                      !blob.aadBound || blob.item != nil else { return nil }
+                return SealedDTO(
+                    ciphertext: StoreMutationGate.copyDetached(blob.encryptedData),
+                    nonce: StoreMutationGate.copyDetached(blob.nonceData),
+                    aad: blob.associatedData
+                )
+            }
+        }
+        guard let dto else { return nil }
+        let envelope = BlobEncryption.EncryptedEnvelope(ciphertext: dto.ciphertext, nonce: dto.nonce)
+        return try? BlobEncryption().decrypt(envelope, associatedData: dto.aad)
     }
 
     private func makeBarcodeMenuItems(
@@ -448,5 +548,49 @@ extension ClipboardCard {
             }
         }
         return rows
+    }
+}
+
+@MainActor
+private final class MenuAICapabilityCache {
+    static let shared = MenuAICapabilityCache()
+
+    struct Snapshot {
+        let availability: AIAvailability
+        let supportsVision: Bool
+    }
+
+    private var cached: Snapshot?
+    private var fetchedAt: ContinuousClock.Instant?
+    private var observer: (any NSObjectProtocol)?
+    private static let ttl: Duration = .seconds(5)
+
+    private init() {
+        observer = NotificationCenter.default.addObserver(
+            forName: NSApplication.didBecomeActiveNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.invalidate() }
+        }
+    }
+
+    func invalidate() {
+        cached = nil
+        fetchedAt = nil
+    }
+
+    func current() -> Snapshot {
+        let now = ContinuousClock.now
+        if let cached, let fetchedAt, now - fetchedAt < Self.ttl {
+            return cached
+        }
+        let fresh = Snapshot(
+            availability: AIAvailability.current,
+            supportsVision: AppleIntelligenceClient.supportsVision
+        )
+        cached = fresh
+        fetchedAt = now
+        return fresh
     }
 }

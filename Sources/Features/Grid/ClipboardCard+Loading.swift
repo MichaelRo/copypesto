@@ -25,7 +25,33 @@ struct CardLoadKey: Hashable {
 
 let cardLoadingLogger = Logger(subsystem: AppIdentity.logSubsystem, category: "CardLoading")
 
+struct ShownThumbnail {
+    let image: NSImage
+    let isAnimated: Bool
+    let backdrop: NSImage?
+}
+
 extension ClipboardCard {
+    var cardSizeRaw: String {
+        settings.cardSizeRaw
+    }
+
+    var cardWidth: Int {
+        settings.cardWidth
+    }
+
+    var nsfwModeRaw: String {
+        settings.nsfwModeRaw
+    }
+
+    var linkPreviews: Bool {
+        settings.linkPreviews
+    }
+
+    var cardDimensions: CGSize {
+        CardSize.dimensions(sizeRaw: cardSizeRaw, customWidth: cardWidth)
+    }
+
     /// Blank frame rendered while History Lock is on so SwiftUI never decrypts preview or metadata during a lock pass.
     @ViewBuilder
     var bodyContent: some View {
@@ -56,10 +82,14 @@ extension ClipboardCard {
 
     /// What the card shows for its picture: the one it loaded, or the cached one at once so a card built again does not
     /// flash the placeholder first.
-    var shownThumbnail: (image: NSImage, isAnimated: Bool)? {
+    var shownThumbnail: ShownThumbnail? {
         if pictureWaitsForVerdict || secretPictureStaysCovered { return nil }
-        if let thumbnail, thumbnailByteSize == item.byteSize { return (thumbnail, thumbnailIsAnimated) }
-        return ThumbnailCache.shared.entry(for: item.id, byteSize: item.byteSize).map { ($0.image, $0.isAnimated) }
+        if let thumbnail, thumbnailByteSize == item.byteSize {
+            return ShownThumbnail(image: thumbnail, isAnimated: thumbnailIsAnimated, backdrop: thumbnailBackdrop)
+        }
+        return ThumbnailCache.shared.entry(for: item.id, byteSize: item.byteSize).map {
+            ShownThumbnail(image: $0.image, isAnimated: $0.isAnimated, backdrop: $0.backdrop)
+        }
     }
 
     func loadThumbnailIfNeeded() async {
@@ -70,22 +100,35 @@ extension ClipboardCard {
         if thumbnail != nil, thumbnailByteSize == byteSize { return }
         if let cached = ThumbnailCache.shared.entry(for: item.id, byteSize: byteSize) {
             thumbnail = cached.image
+            thumbnailBackdrop = cached.backdrop
             thumbnailIsAnimated = cached.isAnimated
             thumbnailByteSize = byteSize
             return
         }
         defer { PerfSignposts.shelf.event("cardThumbnail", item.id.uuidString) }
         let id = item.id
+        let allowBackdrop = item.sensitivityRaw == nil && !item.isNSFW && !item.isAlwaysCovered && !item.analysisPending
         let service = await ThumbnailServices.shared.service(for: modelContext.container)
         guard !Task.isCancelled else { return }
         // Quantize to the active card size at 2x Retina (320 Small, 400 Medium, 480 Large) so Medium cards do not
         // allocate 44% larger offscreen bitmaps than they can display.
         let targetPixel = min(480, max(320, Int((cardDimensions.width * 2).rounded())))
         guard let result = await service.thumbnail(for: id, maxPixel: targetPixel),
-              let image = await PreparedImage.image(from: result.data, animated: result.isAnimated),
+              let prepared = await PreparedImage.imageAndBackdrop(
+                  from: result.data, animated: result.isAnimated, includeBackdrop: allowBackdrop
+              ),
               !Task.isCancelled else { return }
-        ThumbnailCache.shared.store(.init(image: image, isAnimated: result.isAnimated, byteSize: byteSize), for: id)
-        thumbnail = image
+        ThumbnailCache.shared.store(
+            .init(
+                image: prepared.image,
+                isAnimated: result.isAnimated,
+                byteSize: byteSize,
+                backdrop: prepared.backdrop
+            ),
+            for: id
+        )
+        thumbnail = prepared.image
+        thumbnailBackdrop = prepared.backdrop
         thumbnailIsAnimated = result.isAnimated
         thumbnailByteSize = byteSize
     }

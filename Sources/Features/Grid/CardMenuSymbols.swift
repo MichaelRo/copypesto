@@ -24,6 +24,7 @@ enum CardMenuSymbols {
     static let newCollection = "plus"
     static let mark = "tag"
     static let rename = "pencil"
+    static let edit = "square.and.pencil"
     static let editText = "character.cursor.ibeam"
     static let showDetails = "info.circle"
     static let pasteShortcut = "keyboard"
@@ -49,7 +50,7 @@ enum CardMenuSymbols {
     static let all: [String] = [
         paste, copy, pasteAs, copyAs, pasteAll, pasteOneByOne, show, hideAgain, quickLook, showInFinder, openWith,
         saveImage, decodeJWT, aiActions, share, pin, unpin, moveToCollection, allCollections, newCollection, mark,
-        rename, editText, showDetails, pasteShortcut, shortcutTaken, removeShortcut, setExpiry, burnAfterPaste,
+        rename, edit, editText, showDetails, pasteShortcut, shortcutTaken, removeShortcut, setExpiry, burnAfterPaste,
         removeExpiry, privacy, coverApp, treatAsSecret, notASecret, delete, asFile, textViewfinder, pageTitle,
         previewImage, splitLines, splitCells, qrLink, qrWifi
     ]

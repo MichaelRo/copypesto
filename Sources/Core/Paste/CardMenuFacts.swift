@@ -2,7 +2,7 @@
 
 /// The Option-key (`⌥`) alternate command paired with a primary Mac menu entry.
 public enum CardMenuAlternate: Hashable, Sendable {
-    case pasteAsFile, copyPlain, saveImageAs, editText
+    case pasteAsFile, copyPlain, saveImageAs
 }
 
 /// What the menu needs to know about one clip, as plain values: the type, whether it is covered, hidden or shown, and

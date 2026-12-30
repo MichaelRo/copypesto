@@ -78,7 +78,13 @@ struct SampleCardStrip: View {
                 detailSuppressed: true,
                 previewsAllowed: true,
                 mayFetchPreview: { false },
-                canRevealHidden: false
+                canRevealHidden: false,
+                settings: CardSettings(
+                    cardSizeRaw: cardSizeRaw,
+                    cardWidth: cardWidth,
+                    nsfwModeRaw: NSFWMode.blur.rawValue,
+                    linkPreviews: false
+                )
             )
             .frame(width: size.width, height: size.height)
             .scaleEffect(scale, anchor: .center)

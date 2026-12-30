@@ -70,12 +70,26 @@ struct MicroDotAlphaGrid: View {
     private static let lightDotTile: NSImage = makeTile(dark: false)
 
     private static func makeTile(dark: Bool) -> NSImage {
+        let pixels = 12
         let size = NSSize(width: 6, height: 6)
-        return NSImage(size: size, flipped: false) { _ in
-            (dark ? NSColor.black.withAlphaComponent(0.14) : NSColor.white.withAlphaComponent(0.16)).setFill()
-            NSBezierPath(ovalIn: NSRect(x: 2.2, y: 2.2, width: 1.6, height: 1.6)).fill()
-            return true
+        let colorSpace = CGColorSpaceCreateDeviceRGB()
+        guard let ctx = CGContext(
+            data: nil,
+            width: pixels,
+            height: pixels,
+            bitsPerComponent: 8,
+            bytesPerRow: 0,
+            space: colorSpace,
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ) else {
+            return NSImage(size: size)
         }
+        ctx.scaleBy(x: 2, y: 2)
+        let color = dark ? CGColor(gray: 0, alpha: 0.14) : CGColor(gray: 1, alpha: 0.16)
+        ctx.setFillColor(color)
+        ctx.fillEllipse(in: CGRect(x: 2.2, y: 2.2, width: 1.6, height: 1.6))
+        guard let cgImage = ctx.makeImage() else { return NSImage(size: size) }
+        return NSImage(cgImage: cgImage, size: size)
     }
 
     var body: some View {

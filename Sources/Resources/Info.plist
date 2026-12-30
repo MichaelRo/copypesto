@@ -118,6 +118,16 @@
                 <string>public.data</string>
             </array>
         </dict>
+        <dict>
+            <key>UTTypeIdentifier</key>
+            <string>net.copypesto.pesto.collection-id</string>
+            <key>UTTypeDescription</key>
+            <string>Pesto Collection Reference</string>
+            <key>UTTypeConformsTo</key>
+            <array>
+                <string>public.data</string>
+            </array>
+        </dict>
     </array>
     <key>CFBundleDocumentTypes</key>
     <array>

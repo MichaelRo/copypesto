@@ -2,6 +2,7 @@
 import PestoCore
 import SwiftData
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// One clip whole, in a sheet on a compact width and in the inspector on a regular one (ADR 0016): its title above it,
 /// the clip as its Pesto card with its text typed into in place and its facts at the foot, then its collection, tags
@@ -312,13 +313,11 @@ struct ClipDetailView: View {
 
     @ViewBuilder
     private func share(_ item: ClipboardItem, concealment: CardConcealment) -> some View {
-        if concealment.isConcealed {
+        if concealment.isConcealed || item.sensitivityRaw != nil {
             EmptyView()
         } else if item.type == .image, let container = appState.historyContainer {
             ShareLink(
-                item: DeferredPictureTransfer(
-                    itemID: item.id, container: container, isGIF: item.mimeType?.contains("gif") == true
-                ),
+                item: DeferredPictureTransfer.make(for: item, container: container, appState: appState),
                 preview: SharePreview(item.type.presentation.label)
             )
         } else if let content {

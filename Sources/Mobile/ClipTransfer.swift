@@ -9,6 +9,10 @@ struct ClipTransfer: Transferable {
     let content: ClipContent
 
     static var transferRepresentation: some TransferRepresentation {
+        DataRepresentation(exportedContentType: .pdf) { transfer in
+            transfer.pictureData ?? Data()
+        }
+        .exportingCondition { $0.pictureType == UTType.pdf.identifier }
         DataRepresentation(exportedContentType: .png) { transfer in
             transfer.pictureData ?? Data()
         }
@@ -24,7 +28,7 @@ struct ClipTransfer: Transferable {
         DataRepresentation(exportedContentType: .image) { transfer in
             transfer.pictureData ?? Data()
         }
-        .exportingCondition { $0.pictureData != nil }
+        .exportingCondition { $0.pictureData != nil && $0.pictureType != UTType.pdf.identifier }
         ProxyRepresentation { transfer in
             transfer.url ?? URL(fileURLWithPath: "/")
         }

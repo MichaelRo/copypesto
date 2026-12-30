@@ -12,7 +12,7 @@ extension CommandBarView {
         Color.clear
             .contentShape(Rectangle())
             .onDrop(
-                of: [UTType.text, UTType.data],
+                of: [UTType(exportedAs: DragTypes.collectionIDType), UTType.text, UTType.data],
                 delegate: ChipRowDropDelegate(
                     appState: appState, baseOrder: pinboards.map(\.id), frames: chipFrames,
                     frozenFrames: $chipFrozenFrames, liveOrder: $chipLiveOrder, insertionBar: $chipInsertionBar,

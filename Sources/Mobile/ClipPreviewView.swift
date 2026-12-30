@@ -2,6 +2,7 @@
 import PestoCore
 import SwiftUI
 import UIKit
+import UniformTypeIdentifiers
 
 /// Focused quick-look preview for a clip on iPhone and iPad, symmetric with Quick Look on macOS.
 /// Never displays concealed, secret, or locked content, offers pinch/double-tap zoom on images (D10),
@@ -219,9 +220,7 @@ struct ClipPreviewView: View {
             if !concealment.isConcealed, item.sensitivityRaw == nil {
                 if item.type == .image, let container = appState.historyContainer {
                     ShareLink(
-                        item: DeferredPictureTransfer(
-                            itemID: item.id, container: container, isGIF: item.mimeType?.contains("gif") == true
-                        ),
+                        item: DeferredPictureTransfer.make(for: item, container: container, appState: appState),
                         preview: SharePreview(item.type.presentation.label)
                     )
                 } else if let content {

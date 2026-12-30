@@ -122,31 +122,80 @@ extension MobileAppState {
         reportEmpty: Bool = true
     ) async
     -> Bool {
-        guard !ItemProviderCapture.isConcealed(providers, pasteboardTypes: pasteboardTypes) else { return false }
+        guard !isHistoryLockedNow(),
+              !ItemProviderCapture.isConcealed(providers, pasteboardTypes: pasteboardTypes) else { return false }
         let isRemote = KeyboardCapture.isFromAnotherDevice(
             types: pasteboardTypes + providers.flatMap(\.registeredTypeIdentifiers)
         )
         do {
-            let captured = try await ItemProviderCapture.capture(from: providers, pasteboardTypes: pasteboardTypes)?
-                .with(captureMethod: method).with(isRemote: isRemote)
-            guard !isHistoryLockedNow() else { return false }
-            let added = await add(
-                captured,
-                into: collectionID,
-                assignCollectionOnlyIfUnfiled: assignCollectionOnlyIfUnfiled,
-                reportEmpty: reportEmpty
+            let batch = try await captureProviders(
+                providers, method: method, pasteboardTypes: pasteboardTypes, isRemote: isRemote
             )
-            if added, let kind = UsageEvidence.kind(forAddedBy: method) {
+            guard !isHistoryLockedNow() else { return false }
+            let anyAdded = await ingestCapturedBatch(
+                batch.captures, into: collectionID,
+                assignCollectionOnlyIfUnfiled: assignCollectionOnlyIfUnfiled, reportEmpty: reportEmpty
+            )
+            reportPartialDropError(batch.firstError, reportEmpty: reportEmpty)
+            if anyAdded, let kind = UsageEvidence.kind(forAddedBy: method) {
                 UsageEvidenceStore().record(kind)
                 noteCopyAddedByHand()
             }
-            return added
+            return anyAdded
+        } catch let refusal as ClipSizePolicy.TooLarge {
+            tell(refusal.message, isProblem: true)
+            return false
         } catch {
             Self.logger.error("Reading a paste or drop failed: \(error.localizedDescription, privacy: .public)")
             if reportEmpty {
                 tell(String(localized: "Couldn\u{2019}t read what was pasted."), isProblem: true)
             }
             return false
+        }
+    }
+
+    private func captureProviders(
+        _ providers: [NSItemProvider], method: CaptureMethod, pasteboardTypes: [String], isRemote: Bool
+    ) async throws
+    -> (captures: [PasteboardCapture], firstError: (any Error)?) {
+        if method == .drop {
+            let batch = try await ItemProviderCapture.captureAll(from: providers, pasteboardTypes: pasteboardTypes)
+            return (batch.captures.map { $0.with(captureMethod: method).with(isRemote: isRemote) }, batch.firstError)
+        }
+        if let single = try await ItemProviderCapture.capture(from: providers, pasteboardTypes: pasteboardTypes) {
+            return ([single.with(captureMethod: method).with(isRemote: isRemote)], nil)
+        }
+        return ([], nil)
+    }
+
+    private func ingestCapturedBatch(
+        _ captures: [PasteboardCapture], into collectionID: UUID?,
+        assignCollectionOnlyIfUnfiled: Bool, reportEmpty: Bool
+    ) async
+    -> Bool {
+        guard !captures.isEmpty else {
+            return await add(
+                nil, into: collectionID, assignCollectionOnlyIfUnfiled: assignCollectionOnlyIfUnfiled,
+                reportEmpty: reportEmpty
+            )
+        }
+        var anyAdded = false
+        for captured in captures {
+            guard !isHistoryLockedNow() else { break }
+            let added = await add(
+                captured, into: collectionID, assignCollectionOnlyIfUnfiled: assignCollectionOnlyIfUnfiled,
+                reportEmpty: reportEmpty && !anyAdded
+            )
+            anyAdded = anyAdded || added
+        }
+        return anyAdded
+    }
+
+    private func reportPartialDropError(_ error: (any Error)?, reportEmpty: Bool) {
+        if let refusal = error as? ClipSizePolicy.TooLarge {
+            tell(refusal.message, isProblem: true)
+        } else if error != nil, reportEmpty {
+            tell(String(localized: "Some dropped items couldn\u{2019}t be saved."), isProblem: true)
         }
     }
 
@@ -380,28 +429,6 @@ extension MobileAppState {
             item.notePasted(at: baseDate.addingTimeInterval(-Double(offset) * 0.001))
         }
         report("Couldn\u{2019}t save the change.") { try saveChanges(context) }
-    }
-
-    func moveToCollection(_ item: ClipboardItem, collectionID: UUID?) {
-        moveToCollection([item], collectionID: collectionID)
-    }
-
-    func moveToCollection(_ items: [ClipboardItem], collectionID: UUID?) {
-        guard let context = items.first?.modelContext, !items.isEmpty else { return }
-        let moving = items.filter { $0.collectionID != collectionID }
-        guard !moving.isEmpty else { return }
-        let orders: [Int?] = if let collectionID {
-            CollectionOrder.ordersForNewlyAdded(
-                count: moving.count, into: collectionID, in: context, excluding: Set(moving.map(\.id))
-            )
-        } else {
-            Array(repeating: nil, count: moving.count)
-        }
-        let orderByID = Dictionary(uniqueKeysWithValues: zip(moving.map(\.id), orders))
-        clipEditor(context: context).edit(moving) {
-            $0.collectionID = collectionID
-            $0.collectionOrder = orderByID[$0.id].flatMap(\.self)
-        }
     }
 
     /// One Undo step for every clip marked together (ADR 0015); `nil` removes the mark.

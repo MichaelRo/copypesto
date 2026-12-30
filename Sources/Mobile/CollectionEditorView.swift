@@ -190,7 +190,14 @@ struct CollectionEditorView: View {
             appState.updateCollection(board, to: draft, existing: collections)
         } else {
             let ids = Set(library.pendingCollectionClipIDs)
-            let items = ids.isEmpty ? [] : ids.compactMap { appState.historyStore?.item(for: $0) }
+            let lock = appState.secretReveal.collectionLock(
+                locked: AppDefaults.store.value(for: Setting.lockedCollections)
+            )
+            let items = ids.isEmpty ? [] : ids.compactMap { id -> ClipboardItem? in
+                guard let item = appState.historyStore?.item(for: id),
+                      lock.admits(collectionID: item.collectionID, in: nil) else { return nil }
+                return item
+            }
             if let added = appState.addCollection(draft, existing: collections, moving: items) {
                 library.filter.choose(.collection(added.id))
             }

@@ -36,10 +36,38 @@ enum ItemProviderCapture {
         return nil
     }
 
+    /// Reads every dropped provider in order (up to `maxBatchCount`) so multi-item drops from Photos or Files in iPad
+    /// Split View keep all dropped clips instead of silently discarding everything after the first.
+    static let maxBatchCount = 50
+
+    static func captureAll(
+        from providers: [NSItemProvider], pasteboardTypes: [String] = []
+    ) async throws
+    -> (captures: [PasteboardCapture], firstError: (any Error)?) {
+        guard !isConcealed(providers, pasteboardTypes: pasteboardTypes) else { return ([], nil) }
+        var captures: [PasteboardCapture] = []
+        var firstError: (any Error)?
+        for provider in providers.prefix(maxBatchCount) {
+            guard let choice = choose(typeIdentifiers: provider.registeredTypeIdentifiers) else { continue }
+            do {
+                if let capture = try await capture(choice, from: provider) {
+                    captures.append(capture)
+                }
+            } catch {
+                if firstError == nil { firstError = error }
+            }
+        }
+        if captures.isEmpty, let firstError { throw firstError }
+        return (captures, firstError)
+    }
+
     private static func capture(_ choice: Choice, from provider: NSItemProvider) async throws -> PasteboardCapture? {
         switch choice {
         case let .picture(type):
-            let capture = try await ClipCapture.picture(data(of: type, from: provider), typeIdentifier: type)
+            let bytes = try await boundedData(
+                of: type, from: provider, maxBytes: ClipSizePolicy.maxOtherBytes
+            )
+            let capture = ClipCapture.picture(bytes, typeIdentifier: type)
             return await capture?.with(sourceImageURL: animatedAddress(from: provider))
         case let .pictureToConvert(type):
             try Task.checkCancellation()
@@ -48,11 +76,11 @@ enum ItemProviderCapture {
             return await ClipCapture.picture(png, typeIdentifier: UTType.png.identifier)?
                 .with(sourceImageURL: animatedAddress(from: provider))
         case .pdf:
-            if let pdfData = try? await boundedPDFData(from: provider), !pdfData.isEmpty {
+            let pdfData = try await boundedData(
+                of: UTType.pdf.identifier, from: provider, maxBytes: InboxPolicy.maxPDFBytes
+            )
+            if !pdfData.isEmpty {
                 return ClipCapture.picture(pdfData, typeIdentifier: UTType.pdf.identifier)
-            }
-            if let direct = try? await loadFileURLObject(from: provider) {
-                return ClipCapture.fileReference(direct)
             }
             return nil
         case .link:
@@ -62,7 +90,7 @@ enum ItemProviderCapture {
             let utf8 = UTType.utf8PlainText.identifier
             let type = registered.contains(utf8)
                 ? utf8 : registered.first { UTType($0)?.conforms(to: .plainText) == true } ?? utf8
-            let raw = try await data(of: type, from: provider)
+            let raw = try await boundedData(of: type, from: provider, maxBytes: ClipSizePolicy.maxTextBytes)
             let encoding: String.Encoding = type == UTType.utf16PlainText.identifier ? .utf16 : .utf8
             guard let text = String(data: raw, encoding: encoding) else { throw Unreadable() }
             return ClipCapture.text(text)
@@ -74,14 +102,53 @@ enum ItemProviderCapture {
     }
 
     private static func boundedPDFData(from provider: NSItemProvider) async throws -> Data {
+        try await boundedFileRepresentation(
+            of: UTType.pdf.identifier,
+            from: provider,
+            maxBytes: InboxPolicy.maxPDFBytes
+        )
+    }
+
+    /// Reads via `loadFileRepresentation` + `CollectionFileReader.read(..., maxBytes:)` first so oversized external
+    /// drops fail before allocating unbounded RAM; falls back to `loadDataRepresentation` with a post-read cap if the
+    /// source app only exposes in-memory data.
+    private static func boundedData(
+        of typeIdentifier: String, from provider: NSItemProvider, maxBytes: Int
+    ) async throws
+    -> Data {
+        do {
+            return try await boundedFileRepresentation(of: typeIdentifier, from: provider, maxBytes: maxBytes)
+        } catch CollectionFileReader.ReadError.fileTooLarge {
+            throw ClipSizePolicy.TooLarge(message: ClipSizePolicy.message(
+                byteCount: maxBytes + 1_048_576, typeIdentifier: typeIdentifier
+            ))
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch CollectionFileReader.ReadError.notARegularFile {
+            throw Unreadable()
+        } catch {
+            let loaded = try await data(of: typeIdentifier, from: provider)
+            guard loaded.count <= maxBytes else {
+                throw ClipSizePolicy.TooLarge(message: ClipSizePolicy.message(
+                    byteCount: loaded.count, typeIdentifier: typeIdentifier
+                ))
+            }
+            return loaded
+        }
+    }
+
+    private static func boundedFileRepresentation(
+        of typeIdentifier: String, from provider: NSItemProvider, maxBytes: Int
+    ) async throws
+    -> Data {
         try await withCheckedThrowingContinuation { continuation in
-            _ = provider.loadFileRepresentation(forTypeIdentifier: UTType.pdf.identifier) { url, error in
+            _ = provider.loadFileRepresentation(forTypeIdentifier: typeIdentifier) { url, error in
                 guard let url else {
                     continuation.resume(throwing: error ?? Unreadable())
                     return
                 }
                 continuation.resume(with: Result {
-                    try CollectionFileReader.read(url, maxBytes: InboxPolicy.maxPDFBytes)
+                    try CollectionFileReader.read(url, maxBytes: maxBytes)
                 })
             }
         }
@@ -111,7 +178,7 @@ enum ItemProviderCapture {
     private static func animatedAddress(from provider: NSItemProvider) async -> URL? {
         let html = UTType.html.identifier
         guard provider.hasItemConformingToTypeIdentifier(html),
-              let data = try? await data(of: html, from: provider) else { return nil }
+              let data = try? await boundedData(of: html, from: provider, maxBytes: maxHTMLBytes) else { return nil }
         return animatedAddress(inHTML: data)
     }
 

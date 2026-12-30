@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 import PestoCore
+import SwiftData
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -34,12 +35,16 @@ extension CommandBarView {
             appState.showPinnedOnly = false
         }
         .id(Self.allChipID)
-        .onDrop(of: [UTType.data], isTargeted: $isAllDropTarget) { _ in
+        .onDrop(
+            of: [UTType(exportedAs: DragTypes.clipIDType), UTType.data],
+            isTargeted: $isAllDropTarget
+        ) { _ in
+            guard let itemID = appState.draggingItemID else { return false }
             defer {
                 appState.draggingItemID = nil
-                appState.isDragging = false
+                if appState.draggingPinboardID == nil { appState.isDragging = false }
             }
-            guard let itemID = appState.draggingItemID, !appState.isHistoryLockedNow() else { return false }
+            guard !appState.isHistoryLockedNow() else { return false }
             moveItem(id: itemID, toCollectionID: nil)
             return true
         }
@@ -69,7 +74,10 @@ extension CommandBarView {
             appState.showPinnedOnly = true
         }
         .id(Self.pinnedChipID)
-        .onDrop(of: [UTType.data], isTargeted: $isPinnedDropTarget) { _ in
+        .onDrop(
+            of: [UTType(exportedAs: DragTypes.clipIDType), UTType.data],
+            isTargeted: $isPinnedDropTarget
+        ) { _ in
             appState.pinDroppedClip(in: modelContext)
         }
         .transition(.scale(scale: 0.85).combined(with: .opacity))
@@ -146,6 +154,34 @@ extension CommandBarView {
             }
             Spacer(minLength: 0)
             rightToolbar
+        }
+    }
+
+    func moveItem(id: UUID, toCollectionID collectionID: UUID?) {
+        guard !appState.isHistoryLockedNow() else { return }
+        if let collectionID, pinboards.first(where: { $0.id == collectionID }).map(CollectionTargets.accepts) != true {
+            return
+        }
+        var descriptor = FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.id == id })
+        descriptor.fetchLimit = 1
+        guard let item = try? modelContext.fetch(descriptor).first else { return }
+        guard item.collectionID != collectionID else { return }
+        guard appState.collectionLock.admits(collectionID: item.collectionID, in: appState.selectedCollectionID) else {
+            return
+        }
+        let nextOrder: Int? = if let collectionID {
+            CollectionOrder.ordersForNewlyAdded(
+                count: 1, into: collectionID, in: modelContext, excluding: [item.id]
+            ).first.flatMap(\.self)
+        } else {
+            nil
+        }
+        appState.clipEditor(context: modelContext).edit(item) {
+            $0.collectionID = collectionID
+            $0.collectionOrder = nextOrder
+        }
+        if let collectionID, LockedCollections.current().contains(collectionID) {
+            ThumbnailService.invalidate(id: item.id)
         }
     }
 }

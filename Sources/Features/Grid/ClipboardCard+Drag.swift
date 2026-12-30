@@ -1,17 +1,26 @@
 // SPDX-License-Identifier: MIT
 import AppKit
 import PestoCore
+import SwiftData
 import SwiftUI
 import UniformTypeIdentifiers
 
 // MARK: - Drag provider
 
 extension ClipboardCard {
-    private static let internalClipType = "\(AppIdentity.bundleID).clip-id"
+    private static let maxFallbackPNGPixel = 4096
 
     func makeItemProvider() -> NSItemProvider {
         let provider = NSItemProvider()
-        if previewsAllowed, mayFetchPreview(), concealment.allowsDrag, item.timedExpiry.map({ $0 > .now }) != false {
+        let lockedCollections = LockedCollections.current()
+        let isInLockedCollection = item.collectionID.map { lockedCollections.contains($0) } ?? false
+        let allowsExternal = previewsAllowed
+            && mayFetchPreview()
+            && concealment.allowsExternalDrag
+            && !isInLockedCollection
+            && item.timedExpiry.map { $0 > .now } != false
+
+        if allowsExternal {
             switch item.type {
             case .text, .code, .url, .color: registerText(on: provider)
             case .image: registerImage(on: provider)
@@ -19,13 +28,13 @@ extension ClipboardCard {
             }
         }
         // Only register the internal own-process clip id when no content representation was added (a locked, covered,
-        // or expired card dragged to a collection chip): macOS SwiftUI's drag bridge ignores `.ownProcess` and wraps
-        // custom data UTIs in an `NSFilePromiseProvider` ahead of text, causing apps like Notes to drop a file
+        // secret, or expired card dragged to a collection chip): macOS SwiftUI's drag bridge ignores `.ownProcess` and
+        // wraps custom data UTIs in an `NSFilePromiseProvider` ahead of text, causing apps like Notes to drop a file
         // containing the clip UUID instead of text.
         if provider.registeredTypeIdentifiers.isEmpty {
             let clipID = item.id.uuidString
             provider.registerDataRepresentation(
-                forTypeIdentifier: Self.internalClipType, visibility: .ownProcess
+                forTypeIdentifier: DragTypes.clipIDType, visibility: .ownProcess
             ) { done in
                 done(Data(clipID.utf8), nil)
                 return nil
@@ -35,23 +44,118 @@ extension ClipboardCard {
     }
 
     static func offersFileRepresentation(for item: ClipboardItem) -> Bool {
-        item.sensitivityRaw == nil && !item.isNSFW
+        item.sensitivityRaw == nil && !item.isNSFW && !item.isAlwaysCovered
+    }
+
+    private func makePolicyResolver() -> @MainActor @Sendable () -> SealedClipLoader.Policy? {
+        let localSecretShown = revealedSecret != nil || secretRevealedFromOutside
+        let localNSFWShown = isNSFWRevealed || revealedFromOutside
+        if let resolveDragPolicy {
+            return {
+                guard var policy = resolveDragPolicy() else { return nil }
+                if localSecretShown { policy.requiresNonSecret = false }
+                if localNSFWShown { policy.isNSFWRevealed = true }
+                return policy
+            }
+        }
+        let mayFetch = mayFetchPreview
+        let currentNSFWMode = nsfwMode
+        return {
+            guard mayFetch() else { return nil }
+            return SealedClipLoader.Policy(
+                lockedCollectionIDs: LockedCollections.current(),
+                requiresNonSecret: !localSecretShown,
+                nsfwMode: currentNSFWMode,
+                isNSFWRevealed: localNSFWShown,
+                rejectsCredentials: true
+            )
+        }
+    }
+
+    private func makeLazyLoader() -> @Sendable () async -> Data? {
+        let itemID = item.id
+        let container = item.modelContext?.container
+        let policyResolver = makePolicyResolver()
+        if let container {
+            return {
+                guard let policy = await MainActor.run(body: policyResolver) else { return nil }
+                return await SealedClipLoader.load(itemID: itemID, container: container, policy: policy)?.payload
+            }
+        }
+        // Unpersisted in-memory item (used by unit tests): capture immutable Sendable fields and re-check live policy
+        // at fulfillment time.
+        let sealedCiphertext = item.blob?.encryptedData
+        let sealedNonce = item.blob?.nonceData
+        let sealedAAD = item.blob?.associatedData
+        let previewFallback: Data? = item.type != .image && !item.displayPreviewText.isEmpty
+            ? Data(item.displayPreviewText.utf8) : nil
+        let expiry = item.timedExpiry
+        let collectionID = item.collectionID
+        let sensitivityRaw = item.sensitivityRaw
+        let isKeptConcealed = item.sensitivityRaw != nil && item.isKeptConcealedCopy
+        let isNSFW = item.isNSFW
+        let isAlwaysCovered = item.isAlwaysCovered
+        return {
+            guard let policy = await MainActor.run(body: policyResolver) else { return nil }
+            guard expiry.map({ $0 > .now }) != false else { return nil }
+            if let collectionID, policy.lockedCollectionIDs.contains(collectionID) { return nil }
+            if policy.rejectsCredentials, isKeptConcealed { return nil }
+            if policy.requiresNonSecret, sensitivityRaw != nil { return nil }
+            let covered = isAlwaysCovered || (isNSFW && policy.nsfwMode.detectsContent)
+            if covered, !policy.isNSFWRevealed { return nil }
+            if let ciphertext = sealedCiphertext, let nonce = sealedNonce {
+                return try? BlobEncryption().decrypt(
+                    .init(ciphertext: ciphertext, nonce: nonce), associatedData: sealedAAD
+                )
+            }
+            return previewFallback
+        }
     }
 
     private func registerText(on provider: NSItemProvider) {
-        guard let text = ClipText.full(of: item) else { return }
-        // A URL is offered as a URL first so browsers and link fields treat it as a hyperlink.
-        if item.type == .url, let url = URL(string: text) {
-            provider.registerObject(url as NSURL, visibility: .all)
+        let loader = makeLazyLoader()
+        // Register native NSURL / NSString classes lazily so macOS SwiftUI bridges them as real pasteboard URL/string
+        // items (never file promises, #469) with zero bytes decrypted at drag start.
+        if item.type == .url {
+            provider.registerObject(ofClass: NSURL.self, visibility: .all) { completion in
+                Task.detached(priority: .userInitiated) {
+                    guard let bytes = await loader(),
+                          let text = String(data: bytes, encoding: .utf8)?
+                              .trimmingCharacters(in: .whitespacesAndNewlines),
+                              let url = URL(string: text), url.scheme != nil else
+                    {
+                        completion(nil, CocoaError(.fileReadNoPermission))
+                        return
+                    }
+                    completion(url as NSURL, nil)
+                }
+                return nil
+            }
         }
-        // Register `NSString` directly so macOS bridges plain text as a string pasteboard item, never a file promise.
-        provider.registerObject(text as NSString, visibility: .all)
+        provider.registerObject(ofClass: NSString.self, visibility: .all) { completion in
+            Task.detached(priority: .userInitiated) {
+                guard let bytes = await loader(),
+                      let text = String(data: bytes, encoding: .utf8), !text.isEmpty else
+                {
+                    completion(nil, CocoaError(.fileReadNoPermission))
+                    return
+                }
+                completion(text as NSString, nil)
+            }
+            return nil
+        }
     }
 
     private func registerImage(on provider: NSItemProvider) {
-        guard let blob = item.blob, let imageData = blob.decryptedData() else { return }
-        let identifiers = DragTypes.imageIdentifiers(storedUTI: blob.mimeType)
-        let canonicalStored = blob.mimeType == "public.gif" ? UTType.gif.identifier : blob.mimeType
+        guard let storedMime = item.blob?.mimeType ?? item.mimeType else { return }
+        let loader = makeLazyLoader()
+        let itemID = item.id
+        let identifiers = DragTypes.imageIdentifiers(storedUTI: storedMime)
+        let canonicalStored = switch storedMime {
+        case "public.gif": UTType.gif.identifier
+        case "public.webp": "org.webmproject.webp"
+        default: storedMime
+        }
         let offersFile = Self.offersFileRepresentation(for: item)
         if offersFile {
             provider.suggestedName = ImageExport.baseName(
@@ -60,30 +164,30 @@ extension ClipboardCard {
         }
         for identifier in identifiers {
             let isStoredForm = identifier != UTType.png.identifier || canonicalStored == UTType.png.identifier
-            let isRenderedSVG = identifier == UTType.png.identifier && blob.mimeType == DragTypes.svg
+            let isRenderedSVG = identifier == UTType.png.identifier && storedMime == DragTypes.svg
             if isStoredForm, offersFile {
-                // Register the file under its real image UTI (never `public.file-url`, which claims binary image bytes
-                // are a UTF-8 file URL and crashes SwiftUI's `PasteboardUtility.loadFileSystemItem`). Never write a
-                // secret clip to disk.
                 let name = DragFile.fileName(
                     title: item.customTitle, date: item.timestamp,
-                    fileExtension: ImageExport.fileExtension(forUTI: blob.mimeType)
+                    fileExtension: ImageExport.fileExtension(forUTI: storedMime)
                 )
-                registerFile(on: provider, type: identifier, name: name, data: imageData)
+                registerFile(on: provider, type: identifier, name: name, itemID: itemID, loader: loader)
             } else {
                 provider.registerDataRepresentation(forTypeIdentifier: identifier, visibility: .all) { completion in
-                    if isRenderedSVG {
-                        Task.detached(priority: .userInitiated) {
-                            await completion(
-                                MediaDecoding.current.svgThumbnailPNG(from: imageData, maxPixel: 1024),
-                                nil
-                            )
+                    Task.detached(priority: .userInitiated) {
+                        guard let imageData = await loader(), !imageData.isEmpty else {
+                            completion(nil, CocoaError(.fileReadNoPermission))
+                            return
                         }
-                    } else if isStoredForm {
-                        completion(imageData, nil)
-                    } else {
-                        Task.detached(priority: .userInitiated) {
-                            await completion(MediaDecoding.current.boundedPNG(from: imageData, maxPixel: 0), nil)
+                        if isRenderedSVG {
+                            let png = await MediaDecoding.current.svgThumbnailPNG(from: imageData, maxPixel: 1024)
+                            completion(png, png == nil ? CocoaError(.fileReadCorruptFile) : nil)
+                        } else if isStoredForm {
+                            completion(imageData, nil)
+                        } else {
+                            let png = await MediaDecoding.current.boundedPNG(
+                                from: imageData, maxPixel: Self.maxFallbackPNGPixel
+                            )
+                            completion(png, png == nil ? CocoaError(.fileReadCorruptFile) : nil)
                         }
                     }
                     return nil
@@ -92,30 +196,75 @@ extension ClipboardCard {
         }
     }
 
-    private func registerFile(on provider: NSItemProvider, type: String, name: String, data: Data) {
+    private func registerFile(
+        on provider: NSItemProvider,
+        type: String,
+        name: String,
+        itemID: UUID,
+        loader: @escaping @Sendable () async -> Data?
+    ) {
         provider.registerFileRepresentation(forTypeIdentifier: type, fileOptions: [], visibility: .all) { completion in
-            let file = DragFile.write(data, named: name)
-            completion(file, false, file == nil ? CocoaError(.fileWriteUnknown) : nil)
+            Task.detached(priority: .userInitiated) {
+                guard let data = await loader(), !data.isEmpty else {
+                    completion(nil, false, CocoaError(.fileReadNoPermission))
+                    return
+                }
+                let file = DragFile.write(data, named: name, forItemID: itemID)
+                if let file {
+                    DragFile.scheduleCleanup(of: file, forItemID: itemID)
+                }
+                completion(file, false, file == nil ? CocoaError(.fileWriteUnknown) : nil)
+            }
             return nil
         }
     }
 
     private func registerFiles(on provider: NSItemProvider) {
-        let urls = FileClip.urls(from: item.displayPreviewText)
-        if let first = urls.first {
-            provider.registerObject(first as NSURL, visibility: .all)
-        }
-        if !urls.isEmpty {
-            let paths = urls.map(\.path)
-            if let data = try? PropertyListSerialization.data(fromPropertyList: paths, format: .xml, options: 0) {
-                provider.registerDataRepresentation(
-                    forTypeIdentifier: DragTypes.filenamesPboardType,
-                    visibility: .all
-                ) { completion in
-                    completion(data, nil)
-                    return nil
-                }
+        // Never hand out another Mac's local filesystem paths for synced remote file clips.
+        guard !item.isRemote, item.syncOrigin == nil else { return }
+        let snapshotURLs = FileClip.urls(from: item.displayPreviewText)
+        guard !snapshotURLs.isEmpty else { return }
+        let itemID = item.id
+        let container = item.modelContext?.container
+        let policyResolver = makePolicyResolver()
+        let expiry = item.timedExpiry
+        let collectionID = item.collectionID
+        let verifyURLs: @Sendable () async -> [URL]? = {
+            guard let policy = await MainActor.run(body: policyResolver) else { return nil }
+            if let container {
+                return await SealedClipLoader.verifiedLocalFileURLs(
+                    itemID: itemID, container: container, policy: policy
+                )
             }
+            guard expiry.map({ $0 > .now }) != false else { return nil }
+            if let collectionID, policy.lockedCollectionIDs.contains(collectionID) { return nil }
+            return snapshotURLs
+        }
+        provider.registerObject(ofClass: NSURL.self, visibility: .all) { completion in
+            Task.detached(priority: .userInitiated) {
+                guard let first = await verifyURLs()?.first else {
+                    completion(nil, CocoaError(.fileReadNoPermission))
+                    return
+                }
+                completion(first as NSURL, nil)
+            }
+            return nil
+        }
+        provider.registerDataRepresentation(
+            forTypeIdentifier: DragTypes.filenamesPboardType, visibility: .all
+        ) { completion in
+            Task.detached(priority: .userInitiated) {
+                guard let urls = await verifyURLs(),
+                      let data = try? PropertyListSerialization.data(
+                          fromPropertyList: urls.map(\.path), format: .xml, options: 0
+                      ) else
+                {
+                    completion(nil, CocoaError(.fileReadNoPermission))
+                    return
+                }
+                completion(data, nil)
+            }
+            return nil
         }
     }
 }

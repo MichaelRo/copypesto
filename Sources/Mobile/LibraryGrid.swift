@@ -171,11 +171,7 @@ struct LibraryGrid: View {
             }
         }
         .task(id: library.query) { await updateMeaningMatches() }
-        .onDrop(of: ItemProviderCapture.acceptedTypes + [ClipDrag.clipIDType], isTargeted: nil) { providers in
-            guard !ClipDrag.isOwnDrag(providers) else { return false }
-            Task { await appState.add(from: providers, method: .drop) }
-            return true
-        }
+        .onDrop(of: ClipDrag.externalDropTypes, isTargeted: nil, perform: handleExternalDrop)
         .onKeyPress(.escape) {
             guard library.isSearching,
                   library.openClipID == nil,
@@ -321,6 +317,12 @@ struct LibraryGrid: View {
 
     private var lockedScope: UUID? {
         lockedScope(for: listedScope ?? library.filter.scope)
+    }
+
+    private func handleExternalDrop(_ providers: [NSItemProvider]) -> Bool {
+        guard !ClipDrag.isOwnDrag(providers), lockedScope == nil else { return false }
+        Task { await appState.add(from: providers, method: .drop, into: library.targetCollectionID(in: collections)) }
+        return true
     }
 
     private var listingKey: LibraryListing.Key {
@@ -572,28 +574,5 @@ private extension LibraryGrid {
             guard textual.count >= 2 else { return }
             if appState.copyJoined(textual) { library.endSelection() }
         }
-    }
-}
-
-/// A card's identity in the grid: its clip and that clip's content, so an edited card is a new view.
-private struct SelectionAwareCard: View {
-    let item: ClipboardItem
-    let width: CGFloat
-    let height: CGFloat?
-    let collections: [Pinboard]
-    let isFocused: Bool
-    let collectionBadge: CardCollectionBadge?
-    let nsfwMode: NSFWMode
-    let revision: ClipCard.Revision
-    @Environment(LibraryModel.self) private var library
-
-    var body: some View {
-        ClipCard(
-            item: item, width: width, height: height, collections: collections, isFocused: isFocused,
-            collectionBadge: collectionBadge,
-            isSelected: library.isSelecting && library.selectedClipIDs.contains(item.id),
-            nsfwMode: nsfwMode, revision: revision
-        )
-        .equatable()
     }
 }

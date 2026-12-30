@@ -224,11 +224,21 @@ final class AppState {
     /// A clip dropped on the + button opens the creator holding it; any drop ends the drag, or the shelf would keep
     /// treating a click outside as part of one.
     func takeDroppedClipForNewCollection() -> Bool {
+        guard draggingPinboardID == nil else { return false }
         defer {
             draggingItemID = nil
             isDragging = false
         }
         guard let itemID = draggingItemID, !isHistoryLockedNow() else { return false }
+        if let container = historyContainer {
+            var descriptor = FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.id == itemID })
+            descriptor.fetchLimit = 1
+            if let item = try? container.mainContext.fetch(descriptor).first,
+               !collectionLock.admits(collectionID: item.collectionID, in: nil)
+            {
+                return false
+            }
+        }
         pendingNewCollectionClipIDs = [itemID]
         isCreatingCollection = true
         return true
@@ -238,6 +248,7 @@ final class AppState {
     /// history and collection locks and refusing snippet templates.
     @discardableResult
     func pinDroppedClip(in context: ModelContext) -> Bool {
+        guard draggingPinboardID == nil else { return false }
         defer {
             draggingItemID = nil
             isDragging = false
@@ -247,11 +258,13 @@ final class AppState {
         descriptor.fetchLimit = 1
         guard let item = try? context.fetch(descriptor).first else { return false }
         guard !item.isTemplate else { return false }
-        guard collectionLock.admits(collectionID: item.collectionID, in: selectedCollectionID) else { return false }
+        // Never allow dragging a clip out of a locked collection into public Pinned (ADR 0003).
+        guard collectionLock.admits(collectionID: item.collectionID, in: nil) else { return false }
         if !item.isPinned || item.collectionID != nil {
             clipEditor(context: context).edit(item) {
                 $0.isPinned = true
                 $0.collectionID = nil
+                $0.collectionOrder = nil
             }
         }
         return true

@@ -281,11 +281,14 @@ struct CommandBarView: View {
             }
             .modifier(SearchButtonStyle())
             .overlay {
-                if isNewCollectionDropTarget, appState.isDragging {
+                if isNewCollectionDropTarget, appState.isDragging, appState.draggingItemID != nil {
                     Capsule(style: .circular).strokeBorder(accent, lineWidth: 2)
                 }
             }
-            .onDrop(of: [UTType.data], isTargeted: $isNewCollectionDropTarget) { _ in dropOnNewCollection() }
+            .onDrop(
+                of: [UTType(exportedAs: DragTypes.clipIDType), UTType.data],
+                isTargeted: $isNewCollectionDropTarget
+            ) { _ in dropOnNewCollection() }
             .contextMenu {
                 Button("Import Collection\u{2026}") { appState.importCollection?() }
             }
@@ -567,21 +570,6 @@ struct CommandBarView: View {
         .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(AccessibilityID.searchFieldFrame)
-    }
-
-    func moveItem(id: UUID, toCollectionID collectionID: UUID?) {
-        guard !appState.isHistoryLockedNow() else { return }
-        if let collectionID, pinboards.first(where: { $0.id == collectionID }).map(CollectionTargets.accepts) != true {
-            return
-        }
-        var descriptor = FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.id == id })
-        descriptor.fetchLimit = 1
-        guard let item = try? modelContext.fetch(descriptor).first else { return }
-        guard item.collectionID != collectionID else { return }
-        guard appState.collectionLock.admits(collectionID: item.collectionID, in: appState.selectedCollectionID) else {
-            return
-        }
-        appState.clipEditor(context: modelContext).edit(item) { $0.collectionID = collectionID }
     }
 }
 

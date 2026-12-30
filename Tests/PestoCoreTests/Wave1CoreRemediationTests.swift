@@ -368,7 +368,7 @@ struct Wave1CoreRemediationTests {
         try context.saveOrRollback()
 
         let orders = CollectionOrder.ordersForNewlyAdded(count: 2, into: boardID, in: context)
-        #expect(orders == [-2, -1])
+        #expect(orders == [-2 * CollectionOrder.rankStride, -CollectionOrder.rankStride])
 
         let added = ClipboardItem(
             type: .text, previewText: "new", contentHash: "c3", byteSize: 3, deviceID: "d", sequenceNumber: 3

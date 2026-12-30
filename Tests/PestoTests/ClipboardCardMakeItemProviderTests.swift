@@ -97,23 +97,34 @@ extension HostedGlobals {
             #expect(pb.string(forType: .string) == "https://copypesto.net")
         }
 
-        @Test("image and GIF clips use NSFilePromiseProvider with clip-id sentinel when file export is allowed")
-        func whenImageOrGIFClip_thenUsesFilePromiseProvider() throws {
+        @Test("image and GIF clips use NSFilePromiseProvider and fail closed if locked mid-drag")
+        func whenImageOrGIFClip_thenUsesFilePromiseProvider() async throws {
+            let previousStrip = AppDefaults.store.value(for: Setting.stripMetadataOnDragOut)
+            AppDefaults.store.set(false, for: Setting.stripMetadataOnDragOut)
+            defer { AppDefaults.store.set(previousStrip, for: Setting.stripMetadataOnDragOut) }
+
             let container = try ModelContainerSetup.makeInMemory()
             let png = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
             let gif = Data("GIF89a\u{01}\u{00}\u{01}\u{00}\u{00}\u{00}\u{00};".utf8)
             let clipIDType = NSPasteboard.PasteboardType(DragTypes.clipIDType)
+            let tempDir = FileManager.default.temporaryDirectory
+                .appendingPathComponent("pesto-promise-\(UUID().uuidString)")
+            try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+            defer { try? FileManager.default.removeItem(at: tempDir) }
 
-            for (bytes, uti, expectedFileType) in [
-                (png, UTType.png.identifier, UTType.png.identifier),
-                (gif, UTType.gif.identifier, UTType.gif.identifier),
-                (gif, "public.gif", UTType.gif.identifier)
+            for (bytes, uti, expectedFileType, expectedExt) in [
+                (png, UTType.png.identifier, UTType.png.identifier, "png"),
+                (gif, UTType.gif.identifier, UTType.gif.identifier, "gif"),
+                (gif, "public.gif", UTType.gif.identifier, "gif")
             ] {
                 let item = try makeEncryptedItem(
                     in: container, type: .image, text: "Media", data: bytes, mimeType: uti, customTitle: "Diagram"
                 )
+                let lock = DragProviderLockFlag()
                 let session = try #require(CardDragPayloadBuilder.makeSession(
-                    entries: [.init(item: item, allowsExternal: true, offersFile: true, resolvePolicy: openPolicy())],
+                    entries: [.init(item: item, allowsExternal: true, offersFile: true, resolvePolicy: {
+                        lock.isUnlocked ? SealedClipLoader.Policy(lockedCollectionIDs: []) : nil
+                    })],
                     previewImage: nil, originInView: .zero, host: .shelf, appState: nil
                 ))
                 let promise = try #require(session.items.first?.item as? NSFilePromiseProvider)
@@ -121,6 +132,29 @@ extension HostedGlobals {
                 let pb = NSPasteboard.withUniqueName()
                 defer { pb.releaseGlobally() }
                 #expect(promise.writableTypes(for: pb).contains(clipIDType))
+
+                let delegate = try #require(promise.delegate)
+                let name = delegate.filePromiseProvider(promise, fileNameForType: expectedFileType)
+                #expect((name as NSString).pathExtension.lowercased() == expectedExt)
+                let dest = tempDir.appendingPathComponent("\(UUID().uuidString)-\(name)")
+                let writeError: (any Error)? = await withCheckedContinuation { cont in
+                    delegate.filePromiseProvider(promise, writePromiseTo: dest) { error in
+                        cont.resume(returning: error)
+                    }
+                }
+                #expect(writeError == nil)
+                #expect(try Data(contentsOf: dest) == bytes)
+
+                // Mid-drag History Lock on the SAME promise refuses delivery:
+                lock.isUnlocked = false
+                let blockedDest = tempDir.appendingPathComponent("blocked-\(UUID().uuidString)-\(name)")
+                let blockedError: (any Error)? = await withCheckedContinuation { cont in
+                    delegate.filePromiseProvider(promise, writePromiseTo: blockedDest) { error in
+                        cont.resume(returning: error)
+                    }
+                }
+                #expect(blockedError != nil)
+                #expect(!FileManager.default.fileExists(atPath: blockedDest.path))
             }
         }
 
@@ -193,20 +227,68 @@ extension HostedGlobals {
             #expect(!(session.items.first?.item is NSFilePromiseProvider))
         }
 
-        @Test("unrevealed secret, credential, and locked card block external drag via CardConcealment")
-        func whenProtectedOrCredential_thenAllowsExternalDragIsFalse() throws {
+        @Test(
+            "LazyDataProvider refuses mid-drag lock, locked collection, expired clip, unrevealed secret, and credential"
+        )
+        func whenProtectedExpiredOrLockedMidDrag_thenLazyDataProviderDeliversNothing() throws {
             let container = try ModelContainerSetup.makeInMemory()
+            let lock = DragProviderLockFlag()
+
+            // 1. Mid-drag History Lock on the SAME already-created session:
+            let liveItem = try makeEncryptedItem(in: container, type: .text, text: "mid-drag lock")
+            let liveSession = try #require(CardDragPayloadBuilder.makeSession(
+                entries: [.init(item: liveItem, allowsExternal: true, offersFile: false, resolvePolicy: {
+                    lock.isUnlocked ? SealedClipLoader.Policy(lockedCollectionIDs: []) : nil
+                })],
+                previewImage: nil, originInView: .zero, host: .shelf, appState: nil
+            ))
+            let liveWriter = try #require(liveSession.items.first?.item as? NSPasteboardItem)
+            lock.isUnlocked = false
+            let pb = writeToTempPasteboard(liveWriter)
+            defer { pb.releaseGlobally() }
+            #expect(pb.string(forType: .string) == nil)
+
+            // 2. Locked collection, expired clip, unrevealed secret, and credential:
+            let lockedBoard = UUID()
+            let lockedClip = try makeEncryptedItem(in: container, type: .text, text: "vault text")
+            lockedClip.collectionID = lockedBoard
+            let expiredClip = try makeEncryptedItem(in: container, type: .text, text: "expired text")
+            expiredClip.expiresAt = .now.addingTimeInterval(-60)
             let secret = try makeEncryptedItem(in: container, type: .text, text: "sk_live_secret")
             secret.sensitivityRaw = SensitivityCategory.apiKey.rawValue
-            #expect(!ClipboardCard(item: secret).concealment.allowsExternalDrag)
-
             let credential = try makeEncryptedItem(in: container, type: .text, text: "pw_12345")
             credential.sensitivityRaw = SensitivityCategory.credential.rawValue
+            try container.mainContext.save()
+
+            #expect(!ClipboardCard(item: secret).concealment.allowsExternalDrag)
             #expect(!ClipboardCard(item: credential, secretRevealedFromOutside: true).concealment.allowsExternalDrag)
+
+            let strictPolicy: @MainActor @Sendable () -> SealedClipLoader.Policy? = {
+                SealedClipLoader.Policy(lockedCollectionIDs: [lockedBoard], requiresNonSecret: true)
+            }
+            for blocked in [lockedClip, expiredClip, secret, credential] {
+                let blockedSession = try #require(CardDragPayloadBuilder.makeSession(
+                    entries: [.init(
+                        item: blocked,
+                        allowsExternal: true,
+                        offersFile: false,
+                        resolvePolicy: strictPolicy
+                    )],
+                    previewImage: nil, originInView: .zero, host: .shelf, appState: nil
+                ))
+                let blockedWriter = try #require(blockedSession.items.first?.item as? NSPasteboardItem)
+                pb.clearContents()
+                pb.writeObjects([blockedWriter])
+                #expect(pb.string(forType: .string) == nil)
+            }
         }
 
         @Test("PDF clip fulfills PDF bytes cleanly")
         func whenPDFClip_thenFulfillsPDF() throws {
+            let previousStrip = AppDefaults.store.value(for: Setting.stripMetadataOnDragOut)
+            AppDefaults.store.set(false, for: Setting.stripMetadataOnDragOut)
+            defer { AppDefaults.store.set(previousStrip, for: Setting.stripMetadataOnDragOut) }
+
             let container = try ModelContainerSetup.makeInMemory()
             let pdf = Data("%PDF-1.4\n%%EOF".utf8)
             let item = try makeEncryptedItem(
@@ -223,4 +305,9 @@ extension HostedGlobals {
             #expect(pb.data(forType: .pdf) == pdf)
         }
     }
+}
+
+@MainActor
+private final class DragProviderLockFlag {
+    var isUnlocked = true
 }

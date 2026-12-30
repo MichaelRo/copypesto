@@ -5230,6 +5230,256 @@
         }
       }
     },
+    "%lld shared clips couldn’t be added." : {
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld geteilter Clip konnte nicht hinzugefügt werden."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld geteilte Clips konnten nicht hinzugefügt werden."
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "No se pudo añadir %lld clip compartido."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "No se pudieron añadir %lld clips compartidos."
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld clip partagé n’a pas pu être ajouté."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld clips partagés n’ont pas pu être ajoutés."
+                }
+              }
+            }
+          }
+        },
+        "he" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "לא ניתן היה להוסיף קטע משותף %lld."
+                }
+              },
+              "two" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "לא ניתן היה להוסיף %lld קטעים משותפים."
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "לא ניתן היה להוסיף %lld קטעים משותפים."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "לא ניתן היה להוסיף %lld קטעים משותפים."
+                }
+              }
+            }
+          }
+        },
+        "ja" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "共有された%lld件のクリップを追加できませんでした。"
+                }
+              }
+            }
+          }
+        },
+        "pt-BR" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Não foi possível adicionar %lld clipe compartilhado."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Não foi possível adicionar %lld clipes compartilhados."
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld 条共享剪贴无法添加。"
+                }
+              }
+            }
+          }
+        },
+        "ru" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Не удалось добавить %lld общую запись."
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Не удалось добавить %lld общие записи."
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Не удалось добавить %lld общих записей."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Не удалось добавить %lld общих записей."
+                }
+              }
+            }
+          }
+        },
+        "uk" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Не вдалося додати %lld спільний кліп."
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Не вдалося додати %lld спільні кліпи."
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Не вдалося додати %lld спільних кліпів."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Не вдалося додати %lld спільних кліпів."
+                }
+              }
+            }
+          }
+        },
+        "ko" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "공유된 클립 %lld개를 추가하지 못했어요."
+                }
+              }
+            }
+          }
+        },
+        "it" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Impossibile aggiungere %lld clip condiviso."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Impossibile aggiungere %lld clip condivisi."
+                }
+              }
+            }
+          }
+        },
+        "cs" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld sdílený klip se nepodařilo přidat."
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld sdílené klipy se nepodařilo přidat."
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld sdíleného klipu se nepodařilo přidat."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld sdílených klipů se nepodařilo přidat."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld shortcut conflicts: %@" : {
       "localizations" : {
         "de" : {
@@ -19243,6 +19493,256 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%lld bylo vynecháno: soubor pojme nejvýše 1 000 klipů."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld were pictures Pesto can’t share." : {
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld war ein Bild, das Pesto nicht teilen kann."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld waren Bilder, die Pesto nicht teilen kann."
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld era una imagen que Pesto no puede compartir."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld eran imágenes que Pesto no puede compartir."
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld était une image que Pesto ne peut pas partager."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld étaient des images que Pesto ne peut pas partager."
+                }
+              }
+            }
+          }
+        },
+        "he" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld הייתה תמונה ש-Pesto לא יכולה לשתף."
+                }
+              },
+              "two" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld היו תמונות ש-Pesto לא יכולה לשתף."
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld היו תמונות ש-Pesto לא יכולה לשתף."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld היו תמונות ש-Pesto לא יכולה לשתף."
+                }
+              }
+            }
+          }
+        },
+        "ja" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld件はPestoで共有できない画像でした。"
+                }
+              }
+            }
+          }
+        },
+        "pt-BR" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld era uma imagem que o Pesto não pode compartilhar."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld eram imagens que o Pesto não pode compartilhar."
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld 张图片 Pesto 无法共享。"
+                }
+              }
+            }
+          }
+        },
+        "ru" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld оказалась картинкой, которой Pesto не может поделиться."
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld оказались картинками, которыми Pesto не может поделиться."
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld оказались картинками, которыми Pesto не может поделиться."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld оказались картинками, которыми Pesto не может поделиться."
+                }
+              }
+            }
+          }
+        },
+        "uk" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld виявилося зображенням, яким Pesto не може поділитися."
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld виявилися зображеннями, якими Pesto не може поділитися."
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld виявилися зображеннями, якими Pesto не може поділитися."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld виявилися зображеннями, якими Pesto не може поділитися."
+                }
+              }
+            }
+          }
+        },
+        "ko" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld개는 Pesto가 공유할 수 없는 이미지예요."
+                }
+              }
+            }
+          }
+        },
+        "it" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld era un'immagine che Pesto non può condividere."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld erano immagini che Pesto non può condividere."
+                }
+              }
+            }
+          }
+        },
+        "cs" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld byl obrázek, který Pesto neumí sdílet."
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld byly obrázky, které Pesto neumí sdílet."
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld bylo obrázkem, který Pesto neumí sdílet."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld byly obrázky, které Pesto neumí sdílet."
                 }
               }
             }
@@ -46610,6 +47110,234 @@
         }
       }
     },
+    "Manage Keyboard & AutoFill…" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gestionar Teclado y Autorrelleno…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gérer Clavier et Remplissage automatique…"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tastatur & Automatisches Ausfüllen verwalten…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "キーボードと自動入力を管理…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "管理键盘与自动填充…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gerenciar Teclado e Preenchimento Automático…"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ניהול מקלדת ומילוי אוטומטי…"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Управлять Клавиатурой и Автозаполнением…"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Керувати Клавіатурою та Автозаповненням…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "키보드 및 자동 완성 관리…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gestisci Tastiera e Riempimento automatico…"
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spravovat klávesnici a automatické vyplňování…"
+          }
+        }
+      }
+    },
+    "Set Up Keyboard & AutoFill…" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configurar Teclado y Autorrelleno…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configurer Clavier et Remplissage automatique…"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tastatur & Automatisches Ausfüllen einrichten…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "キーボードと自動入力を設定…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "设置键盘与自动填充…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configurar Teclado e Preenchimento Automático…"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הגדרת מקלדת ומילוי אוטומטי…"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Настроить Клавиатуру и Автозаполнение…"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Налаштувати Клавіатуру та Автозаповнення…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "키보드 및 자동 완성 설정…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configura Tastiera e Riempimento automatico…"
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nastavit klávesnici a automatické vyplňování…"
+          }
+        }
+      }
+    },
+    "All, Pinned, and Snippets (pinned clips with placeholders like {{date}}) appear first, followed by your collections." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todos, Fijados y Fragmentos (clips fijados con marcadores como {{date}}) aparecen primero, seguidos de tus colecciones."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tous, Épinglés et Extraits (clips épinglés avec des champs comme {{date}}) apparaissent en premier, suivis de vos collections."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle, Angeheftet und Snippets (angeheftete Clips mit Platzhaltern wie {{date}}) erscheinen zuerst, gefolgt von deinen Sammlungen."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「すべて」「ピン留め」「スニペット」（{{date}} などのプレースホルダー付き）が最初に表示され、その後にコレクションが続きます。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“全部”“置顶”和“片段”（含 {{date}} 等占位符的置顶剪贴）会先显示，其后是你的收藏集。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todos, Fixados e Trechos (clipes fixados com campos como {{date}}) aparecem primeiro, seguidos das suas coleções."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "״הכל״, ״מוצמדים״ ו״קטעי טקסט״ (קטעים מוצמדים עם מצייני מיקום כמו {{date}}) מופיעים ראשונים, ואחריהם האוספים שלך."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Все», «Закреплённые» и «Сниппеты» (закреплённые записи с заполнителями вроде {{date}}) показываются первыми, затем ваши коллекции."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Усі», «Закріплені» та «Сніпети» (закріплені кліпи із заповнювачами на кшталт {{date}}) йдуть першими, далі — ваші колекції."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "전체, 고정됨, 스니펫({{date}} 같은 자리 표시자가 있는 고정 클립)이 먼저 표시되고 그 뒤에 컬렉션이 나옵니다."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tutti, Fissati e Frammenti (clip fissati con segnaposto come {{date}}) compaiono per primi, seguiti dalle tue raccolte."
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vše, Připnuté a Úryvky (připnuté klipy se zástupnými symboly jako {{date}}) se zobrazí jako první, po nich vaše sbírky."
+          }
+        }
+      }
+    },
     "Reset to All Collections" : {
       "localizations" : {
         "es" : {
@@ -47294,6 +48022,82 @@
         }
       }
     },
+    "Use placeholders like {{date}} or fill-in questions, or save any clip as a snippet from its menu." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usa marcadores como {{date}} o preguntas, o guarda cualquier clip como fragmento desde su menú."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utilisez des champs comme {{date}} ou des questions, ou enregistrez un clip comme extrait depuis son menu."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nutze Platzhalter wie {{date}} oder Ausfüllfragen, oder sichere einen Clip über sein Menü als Snippet."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "{{date}} などのプレースホルダーや入力質問を使うか、クリップのメニューからスニペットとして保存します。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用 {{date}} 等占位符或提问字段，或从任意剪贴的菜单中存为片段。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use campos como {{date}} ou perguntas, ou salve qualquer clipe como trecho pelo menu dele."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "השתמשו במצייני מיקום כמו {{date}} או בשאלות למילוי, או שמרו כל קטע כקטע טקסט מהתפריט שלו."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Используйте заполнители вроде {{date}} и вопросы или сохраните любую запись как сниппет из её меню."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Використовуйте заповнювачі на кшталт {{date}} чи запитання, або збережіть будь-який кліп як сніпет через його меню."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "{{date}} 같은 자리 표시자나 입력 질문을 사용하거나 클립 메뉴에서 스니펫으로 저장하세요."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usa segnaposto come {{date}} o domande, oppure salva un clip come frammento dal suo menu."
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Použijte zástupné symboly jako {{date}} nebo otázky, případně uložte klip jako úryvek z jeho nabídky."
+          }
+        }
+      }
+    },
     "Snippets fill in placeholders like {{date}} or {{name}} when copied." : {
       "localizations" : {
         "es" : {
@@ -47518,6 +48322,82 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Zástupné symboly jako {{date}} se rozbalují pouze v úryvcích."
+          }
+        }
+      }
+    },
+    "Edit as Snippet…" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Editar como fragmento…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifier comme extrait…"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Als Snippet bearbeiten…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "スニペットとして編集…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "作为片段编辑…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Editar como Trecho…"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "עריכה כקטע טקסט…"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Изменить как сниппет…"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Редагувати як сніпет…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "스니펫으로 편집…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifica come frammento…"
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Upravit jako úryvek…"
           }
         }
       }
@@ -50124,6 +51004,158 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Připnuté klipy a klipy ve sbírkách zůstanou."
+          }
+        }
+      }
+    },
+    "This deletes every clip that is not pinned or in a collection. It can’t be undone." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esto elimina todos los clips que no estén fijados ni en una colección. No se puede deshacer."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cela supprime tous les clips qui ne sont ni épinglés ni dans une collection. C’est irréversible."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dadurch werden alle Clips gelöscht, die nicht angeheftet oder in einer Sammlung sind. Dies kann nicht rückgängig gemacht werden."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ピン留めやコレクションに入っていないすべてのクリップを削除します。取り消すことはできません。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这将删除所有未置顶且不在收藏集中的剪贴，且不可撤销。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Isso apaga todos os clipes que não estão fixados nem em uma coleção. Essa ação não pode ser desfeita."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "פעולה זו מוחקת כל קטע שאינו מוצמד ואינו באוסף. לא ניתן לבטל אותה."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Удалятся все записи, которые не закреплены и не входят в коллекцию. Это действие необратимо."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Це видалить усі кліпи, які не закріплені й не в колекції. Дію не можна скасувати."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "고정되거나 컬렉션에 속하지 않은 모든 클립을 삭제합니다. 실행 취소할 수 없습니다."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questo elimina tutti i clip non fissati e non in una raccolta. L’operazione non è annullabile."
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tímto se smažou všechny klipy, které nejsou připnuté ani ve sbírce. Tuto akci nelze vrátit."
+          }
+        }
+      }
+    },
+    "Clips past the new limit are deleted now. Pinned clips and clips in collections stay. It can’t be undone." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los clips que superan el nuevo límite se eliminan ahora. Los clips fijados y en colecciones se conservan. No se puede deshacer."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les clips au-delà de la nouvelle limite sont supprimés immédiatement. Les clips épinglés et en collection sont conservés. C’est irréversible."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clips über dem neuen Limit werden jetzt gelöscht. Angeheftete Clips und Clips in Sammlungen bleiben erhalten. Dies kann nicht rückgängig gemacht werden."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新しい上限を超えるクリップは今すぐ削除されます。ピン留めとコレクション内のクリップは残ります。取り消すことはできません。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "超出新上限的剪贴将被立即删除，置顶及收藏集中的剪贴会保留。此操作不可撤销。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clipes além do novo limite serão apagados agora. Os fixados e os em coleções permanecem. Essa ação não pode ser desfeita."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "קטעים מעבר למגבלה החדשה נמחקים מיד. קטעים מוצמדים וקטעים באוספים נשמרים. לא ניתן לבטל פעולה זו."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Записи сверх нового лимита удалятся сразу. Закреплённые и записи в коллекциях останутся. Это действие необратимо."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Кліпи поза новим лімітом буде видалено зараз. Закріплені та кліпи в колекціях залишаться. Цю дію не можна скасувати."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "새 한도를 초과한 클립은 지금 삭제됩니다. 고정된 클립과 컬렉션의 클립은 유지됩니다. 실행 취소할 수 없습니다."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I clip oltre il nuovo limite vengono eliminati ora. I clip fissati e quelli nelle raccolte restano. L’operazione non è annullabile."
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klipy nad nový limit se smažou hned. Připnuté klipy a klipy ve sbírkách zůstanou. Tuto akci nelze vrátit."
           }
         }
       }

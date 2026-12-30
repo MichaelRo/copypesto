@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-#if DEBUG
+#if DEBUG || PESTO_TEST_HOOKS
 import CoreGraphics
 import CoreText
 import Foundation

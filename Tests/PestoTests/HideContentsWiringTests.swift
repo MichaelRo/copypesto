@@ -300,14 +300,16 @@ extension HostedGlobals {
             let lockedCard = ClipboardCard(item: imageItem, isPrivacyBlurred: false, previewsAllowed: false)
             #expect(lockedCard.isDragPreviewConcealed)
             let lockedSession = try #require(CardDragPayloadBuilder.makeSession(
-                entries: [.init(item: imageItem, allowsExternal: false, offersFile: false, resolvePolicy: { nil })],
-                previewImage: nil,
-                originInView: .zero,
-                host: .shelf,
-                appState: nil
+                entries: [.init(item: imageItem, allowsExternal: true, offersFile: false, resolvePolicy: { nil })],
+                previewImage: nil, originInView: .zero, host: .shelf, appState: nil
             ))
             let lockedWriter = try #require(lockedSession.items.first?.item as? NSPasteboardItem)
-            #expect(lockedWriter.types == [NSPasteboard.PasteboardType(DragTypes.clipIDType)])
+            let pb = NSPasteboard.withUniqueName()
+            defer { pb.releaseGlobally() }
+            pb.clearContents()
+            pb.writeObjects([lockedWriter])
+            #expect(pb.data(forType: .png) == nil)
+            #expect(pb.data(forType: NSPasteboard.PasteboardType(DragTypes.clipIDType)) == Data([1]))
         }
 
         @Test("Rendering a locked ClipboardCard never decrypts or repopulates PreviewTextCache (B37)")

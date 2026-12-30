@@ -65,24 +65,28 @@ actor XPCHelperChannel<Proxy> {
     private let logger: Logger
     private let maxConcurrent: Int
     private let requestTimeout: Duration
+    private let idleDisconnectDelay: Duration?
     private let connectionFactory: @Sendable () -> any XPCConnectionHandle
     private var connection: (any XPCConnectionHandle)?
     private var connectionToken = UUID()
     private var invalidatedByTimeout: Set<UUID> = []
     private var inFlight = 0
     private var waiters: [(id: UUID, continuation: CheckedContinuation<Bool, Never>)] = []
+    private var idleTask: Task<Void, Never>?
 
     init(
         label: String,
         category: String,
         maxConcurrent: Int = 3,
         requestTimeout: Duration,
+        idleDisconnectDelay: Duration? = .seconds(30),
         connectionFactory: @escaping @Sendable () -> any XPCConnectionHandle
     ) {
         self.label = label
         logger = Logger(subsystem: AppIdentity.logSubsystem, category: category)
         self.maxConcurrent = max(1, maxConcurrent)
         self.requestTimeout = requestTimeout
+        self.idleDisconnectDelay = idleDisconnectDelay
         self.connectionFactory = connectionFactory
     }
 
@@ -109,6 +113,8 @@ actor XPCHelperChannel<Proxy> {
     }
 
     private func activeConnection() -> (connection: any XPCConnectionHandle, token: UUID) {
+        idleTask?.cancel()
+        idleTask = nil
         if let connection {
             return (connection, connectionToken)
         }
@@ -134,6 +140,8 @@ actor XPCHelperChannel<Proxy> {
 
     private func invalidateConnection(matching token: UUID, dueToTimeout: Bool) {
         guard connectionToken == token else { return }
+        idleTask?.cancel()
+        idleTask = nil
         if dueToTimeout {
             if invalidatedByTimeout.count >= 16 { invalidatedByTimeout.removeAll() }
             invalidatedByTimeout.insert(token)
@@ -150,6 +158,8 @@ actor XPCHelperChannel<Proxy> {
 
     private func acquireSlot() async -> Bool {
         guard !Task.isCancelled else { return false }
+        idleTask?.cancel()
+        idleTask = nil
         if inFlight < maxConcurrent {
             inFlight += 1
             return true
@@ -185,6 +195,26 @@ actor XPCHelperChannel<Proxy> {
             return
         }
         inFlight = max(0, inFlight - 1)
+        if inFlight == 0 {
+            scheduleIdleDisconnectIfNeeded()
+        }
+    }
+
+    private func scheduleIdleDisconnectIfNeeded() {
+        idleTask?.cancel()
+        idleTask = nil
+        guard let delay = idleDisconnectDelay, connection != nil, inFlight == 0, waiters.isEmpty else { return }
+        let token = connectionToken
+        idleTask = Task { [weak self] in
+            try? await Task.sleep(for: delay)
+            guard !Task.isCancelled else { return }
+            await self?.disconnectIfIdle(matching: token)
+        }
+    }
+
+    private func disconnectIfIdle(matching token: UUID) {
+        guard inFlight == 0, waiters.isEmpty, connectionToken == token else { return }
+        invalidateConnection(matching: token, dueToTimeout: false)
     }
 
     private func performOnce<T: Sendable>(

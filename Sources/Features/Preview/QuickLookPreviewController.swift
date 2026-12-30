@@ -2,6 +2,7 @@
 @preconcurrency import AppKit
 import PestoCore
 @preconcurrency import Quartz
+import SwiftData
 
 /// Presents a system Quick Look panel for a `ClipboardItem`.
 ///
@@ -14,6 +15,8 @@ final class QuickLookPreviewController: NSObject, QLPreviewPanelDataSource, QLPr
     private var fileURLs: [URL] = []
     private weak var panel: QLPreviewPanel?
     private(set) var isOpen = false
+    private var prepareGeneration = 0
+    private var prepareTask: Task<Void, Never>?
     var onStateChanged: (@MainActor (Bool) -> Void)?
     var onClose: (@MainActor () -> Void)?
 
@@ -25,7 +28,26 @@ final class QuickLookPreviewController: NSObject, QLPreviewPanelDataSource, QLPr
         }
     }
 
+    func toggle(
+        item: ClipboardItem,
+        container: ModelContainer?,
+        allowsRevealedNSFW: Bool = false,
+        isAllowed: @escaping @MainActor () -> Bool
+    ) {
+        if isOpen {
+            close()
+        } else {
+            show(
+                item: item,
+                container: container,
+                allowsRevealedNSFW: allowsRevealedNSFW,
+                isAllowed: isAllowed
+            )
+        }
+    }
+
     func show(item: ClipboardItem) {
+        cancelPendingPreparation()
         let wasOpen = isOpen
         isOpen = true
         if !wasOpen { onStateChanged?(true) }
@@ -34,7 +56,82 @@ final class QuickLookPreviewController: NSObject, QLPreviewPanelDataSource, QLPr
             if !wasOpen { onStateChanged?(false) }
             return
         }
+        presentPanel()
+    }
 
+    /// Prepares the Quick Look payload off the main thread (Phase-A read-lock + detached copy → Phase-B decrypt + temp
+    /// file write) so 50 MB blobs never stall the UI, re-verifying lock/cover state and generation before presenting.
+    func show(
+        item: ClipboardItem,
+        container: ModelContainer?,
+        allowsRevealedNSFW: Bool = false,
+        isAllowed: @escaping @MainActor () -> Bool
+    ) {
+        guard let container, item.type != .file else {
+            show(item: item)
+            return
+        }
+        cancelPendingPreparation()
+        prepareGeneration &+= 1
+        let generation = prepareGeneration
+        let itemID = item.id
+        let fallbackPreview = item.displayPreviewText
+        let wasOpen = isOpen
+        isOpen = true
+        if !wasOpen { onStateChanged?(true) }
+
+        prepareTask = Task { [weak self] in
+            let worker = Task.detached(priority: .userInitiated) {
+                Self.prepareTempFileOffMain(
+                    itemID: itemID,
+                    fallbackPreview: fallbackPreview,
+                    allowsRevealedNSFW: allowsRevealedNSFW,
+                    in: container
+                )
+            }
+            let preparedURL = await withTaskCancellationHandler {
+                await worker.value
+            } onCancel: {
+                worker.cancel()
+            }
+            guard let self else {
+                Self.removeTempFileDirectory(preparedURL)
+                return
+            }
+            defer {
+                if self.prepareGeneration == generation {
+                    self.prepareTask = nil
+                }
+            }
+            guard !Task.isCancelled, self.prepareGeneration == generation, self.isOpen, isAllowed() else {
+                Self.removeTempFileDirectory(preparedURL)
+                if self.prepareGeneration == generation, !isAllowed() {
+                    self.close()
+                }
+                return
+            }
+            guard let preparedURL else {
+                if wasOpen {
+                    self.close()
+                } else {
+                    self.isOpen = false
+                    self.onStateChanged?(false)
+                }
+                return
+            }
+            self.cleanup()
+            self.tempURL = preparedURL
+            self.presentPanel()
+        }
+    }
+
+    private func cancelPendingPreparation() {
+        prepareGeneration &+= 1
+        prepareTask?.cancel()
+        prepareTask = nil
+    }
+
+    private func presentPanel() {
         let panel = QLPreviewPanel.shared()
         self.panel = panel
         panel?.dataSource = self
@@ -82,13 +179,14 @@ final class QuickLookPreviewController: NSObject, QLPreviewPanelDataSource, QLPr
     /// handing the panel to another responder). A flag left on would reopen a preview at every arrow key, so the
     /// shelf asks before it relies on it.
     func reconcileWithPanel() {
-        guard isOpen else { return }
+        guard isOpen, prepareTask == nil else { return }
         let visible = QLPreviewPanel.sharedPreviewPanelExists() && (panel?.isVisible ?? false)
         guard !visible else { return }
         markClosed()
     }
 
     private func markClosed() {
+        cancelPendingPreparation()
         let wasOpen = isOpen
         isOpen = false
         cleanup()
@@ -106,6 +204,7 @@ final class QuickLookPreviewController: NSObject, QLPreviewPanelDataSource, QLPr
     /// Closes the panel if it is showing this controller's clip and removes the decrypted file. The shelf calls it when
     /// it hides and when the history locks, so a decrypted clip does not stay on screen or in the temp folder.
     func close() {
+        cancelPendingPreparation()
         let wasOpen = isOpen
         isOpen = false
         if let panel, panel.dataSource === self {
@@ -195,6 +294,83 @@ final class QuickLookPreviewController: NSObject, QLPreviewPanelDataSource, QLPr
     }
 
     // MARK: - Private
+
+    private nonisolated static func prepareTempFileOffMain(
+        itemID: UUID,
+        fallbackPreview: String,
+        allowsRevealedNSFW: Bool,
+        in container: ModelContainer
+    )
+    -> URL? {
+        struct SealedDTO {
+            let ciphertext: Data
+            let nonce: Data
+            let aad: Data?
+            let mimeType: String
+        }
+        enum FetchOutcome {
+            case blob(SealedDTO)
+            case noBlob
+            case denied
+        }
+        let outcome: FetchOutcome = StoreMutationGate.withReadLock(for: container) {
+            autoreleasepool { () -> FetchOutcome in
+                let context = ModelContext(container)
+                var descriptor = FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.id == itemID })
+                descriptor.fetchLimit = 1
+                descriptor.relationshipKeyPathsForPrefetching = [\.blob]
+                guard let clip = (try? context.fetch(descriptor))?.first,
+                      clip.sensitivityRaw == nil,
+                      !clip.analysisPending,
+                      allowsRevealedNSFW || !clip.isNSFW else { return .denied }
+                guard let blob = clip.blob else { return .noBlob }
+                guard !blob.aadBound || blob.item != nil else { return .denied }
+                return .blob(SealedDTO(
+                    ciphertext: StoreMutationGate.copyDetached(blob.encryptedData),
+                    nonce: StoreMutationGate.copyDetached(blob.nonceData),
+                    aad: blob.associatedData,
+                    mimeType: blob.mimeType
+                ))
+            }
+        }
+        guard !Task.isCancelled else { return nil }
+        switch outcome {
+        case .denied:
+            return nil
+        case let .blob(dto):
+            let envelope = BlobEncryption.EncryptedEnvelope(ciphertext: dto.ciphertext, nonce: dto.nonce)
+            guard let plain = try? BlobEncryption().decrypt(envelope, associatedData: dto.aad),
+                  !Task.isCancelled else { return nil }
+            let ext = QuickLookFileExtension.forTypeIdentifier(dto.mimeType)
+            return writeTempPreviewFile(data: plain, filename: "preview.\(ext)")
+        case .noBlob:
+            return writeTempPreviewFile(data: Data(fallbackPreview.utf8), filename: "preview.txt")
+        }
+    }
+
+    private nonisolated static func writeTempPreviewFile(data: Data, filename: String) -> URL? {
+        guard !Task.isCancelled else { return nil }
+        let tmp = FileManager.default.temporaryDirectory
+            .appendingPathComponent("\(PestoTempFolders.quickLookPrefix)\(UUID().uuidString)", isDirectory: true)
+        guard (try? FileManager.default.createDirectory(
+            at: tmp, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700]
+        )) != nil else { return nil }
+        let url = tmp.appendingPathComponent(filename)
+        guard (try? PrivateFile.write(data, to: url)) != nil else {
+            try? FileManager.default.removeItem(at: tmp)
+            return nil
+        }
+        if Task.isCancelled {
+            try? FileManager.default.removeItem(at: tmp)
+            return nil
+        }
+        return url
+    }
+
+    private nonisolated static func removeTempFileDirectory(_ url: URL?) {
+        guard let url else { return }
+        try? FileManager.default.removeItem(at: url.deletingLastPathComponent())
+    }
 
     private func buildTempFile(for item: ClipboardItem) -> URL? {
         let tmp = FileManager.default.temporaryDirectory

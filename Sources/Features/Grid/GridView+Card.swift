@@ -70,6 +70,8 @@ extension GridView {
         let showsFirstCopyTime: Bool
         let isBlurred: Bool
         let detailSuppressed: Bool
+        let cardSettings: CardSettings
+        let acceptsReorderDrop: Bool
     }
 
     /// One card. What it can ask the shelf to do arrives through `cardActions` in the environment, built once for the
@@ -113,7 +115,8 @@ extension GridView {
             isPinned: item.isPinned, isRemote: item.isRemote || item.syncOrigin != nil,
             analysisPending: item.analysisPending,
             byteSize: item.byteSize,
-            detectedLanguage: item.detectedLanguage
+            detectedLanguage: item.detectedLanguage,
+            settings: context.cardSettings
         )
         .equatable()
         .overlay(alignment: cardInsertionBar?.target == item.id && cardInsertionBar?
@@ -127,23 +130,17 @@ extension GridView {
                     .offset(x: bar.side == .before ? -5 : 5)
             }
         }
-        .onDrop(
-                of: [
-                    UTType.utf8PlainText.identifier, UTType.plainText.identifier,
-                    UTType.png.identifier, UTType.tiff.identifier, UTType.fileURL.identifier,
-                    UTType.data.identifier
-                ],
-                delegate: CardReorderDropDelegate(
-                    appState: appState,
-                    targetID: item.id,
-                    cardWidth: cardDimensions.width,
-                    canReorder: context.showsFirstCopyTime,
-                    insertionBar: $cardInsertionBar,
-                    onReorder: { sourceID, side in
-                        reorderItem(from: sourceID, relativeTo: item.id, side: side)
-                    }
-                )
-            )
+        .modifier(ConditionalCardDropModifier(
+                isActive: context.acceptsReorderDrop,
+                appState: appState,
+                targetID: item.id,
+                cardWidth: cardDimensions.width,
+                canReorder: context.showsFirstCopyTime,
+                insertionBar: $cardInsertionBar,
+                onReorder: { sourceID, side in
+                    reorderItem(from: sourceID, relativeTo: item.id, side: side)
+                }
+            ))
     }
 
     /// What every card on this shelf can do. Built once per update of the grid, not once per card.
@@ -180,7 +177,13 @@ extension GridView {
             quickLook: { item in
                 guard canExportOrShare(item) else { return }
                 keyboardRevealedID = nil
-                quickLookController.toggle(item: item)
+                quickLookController.toggle(
+                    item: item,
+                    container: modelContext.container,
+                    allowsRevealedNSFW: revealedIDs.contains(item.id)
+                ) {
+                    !item.isDeleted && canExportOrShare(item)
+                }
             },
             authenticate: { reason in await appState.authenticateInShelf(reason: reason) },
             decodeJWT: { item in
@@ -197,7 +200,14 @@ extension GridView {
             pasteSplit: { pasteSplitOneByOne($0, by: $1) },
             copyTransformed: { copyItemWithTransform($0, transform: $1) },
             structuredTransforms: { item in
-                appState.isHistoryLockedNow() ? [] : StructuredPaste.offered(for: item)
+                let covered = appState.isContentCovered(
+                    screenSharingPrivacy: AppDefaults.store.value(for: Setting.screenSharingPrivacy)
+                ) && !revealedIDs.contains(item.id)
+                guard !item.isDeleted,
+                      !appState.isHistoryLockedNow(),
+                      !appState.isWithheldByCollectionLock(item),
+                      !covered else { return [] }
+                return StructuredPaste.offered(for: item)
             },
             entityAction: { entity in
                 EntityActionRunner.run(entity)
@@ -243,9 +253,21 @@ extension GridView {
             saveImageAs: { saveImageAs($0) },
             share: { shareItem($0, from: $1) },
             barcodesAllowed: { item in
-                !appState.isHistoryLockedNow() && !appState.isWithheldByCollectionLock(item)
+                let covered = appState.isContentCovered(
+                    screenSharingPrivacy: AppDefaults.store.value(for: Setting.screenSharingPrivacy)
+                ) && !revealedIDs.contains(item.id)
+                return !item.isDeleted && !appState.isHistoryLockedNow()
+                    && !appState.isWithheldByCollectionLock(item) && !covered
                     && item.sensitivityRaw == nil && !item.isNSFW && !item.analysisPending
             },
+            allowsLiveMenuContent: { item in
+                let covered = appState.isContentCovered(
+                    screenSharingPrivacy: AppDefaults.store.value(for: Setting.screenSharingPrivacy)
+                ) && !revealedIDs.contains(item.id)
+                return !item.isDeleted && !appState.isHistoryLockedNow()
+                    && !appState.isWithheldByCollectionLock(item) && !covered
+            },
+            barcodeContainer: modelContext.container,
             imageBytesForBarcodes: { item in
                 guard !appState.isHistoryLockedNow(),
                       !appState.isWithheldByCollectionLock(item),
@@ -320,7 +342,14 @@ extension GridView {
             collections: cachedCollections,
             showsFirstCopyTime: cachedIsStaticCollectionSelected,
             isBlurred: isPrivacyBlurred,
-            detailSuppressed: detailSuppressed
+            detailSuppressed: detailSuppressed,
+            cardSettings: CardSettings(
+                cardSizeRaw: cardSizeRaw,
+                cardWidth: cardWidth,
+                nsfwModeRaw: nsfwModeRaw,
+                linkPreviews: linkPreviews
+            ),
+            acceptsReorderDrop: cachedIsStaticCollectionSelected && appState.draggingItemID != nil
         )
         let indexByID = displayedIndexByID
         return LazyHStack(spacing: 8) {
@@ -330,7 +359,7 @@ extension GridView {
                     // A new text is a new card: the main context's merge alone does not redraw it (ADR 0016).
                         .id(TextArrival.drawnKey(of: item))
                         .id(item.id)
-                        .transition(cardTransition)
+                        .transition(.scale(scale: 0.92).combined(with: .opacity))
             }
             if cachedFilteredItems.count > displayedItems.count {
                 Color.clear
@@ -373,6 +402,42 @@ extension GridView {
         guard !appState.isHistoryLockedNow(), let payloadKind = appState.writeAsFile(item) else { return }
         appState.notePastedInBackground(item, in: modelContext)
         appState.close(.paste(item, payloadKind))
+    }
+}
+
+private struct ConditionalCardDropModifier: ViewModifier {
+    let isActive: Bool
+    let appState: AppState
+    let targetID: UUID
+    let cardWidth: CGFloat
+    let canReorder: Bool
+    @Binding var insertionBar: CollectionReorder.InsertionBar?
+    let onReorder: (UUID, CollectionReorder.Side) -> Void
+
+    private static let dropTypes: [String] = [
+        UTType.utf8PlainText.identifier, UTType.plainText.identifier,
+        UTType.png.identifier, UTType.tiff.identifier, UTType.fileURL.identifier,
+        UTType.data.identifier
+    ]
+
+    func body(content: Content) -> some View {
+        content.overlay {
+            if isActive {
+                Color.clear
+                    .contentShape(.rect)
+                    .onDrop(
+                        of: Self.dropTypes,
+                        delegate: CardReorderDropDelegate(
+                            appState: appState,
+                            targetID: targetID,
+                            cardWidth: cardWidth,
+                            canReorder: canReorder,
+                            insertionBar: $insertionBar,
+                            onReorder: onReorder
+                        )
+                    )
+            }
+        }
     }
 }
 

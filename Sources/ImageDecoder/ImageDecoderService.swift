@@ -23,7 +23,9 @@ final class ImageDecoderService: NSObject, ImageDecoderXPCProtocol, NSXPCListene
             return
         }
         Self.interactiveQueue.async {
-            sendReply(ImageDownsampler.thumbnailPNG(from: data, maxPixel: maxPixel))
+            autoreleasepool {
+                sendReply(ImageDownsampler.thumbnailPNG(from: data, maxPixel: maxPixel))
+            }
         }
     }
 
@@ -36,7 +38,9 @@ final class ImageDecoderService: NSObject, ImageDecoderXPCProtocol, NSXPCListene
             return
         }
         Self.interactiveQueue.async {
-            sendReply(ImageDownsampler.thumbnailJPEG(from: data, maxPixel: maxPixel, maxBytes: maxBytes))
+            autoreleasepool {
+                sendReply(ImageDownsampler.thumbnailJPEG(from: data, maxPixel: maxPixel, maxBytes: maxBytes))
+            }
         }
     }
 
@@ -51,9 +55,11 @@ final class ImageDecoderService: NSObject, ImageDecoderXPCProtocol, NSXPCListene
             return
         }
         Self.interactiveQueue.async {
-            sendReply(ImageDownsampler.snapshotThumbnail(
-                from: data, maxPixel: maxPixel, maxBytes: maxBytes, keepsTransparency: keepsTransparency
-            ))
+            autoreleasepool {
+                sendReply(ImageDownsampler.snapshotThumbnail(
+                    from: data, maxPixel: maxPixel, maxBytes: maxBytes, keepsTransparency: keepsTransparency
+                ))
+            }
         }
     }
 
@@ -64,7 +70,9 @@ final class ImageDecoderService: NSObject, ImageDecoderXPCProtocol, NSXPCListene
             return
         }
         Self.interactiveQueue.async {
-            sendReply(ImageDownsampler.animatedGIF(from: data, maxPixel: maxPixel, maxFrames: maxFrames))
+            autoreleasepool {
+                sendReply(ImageDownsampler.animatedGIF(from: data, maxPixel: maxPixel, maxFrames: maxFrames))
+            }
         }
     }
 
@@ -90,7 +98,9 @@ final class ImageDecoderService: NSObject, ImageDecoderXPCProtocol, NSXPCListene
         }
         let validatedTiers = pairs
         Self.interactiveQueue.async {
-            sendReply(ImageDownsampler.boundedAnimatedGIF(from: data, maxBytes: maxBytes, tiers: validatedTiers))
+            autoreleasepool {
+                sendReply(ImageDownsampler.boundedAnimatedGIF(from: data, maxBytes: maxBytes, tiers: validatedTiers))
+            }
         }
     }
 
@@ -101,11 +111,13 @@ final class ImageDecoderService: NSObject, ImageDecoderXPCProtocol, NSXPCListene
             return
         }
         Task { @MainActor in
-            guard data.count <= SVGThumbnail.maxBytes, maxPixel <= SVGThumbnail.maxPixel else {
-                sendReply(nil)
-                return
+            autoreleasepool {
+                guard data.count <= SVGThumbnail.maxBytes, maxPixel <= SVGThumbnail.maxPixel else {
+                    sendReply(nil)
+                    return
+                }
+                sendReply(SVGThumbnail.png(from: data, maxPixel: maxPixel))
             }
-            sendReply(SVGThumbnail.png(from: data, maxPixel: maxPixel))
         }
     }
 
@@ -116,11 +128,13 @@ final class ImageDecoderService: NSObject, ImageDecoderXPCProtocol, NSXPCListene
             return
         }
         Self.interactiveQueue.async {
-            guard let dims = ImageDownsampler.pixelDimensions(of: data) else {
-                sendReply(0, 0, false)
-                return
+            autoreleasepool {
+                guard let dims = ImageDownsampler.pixelDimensions(of: data) else {
+                    sendReply(0, 0, false)
+                    return
+                }
+                sendReply(dims.width, dims.height, true)
             }
-            sendReply(dims.width, dims.height, true)
         }
     }
 
@@ -132,7 +146,9 @@ final class ImageDecoderService: NSObject, ImageDecoderXPCProtocol, NSXPCListene
             return
         }
         Self.interactiveQueue.async {
-            sendReply(ImageDownsampler.opensAsPDF(data, maxBytes: limit))
+            autoreleasepool {
+                sendReply(ImageDownsampler.opensAsPDF(data, maxBytes: limit))
+            }
         }
     }
 
@@ -144,7 +160,9 @@ final class ImageDecoderService: NSObject, ImageDecoderXPCProtocol, NSXPCListene
         }
         // Run off the serial XPC connection queue so a large re-encode never stalls thumbnails or probes.
         Self.heavyQueue.async {
-            sendReply(ImageDownsampler.boundedPNG(from: data, maxPixel: maxPixel))
+            autoreleasepool {
+                sendReply(ImageDownsampler.boundedPNG(from: data, maxPixel: maxPixel))
+            }
         }
     }
 
@@ -155,16 +173,18 @@ final class ImageDecoderService: NSObject, ImageDecoderXPCProtocol, NSXPCListene
             return
         }
         Self.interactiveQueue.async {
-            guard let signals = PictureSignalReader.read(imageData: data) else {
-                sendReply(false, nil, false, -1)
-                return
+            autoreleasepool {
+                guard let signals = PictureSignalReader.read(imageData: data) else {
+                    sendReply(false, nil, false, -1)
+                    return
+                }
+                let lightTriState: Int = switch signals.isPredominantlyLight {
+                case true: 1
+                case false: 0
+                case nil: -1
+                }
+                sendReply(true, signals.kind?.rawValue, signals.hasTransparency, lightTriState)
             }
-            let lightTriState: Int = switch signals.isPredominantlyLight {
-            case true: 1
-            case false: 0
-            case nil: -1
-            }
-            sendReply(true, signals.kind?.rawValue, signals.hasTransparency, lightTriState)
         }
     }
 
@@ -175,21 +195,23 @@ final class ImageDecoderService: NSObject, ImageDecoderXPCProtocol, NSXPCListene
             return
         }
         Self.heavyQueue.async {
-            guard let frames = ImageDownsampler.screeningFrames(
-                from: data, maxPixel: maxPixel, maxFrames: maxFrames
-            ) else {
-                sendReply(nil)
-                return
+            autoreleasepool {
+                guard let frames = ImageDownsampler.screeningFrames(
+                    from: data, maxPixel: maxPixel, maxFrames: maxFrames
+                ) else {
+                    sendReply(nil)
+                    return
+                }
+                var packed = Data()
+                var count = UInt32(frames.count).bigEndian
+                packed.append(Data(bytes: &count, count: 4))
+                for frame in frames {
+                    var length = UInt32(frame.count).bigEndian
+                    packed.append(Data(bytes: &length, count: 4))
+                    packed.append(frame)
+                }
+                sendReply(packed.count <= Self.maxInputBytes ? packed : nil)
             }
-            var packed = Data()
-            var count = UInt32(frames.count).bigEndian
-            packed.append(Data(bytes: &count, count: 4))
-            for frame in frames {
-                var length = UInt32(frame.count).bigEndian
-                packed.append(Data(bytes: &length, count: 4))
-                packed.append(frame)
-            }
-            sendReply(packed.count <= Self.maxInputBytes ? packed : nil)
         }
     }
 
@@ -200,8 +222,10 @@ final class ImageDecoderService: NSObject, ImageDecoderXPCProtocol, NSXPCListene
             return
         }
         Self.interactiveQueue.async {
-            let probe = PictureFingerprint.ingestProbeInProcess(from: data, readingSignals: readingSignals)
-            sendReply(try? JSONEncoder().encode(probe))
+            autoreleasepool {
+                let probe = PictureFingerprint.ingestProbeInProcess(from: data, readingSignals: readingSignals)
+                sendReply(try? JSONEncoder().encode(probe))
+            }
         }
     }
 

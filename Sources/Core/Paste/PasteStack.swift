@@ -25,6 +25,8 @@ public struct PasteStack: Sendable {
         /// True when the clip holds a secret, so writing it back keeps it off Universal Clipboard and out of other
         /// clipboard managers.
         public let isProtected: Bool
+        /// Original clip ID when the stack item came from a stored history item, so pasting bumps its timestamp.
+        public let sourceItemID: UUID?
 
         public init(
             previewText: String,
@@ -33,7 +35,8 @@ public struct PasteStack: Sendable {
             pasteboardData: Data? = nil,
             pasteboardType: String? = nil,
             richPayload: RichTextPayload? = nil,
-            isProtected: Bool = false
+            isProtected: Bool = false,
+            sourceItemID: UUID? = nil
         ) {
             self.previewText = previewText
             self.label = label
@@ -42,6 +45,7 @@ public struct PasteStack: Sendable {
             self.pasteboardType = pasteboardType
             self.richPayload = richPayload
             self.isProtected = isProtected
+            self.sourceItemID = sourceItemID
         }
     }
 

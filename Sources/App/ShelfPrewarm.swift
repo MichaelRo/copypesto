@@ -14,7 +14,7 @@ import PestoCore
 @MainActor
 enum ShelfPrewarm {
     static let clipCount = 12
-    static let delay = Duration.seconds(5)
+    static let delay = Duration.milliseconds(1500)
 
     static var isEnabled: Bool {
         let configuration = RuntimeConfiguration.current
@@ -27,24 +27,56 @@ enum ShelfPrewarm {
         }
     }
 
-    /// A picture that holds a secret, or is still waiting for its scan, is decoded only when shown (ADR 0003).
+    /// Whether a clip may be prewarmed at all: never a secret, never in a locked collection, never NSFW or
+    /// user-covered, and never pending.
+    static func prewarmsClip(
+        _ item: ClipboardItem,
+        nsfwMode: NSFWMode,
+        collectionLock: CollectionLock
+    )
+    -> Bool {
+        guard !item.isDeleted,
+              item.sensitivityRaw == nil,
+              !item.analysisPending,
+              !item.isNSFW,
+              !item.isAlwaysCovered,
+              !item.isCoveredByContentFilter(in: nsfwMode),
+              collectionLock.admits(collectionID: item.collectionID, in: nil) else
+        {
+            return false
+        }
+        return true
+    }
+
+    /// A picture that holds a secret, is NSFW/covered, or is still waiting for its scan is decoded only when shown
+    /// (ADR 0003).
     static func prewarmsPicture(_ item: ClipboardItem) -> Bool {
-        item.type == .image && item.sensitivityRaw == nil && !item.analysisPending
+        !item.isDeleted && item.type == .image && item.sensitivityRaw == nil && !item.analysisPending
+            && !item.isNSFW && !item.isAlwaysCovered
+    }
+
+    private static func isCoveredNow(_ appState: AppState) -> Bool {
+        appState.isContentCovered(screenSharingPrivacy: AppDefaults.store.value(for: Setting.screenSharingPrivacy))
     }
 
     static func run(appState: AppState, layoutShelf: @MainActor () -> Void) async {
         guard isEnabled else { return }
         try? await Task.sleep(for: delay)
-        // A locked history shows the lock screen, whose Touch ID prompt must not start in a shelf nobody opened, and a
-        // Mac on battery saver has asked for no extra work.
-        guard !appState.isHistoryLockedNow(), !ProcessInfo.processInfo.isLowPowerModeEnabled else { return }
+        // A locked history, a covered shelf, or Low Power Mode must not decrypt or decode clips in the background.
+        guard !appState.isHistoryLockedNow(),
+              !isCoveredNow(appState),
+              !ProcessInfo.processInfo.isLowPowerModeEnabled else { return }
         guard let store = appState.historyStore, let container = appState.historyContainer else { return }
         let started = ContinuousClock.now
         let interval = PerfSignposts.shelf.begin("prewarm")
         defer { interval.end() }
         store.catchUpIfNeeded()
         for item in store.items.prefix(clipCount) {
-            guard !appState.isOverlayVisible, !appState.isHistoryLockedNow() else { return }
+            let nsfwMode = NSFWMode.Selection.current().displayMode
+            guard !appState.isOverlayVisible,
+                  !appState.isHistoryLockedNow(),
+                  !isCoveredNow(appState) else { return }
+            guard prewarmsClip(item, nsfwMode: nsfwMode, collectionLock: appState.collectionLock) else { continue }
             _ = item.displayPreviewText
             _ = item.metadata
             _ = SourceIconCache.shared.image(forBundleID: item.sourceBundleID)
@@ -56,17 +88,32 @@ enum ShelfPrewarm {
                 let targetPixel = min(480, max(320, Int((dims.width * 2).rounded())))
                 let service = await ThumbnailServices.shared.service(for: container)
                 if let result = await service.thumbnail(for: item.id, maxPixel: targetPixel),
-                   let image = await PreparedImage.image(from: result.data, animated: result.isAnimated)
+                   let prepared = await PreparedImage.imageAndBackdrop(
+                       from: result.data, animated: result.isAnimated, includeBackdrop: true
+                   )
                 {
-                    guard !Task.isCancelled, !appState.isHistoryLockedNow() else { return }
+                    let liveNSFW = NSFWMode.Selection.current().displayMode
+                    guard !Task.isCancelled,
+                          !appState.isHistoryLockedNow(),
+                          !isCoveredNow(appState) else { return }
+                    guard prewarmsClip(item, nsfwMode: liveNSFW, collectionLock: appState.collectionLock),
+                          prewarmsPicture(item) else { continue }
                     ThumbnailCache.shared.store(
-                        .init(image: image, isAnimated: result.isAnimated, byteSize: item.byteSize), for: item.id
+                        .init(
+                            image: prepared.image,
+                            isAnimated: result.isAnimated,
+                            byteSize: item.byteSize,
+                            backdrop: prepared.backdrop
+                        ),
+                        for: item.id
                     )
                 }
             }
             await Task.yield()
         }
-        if !appState.isOverlayVisible { layoutShelf() }
+        if !appState.isOverlayVisible, !appState.isHistoryLockedNow(), !isCoveredNow(appState) {
+            layoutShelf()
+        }
         PerfSignposts.shelf.event("prewarmDone", "\((ContinuousClock.now - started).formatted())")
     }
 }

@@ -276,8 +276,8 @@ extension HostedGlobals {
                 ClipboardCard(item: editableItem), container: container, actions: actions
             )
             let editAction = try #require(
-                customActionNames(of: editableCard).first { $0.hasPrefix("Name:Edit Text\n") || $0 == "Edit Text" },
-                "editable card should expose Edit Text custom action"
+                customActionNames(of: editableCard).first { $0.hasPrefix("Name:Edit\n") || $0 == "Edit" },
+                "editable card should expose Edit custom action"
             )
             #expect(AXUIElementPerformAction(editableCard, editAction as CFString) == .success)
             #expect(editedIDs == [editableItem.id])
@@ -286,8 +286,8 @@ extension HostedGlobals {
                 ClipboardCard(item: editableItem, isPrivacyBlurred: true), container: container, actions: actions
             )
             #expect(
-                !customActionNames(of: coveredCard).contains { $0.hasPrefix("Name:Edit Text\n") || $0 == "Edit Text" },
-                "covered card must not expose Edit Text"
+                !customActionNames(of: coveredCard).contains { $0.hasPrefix("Name:Edit\n") || $0 == "Edit" },
+                "covered card must not expose Edit"
             )
 
             let maskedSecretCard = try hostedCardElement(
@@ -295,8 +295,8 @@ extension HostedGlobals {
             )
             #expect(
                 !customActionNames(of: maskedSecretCard)
-                    .contains { $0.hasPrefix("Name:Edit Text\n") || $0 == "Edit Text" },
-                "masked secret card must not expose Edit Text"
+                    .contains { $0.hasPrefix("Name:Edit\n") || $0 == "Edit" },
+                "masked secret card must not expose Edit"
             )
         }
 

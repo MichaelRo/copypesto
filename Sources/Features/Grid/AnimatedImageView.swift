@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
 import AppKit
+import CoreGraphics
 import PestoCore
 import QuartzCore
 import SwiftUI
 
-/// Wraps `NSImageView` so multi-frame GIFs can play in lockstep across the shelf card and the hover card.
-/// `Image(nsImage:)` only renders the first frame; this view steps frames against a shared monotonic clock when
-/// `animates` is true and holds the first frame otherwise.
+/// Wraps `NSView` so multi-frame GIFs can play in lockstep across the shelf card and the hover card via direct
+/// `CALayer.contents` swaps at native frame intervals (never 60 Hz CPU `draw(_:)` redraws).
 struct AnimatedImageView: NSViewRepresentable {
     let image: NSImage
     var animates = true
@@ -71,6 +71,7 @@ final class SynchronizedGIFImageView: NSImageView {
     private var usesAspectFill = false
     var lastRenderedFrameIndex: Int?
     fileprivate(set) var isPlaying = false
+    fileprivate var currentCGFrame: CGImage?
 
     /// A shelf that closed keeps its views and their window, so a window alone does not mean anyone sees the picture.
     fileprivate var isSeen: Bool {
@@ -87,6 +88,7 @@ final class SynchronizedGIFImageView: NSImageView {
         if changedImage {
             self.image = image
             lastRenderedFrameIndex = nil
+            currentCGFrame = nil
         }
         let nextAspectFill = !aspectFit
         if usesAspectFill != nextAspectFill {
@@ -98,19 +100,51 @@ final class SynchronizedGIFImageView: NSImageView {
         super.animates = false
         shouldAnimate = animates
         AnimatedGIFClock.shared.updateMembership(for: self)
+        if changedImage || currentCGFrame == nil {
+            needsDisplay = true
+        }
     }
 
     override func draw(_ dirtyRect: NSRect) {
+        guard let context = NSGraphicsContext.current else { return }
+        if let cgFrame = currentCGFrame {
+            let imageSize = CGSize(width: cgFrame.width, height: cgFrame.height)
+            let targetRect: CGRect = if usesAspectFill {
+                AnimatedImageView.aspectFillRect(imageSize: imageSize, in: bounds)
+            } else {
+                AnimatedImageView.sizeThatFits(imageSize: imageSize, proposal: ProposedViewSize(bounds.size)).map {
+                    CGRect(
+                        x: bounds.midX - $0.width / 2,
+                        y: bounds.midY - $0.height / 2,
+                        width: $0.width,
+                        height: $0.height
+                    )
+                } ?? bounds
+            }
+            let cgCtx = context.cgContext
+            cgCtx.saveGState()
+            cgCtx.clip(to: bounds)
+            cgCtx.interpolationQuality = .medium
+            cgCtx.draw(cgFrame, in: targetRect)
+            cgCtx.restoreGState()
+            return
+        }
         guard usesAspectFill else {
             super.draw(dirtyRect)
             return
         }
-        guard let image, let context = NSGraphicsContext.current else { return }
+        guard let image else { return }
         context.saveGraphicsState()
         NSBezierPath(rect: bounds).addClip()
         let targetRect = AnimatedImageView.aspectFillRect(imageSize: image.size, in: bounds)
         image.draw(in: targetRect, from: .zero, operation: .sourceOver, fraction: 1.0)
         context.restoreGraphicsState()
+    }
+
+    fileprivate func applyFrame(_ cgImage: CGImage?, index: Int) {
+        lastRenderedFrameIndex = index
+        currentCGFrame = cgImage
+        needsDisplay = true
     }
 
     override func viewWillMove(toWindow newWindow: NSWindow?) {
@@ -139,16 +173,25 @@ final class SynchronizedGIFImageView: NSImageView {
 private final class AnimatedGIFClock {
     static let shared = AnimatedGIFClock()
 
-    private final class DurationBox {
+    private final class RepFrames {
         let durations: [TimeInterval]
+        let totalDuration: TimeInterval
+        var cgFrames: [Int: CGImage] = [:]
+        var cachedBytes = 0
         init(_ durations: [TimeInterval]) {
             self.durations = durations
+            totalDuration = durations.reduce(0, +)
         }
     }
 
     private let activeViews = NSHashTable<SynchronizedGIFImageView>.weakObjects()
-    private let durationsByRep = NSMapTable<NSBitmapImageRep, DurationBox>.weakToStrongObjects()
+    private let framesByRep = NSMapTable<NSBitmapImageRep, RepFrames>.weakToStrongObjects()
     private var timer: Timer?
+    private static let minTickInterval: TimeInterval = 1.0 / 24.0
+    private static let maxTickInterval: TimeInterval = 1.0
+    /// Per-rep decoded frame byte cap (keeps large hover/inspector GIFs well within the 150 MB steady-state budget).
+    private static let maxCachedBytesPerRep = 12 * 1024 * 1024
+    private static let maxSingleFrameBytes = 2 * 1024 * 1024
 
     func updateMembership(for view: SynchronizedGIFImageView) {
         guard let rep = bitmapRep(in: view.image), frameCount(of: rep) > 1 else {
@@ -158,10 +201,11 @@ private final class AnimatedGIFClock {
         if view.isSeen, view.shouldAnimate {
             activeViews.add(view)
             view.isPlaying = true
-            syncFrame(for: view, rep: rep, uptime: ProcessInfo.processInfo.systemUptime)
-            startTimerIfNeeded()
+            let uptime = ProcessInfo.processInfo.systemUptime
+            _ = syncFrame(for: view, rep: rep, uptime: uptime)
+            scheduleNextTick(from: uptime)
         } else {
-            if !view.shouldAnimate {
+            if !view.shouldAnimate || view.currentCGFrame == nil {
                 setFrame(0, on: rep, for: view)
             }
             remove(view)
@@ -174,9 +218,30 @@ private final class AnimatedGIFClock {
         stopTimerIfIdle()
     }
 
-    private func startTimerIfNeeded() {
-        guard timer == nil else { return }
-        let newTimer = Timer(timeInterval: 1.0 / 60.0, repeats: true) { [weak self] _ in
+    private func stopTimerIfIdle() {
+        if activeViews.allObjects.isEmpty {
+            timer?.invalidate()
+            timer = nil
+            framesByRep.removeAllObjects()
+        }
+    }
+
+    private func scheduleNextTick(from uptime: TimeInterval) {
+        timer?.invalidate()
+        timer = nil
+        let views = activeViews.allObjects
+        guard !views.isEmpty else {
+            framesByRep.removeAllObjects()
+            return
+        }
+        var soonest = Self.maxTickInterval
+        for view in views {
+            guard view.isSeen, let rep = bitmapRep(in: view.image) else { continue }
+            let remaining = timeUntilNextFrame(for: rep, uptime: uptime)
+            if remaining < soonest { soonest = remaining }
+        }
+        let interval = max(Self.minTickInterval, min(Self.maxTickInterval, soonest))
+        let newTimer = Timer(timeInterval: interval, repeats: false) { [weak self] _ in
             MainActor.assumeIsolated {
                 self?.tick()
             }
@@ -185,42 +250,73 @@ private final class AnimatedGIFClock {
         timer = newTimer
     }
 
-    private func stopTimerIfIdle() {
-        if activeViews.allObjects.isEmpty {
-            timer?.invalidate()
-            timer = nil
-            durationsByRep.removeAllObjects()
-        }
-    }
-
     private func tick() {
         let views = activeViews.allObjects
         guard !views.isEmpty else { return stopTimerIfIdle() }
         let uptime = ProcessInfo.processInfo.systemUptime
+        var anyActive = false
         for view in views {
             guard view.isSeen else {
                 remove(view)
                 continue
             }
             guard let rep = bitmapRep(in: view.image) else { continue }
-            syncFrame(for: view, rep: rep, uptime: uptime)
+            anyActive = true
+            _ = syncFrame(for: view, rep: rep, uptime: uptime)
+        }
+        if anyActive {
+            scheduleNextTick(from: uptime)
+        } else {
+            stopTimerIfIdle()
         }
     }
 
-    private func syncFrame(for view: SynchronizedGIFImageView, rep: NSBitmapImageRep, uptime: TimeInterval) {
-        let durations = frameDurations(for: rep)
-        let target = AnimatedImagePlayback.frameIndex(at: uptime, durations: durations)
+    private func syncFrame(for view: SynchronizedGIFImageView, rep: NSBitmapImageRep, uptime: TimeInterval) -> Int {
+        let box = repFrames(for: rep)
+        let target = AnimatedImagePlayback.frameIndex(at: uptime, durations: box.durations)
         setFrame(target, on: rep, for: view)
+        return target
+    }
+
+    private func timeUntilNextFrame(for rep: NSBitmapImageRep, uptime: TimeInterval) -> TimeInterval {
+        let box = repFrames(for: rep)
+        guard box.totalDuration > 0, !box.durations.isEmpty else { return Self.maxTickInterval }
+        var position = uptime.truncatingRemainder(dividingBy: box.totalDuration)
+        if position < 0 { position += box.totalDuration }
+        for duration in box.durations {
+            if position < duration {
+                return max(Self.minTickInterval, duration - position)
+            }
+            position -= duration
+        }
+        return box.durations[0]
     }
 
     private func setFrame(_ index: Int, on rep: NSBitmapImageRep, for view: SynchronizedGIFImageView) {
         guard view.lastRenderedFrameIndex != index else { return }
-        let current = rep.value(forProperty: .currentFrame) as? Int
-        if current != index {
-            rep.setProperty(.currentFrame, withValue: index)
+        let box = repFrames(for: rep)
+        let cgImage: CGImage?
+        if let cached = box.cgFrames[index] {
+            cgImage = cached
+        } else {
+            let current = rep.value(forProperty: .currentFrame) as? Int
+            if current != index {
+                rep.setProperty(.currentFrame, withValue: index)
+            }
+            cgImage = rep.cgImage
+            if let cgImage {
+                let frameBytes = cgImage.bytesPerRow * cgImage.height
+                if frameBytes > 0, frameBytes <= Self.maxSingleFrameBytes {
+                    if box.cachedBytes + frameBytes > Self.maxCachedBytesPerRep {
+                        box.cgFrames.removeAll(keepingCapacity: true)
+                        box.cachedBytes = 0
+                    }
+                    box.cgFrames[index] = cgImage
+                    box.cachedBytes += frameBytes
+                }
+            }
         }
-        view.lastRenderedFrameIndex = index
-        view.needsDisplay = true
+        view.applyFrame(cgImage, index: index)
     }
 
     private func bitmapRep(in image: NSImage?) -> NSBitmapImageRep? {
@@ -231,8 +327,8 @@ private final class AnimatedGIFClock {
         rep.value(forProperty: .frameCount) as? Int ?? 1
     }
 
-    private func frameDurations(for rep: NSBitmapImageRep) -> [TimeInterval] {
-        if let cached = durationsByRep.object(forKey: rep) { return cached.durations }
+    private func repFrames(for rep: NSBitmapImageRep) -> RepFrames {
+        if let cached = framesByRep.object(forKey: rep) { return cached }
         let count = frameCount(of: rep)
         let saved = rep.value(forProperty: .currentFrame) as? Int ?? 0
         var durations: [TimeInterval] = []
@@ -243,7 +339,8 @@ private final class AnimatedGIFClock {
             durations.append(AnimatedImagePlayback.normalizedDuration(raw))
         }
         rep.setProperty(.currentFrame, withValue: saved)
-        durationsByRep.setObject(DurationBox(durations), forKey: rep)
-        return durations
+        let box = RepFrames(durations)
+        framesByRep.setObject(box, forKey: rep)
+        return box
     }
 }

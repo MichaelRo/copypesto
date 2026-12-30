@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 import Foundation
 import Observation
+import PestoCore
 
 struct ShelfScrollRequest: Equatable {
     let id: UUID
@@ -28,5 +29,23 @@ final class ShelfScrollState {
     func refreshAutoPlay() {
         let allowed = AnimatedImageSettings.autoPlayAllowed
         if autoPlayAllowed != allowed { autoPlayAllowed = allowed }
+    }
+}
+
+/// Settings hoisted out of per-card `@AppStorage` subscriptions so 15–30 realized cards share one `GridView` observer.
+struct CardSettings: Equatable {
+    var cardSizeRaw: String
+    var cardWidth: Int
+    var nsfwModeRaw: String
+    var linkPreviews: Bool
+
+    @MainActor
+    static func current() -> Self {
+        Self(
+            cardSizeRaw: AppDefaults.store.value(for: Setting.cardSize),
+            cardWidth: AppDefaults.store.value(for: Setting.cardWidth),
+            nsfwModeRaw: AppDefaults.store.value(for: Setting.nsfwMode),
+            linkPreviews: AppDefaults.store.value(for: Setting.linkPreviews)
+        )
     }
 }

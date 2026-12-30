@@ -22,6 +22,11 @@
     <string>$(CURRENT_PROJECT_VERSION)</string>
     <key>XPCService</key>
     <dict>
+        <key>EnvironmentVariables</key>
+        <dict>
+            <key>MallocLargeCache</key>
+            <string>0</string>
+        </dict>
         <key>RunLoopType</key>
         <string>NSRunLoop</string>
         <key>ServiceType</key>

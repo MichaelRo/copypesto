@@ -28,7 +28,11 @@ extension AppDelegate {
             stackSession.stop()
             return
         }
+        let pastedSourceID = appState.activeStack?.current?.sourceItemID
         appState.activeStack?.advance()
+        if let pastedSourceID {
+            Task { await appState.noteAnswerPasted(from: pastedSourceID) }
+        }
         guard let updated = appState.activeStack else { return }
         if updated.isComplete {
             finishStack(showing: updated)

@@ -41,11 +41,32 @@ struct CardAccessibility {
     /// A mask drawn as dots is read one dot at a time; it is "hidden" instead, and what the mask keeps (the last four
     /// digits, a key's prefix, "45 characters hidden") is still said.
     static func spokenMask(_ mask: String) -> String {
-        let withoutDots = mask.replacingOccurrences(
-            of: "[•\\s]*•[•\\s]*", with: " hidden ", options: .regularExpression
-        )
-        let words = withoutDots.split(whereSeparator: \.isWhitespace).joined(separator: " ")
-        return words.isEmpty ? "hidden" : words
+        var words: [String] = []
+        var currentWord = ""
+        var pendingDotRun = false
+        for char in mask {
+            if char == "•" {
+                if !currentWord.isEmpty {
+                    words.append(currentWord)
+                    currentWord.removeAll(keepingCapacity: true)
+                }
+                pendingDotRun = true
+            } else if char.isWhitespace {
+                if !currentWord.isEmpty {
+                    words.append(currentWord)
+                    currentWord.removeAll(keepingCapacity: true)
+                }
+            } else {
+                if pendingDotRun {
+                    words.append("hidden")
+                    pendingDotRun = false
+                }
+                currentWord.append(char)
+            }
+        }
+        if !currentWord.isEmpty { words.append(currentWord) }
+        if pendingDotRun { words.append("hidden") }
+        return words.isEmpty ? "hidden" : words.joined(separator: " ")
     }
 
     static func categoryName(_ category: SensitivityCategory) -> String {

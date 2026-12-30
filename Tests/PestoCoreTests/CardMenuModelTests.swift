@@ -119,17 +119,23 @@ struct CardMenuModelTests {
         #expect(CardMenuModel.privacyEntries(iOSShown).contains(.hideAgain))
     }
 
-    @Test("Edit Text is an Option alternate of Show Details on the Mac; iOS edits inline inside Details")
+    @Test("textEditable gates primary Edit vs Show Details across all clip kinds, with no Option Edit Text alternate")
     func whenOtherTypes_thenEditTextFollowsTextEditOutcome() {
         for type in ClipboardType.allCases {
             let expected = TextEditOutcome.isEditable(type: type, analysisPending: false)
             let macFacts = facts(.mac, type)
             #expect(!CardMenuModel.layout(for: macFacts).all.contains(.editText))
-            #expect((CardMenuModel.alternate(of: .showDetails, in: macFacts) == .editText) == expected, "mac \(type)")
+            #expect(CardMenuModel.textEditable(macFacts) == expected, "mac \(type)")
+            #expect(
+                CardMenuModel.alternate(of: .showDetails, in: macFacts) == nil,
+                "mac \(type) has no Option alternate"
+            )
             #expect(!CardMenuModel.layout(for: facts(.iOS, type)).all.contains(.editText), "iOS \(type)")
+            #expect(CardMenuModel.textEditable(facts(.iOS, type)) == expected, "iOS \(type)")
         }
         var pendingURL = facts(.mac, .url)
         pendingURL.isPending = true
+        #expect(!CardMenuModel.textEditable(pendingURL))
         #expect(CardMenuModel.alternate(of: .showDetails, in: pendingURL) == nil)
     }
 
@@ -150,12 +156,12 @@ struct CardMenuModelTests {
         }
     }
 
-    @Test("Mac Option alternates expose Copy Plain Text, Paste as File, Save Image As, and Edit Text safely")
+    @Test("Mac Option alternates expose Copy Plain Text, Paste as File, and Save Image As safely")
     func whenMacAlternatesQueried_thenRespectsTypeAndPrivacy() {
         let text = facts(.mac, .text)
         #expect(CardMenuModel.alternate(of: .copy, in: text) == .copyPlain)
         #expect(CardMenuModel.alternate(of: .paste, in: text) == .pasteAsFile)
-        #expect(CardMenuModel.alternate(of: .showDetails, in: text) == .editText)
+        #expect(CardMenuModel.alternate(of: .showDetails, in: text) == nil)
         #expect(CardMenuModel.shortcut(of: .showDetails, in: text) == .commandI)
 
         let image = facts(.mac, .image)

@@ -163,9 +163,9 @@ public enum CardMenuModel {
 
     // MARK: Rules shared by both
 
-    /// Edit Text belongs to every text-backed clip kind (`TextEditOutcome.isEditable`), and only when the host's
+    /// Edit belongs to every text-backed clip kind (`TextEditOutcome.isEditable`), and only when the host's
     /// policy allows it for this clip.
-    static func textEditable(_ facts: CardMenuFacts) -> Bool {
+    public static func textEditable(_ facts: CardMenuFacts) -> Bool {
         TextEditOutcome.isEditable(type: facts.type, analysisPending: facts.isPending)
             && facts.canEditText && !facts.isConcealed
     }
@@ -266,8 +266,6 @@ public enum CardMenuModel {
         case .saveImage:
             return facts.type == .image && !facts.isConcealed && !facts.isHiddenSecret && !facts.isPending
                 && !facts.unavailable.contains(.saveImage) ? .saveImageAs : nil
-        case .showDetails:
-            return textEditable(facts) && !facts.unavailable.contains(.editText) ? .editText : nil
         default:
             return nil
         }

@@ -22,6 +22,7 @@ private final class HandlerLog {
         coordinator.onSelectAll = { self.fired.append("onSelectAll") }
         coordinator.onReturnPlain = { self.fired.append("onReturnPlain") }
         coordinator.onReturnPlainFromSearch = { self.fired.append("onReturnPlainFromSearch") }
+        coordinator.onOptionReturnFromSearch = { self.fired.append("onOptionReturnFromSearch") }
         coordinator.onPrevPinboard = { self.fired.append("onPrevPinboard") }
         coordinator.onNextPinboard = { self.fired.append("onNextPinboard") }
         coordinator.onPrevAppChip = { self.fired.append("onPrevAppChip") }
@@ -71,6 +72,7 @@ struct ShelfKeyReferenceBindingTests {
         "⌘ A Select every clip shown": ["onSelectAll"],
         "⌘ 1–9 Paste the clip in that position": ["onPasteNth"],
         "⌘ Return Ask Pesto about the search": ["onAskFromSearch"],
+        "⌥ Return In search, select the focused result": ["onOptionReturnFromSearch"],
         "⌘ E Show or hide a covered clip (⌘Return does too)": ["onShowHidden", "onShowHidden"],
         "Tab In search, move through the filters": ["onFilterChipMove"],
         "⇧ Tab In search, move back through the filters": ["onFilterChipMove"],

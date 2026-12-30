@@ -400,6 +400,7 @@ extension ClipboardCard {
 
     func releaseOffscreenThumbnail() {
         thumbnail = nil
+        thumbnailBackdrop = nil
         thumbnailIsAnimated = false
         thumbnailByteSize = 0
         urlOGImage = nil

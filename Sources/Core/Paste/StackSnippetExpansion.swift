@@ -56,7 +56,8 @@ public extension PasteStack.Item {
             pasteboardData: Data(expanded.utf8),
             pasteboardType: "public.utf8-plain-text",
             richPayload: expandedRich,
-            isProtected: isProtected
+            isProtected: isProtected,
+            sourceItemID: sourceItemID
         )
     }
 }

@@ -100,13 +100,6 @@ extension GridView {
         scrollTrigger.scrollToStart(firstItemID: displayedItems.first?.id)
     }
 
-    var cardTransition: AnyTransition {
-        .asymmetric(
-            insertion: .scale(scale: 0.92).combined(with: .opacity),
-            removal: .scale(scale: 0.9).combined(with: .opacity)
-        )
-    }
-
     /// The same row stays on screen and shows the new collection's clips: it starts at the first clip, offset toward
     /// the
     /// side the new collection's chip is on and clear, and eases in. A row thrown away and rebuilt (what `.id` on the
@@ -120,8 +113,9 @@ extension GridView {
         var instant = Transaction()
         instant.disablesAnimations = true
         withTransaction(instant) {
-            collectionShift = (layoutDirection == .rightToLeft ? -direction : direction) * ShelfMotion.collectionSlide
-            collectionOpacity = 0
+            collectionTransition.shift = (layoutDirection == .rightToLeft ? -direction : direction)
+                * ShelfMotion.collectionSlide
+            collectionTransition.opacity = 0
         }
         // Both writes in one turn would be one transaction that ends where it began. The return waits one frame, so the
         // row is drawn once at the start and then eased in.
@@ -130,8 +124,8 @@ extension GridView {
             try? await Task.sleep(for: .milliseconds(16))
             guard !Task.isCancelled else { return }
             withAnimation(Motion.animation(ShelfMotion.switchEase)) {
-                collectionShift = 0
-                collectionOpacity = 1
+                collectionTransition.shift = 0
+                collectionTransition.opacity = 1
             }
         }
     }
@@ -196,6 +190,13 @@ extension GridView {
         let item = cachedFilteredItems[index]
         guard ShelfKeyGate.plainPasteAllowed(for: item.type) else { return }
         selectItemWithTransform(item, transform: .stripFormatting)
+    }
+
+    /// ⌥Return in the search field: toggle selection of the focused result without leaving search.
+    func toggleSelectionFromSearch() {
+        guard !copyOnly, !cachedFilteredItems.isEmpty else { return }
+        let index = min(max(focusedIndex, 0), cachedFilteredItems.count - 1)
+        selection.toggle(cachedFilteredItems[index].id)
     }
 
     func selectAllShown() {
@@ -438,6 +439,16 @@ extension GridView {
 
     // MARK: - Save Image and Copy As
 
+    func allowsQuickLook(for item: ClipboardItem) -> Bool {
+        !item.isDeleted && !appState.isHistoryLockedNow() && !appState.isWithheldByCollectionLock(item)
+            && ShelfKeyGate.quickLookAllowed(
+                isHidden: item.sensitivityRaw != nil,
+                isFilteredContent: item.isNSFW,
+                isPendingAnalysis: item.analysisPending,
+                isCoveredForSharing: isPrivacyBlurred
+            )
+    }
+
     /// ⌘Y: Quick Look on the focused clip; nothing opens for a clip that is covered.
     func quickLookFocused() {
         keyboardRevealedID = nil
@@ -445,13 +456,8 @@ extension GridView {
         if quickLookController.isOpen { return quickLookController.close() }
         guard displayedItems.indices.contains(focusedIndex) else { return }
         let item = displayedItems[focusedIndex]
-        guard ShelfKeyGate.quickLookAllowed(
-            isHidden: item.sensitivityRaw != nil,
-            isFilteredContent: item.isNSFW,
-            isPendingAnalysis: item.analysisPending,
-            isCoveredForSharing: isPrivacyBlurred
-        ) else { return }
-        quickLookController.toggle(item: item)
+        guard allowsQuickLook(for: item) else { return }
+        quickLookController.toggle(item: item, container: modelContext.container) { allowsQuickLook(for: item) }
     }
 
     /// ⇧Return: the focused clip's text, pasted without formatting.
@@ -512,15 +518,16 @@ extension GridView {
         }
     }
 
+    private func canCopyLive(_ item: ClipboardItem) -> Bool {
+        !item.isDeleted && !appState.isHistoryLockedNow() && !appState.isWithheldByCollectionLock(item)
+    }
+
     func copyText(_ item: ClipboardItem, _ text: String, protected: Bool = false) {
+        guard canCopyLive(item) else { return }
         let isProtected = protected || item.sensitivityRaw != nil
         appState.writeText(text, protected: isProtected)
         appState.noteCopied(item, in: modelContext)
-        if isProtected {
-            Announcer.announce("Copied")
-        } else {
-            Announcer.announce("Copied \(text)")
-        }
+        Announcer.announce(isProtected ? "Copied" : "Copied \(text)")
     }
 
     /// Copy Recognized Text (ADR 0009): the text becomes a clip of its own and the picture stays where it is.
@@ -532,11 +539,12 @@ extension GridView {
     }
 
     func copyImageData(_ data: Data, from item: ClipboardItem) {
-        guard let image = NSImage(data: data) else { return }
+        guard canCopyLive(item), let image = NSImage(data: data) else { return }
         copyImage(image, from: item)
     }
 
     func copyImage(_ image: NSImage, from item: ClipboardItem) {
+        guard canCopyLive(item) else { return }
         appState.writeImage(image, protected: item.sensitivityRaw != nil)
         appState.noteCopied(item, in: modelContext)
         Announcer.announce("Copied image")

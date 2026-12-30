@@ -174,12 +174,14 @@ public extension PasteStack.Item {
                 pasteboardData: plaintext,
                 pasteboardType: blob.mimeType,
                 richPayload: rich,
-                isProtected: item.sensitivityRaw != nil
+                isProtected: item.sensitivityRaw != nil,
+                sourceItemID: item.id
             )
         } else {
             self.init(
                 previewText: shown, label: label, payloadKind: isText ? .text(display) : .nonText,
-                isProtected: item.sensitivityRaw != nil
+                isProtected: item.sensitivityRaw != nil,
+                sourceItemID: item.id
             )
         }
     }

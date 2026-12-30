@@ -48,7 +48,20 @@ public final class SourceIconCache {
     public func image(forBundleID bundleID: String?) -> NSImage? {
         guard let bundleID else { return nil }
         if let cached = images[bundleID] { return cached }
-        guard let image = NSImage(data: record(for: bundleID).iconData) else { return nil }
+        let data = record(for: bundleID).iconData
+        guard !data.isEmpty else { return nil }
+        let decoded: NSImage? = if let cgImage = ImageDownsampler.decodeTrustedPNG(data) {
+            NSImage(
+                cgImage: cgImage,
+                size: NSSize(
+                    width: max(1, CGFloat(cgImage.width) / 2),
+                    height: max(1, CGFloat(cgImage.height) / 2)
+                )
+            )
+        } else {
+            NSImage(data: data)
+        }
+        guard let image = decoded else { return nil }
         images[bundleID] = image
         return image
     }

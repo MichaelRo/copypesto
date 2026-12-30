@@ -21,13 +21,16 @@ struct GlassCardModifier: ViewModifier {
     var markTint: Color?
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.shelfDrawsGlass) private var shelfDrawsGlass
-    @AppStorage(Setting.appTheme) private var themeRaw: String
-    @AppStorage(Setting.appThemeDark) private var darkThemeRaw: String
+    @Environment(\.pestoResolvedTheme) private var resolvedTheme
 
     private var glow: CardGlow? {
         guard showsGlow else { return nil }
         let isDark = colorScheme == .dark
-        let theme = AppTheme.resolve(light: themeRaw, dark: darkThemeRaw, isDark: isDark)
+        let theme = resolvedTheme ?? AppTheme.resolve(
+            light: AppDefaults.store.value(for: Setting.appTheme),
+            dark: AppDefaults.store.value(for: Setting.appThemeDark),
+            isDark: isDark
+        )
         return CardGlow.decide(
             colorHex: glowColorHex, themeAccentHex: theme.accentHex(dark: isDark), isDark: isDark,
             isGlass: shelfDrawsGlass ?? false, increaseContrast: contrast == .increased, isSelected: isSelected
@@ -48,25 +51,30 @@ struct GlassCardModifier: ViewModifier {
         return 0.75
     }
 
+    /// On a dark Liquid Glass shelf, resting cards have a 10% alpha fill whose 10% shadow contributes ~1% opacity
+    /// while forcing an offscreen translucent shadow pass per card per frame; skip it at rest and keep it when lifted.
+    private var drawsDropShadow: Bool {
+        !(shelfDrawsGlass == true && colorScheme == .dark && !isLifted)
+    }
+
     func body(content: Content) -> some View {
         content
             .background {
-                // The shadow belongs to this fill alone: cast by the whole card it re-blurred the text and pictures
-                // on top of it each frame.
-                RoundedRectangle(cornerRadius: cornerRadius).adaptiveCardFill()
-                    .overlay {
-                        if let markTint {
-                            RoundedRectangle(cornerRadius: cornerRadius).fill(markTint)
-                        }
-                    }
-                    .overlay { CardGlowView(glow: glow).clipShape(RoundedRectangle(cornerRadius: cornerRadius)) }
+                let shape = RoundedRectangle(cornerRadius: cornerRadius)
+                // Cast the shadow from the base rounded fill alone — before `markTint` and `CardGlowView` — so the
+                // radial gradient and tint wash never become part of the shadow source.
+                shape.adaptiveCardFill()
                     .shadow(
-                        color: .black.opacity(isLifted ? 0.28 : 0.10),
-                        radius: isLifted ? 14 : 4,
-                        y: isLifted ? 8 : 2
+                        color: drawsDropShadow ? .black.opacity(isLifted ? 0.28 : 0.10) : .clear,
+                        radius: drawsDropShadow ? (isLifted ? 14 : 4) : 0,
+                        y: drawsDropShadow ? (isLifted ? 8 : 2) : 0
                     )
+                    .overlay {
+                        if let markTint { shape.fill(markTint) }
+                    }
+                    .overlay { CardGlowView(glow: glow).clipShape(shape) }
                 if isSelected {
-                    RoundedRectangle(cornerRadius: cornerRadius).fill(accent.opacity(0.14))
+                    shape.fill(accent.opacity(0.14))
                 }
             }
             .overlay {

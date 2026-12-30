@@ -134,7 +134,7 @@ final class SmartAndLockedCollectionsUITests: PestoUITestCase {
         let target = card(containing: "Team lunch")
         XCTAssertTrue(target.waitUntilExists(timeout: 10))
         target.rightClick()
-        let showDetails = app.menuItems["Show Details"].firstMatch
+        let showDetails = app.menuItems["Edit"].firstMatch
         XCTAssertTrue(showDetails.waitUntilExists(timeout: 5))
         showDetails.click()
 

@@ -14,6 +14,7 @@ public final class SourceAppCatalogStore {
 
     @ObservationIgnored public let fileURL: URL
     private var entries: [String: SyncAppCatalog.Entry] = [:]
+    public private(set) var revision = 0
     /// Most recently arrived first, so the bound drops the apps seen longest ago.
     @ObservationIgnored private var order: [String] = []
     @ObservationIgnored private let logger = Logger(subsystem: AppIdentity.logSubsystem, category: "SourceApps")
@@ -61,12 +62,14 @@ public final class SourceAppCatalogStore {
         while order.count > Self.maxEntries, let dropped = order.popLast() {
             entries[dropped] = nil
         }
+        revision &+= 1
         save()
     }
 
     public func clear() {
         entries = [:]
         order = []
+        revision &+= 1
         try? FileManager.default.removeItem(at: fileURL)
     }
 

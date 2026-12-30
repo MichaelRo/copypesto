@@ -67,32 +67,60 @@ enum CardMedia {
     struct Picture {
         let image: UIImage
         let isAnimated: Bool
+        var backdrop: UIImage?
         var animation: GIFFrames.Animation?
     }
 
     /// A GIF's frames are decoded only when `frames` names a budget, from the service's small GIF (it caches it).
+    /// `ThumbnailCache` hits return immediately without blocking on `ScrollDecodeLimiter`; only cache misses are
+    /// concurrency-bounded while scrolling (I1).
     @MainActor
     static func picture(
-        itemID: UUID, byteSize: Int, container: ModelContainer?, maxPixel: Int, frames: GIFFrames.Budget? = nil
+        itemID: UUID,
+        byteSize: Int,
+        container: ModelContainer?,
+        maxPixel: Int,
+        frames: GIFFrames.Budget? = nil,
+        allowsBackdrop: Bool = true
     ) async
     -> Picture? {
         let caches = maxPixel <= cardPixel
         if caches, let cached = ThumbnailCache.shared.entry(for: itemID, byteSize: byteSize),
            !(cached.isAnimated && frames != nil)
         {
-            return Picture(image: cached.image, isAnimated: cached.isAnimated)
+            return Picture(
+                image: cached.image,
+                isAnimated: cached.isAnimated,
+                backdrop: allowsBackdrop ? cached.backdrop : nil
+            )
         }
         guard let container else { return nil }
+        guard await ScrollDecodeLimiter.shared.acquire() else { return nil }
+        defer { ScrollDecodeLimiter.shared.releaseSoon() }
         let service = await ThumbnailServices.shared.service(for: container)
         guard let thumbnail = await service.thumbnail(for: itemID, maxPixel: maxPixel),
-              let image = await decode(thumbnail.data),
+              let decoded = await decode(
+                  thumbnail.data,
+                  maxPixel: maxPixel,
+                  makesBackdrop: caches && allowsBackdrop
+              ),
               !Task.isCancelled else { return nil }
         if caches {
             ThumbnailCache.shared.store(
-                .init(image: image, isAnimated: thumbnail.isAnimated, byteSize: byteSize), for: itemID
+                .init(
+                    image: decoded.image,
+                    isAnimated: thumbnail.isAnimated,
+                    byteSize: byteSize,
+                    backdrop: decoded.backdrop
+                ),
+                for: itemID
             )
         }
-        var picture = Picture(image: image, isAnimated: thumbnail.isAnimated)
+        var picture = Picture(
+            image: decoded.image,
+            isAnimated: thumbnail.isAnimated,
+            backdrop: decoded.backdrop
+        )
         if thumbnail.isAnimated,
            let frames { picture.animation = await GIFFrames.decode(thumbnail.data, budget: frames) }
         return picture
@@ -157,6 +185,100 @@ enum CardMedia {
     @concurrent
     static func decode(_ data: Data) async -> UIImage? {
         await UIImage(data: data)?.byPreparingForDisplay()
+    }
+
+    /// Decodes directly to a downsampled `CGImage` + `byPreparingForDisplay()`, avoiding full-resolution bitmap
+    /// allocation, and optionally pre-renders a 12 px ambient backdrop in memory (I1, X2).
+    @concurrent
+    static func decode(
+        _ data: Data,
+        maxPixel: Int,
+        makesBackdrop: Bool
+    ) async
+    -> (image: UIImage, backdrop: UIImage?)? {
+        if let cgImage = ImageDownsampler.thumbnailCGImage(from: data, maxPixel: maxPixel) {
+            let backdrop: UIImage? = if makesBackdrop, let bg = ImageDownsampler.ambientBackdrop(from: cgImage) {
+                UIImage(cgImage: bg)
+            } else {
+                nil
+            }
+            let raw = UIImage(cgImage: cgImage)
+            let prepared = await raw.byPreparingForDisplay() ?? raw
+            return (prepared, backdrop)
+        }
+        guard let fallback = await UIImage(data: data)?.byPreparingForDisplay() else { return nil }
+        return (fallback, nil)
+    }
+}
+
+/// Bounds concurrent cache-miss thumbnail decodes while the library grid is actively scrolling so fast flicks stay
+/// smooth without blocking cache hits or leaking permits on cancellation (I1).
+actor ScrollDecodeLimiter {
+    static let shared = ScrollDecodeLimiter()
+
+    private var isScrolling = false
+    private var inFlight = 0
+    private var nextWaiterID: UInt64 = 0
+    private var waiters: [(id: UInt64, continuation: CheckedContinuation<Bool, Never>)] = []
+
+    private var limit: Int {
+        isScrolling ? 2 : 6
+    }
+
+    nonisolated func setScrolling(_ scrolling: Bool) {
+        Task { await updateScrolling(scrolling) }
+    }
+
+    nonisolated func releaseSoon() {
+        Task { await release() }
+    }
+
+    private func updateScrolling(_ scrolling: Bool) {
+        isScrolling = scrolling
+        drainWaiters()
+    }
+
+    func acquire() async -> Bool {
+        if Task.isCancelled { return false }
+        if inFlight < limit {
+            inFlight += 1
+            return true
+        }
+        nextWaiterID &+= 1
+        let waiterID = nextWaiterID
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                if Task.isCancelled {
+                    continuation.resume(returning: false)
+                } else if inFlight < limit {
+                    inFlight += 1
+                    continuation.resume(returning: true)
+                } else {
+                    waiters.append((waiterID, continuation))
+                }
+            }
+        } onCancel: {
+            Task { await self.cancelWaiter(id: waiterID) }
+        }
+    }
+
+    private func cancelWaiter(id: UInt64) {
+        guard let index = waiters.firstIndex(where: { $0.id == id }) else { return }
+        let removed = waiters.remove(at: index)
+        removed.continuation.resume(returning: false)
+    }
+
+    private func release() {
+        inFlight = max(0, inFlight - 1)
+        drainWaiters()
+    }
+
+    private func drainWaiters() {
+        while inFlight < limit, !waiters.isEmpty {
+            let next = waiters.removeFirst()
+            inFlight += 1
+            next.continuation.resume(returning: true)
+        }
     }
 }
 

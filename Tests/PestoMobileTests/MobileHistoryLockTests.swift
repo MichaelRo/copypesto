@@ -295,7 +295,10 @@ struct MobileHistoryLockTests {
         #expect(try surfaces.widgetSnapshot().clips.isEmpty)
         #expect(try WidgetContent(snapshot: surfaces.widgetSnapshot(), size: .medium).state == .locked)
 
-        try await library.add("another clip")
+        try await library.service.ingest(#require(ClipCapture.text("another clip")))
+        await library.service.waitForBackgroundWork()
+        library.store.refresh()
+        #expect(library.store.items.isEmpty)
         await library.state.writeQuickInsertAsync()
         library.state.didLeaveForeground()
         await library.state.refreshWidgetPresence()
@@ -310,6 +313,7 @@ struct MobileHistoryLockTests {
         let setting = LockSetting(true)
         setting.showsOutside = true
         let library = try await library(setting)
+        await library.state.unlockHistory()
         let root = try temporaryFolder("lock-surfaces-shown")
         defer { try? FileManager.default.removeItem(at: root) }
         let surfaces = surfaces(library, root: root)

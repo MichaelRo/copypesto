@@ -71,7 +71,12 @@ final class CardMediaState {
                 await loadPicture(item.id, byteSize)
             } else {
                 await CardMedia.picture(
-                    itemID: item.id, byteSize: byteSize, container: container, maxPixel: CardMedia.cardPixel
+                    itemID: item.id,
+                    byteSize: byteSize,
+                    container: container,
+                    maxPixel: CardMedia.cardPixel,
+                    allowsBackdrop: item.sensitivityRaw == nil && !item.isNSFW && !item.isAlwaysCovered
+                        && !item.analysisPending && !isConcealed
                 )
             }
             guard !Task.isCancelled else { return }

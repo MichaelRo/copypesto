@@ -55,9 +55,20 @@ extension MobileAppState {
 
     func quickInsertHistoryChanged() {
         guard quickInsert?.isEnabled() == true else { return }
+        quickInsertNeedsWrite = true
+        scheduleQuickInsertRewrite(delay: QuickInsertPolicy.rewriteDelay)
+    }
+
+    func scheduleQuickInsertBackfill() {
+        guard quickInsert?.isEnabled() == true else { return }
+        quickInsertNeedsWrite = true
+        scheduleQuickInsertRewrite(delay: quickInsertBackfillDelay)
+    }
+
+    private func scheduleQuickInsertRewrite(delay: Duration) {
         quickInsertRewrite?.cancel()
         quickInsertRewrite = Task { [weak self] in
-            try? await Task.sleep(for: QuickInsertPolicy.rewriteDelay)
+            try? await Task.sleep(for: delay)
             guard !Task.isCancelled else { return }
             await self?.writeQuickInsertAsync()
         }
@@ -105,6 +116,7 @@ extension MobileAppState {
         guard keyRecoveryState == nil else { return nil }
         quickInsertRewrite?.cancel()
         quickInsertRewrite = nil
+        quickInsertNeedsWrite = false
         quickInsertGeneration &+= 1
         let expectedGeneration = quickInsertGeneration
         guard let target = quickInsert else { return nil }
@@ -166,28 +178,37 @@ extension MobileAppState {
             }
             let key = try stillTarget.keys.loadOrCreate()
             // Write the sealed clip list FIRST so switching apps immediately or cancelling mid-thumbnail work never
-            // leaves the keyboard blank or stale (Cook #4). Sidecar thumbnails, GIFs, and pictures follow after.
+            // leaves the keyboard blank or stale (Cook #4). Coalesce Darwin notifications to a single post after
+            // thumbnails and GIFs finish (or on early exit/cancellation via defer) so an open keyboard doesn't
+            // re-decrypt 3x per copy burst (K2.3).
             stillTarget.pictures.keepOnly(set)
             try stillTarget.file.write(set, with: key)
+            var postedNotification = false
+            defer {
+                if !postedNotification {
+                    Self.postQuickInsertUpdatedNotification()
+                }
+            }
             try? KeyboardSizeStore(root: stillTarget.file.root).saveTheme(
                 set.accent,
                 fallbackSize: set.keyboardSize,
                 at: set.createdAt
             )
             lastQuickInsertSet = set
-            Self.postQuickInsertUpdatedNotification()
+            quickInsertNeedsWrite = false
 
             await context.thumbSync(set, context.container, stillTarget.thumbs, key)
             guard let writeTarget = canCommitQuickInsert(expectedGeneration: context.expectedGeneration) else {
                 cleanupSidecarsIfInactive(stillTarget)
                 return
             }
-            Self.postQuickInsertUpdatedNotification()
             guard await syncQuickInsertGIFs(for: set, context: context, target: writeTarget, key: key) else { return }
             guard canCommitQuickInsert(expectedGeneration: context.expectedGeneration) != nil else {
                 cleanupSidecarsIfInactive(writeTarget)
                 return
             }
+            postedNotification = true
+            Self.postQuickInsertUpdatedNotification()
             syncQuickInsertPictures(.init(
                 set: set, container: context.container, target: writeTarget, key: key,
                 makesNew: context.makesPictures, expectedGeneration: context.expectedGeneration
@@ -213,9 +234,6 @@ extension MobileAppState {
             case .none: gifsStore.removeAll()
             case .keyboard:
                 try await Self.syncAnimatedGIFs(for: set, in: context.container, store: gifsStore, key: key)
-                if canCommitQuickInsert(expectedGeneration: context.expectedGeneration) != nil {
-                    Self.postQuickInsertUpdatedNotification()
-                }
             }
             return true
         } catch is CancellationError {
@@ -412,11 +430,14 @@ extension MobileAppState {
         removeClipsFromQuickInsert(ids: Set(items.filter(\.isAlwaysCovered).map(\.id)))
     }
 
-    /// Removes a newly locked collection and its carried clips from disk immediately, then schedules a full rebuild.
-    func removeCollectionFromQuickInsert(collectionID: UUID) {
+    /// Removes a newly locked collection and every clip belonging to it from disk immediately (even when the
+    /// collection is not listed as a keyboard chip), then schedules a debounced full backfill.
+    func removeCollectionFromQuickInsert(collectionID: UUID, clipIDs: Set<UUID> = []) {
         narrowQuickInsert { set in
-            let dropped = set.collections.first { $0.id == collectionID }?.entryIDs ?? []
-            return (set.removing(collectionID: collectionID), Set(dropped))
+            let listed = set.collections.first { $0.id == collectionID }?.entryIDs ?? []
+            let dropped = Set(listed).union(clipIDs)
+            let stripped = set.removing(collectionID: collectionID).removing(entryIDs: dropped)
+            return (stripped, dropped)
         }
     }
 
@@ -437,7 +458,8 @@ extension MobileAppState {
         } else {
             emptyQuickInsert()
         }
-        _ = startQuickInsertWrite()
+        // Privacy/deletion strip is already on disk; debounce only the non-destructive backfill (I3/E1).
+        scheduleQuickInsertBackfill()
     }
 
     private func writeFilteredQuickInsert(
@@ -468,6 +490,7 @@ extension MobileAppState {
     func emptyQuickInsert() {
         quickInsertRewrite?.cancel()
         quickInsertRewrite = nil
+        quickInsertNeedsWrite = false
         quickInsertGeneration &+= 1
         let expectedGeneration = quickInsertGeneration
         lastQuickInsertSet = nil
@@ -496,6 +519,7 @@ extension MobileAppState {
     func removeQuickInsert() {
         quickInsertRewrite?.cancel()
         quickInsertRewrite = nil
+        quickInsertNeedsWrite = false
         quickInsertGeneration &+= 1
         let expectedGeneration = quickInsertGeneration
         lastQuickInsertSet = nil

@@ -30,7 +30,7 @@ struct LibraryGrid: View {
     @State private var hasListed = false
     @State private var handledSyncRevision = 0
     @State private var suppressNextMoveAnimation = false
-    @State private var position: CardIdentity?
+    @State private var debouncedQuery = ""
     @State private var hasRestoredPosition = false
     @State private var listedScope: LibraryScope?
     @State private var wasSearching = false
@@ -51,6 +51,7 @@ struct LibraryGrid: View {
         )
         let cardWidth = CardGridLayout.cardWidth(rowWidth: rowWidth, columns: count)
         let showsChips = showsChipRow && (!store.items.isEmpty || !collections.isEmpty || library.isSearching)
+        let displayedScope = listedScope ?? library.filter.scope
         VStack(spacing: 0) {
             if showsChips {
                 LibraryChipRow(showsScopes: showsScopeChips)
@@ -60,27 +61,35 @@ struct LibraryGrid: View {
             }
             ScrollViewReader { scrollProxy in
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 14) {
+                    VStack(alignment: .leading, spacing: 0) {
                         Color.clear.frame(height: 0).id("library-grid-top")
-                        if !appState.storeIsOnDisk { notSavedBanner }
-                        if showsSnippetPlaceholderHint, !ids.isEmpty { snippetPlaceholderHint }
-                        grid(ids, columns: count, cardWidth: cardWidth)
-                            .environment(\.cardClock, minute)
-                            .environment(\.peerDeviceNames, appState.peerDeviceNames)
-                            .environment(\.sourceAppCatalog, appState.sourceApps)
+                        VStack(alignment: .leading, spacing: 14) {
+                            if !appState.storeIsOnDisk { notSavedBanner }
+                            if showsSnippetPlaceholderHint(for: displayedScope), !ids.isEmpty {
+                                snippetPlaceholderHint
+                            }
+                            grid(ids, columns: count, cardWidth: cardWidth, displayedScope: displayedScope)
+                                .environment(\.cardClock, minute)
+                                .environment(\.peerDeviceNames, appState.peerDeviceNames)
+                                .environment(\.sourceAppCatalog, appState.sourceApps)
+                        }
+                        .transaction(value: listedScope) { $0.animation = nil }
                     }
                     .padding(.top, 8)
                     .padding(.bottom, 32)
                 }
                 .accessibilityIdentifier(MobileAccessibilityID.clipScrollView)
                 .softBottomScrollEdge()
-                .scrollPosition(id: $position, anchor: .top)
                 .onScrollGeometryChange(
-                    for: Int.self,
-                    of: { Int(($0.contentOffset.y / 32).rounded(.towardZero)) },
-                    action: { _, _ in ActivityGate.shared.noteActivity() }
+                    for: Bool.self,
+                    of: { $0.contentOffset.y > 40 },
+                    action: { _, isDown in library.isScrolledDown = isDown }
                 )
-                .onChange(of: position) { _, first in if hasRestoredPosition { library.scrollAnchor = first } }
+                .onScrollPhaseChange { _, phase in
+                    let scrolling = phase != .idle
+                    ScrollDecodeLimiter.shared.setScrolling(scrolling)
+                    if scrolling { ActivityGate.shared.noteActivity() }
+                }
                 .scrollDismissesKeyboard(.immediately)
                 .onChange(of: listedScope) { oldScope, newScope in
                     guard oldScope != nil, oldScope != newScope else { return }
@@ -89,18 +98,28 @@ struct LibraryGrid: View {
                 .onChange(of: scrollToTopToken) { _, _ in
                     scrollProxy.scrollTo("library-grid-top", anchor: .top)
                 }
+                .onChange(of: library.scrollToTopRequest) { _, _ in
+                    scrollProxy.scrollTo("library-grid-top", anchor: .top)
+                }
+                .onChange(of: rowWidth > 0 && !listing.ids.isEmpty, initial: true) { _, ready in
+                    if ready { restoreScrollAnchorIfNeeded(using: scrollProxy) }
+                }
             }
             .refreshable {
                 await SyncExchange.onPull(appState.sync)
                 library.resort()
             }
             .overlay {
-                if let locked = lockedScope {
+                if let locked = lockedScope(for: displayedScope) {
                     LockedCollectionView(collectionID: locked)
                 } else if appState.isBootstrapping, store.items.isEmpty {
                     ProgressView()
                 } else {
-                    LibraryEmptyState(isEmpty: hasListed && ids.isEmpty, hasClips: !store.items.isEmpty)
+                    LibraryEmptyState(
+                        isEmpty: hasListed && ids.isEmpty,
+                        hasClips: !store.items.isEmpty,
+                        scope: displayedScope
+                    )
                 }
                 #if DEBUG || PESTO_TEST_HOOKS
                 if RuntimeConfiguration.current.mode == .uiTest, !appState.isBootstrapping, hasListed, !ids.isEmpty {
@@ -128,13 +147,23 @@ struct LibraryGrid: View {
             }
         }
         .background(ground.ignoresSafeArea())
+        .background { CopyFeedbackBridge() }
         .onChange(of: listingKey, initial: true) { _, key in relist(key) }
+        .task(id: library.query) {
+            let next = library.query
+            if next.isEmpty || !hasListed || LaunchMode.current == .hostedTests {
+                debouncedQuery = next
+                return
+            }
+            try? await Task.sleep(for: .milliseconds(55))
+            guard !Task.isCancelled else { return }
+            debouncedQuery = next
+        }
         .onChange(of: appState.explicitAddRevision) { _, _ in
             library.resort()
             scrollToTopToken &+= 1
         }
         .libraryBanners()
-        .sensoryFeedback(.success, trigger: library.copyCount)
         .task {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(60))
@@ -159,11 +188,14 @@ struct LibraryGrid: View {
         .onChange(of: commandRouterSyncKey) { _, _ in
             commandRouter?.register(listCommandActions, owner: commandOwner)
         }
-        .onDisappear { commandRouter?.unregister(owner: commandOwner) }
+        .onDisappear {
+            ScrollDecodeLimiter.shared.setScrolling(false)
+            commandRouter?.unregister(owner: commandOwner)
+        }
     }
 
-    private var visibleCollectionBadgesByID: [UUID: CardCollectionBadge] {
-        let viewedStaticID: UUID? = if case let .collection(id) = library.filter.scope,
+    private func visibleCollectionBadgesByID(for scope: LibraryScope) -> [UUID: CardCollectionBadge] {
+        let viewedStaticID: UUID? = if case let .collection(id) = scope,
                                        let board = collections.first(where: { $0.id == id }),
                                        !board.isSmart
         {
@@ -180,13 +212,19 @@ struct LibraryGrid: View {
         return badges
     }
 
-    private func grid(_ ids: [UUID], columns count: Int, cardWidth: CGFloat) -> some View {
+    private func grid(
+        _ ids: [UUID],
+        columns count: Int,
+        cardWidth: CGFloat,
+        displayedScope: LibraryScope
+    )
+    -> some View {
         let animatesChange = listing.animates
         let columns = Array(repeating: GridItem(.flexible(), spacing: CardGridLayout.spacing), count: count)
         let compactHeight = CardMetrics.compactLibraryHeight(width: cardWidth, typeSize: typeSize)
         let cardHeight = compactHeight ?? CardGridLayout.cardHeight(forWidth: cardWidth)
         let reorderableCollection = reorderableCollectionID
-        let badgesByID = visibleCollectionBadgesByID
+        let badgesByID = visibleCollectionBadgesByID(for: displayedScope)
         let currentNSFWMode = NSFWMode(rawValue: nsfwModeRaw) ?? .blur
         return LazyVGrid(columns: columns, spacing: CardGridLayout.spacing) {
             ForEach(ids, id: \.self) { id in
@@ -196,7 +234,6 @@ struct LibraryGrid: View {
                         collections: collections,
                         isFocused: focusedClip == id,
                         collectionBadge: item.collectionID.flatMap { badgesByID[$0] },
-                        isFlashed: library.flashedClipID == id,
                         nsfwMode: currentNSFWMode,
                         revision: ClipCard.Revision(item)
                     )
@@ -206,7 +243,7 @@ struct LibraryGrid: View {
                     .focusable()
                     .focused($focusedClip, equals: id)
                     .focusEffectDisabled()
-                    .id(CardIdentity(id: id))
+                    .id(id)
                     .transition(.opacity.combined(with: .scale(scale: 0.96)))
                 }
             }
@@ -219,7 +256,6 @@ struct LibraryGrid: View {
                 visibleIDs: ids, library: library
             )
         }
-        .scrollTargetLayout()
         // A hardware keyboard's arrows move the focused card; Return copies it (`ClipCard`). At an edge the key is
         // left to the system.
         .onKeyPress(keys: [.upArrow, .downArrow, .leftArrow, .rightArrow]) { press in
@@ -277,10 +313,14 @@ struct LibraryGrid: View {
     }
 
     /// The collection on screen when it is locked on this device and not opened (ADR 0003).
-    private var lockedScope: UUID? {
-        guard case let .collection(id) = library.filter.scope else { return nil }
+    private func lockedScope(for scope: LibraryScope) -> UUID? {
+        guard case let .collection(id) = scope else { return nil }
         let lock = appState.secretReveal.collectionLock(locked: lockedCollectionsStored)
         return lock.isLocked(id) && !lock.isOpen(id) ? id : nil
+    }
+
+    private var lockedScope: UUID? {
+        lockedScope(for: listedScope ?? library.filter.scope)
     }
 
     private var listingKey: LibraryListing.Key {
@@ -295,10 +335,10 @@ struct LibraryGrid: View {
             true
         }
         return LibraryListing.Key(
-            revision: store.revision, query: library.query, filter: library.filter, isSearching: library.isSearching,
+            revision: store.revision, query: debouncedQuery, filter: library.filter, isSearching: library.isSearching,
             orderVersion: library.orderVersion, textEdits: appState.textEdits, byMeaning: byMeaning,
             hidesSensitive: hideNSFW,
-            smartRule: smartRulesReady ? smartBoard?.smartPredicateData : Data(),
+            smartRule: smartRulesReady ? smartBoard(for: library.filter.scope)?.smartPredicateData : Data(),
             collectionLock: appState.secretReveal.collectionLock(locked: lockedCollectionsStored)
         )
     }
@@ -314,81 +354,85 @@ struct LibraryGrid: View {
         library.visibleResultCount = listing.ids.count
         library.visibleResultIDs = listing.ids
         hasListed = true
+        pruneSelection(for: key)
         let scopeChanged = listedScope.map { $0 != key.filter.scope } ?? false
         let exitedSearch = wasSearching && !key.isSearching
         let becamePopulated = wasEmpty && !listing.ids.isEmpty
         listedScope = key.filter.scope
         wasSearching = key.isSearching
         wasEmpty = listing.ids.isEmpty
-        if !hasRestoredPosition {
-            hasRestoredPosition = true
-            position = library.scrollAnchor
-        } else if scopeChanged || exitedSearch || becamePopulated {
-            // Reset scroll position when leaving search or recovering from an empty result set so LazyVGrid
-            // realizes cards immediately without requiring a scroll gesture.
+        if scopeChanged || exitedSearch || becamePopulated {
             suppressNextMoveAnimation = true
-            position = listing.ids.first.map { CardIdentity(id: $0) }
             scrollToTopToken &+= 1
-        } else {
-            let followed = LibraryTopFollow.anchor(
-                current: position, previousFirst: previousFirst, newFirst: listing.ids.first
-            )
-            if followed != position { position = followed }
+        } else if !library.isScrolledDown, let newFirst = listing.ids.first, previousFirst != nil,
+                  newFirst != previousFirst
+        {
+            scrollToTopToken &+= 1
+        }
+    }
+}
+
+private extension LibraryGrid {
+    func restoreScrollAnchorIfNeeded(using scrollProxy: ScrollViewProxy) {
+        guard !hasRestoredPosition else { return }
+        hasRestoredPosition = true
+        guard let anchor = library.scrollAnchor else { return }
+        let targetScope = listedScope
+        Task { @MainActor in
+            guard listedScope == targetScope, library.scrollAnchor == anchor else { return }
+            scrollProxy.scrollTo(anchor.id, anchor: .top)
         }
     }
 
-    /// Clips that match the query by meaning, found on the device with the same model and threshold as the Mac and
-    /// shown after the text matches; with the model unavailable there are none.
-    private func updateMeaningMatches() async {
+    func pruneSelection(for key: LibraryListing.Key) {
+        guard !library.selectedClipIDs.isEmpty else { return }
+        let activeCollectionID: UUID? = if case let .collection(id) = key.filter.scope { id } else { nil }
+        let kept = library.selectedClipIDs.filter { id in
+            guard let item = store.item(for: id), !item.isDeleted else { return false }
+            return key.collectionLock.admits(collectionID: item.collectionID, in: activeCollectionID)
+        }
+        if kept.count != library.selectedClipIDs.count { library.selectedClipIDs = kept }
+    }
+
+    func updateMeaningMatches() async {
         let query = library.query.trimmingCharacters(in: .whitespaces)
-        guard SemanticSearch.asksForMeaning(query) else {
-            byMeaning = []
+        guard SemanticSearch.asksForMeaning(query) else { byMeaning = []
             return
         }
         try? await Task.sleep(for: SemanticSearch.typingPause)
-        guard !Task.isCancelled else { return }
-        guard let container = appState.historyContainer else { return }
+        guard !Task.isCancelled, let container = appState.historyContainer else { return }
         let found = await ranking.matches(for: query, revision: store.revision, container: container)
         if !Task.isCancelled { byMeaning = found }
     }
 
-    private var smartBoard: Pinboard? {
-        guard case let .collection(id) = library.filter.scope,
+    func smartBoard(for scope: LibraryScope) -> Pinboard? {
+        guard case let .collection(id) = scope,
               let board = collections.first(where: { $0.id == id }), board.isSmart else { return nil }
         return board
     }
 
-    private var smartRule: ((UUID) -> Bool)? {
-        guard let rules = smartBoard?.compiledRuleSet else { return nil }
+    var smartRule: ((UUID) -> Bool)? {
+        guard let rules = smartBoard(for: library.filter.scope)?.compiledRuleSet else { return nil }
         let store = store
         return { id in store.item(for: id).map(rules.matches) ?? false }
     }
 
-    private func toggleDetail() {
-        if library.openClipID != nil {
-            library.openClipID = nil
-        } else if let focusedClip {
-            library.open(focusedClip)
-        }
+    func toggleDetail() {
+        if library.openClipID != nil { library.openClipID = nil } else if let focusedClip { library.open(focusedClip) }
     }
 
-    private var showsSnippetPlaceholderHint: Bool {
-        !dismissedSnippetHint && !library.isSearching && smartBoard?.isSnippetsSmartCollection == true
+    func showsSnippetPlaceholderHint(for scope: LibraryScope) -> Bool {
+        !dismissedSnippetHint && !library.isSearching && smartBoard(for: scope)?.isSnippetsSmartCollection == true
     }
 
-    private var snippetPlaceholderHint: some View {
+    var snippetPlaceholderHint: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Image(systemName: "curlybraces")
-                .pestoQuiet()
-                .accessibilityHidden(true)
+            Image(systemName: "curlybraces").pestoQuiet().accessibilityHidden(true)
             Text("Snippets fill in placeholders like {{date}} or {{name}} when copied.")
-                .font(.footnote)
-                .pestoQuiet()
+                .font(.footnote).pestoQuiet()
             Spacer(minLength: 4)
             Button {
-                withAnimation(Motion.animation(.pestoQuick)) {
-                    dismissedSnippetHint = true
-                }
+                withAnimation(Motion.animation(.pestoQuick)) { dismissedSnippetHint = true }
             } label: {
                 Image(systemName: "xmark")
                     .font(.caption.weight(.semibold))
@@ -397,26 +441,23 @@ struct LibraryGrid: View {
                     .contentShape(.rect)
             }
             .buttonStyle(.plain)
+            .padding(.vertical, -8)
+            .padding(.trailing, -8)
             .accessibilityLabel("Dismiss hint")
         }
         .padding(.horizontal, CardGridLayout.margin)
     }
 
-    private var notSavedBanner: some View {
+    var notSavedBanner: some View {
         let message = appState.storeFailedOutOfSpace
-            ?
-            String(
+            ? String(
                 localized: "Nothing is saved this session: storage is full so the history could not be opened on disk."
             )
             : String(localized: "Nothing is saved this session: the history could not be opened on disk.")
         return Label(message, systemImage: "bolt.slash")
-            .font(.footnote)
-            .pestoQuiet()
-            .padding(.horizontal, CardGridLayout.margin)
+            .font(.footnote).pestoQuiet().padding(.horizontal, CardGridLayout.margin)
     }
-}
 
-private extension LibraryGrid {
     var commandRouterSyncKey: [Int] {
         [
             listing.ids.prefix(LibraryQuickCopy.slots.upperBound).hashValue,
@@ -517,13 +558,17 @@ private extension LibraryGrid {
         let listing = listing
         return {
             guard !library.selectedClipIDs.isEmpty else { return }
-            let textual: [ClipboardItem] = library.selectedClipIDs
-                .sorted { (listing.indexByID[$0] ?? .max) < (listing.indexByID[$1] ?? .max) }
-                .compactMap { id in
-                    guard let item = store.item(for: id),
-                          item.type == .text || item.type == .code else { return nil }
-                    return item
-                }
+            let selected = MobileSelectionBar.orderedSelection(
+                ids: library.selectedClipIDs, in: store, indexByID: listing.indexByID
+            )
+            let hasNonTextual = selected.contains { $0.type != .text && $0.type != .code }
+            let textual = selected.filter { $0.type == .text || $0.type == .code }
+            if hasNonTextual, selected.count >= 2 {
+                let notice = String(localized: "Copy All joins text clips only.")
+                appState.tell(notice)
+                Announcer.announce(notice)
+                return
+            }
             guard textual.count >= 2 else { return }
             if appState.copyJoined(textual) { library.endSelection() }
         }
@@ -538,35 +583,17 @@ private struct SelectionAwareCard: View {
     let collections: [Pinboard]
     let isFocused: Bool
     let collectionBadge: CardCollectionBadge?
-    let isFlashed: Bool
     let nsfwMode: NSFWMode
     let revision: ClipCard.Revision
     @Environment(LibraryModel.self) private var library
 
     var body: some View {
         ClipCard(
-            item: item,
-            width: width,
-            height: height,
-            collections: collections,
-            isFocused: isFocused,
+            item: item, width: width, height: height, collections: collections, isFocused: isFocused,
             collectionBadge: collectionBadge,
             isSelected: library.isSelecting && library.selectedClipIDs.contains(item.id),
-            isFlashed: isFlashed,
-            nsfwMode: nsfwMode,
-            revision: revision
+            nsfwMode: nsfwMode, revision: revision
         )
         .equatable()
-    }
-}
-
-private extension View {
-    @ViewBuilder
-    func softBottomScrollEdge() -> some View {
-        if #available(iOS 26, *) {
-            scrollEdgeEffectStyle(.soft, for: .bottom)
-        } else {
-            self
-        }
     }
 }

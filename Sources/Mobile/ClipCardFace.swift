@@ -92,6 +92,7 @@ struct ClipCardFace: View {
             PictureCardFace(
                 image: media.picture?.image, fit: fit, pixelSize: item.pixelSize,
                 backdrop: PictureBackdrop.decide(hasTransparency: signals?.hasTransparency == true),
+                backdropImage: media.picture?.backdrop,
                 needsAdaptiveMatte: needsMatte,
                 animation: playsAnimation ? media.picture?.animation : nil,
                 title: title
@@ -183,14 +184,27 @@ struct ClipCardFace: View {
                 if item.isTemplate {
                     MobileSnippetSpecimenView(rawText: item.gridPreview, metrics: metrics, hasTitle: showsTitleInBody)
                 } else {
-                    PlainTextBody(
-                        text: bodyText,
-                        paragraphs: bodyParagraphs,
-                        isCode: false,
-                        metrics: metrics,
-                        hasTitle: showsTitleInBody,
-                        contentDirection: contentDirection
-                    )
+                    let raw = item.gridPreview
+                    if !metrics.isSearchCompact, raw.contains(where: \.isNewline) {
+                        let paragraphs = bodyParagraphs
+                        PlainTextBody(
+                            text: paragraphs.count > 1 ? (paragraphs.first ?? AttributedString()) : bodyText,
+                            paragraphs: paragraphs.count > 1 ? paragraphs : [],
+                            isCode: false,
+                            metrics: metrics,
+                            hasTitle: showsTitleInBody,
+                            contentDirection: contentDirection
+                        )
+                    } else {
+                        PlainTextBody(
+                            text: bodyText,
+                            paragraphs: [],
+                            isCode: false,
+                            metrics: metrics,
+                            hasTitle: showsTitleInBody,
+                            contentDirection: contentDirection
+                        )
+                    }
                 }
             }
         }

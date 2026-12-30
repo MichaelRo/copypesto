@@ -22,6 +22,13 @@ enum LibraryChip: Hashable {
     /// What Ask Pesto filtered by; choosing it takes the filters off and keeps the words.
     case asked
 
+    var isScopeChip: Bool {
+        switch self {
+        case .all, .pinned, .collection: true
+        default: false
+        }
+    }
+
     /// `offersAsk` is true while the search field holds words and no Ask is applied; `hasAsk` while one is.
     static func row(
         collectionIDs: [UUID],

@@ -34,6 +34,10 @@ extension MobileAppState {
         let previous = pendingTextEditSave
         pendingTextEditSave = Task { [weak self] in
             await previous?.value
+            if LaunchMode.current != .hostedTests {
+                // Let sheet dismiss animation commit before re-encrypting and refreshing sidecars (I4).
+                await Task.yield()
+            }
             await self?.editText(of: item, to: text, ifStillAt: edit.revision, note: note)
         }
     }

@@ -9,8 +9,22 @@ import UIKit
 final class ClipTextHandle {
     fileprivate weak var textView: UITextView?
     private var pending: (text: String, range: NSRange)?
+    private var pendingFocus = false
 
     fileprivate var hasBeenFocused = false
+
+    func focus() {
+        pendingFocus = true
+        applyPendingFocus()
+    }
+
+    fileprivate func applyPendingFocus() {
+        guard pendingFocus, let textView, textView.window != nil else { return }
+        if textView.isFirstResponder || textView.becomeFirstResponder() {
+            pendingFocus = false
+            hasBeenFocused = true
+        }
+    }
 
     /// Where Make Question and Insert act in `text`: the view's selection while it shows that text and the person has
     /// put the caret in it, otherwise the end of the text (no view yet, or never touched).
@@ -48,10 +62,13 @@ private struct ClipTextDrawing: Equatable {
 struct ClipTextView: UIViewRepresentable {
     @Binding var text: String
     var isLiteral = false
+    /// Disables smart quotes and smart dashes while keeping autocorrect and sentence autocapitalization (D6).
+    var disablesSmartTypography = false
     var monospaced = false
     var highlights = false
     var scrolls = false
     var identifier: String
+    var accessibilityLabel = String(localized: "Text")
     var handle: ClipTextHandle?
     /// Make Question on the selection; nil leaves it out of the edit menu.
     var makeQuestion: ((NSRange) -> Void)?
@@ -62,7 +79,8 @@ struct ClipTextView: UIViewRepresentable {
     }
 
     func makeUIView(context: Context) -> UITextView {
-        let view = UITextView()
+        let view = FocusAwareTextView()
+        view.onMoveToWindow = { [weak handle] in handle?.applyPendingFocus() }
         view.delegate = context.coordinator
         view.backgroundColor = .clear
         view.textContainerInset = Self.touchMargin
@@ -71,15 +89,16 @@ struct ClipTextView: UIViewRepresentable {
         view.adjustsFontForContentSizeCategory = true
         view.autocorrectionType = isLiteral ? .no : .default
         view.autocapitalizationType = isLiteral ? .none : .sentences
-        view.smartQuotesType = isLiteral ? .no : .default
-        view.smartDashesType = isLiteral ? .no : .default
+        view.smartQuotesType = (isLiteral || disablesSmartTypography) ? .no : .default
+        view.smartDashesType = (isLiteral || disablesSmartTypography) ? .no : .default
         view.accessibilityIdentifier = identifier
-        view.accessibilityLabel = String(localized: "Text")
+        view.accessibilityLabel = accessibilityLabel
         view.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         view.font = font
         view.text = text
         handle?.textView = view
         handle?.hasBeenFocused = false
+        handle?.applyPendingFocus()
         context.coordinator.highlight(view, accent: accent(context))
         return view
     }
@@ -87,7 +106,12 @@ struct ClipTextView: UIViewRepresentable {
     func updateUIView(_ view: UITextView, context: Context) {
         context.coordinator.parent = self
         handle?.textView = view
+        if let focusView = view as? FocusAwareTextView {
+            focusView.onMoveToWindow = { [weak handle] in handle?.applyPendingFocus() }
+        }
         view.isScrollEnabled = scrolls
+        view.smartQuotesType = (isLiteral || disablesSmartTypography) ? .no : .default
+        view.smartDashesType = (isLiteral || disablesSmartTypography) ? .no : .default
         if view.text != text, view.markedTextRange == nil {
             let selection = view.selectedRange
             view.text = text
@@ -98,6 +122,7 @@ struct ClipTextView: UIViewRepresentable {
         }
         context.coordinator.highlight(view, accent: accent(context))
         handle?.applyPending()
+        handle?.applyPendingFocus()
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, uiView view: UITextView, context _: Context) -> CGSize? {
@@ -195,6 +220,17 @@ struct ClipTextView: UIViewRepresentable {
                 .font: view.font ?? UIFont.preferredFont(forTextStyle: .body),
                 .foregroundColor: UIColor.label
             ]
+        }
+    }
+}
+
+private final class FocusAwareTextView: UITextView {
+    var onMoveToWindow: (() -> Void)?
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        if window != nil {
+            onMoveToWindow?()
         }
     }
 }

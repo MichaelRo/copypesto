@@ -3,6 +3,7 @@ import Foundation
 import os
 import PestoCore
 import SwiftData
+import Synchronization
 import UIKit
 
 /// AI actions and Describe Image on iOS (ADR 0020): Apple's on-device model only, through Core's coordinator, the
@@ -22,8 +23,27 @@ extension MobileAppState {
         )
     }
 
+    private nonisolated static let cachedSystemAvailability = Mutex<(
+        value: AIAvailability,
+        recordedAt: ContinuousClock.Instant
+    )?>(nil)
+
     static func makeAIAvailability() -> @Sendable () -> AIAvailability {
-        { AIAvailability.current }
+        {
+            guard AIAvailability.isUserEnabled() else { return .unavailable(.turnedOff) }
+            if LaunchMode.current == .hostedTests {
+                return AIAvailability.system
+            }
+            let now = ContinuousClock.now
+            if let cached = cachedSystemAvailability.withLock({ $0 }),
+               now - cached.recordedAt < .seconds(5)
+            {
+                return cached.value
+            }
+            let fresh = AIAvailability.system
+            cachedSystemAvailability.withLock { $0 = (fresh, now) }
+            return fresh
+        }
     }
 
     func aiFacts(for item: ClipboardItem) -> CardAIActions.Facts {

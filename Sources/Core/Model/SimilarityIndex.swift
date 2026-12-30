@@ -104,6 +104,9 @@ public struct SimilarityIndex: Sendable {
     private var slots: [UUID: UInt32] = [:]
     private var ids: [UUID?] = []
     private var freeSlots: [UInt32] = []
+    /// Tracks IDs mutated or removed while an async paged reload is in flight so stale page snapshots never resurrect
+    /// deleted/secreted clips or overwrite newer signatures.
+    private var mutatedDuringLoad: Set<UUID>?
 
     public init() {}
 
@@ -119,7 +122,20 @@ public struct SimilarityIndex: Sendable {
             + ids.count * 17
     }
 
+    public mutating func beginLoad() {
+        self = SimilarityIndex()
+        mutatedDuringLoad = []
+    }
+
+    public mutating func finishLoad(_ entries: [(id: UUID, signature: TextSignature)]) {
+        let skipped = mutatedDuringLoad ?? []
+        mutatedDuringLoad = nil
+        let filtered = skipped.isEmpty ? entries : entries.filter { !skipped.contains($0.id) }
+        insertBatch(filtered)
+    }
+
     public mutating func insert(_ signature: TextSignature, for id: UUID) {
+        mutatedDuringLoad?.insert(id)
         if slots[id] != nil { remove(id) }
         let slot: UInt32
         if let reused = freeSlots.popLast() {
@@ -153,6 +169,7 @@ public struct SimilarityIndex: Sendable {
     }
 
     public mutating func remove(_ id: UUID) {
+        mutatedDuringLoad?.insert(id)
         guard let slot = slots.removeValue(forKey: id) else { return }
         let base = Int(slot) * TextSignature.width
         for band in 0..<Self.bands {

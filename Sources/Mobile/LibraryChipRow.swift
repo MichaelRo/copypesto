@@ -369,7 +369,11 @@ struct LibraryChipRow: View {
         let active = library.filter.isSelected(chip)
         return Button {
             library.cancelAsk()
-            withAnimation(Motion.animation(.pestoQuick)) { library.filter.choose(chip) }
+            if active, chip.isScopeChip {
+                library.resortAndScrollToTop()
+            } else {
+                withAnimation(Motion.animation(.pestoQuick)) { library.filter.choose(chip) }
+            }
         } label: {
             HStack(spacing: 4) {
                 if active, differentiateWithoutColor {

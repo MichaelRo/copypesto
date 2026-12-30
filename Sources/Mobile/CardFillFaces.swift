@@ -12,6 +12,7 @@ struct PictureCardFace<Foot: View>: View {
     let fit: PictureFit
     var pixelSize: CGSize?
     var backdrop = PictureBackdrop.blurredCopy
+    var backdropImage: UIImage?
     var needsAdaptiveMatte = false
     var animation: GIFFrames.Animation?
     var title: String?
@@ -82,13 +83,20 @@ struct PictureCardFace<Foot: View>: View {
                 ZStack {
                     switch backdrop {
                     case .blurredCopy where !needsAdaptiveMatte:
-                        Color.clear
-                            .overlay { Image(uiImage: image).resizable().scaledToFill() }
-                            .clipped()
-                            .contentShape(.rect)
-                            .blur(radius: 14, opaque: true)
-                            .overlay(Color.black.opacity(0.35))
-                            .drawingGroup(opaque: true)
+                        if let backdropImage {
+                            Color.clear
+                                .overlay { Image(uiImage: backdropImage).resizable().scaledToFill() }
+                                .clipped()
+                                .contentShape(.rect)
+                        } else {
+                            Color.clear
+                                .overlay { Image(uiImage: image).resizable().scaledToFill() }
+                                .clipped()
+                                .contentShape(.rect)
+                                .blur(radius: 14, opaque: true)
+                                .overlay(Color.black.opacity(0.35))
+                                .drawingGroup(opaque: true)
+                        }
                     case .cardGround, .blurredCopy:
                         if needsAdaptiveMatte {
                             let matte = colorScheme == .dark ? Color(white: 0.78) : Color(white: 0.24)

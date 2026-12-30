@@ -180,9 +180,11 @@ final class AppStorePreviewTests: MobileUITestCase {
     private func openWebDetail(of target: XCUIElement, in app: XCUIApplication) {
         withoutIdleAnimationWait(in: app) {
             target.press(forDuration: 0.7)
-            let edit = app.buttons["Details"]
-            XCTAssertTrue(edit.exists || edit.waitForExistence(timeout: timeout))
-            edit.tap()
+            let edit = app.buttons["Edit"].firstMatch
+            let details = app.buttons["Details"].firstMatch
+            let item = edit.waitForExistence(timeout: timeout) ? edit : details
+            XCTAssertTrue(item.exists || item.waitForExistence(timeout: 2))
+            item.tap()
         }
         let detail = element(MobileAccessibilityID.clipDetail, in: app)
         XCTAssertTrue(detail.exists || detail.waitForExistence(timeout: timeout))

@@ -32,11 +32,37 @@ struct AnimatedPicture: UIViewRepresentable {
 }
 
 /// Streams one decoded GIF frame at a time via `CADisplayLink` + `AnimatedImagePlayback.frameIndex(at:durations:)`,
-/// resuming on window/superview/active transitions so GIFs stay smooth without requiring a scroll or tap.
+/// decoding frames off `@MainActor` inside a dedicated actor with `byPreparingForDisplay()` so scrolling and playback
+/// stay smooth on 120 Hz ProMotion displays (I1).
 final class AnimatedImageView: UIImageView {
+    private actor FrameDecoder {
+        private var animationID: UUID?
+        private var source: CGImageSource?
+
+        func decode(animation: GIFFrames.Animation, index: Int) async -> UIImage? {
+            if animationID != animation.id {
+                animationID = animation.id
+                source = CGImageSourceCreateWithData(
+                    animation.data as CFData,
+                    [kCGImageSourceShouldCache: false] as CFDictionary
+                )
+            }
+            guard let source, let raw = animation.decodeFrame(at: index, from: source) else { return nil }
+            return await raw.byPreparingForDisplay() ?? raw
+        }
+
+        func reset() {
+            animationID = nil
+            source = nil
+        }
+    }
+
+    private let decoder = FrameDecoder()
     private var currentAnimation: GIFFrames.Animation?
-    private var source: CGImageSource?
+    private var cachedDurations: [TimeInterval] = []
     private var lastRenderedIndex: Int?
+    private var decodeTask: Task<Void, Never>?
+    private var decodeGeneration: UInt64 = 0
     private var displayLink: CADisplayLink?
     private var activeObserver: (any NSObjectProtocol)?
     private var resignObserver: (any NSObjectProtocol)?
@@ -44,8 +70,7 @@ final class AnimatedImageView: UIImageView {
     override func willMove(toWindow newWindow: UIWindow?) {
         super.willMove(toWindow: newWindow)
         if newWindow == nil {
-            displayLink?.invalidate()
-            displayLink = nil
+            pauseAndReleaseDecoder()
             if let activeObserver {
                 NotificationCenter.default.removeObserver(activeObserver)
                 self.activeObserver = nil
@@ -70,8 +95,7 @@ final class AnimatedImageView: UIImageView {
                 queue: .main
             ) { [weak self] _ in
                 Task { @MainActor in
-                    self?.displayLink?.invalidate()
-                    self?.displayLink = nil
+                    self?.pauseAndReleaseDecoder()
                 }
             }
         }
@@ -82,23 +106,33 @@ final class AnimatedImageView: UIImageView {
             updateDisplayLink()
             return
         }
-        stopStreaming()
+        decodeGeneration &+= 1
+        decodeTask?.cancel()
+        decodeTask = nil
+        displayLink?.invalidate()
+        displayLink = nil
         currentAnimation = animation
-        source = CGImageSourceCreateWithData(
-            animation.data as CFData,
-            [kCGImageSourceShouldCache: false] as CFDictionary
-        )
+        cachedDurations = animation.durations
         lastRenderedIndex = 0
         image = animation.firstFrame
         updateDisplayLink()
     }
 
     func stopStreaming() {
-        displayLink?.invalidate()
-        displayLink = nil
-        source = nil
+        pauseAndReleaseDecoder()
+        cachedDurations = []
         currentAnimation = nil
         lastRenderedIndex = nil
+    }
+
+    private func pauseAndReleaseDecoder() {
+        decodeGeneration &+= 1
+        decodeTask?.cancel()
+        decodeTask = nil
+        displayLink?.invalidate()
+        displayLink = nil
+        let decoder = decoder
+        Task { await decoder.reset() }
     }
 
     override func didMoveToWindow() {
@@ -115,7 +149,6 @@ final class AnimatedImageView: UIImageView {
         let count = currentAnimation?.frameCount ?? 0
         let shouldAnimate = window != nil
             && count > 1
-            && source != nil
             && !UIAccessibility.isReduceMotionEnabled
         if shouldAnimate {
             guard displayLink == nil else { return }
@@ -133,21 +166,33 @@ final class AnimatedImageView: UIImageView {
     }
 
     fileprivate func handleTick(timestamp: CFTimeInterval) {
-        guard let animation = currentAnimation, let source, animation.frameCount > 1, window != nil else {
+        guard let animation = currentAnimation, animation.frameCount > 1, window != nil else {
             updateDisplayLink()
             return
         }
         let target = AnimatedImagePlayback.frameIndex(
             at: timestamp,
-            durations: animation.durations
+            durations: cachedDurations
         )
         guard lastRenderedIndex != target else { return }
         if target == 0 {
+            decodeGeneration &+= 1
+            decodeTask?.cancel()
+            decodeTask = nil
             image = animation.firstFrame
             lastRenderedIndex = 0
-        } else if let frame = animation.decodeFrame(at: target, from: source) {
-            image = frame
-            lastRenderedIndex = target
+            return
+        }
+        guard decodeTask == nil else { return }
+        let generation = decodeGeneration
+        let decoder = decoder
+        decodeTask = Task(priority: .userInitiated) { [weak self] in
+            let prepared = await decoder.decode(animation: animation, index: target)
+            guard let self, self.decodeGeneration == generation else { return }
+            self.decodeTask = nil
+            guard !Task.isCancelled, self.window != nil, let prepared else { return }
+            self.image = prepared
+            self.lastRenderedIndex = target
         }
     }
 }

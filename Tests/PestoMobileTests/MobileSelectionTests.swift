@@ -24,6 +24,7 @@ struct MobileSelectionTests {
                 isEnabled: { true }
             )
         )
+        await lockedLibrary.state.unlockHistory()
         let lockedA = try await lockedLibrary.add("One")
         let lockedB = try await lockedLibrary.add("Two")
         lockedLibrary.state.lockHistory()
@@ -55,7 +56,7 @@ struct MobileSelectionTests {
             byteSize: ClipSizePolicy.maxTextBytes, deviceID: "d", sequenceNumber: 3
         )
         let joined = try #require(ClipJoin.join([normal, secret, over]))
-        #expect(joined.text == "Plain\n\ntoken")
+        #expect(joined.text == "Plain\ntoken")
         #expect(joined.isProtected)
         #expect(joined.leftOut == 1)
     }

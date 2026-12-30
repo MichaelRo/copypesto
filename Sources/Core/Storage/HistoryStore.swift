@@ -20,7 +20,7 @@ import Synchronization
 public final class HistoryStore {
     private static let logger = Logger(subsystem: AppIdentity.logSubsystem, category: "HistoryStore")
     private static let incrementalLimit = 200
-    private static let indexSlice = 250
+    static let indexSlice = 250
 
     public private(set) var items: [ClipboardItem] = [] {
         didSet {
@@ -53,6 +53,9 @@ public final class HistoryStore {
     @ObservationIgnored private var syncBatchObservers: [any NSObjectProtocol] = []
     @ObservationIgnored private var pendingRefresh: Task<Void, Never>?
     @ObservationIgnored private var hiddenRefreshTask: Task<Void, Never>?
+    @ObservationIgnored private var initialHydrationTask: Task<Void, Never>?
+    @ObservationIgnored private let initialFetchLimit: Int?
+    @ObservationIgnored private var hasCompletedFullFetch = false
     @ObservationIgnored private let quietRefreshDelay: Duration
     @ObservationIgnored private let postTrimRefreshDelay: Duration
     @ObservationIgnored private let isHistoryLocked: () -> Bool
@@ -67,7 +70,7 @@ public final class HistoryStore {
 
     @ObservationIgnored private var itemsByID: [UUID: ClipboardItem] = [:]
     @ObservationIgnored private var mediaStatesByID: [UUID: MediaState] = [:]
-    @ObservationIgnored private var index: HistoryIndex?
+    @ObservationIgnored var index: HistoryIndex?
     @ObservationIgnored var build: IndexBuild?
     @ObservationIgnored var buildTask: Task<Void, Never>?
     @ObservationIgnored private var memoryPressure: (any DispatchSourceMemoryPressure)?
@@ -89,11 +92,13 @@ public final class HistoryStore {
         container: ModelContainer,
         quietRefreshDelay: Duration = .seconds(2),
         postTrimRefreshDelay: Duration = .seconds(30),
+        initialFetchLimit: Int? = nil,
         isHistoryLocked: @escaping () -> Bool = { false }
     ) {
         self.container = container
         self.quietRefreshDelay = quietRefreshDelay
         self.postTrimRefreshDelay = postTrimRefreshDelay
+        self.initialFetchLimit = initialFetchLimit
         self.isHistoryLocked = isHistoryLocked
         context = container.mainContext
         let savesInFlight = savesInFlight
@@ -139,6 +144,7 @@ public final class HistoryStore {
 
     isolated deinit {
         hiddenRefreshTask?.cancel()
+        initialHydrationTask?.cancel()
         if let observer { NotificationCenter.default.removeObserver(observer) }
         for batchObserver in syncBatchObservers {
             NotificationCenter.default.removeObserver(batchObserver)
@@ -156,14 +162,24 @@ public final class HistoryStore {
         } else {
             pendingRefresh?.cancel()
             pendingRefresh = nil
+            if initialHydrationTask != nil, !hasCompletedFullFetch {
+                isStale = true
+            }
+            initialHydrationTask?.cancel()
+            initialHydrationTask = nil
         }
+    }
+
+    /// True while the initial limited cold-launch fetch has not yet hydrated the full history.
+    public var isHydratingInitialFetch: Bool {
+        initialFetchLimit != nil && !hasCompletedFullFetch
     }
 
     /// Applies any saves queued while hidden, or refreshes if the store is stale or its index is not ready.
     /// Returns `true` when any pending state was applied or refreshed.
     @discardableResult
     public func catchUpIfNeeded(fromSync: Bool = false) -> Bool {
-        guard !isStale else {
+        guard !isStale, !(isHydratingInitialFetch && initialHydrationTask == nil) else {
             refresh()
             if fromSync { syncRevision &+= 1 }
             return true
@@ -216,6 +232,8 @@ public final class HistoryStore {
         pendingRefresh?.cancel()
         pendingRefresh = nil
         cancelHiddenRefresh()
+        initialHydrationTask?.cancel()
+        initialHydrationTask = nil
         buildTask?.cancel()
         build = nil
         index = nil
@@ -226,6 +244,7 @@ public final class HistoryStore {
         pendingBatchCatchUp = false
         wasTrimmed = true
         isStale = true
+        hasCompletedFullFetch = false
     }
 
     public func item(for id: UUID) -> ClipboardItem? {
@@ -266,6 +285,11 @@ public final class HistoryStore {
     /// The history locked or was cleared: the decrypted text goes with `PreviewTextCache`.
     public func dropSearchText() {
         cancelHiddenRefresh()
+        if initialHydrationTask != nil, !hasCompletedFullFetch {
+            isStale = true
+        }
+        initialHydrationTask?.cancel()
+        initialHydrationTask = nil
         searchTextDropped = true
         buildTask?.cancel()
         build = nil
@@ -288,37 +312,78 @@ public final class HistoryStore {
         if mediaChanged { mediaRevision &+= 1 }
     }
 
+    /// Loads at most `initialFetchLimit` newest clips on the first visible unlocked paint, then hydrates the tail (I2).
     public func refresh() {
         pendingRefresh?.cancel()
         pendingRefresh = nil
         cancelHiddenRefresh()
+        initialHydrationTask?.cancel()
+        initialHydrationTask = nil
         wasTrimmed = false
         searchTextDropped = false
         clearPendingQueue()
+        // Security guardrail (I2): never fetch or publish clips while locked.
+        guard !isHistoryLocked() else {
+            buildTask?.cancel()
+            build = nil
+            index = nil
+            items = []
+            itemsByID = [:]
+            mediaStatesByID = [:]
+            isStale = true
+            return
+        }
+        let activeLimit: Int? = if !hasCompletedFullFetch, let initialFetchLimit, initialFetchLimit > 0, isVisible {
+            initialFetchLimit
+        } else {
+            nil
+        }
         fetchCount += 1
         isStale = false
         let fetching = PerfSignposts.shelf.begin("historyRefresh")
         defer { fetching.end() }
-        let descriptor = FetchDescriptor<ClipboardItem>(sortBy: [SortDescriptor(\.timestamp, order: .reverse)])
+        var descriptor = FetchDescriptor<ClipboardItem>(sortBy: [SortDescriptor(\.timestamp, order: .reverse)])
+        if let activeLimit { descriptor.fetchLimit = activeLimit }
         do {
-            let previousMediaStates = mediaStatesByID
-            items = try context.fetch(descriptor)
-            itemsByID = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-            let nextMediaStates = Dictionary(
-                items.map { ($0.id, MediaState(analysisPending: $0.analysisPending, byteSize: $0.byteSize)) },
-                uniquingKeysWith: { first, _ in first }
-            )
-            mediaStatesByID = nextMediaStates
-            if nextMediaStates.contains(where: { id, state in
-                previousMediaStates[id].map { $0 != state } ?? false
-            }) {
-                mediaRevision &+= 1
-            }
-            refreshPinboards()
-            startIndexBuild()
+            let fetched = try context.fetch(descriptor)
+            applyFetched(fetched, activeLimit: activeLimit)
         } catch {
             isStale = true
             Self.logger.error("History fetch failed: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    private func applyFetched(_ fetched: [ClipboardItem], activeLimit: Int?) {
+        let previousMediaStates = mediaStatesByID
+        items = fetched
+        itemsByID = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let nextMediaStates = Dictionary(
+            items.map { ($0.id, MediaState(analysisPending: $0.analysisPending, byteSize: $0.byteSize)) },
+            uniquingKeysWith: { first, _ in first }
+        )
+        mediaStatesByID = nextMediaStates
+        if nextMediaStates.contains(where: { id, state in previousMediaStates[id].map { $0 != state } ?? false }) {
+            mediaRevision &+= 1
+        }
+        refreshPinboards()
+        if let activeLimit, fetched.count >= activeLimit {
+            buildTask?.cancel()
+            build = nil
+            index = HistoryIndex(items: fetched)
+            initialHydrationTask = Task { @MainActor [weak self] in
+                await Task.yield()
+                guard let self else { return }
+                self.initialHydrationTask = nil
+                guard !Task.isCancelled, self.isVisible, !self.isHistoryLocked(), self.syncBatchDepth == 0 else {
+                    self.isStale = true
+                    return
+                }
+                self.hasCompletedFullFetch = true
+                self.refresh()
+            }
+        } else {
+            hasCompletedFullFetch = true
+            startIndexBuild()
         }
     }
 
@@ -523,46 +588,8 @@ private extension HistoryStore {
     }
 }
 
-// MARK: - Building the index
-
-extension HistoryStore {
-    func startIndexBuild() {
-        buildTask?.cancel()
-        index = nil
-        build = IndexBuild(remaining: items[...])
-        buildTask = Task { [weak self] in
-            while let self, self.build != nil, !Task.isCancelled {
-                self.buildSlice(Self.indexSlice)
-                try? await Task.sleep(for: .milliseconds(4))
-            }
-        }
-    }
-
-    func buildSlice(_ count: Int) {
-        guard var current = build else { return }
-        build = nil
-        let slice = current.remaining.prefix(count)
-        current.rows.append(contentsOf: slice.map { HistoryRow($0) })
-        current.remaining = current.remaining.dropFirst(slice.count)
-        if current.remaining.isEmpty {
-            index = HistoryIndex(rows: current.rows)
-        } else {
-            build = current
-        }
-    }
-
-    func finishBuild() {
-        buildTask?.cancel()
-        while build != nil {
-            buildSlice(Self.indexSlice)
-        }
-    }
-}
-
-/// A count shared by the saving thread and the main actor.
 private final class SavesInFlight: Sendable {
     private let value = Mutex(0)
-
     var isPending: Bool {
         value.withLock { $0 > 0 }
     }

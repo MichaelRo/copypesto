@@ -14,7 +14,6 @@ struct ClipCard: View {
     var isFocused = false
     var collectionBadge: CardCollectionBadge?
     var isSelected = false
-    var isFlashed = false
     var nsfwMode: NSFWMode = .blur
     /// A change saved by the storage actor (a pin, a sync) reaches this context's objects without telling the card,
     /// so the grid hands the fields the card draws from as a value; a new value redraws it.
@@ -53,7 +52,8 @@ struct ClipCard: View {
     }
 
     func cardFace(width: CGFloat, height: CGFloat? = nil) -> CardFace {
-        let pictureSignals = item.metadata.pictureSignals
+        let metadata = item.metadata
+        let pictureSignals = metadata.pictureSignals
         let text: String = switch item.type {
         case .text, .code, .url, .color: item.cardText
         default: ""
@@ -70,7 +70,7 @@ struct ClipCard: View {
                 ),
             isTemplate: item.isTemplate,
             detectedLanguage: item.detectedLanguage,
-            entityHint: item.type == .text ? item.metadata.entityHint : nil,
+            entityHint: item.type == .text ? metadata.entityHint : nil,
             pictureAspect: pictureAspect,
             isAnimated: media.picture?.isAnimated ?? false,
             isScreenCapture: ScreenCaptureApps.isCapture(
@@ -170,12 +170,15 @@ struct ClipCard: View {
                     }
                 )
             }
-            .onScrollVisibilityChange(threshold: 0.01) { visible in
-                isOnScreen = visible
-                if !visible {
-                    media.dropAnimation()
+            .modifier(ConditionalScrollVisibilityModifier(
+                tracks: media.isAnimated || media.isLinkAnimated || item.mimeType?.contains("gif") == true,
+                onChange: { visible in
+                    isOnScreen = visible
+                    if !visible {
+                        media.dropAnimation()
+                    }
                 }
-            }
+            ))
             .onDisappear {
                 media.releaseMedia()
             }
@@ -208,20 +211,7 @@ struct ClipCard: View {
                 .environment(\.cardShowsMarkDot, markStyle(face: face).showsDot)
             }
             .clipShape(shape)
-            .background {
-                // Keep the shadow directly on the opaque rounded rect (before overlays) so CoreAnimation uses an
-                // analytical shadow path instead of rasterizing an offscreen Metal blur pass per card while scrolling.
-                shape.fill(cardFill)
-                    .shadow(color: .black.opacity(colorScheme == .dark ? 0.24 : 0.08), radius: 4, y: 2)
-                    .overlay {
-                        if let tint = markTint(face: face) { shape.fill(tint) }
-                    }
-                    .overlay {
-                        if concealment.allowsFootGlow, item.type != .image, CardGlowLayer.shows(on: face) {
-                            CardGlowLayer(glow: glow).clipShape(shape)
-                        }
-                    }
-            }
+            .background { cardBackground(face: face) }
             // A picture or a color fills the card to its edges: a line of the card's ground keeps the tab apart there.
             .overlay(alignment: .topLeading) {
                 if let mark = markDisplay, markStyle(face: face).showsTab {
@@ -246,7 +236,27 @@ struct ClipCard: View {
                 }
             }
             .overlay { shape.strokeBorder(borderColor, lineWidth: ringed ? 2 : 0.75) }
+            .overlay {
+                if !isMenuPreview {
+                    CardFlashOverlay(itemID: item.id, shape: shape, accent: accent)
+                }
+            }
             .animation(Motion.animation(.pestoQuick), value: ringed)
+    }
+
+    private func cardBackground(face: CardFace) -> some View {
+        // Keep the shadow directly on the opaque rounded rect (before overlays) so CoreAnimation uses an
+        // analytical shadow path instead of rasterizing an offscreen Metal blur pass per card while scrolling.
+        shape.fill(cardFill)
+            .shadow(color: .black.opacity(colorScheme == .dark ? 0.24 : 0.08), radius: 4, y: 2)
+            .overlay {
+                if let tint = markTint(face: face) { shape.fill(tint) }
+            }
+            .overlay {
+                if concealment.allowsFootGlow, item.type != .image, CardGlowLayer.shows(on: face) {
+                    CardGlowLayer(glow: glow).clipShape(shape)
+                }
+            }
     }
 
     var markDisplay: CardMarkDisplay? {
@@ -283,7 +293,7 @@ struct ClipCard: View {
     }
 
     private var ringed: Bool {
-        isSelected || isFocused || isFlashed
+        isSelected || isFocused
     }
 
     private var borderColor: Color {
@@ -441,16 +451,49 @@ extension ClipCard: Equatable {
             && lhs.isFocused == rhs.isFocused
             && lhs.collectionBadge == rhs.collectionBadge
             && lhs.isSelected == rhs.isSelected
-            && lhs.isFlashed == rhs.isFlashed
             && lhs.nsfwMode == rhs.nsfwMode
             && lhs.revision == rhs.revision
-            && lhs.collections.count == rhs.collections.count
-            && zip(lhs.collections, rhs.collections).allSatisfy { left, right in
-                left === right
-                    || (left.id == right.id
-                        && left.name == right.name
-                        && left.symbolName == right.symbolName
-                        && left.colorHex == right.colorHex)
-            }
+    }
+}
+
+/// Observes `library.copyCount` outside `LibraryGrid.body` so tapping a card to copy triggers haptic feedback without
+/// re-evaluating the entire grid (I4).
+struct CopyFeedbackBridge: View {
+    @Environment(LibraryModel.self) private var library
+
+    var body: some View {
+        Color.clear
+            .sensoryFeedback(.success, trigger: library.copyCount)
+    }
+}
+
+/// Observes `library.flashedClipID` inside a leaf overlay so tapping one card to copy never re-runs `LibraryGrid.body`
+/// or diffs sibling cards (I4).
+private struct CardFlashOverlay: View {
+    let itemID: UUID
+    let shape: RoundedRectangle
+    let accent: Color
+    @Environment(LibraryModel.self) private var library
+
+    var body: some View {
+        let flashed = library.flashedClipID == itemID
+        shape.strokeBorder(flashed ? accent : .clear, lineWidth: flashed ? 2 : 0)
+            .allowsHitTesting(false)
+            .animation(Motion.animation(.pestoQuick), value: flashed)
+    }
+}
+
+/// Attaches `.onScrollVisibilityChange` only to animated GIF cards (~5% of clips) instead of every card in the grid
+/// (I1).
+private struct ConditionalScrollVisibilityModifier: ViewModifier {
+    let tracks: Bool
+    let onChange: (Bool) -> Void
+
+    func body(content: Content) -> some View {
+        if tracks {
+            content.onScrollVisibilityChange(threshold: 0.01, onChange)
+        } else {
+            content
+        }
     }
 }

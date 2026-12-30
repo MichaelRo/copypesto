@@ -99,6 +99,7 @@ public actor StorageService: ModelActor {
 
     var similarity = SimilarityIndex()
     var similarityEpoch: UInt64 = 0
+    var hasLoadedSimilarityIndex = false
     var historyWipeGeneration: UInt64 = 0
     var pendingEmbeddings: [UUID: Task<Void, Never>] = [:]
     var pendingAnalyses: [UUID: Task<Void, Never>] = [:]
@@ -511,13 +512,6 @@ public actor StorageService: ModelActor {
         lastItemStore.clear(ifItemIDIn: Set(deletedIDs))
         return deletedIDs.count
     }
-
-    /// Deletes a single item by ID. Used for "burn after paste" items whose TTL has elapsed.
-    /// Returns `true` if the item was found and deleted.
-    @discardableResult
-    public func deleteItem(id: UUID) throws -> Bool {
-        try deleteItems(ids: [id], reason: .user) == 1
-    }
 }
 
 private extension StorageService {
@@ -542,6 +536,13 @@ private extension StorageService {
 }
 
 public extension StorageService {
+    /// Deletes a single item by ID. Used for "burn after paste" items whose TTL has elapsed.
+    /// Returns `true` if the item was found and deleted.
+    @discardableResult
+    func deleteItem(id: UUID) throws -> Bool {
+        try deleteItems(ids: [id], reason: .user) == 1
+    }
+
     func updateClock(_ newClock: @escaping @Sendable () -> Date) {
         clock = newClock
     }

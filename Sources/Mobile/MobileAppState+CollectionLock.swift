@@ -17,12 +17,24 @@ extension MobileAppState {
         AppDefaults.store.set(LockedCollections.toggle(id, in: stored), forKey: Setting.lockedCollections.name)
         if locked {
             secretReveal.closeCollection(id)
-            removeCollectionFromQuickInsert(collectionID: id)
+            if let store = historyStore, !store.isHydratingInitialFetch {
+                let clipIDs = Set(store.items.filter { $0.collectionID == id }.map(\.id))
+                for clipID in clipIDs {
+                    ThumbnailCache.shared.remove(for: clipID)
+                }
+                removeCollectionFromQuickInsert(collectionID: id, clipIDs: clipIDs)
+                narrowWidget(removingCollectionID: id, clipIDs: clipIDs)
+            } else {
+                emptyQuickInsert()
+                performWidgetEmpty()
+                scheduleQuickInsertBackfill()
+                widgetHistoryChanged()
+            }
         } else {
             writeQuickInsert()
+            await writeWidget()
         }
         await writeShareCollections()?.value
-        await writeWidget()
         return true
     }
 

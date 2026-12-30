@@ -37,6 +37,12 @@ extension MobileAppState {
         } ?? []).map { ($0, TextArrival.drawnKey(of: $0)) }
         do {
             guard try await service.treatAsSecret(ids: ids) > 0 else { return }
+            let hiddenIDs = Set(before.map(\.0.id)).union(ids)
+            for id in hiddenIDs {
+                ThumbnailCache.shared.remove(for: id)
+            }
+            removeClipsFromQuickInsert(ids: hiddenIDs)
+            narrowWidget(removingClipIDs: hiddenIDs)
             await drawAgain(before)
             offerUndo(since: mark)
         } catch {
@@ -79,9 +85,11 @@ extension MobileAppState {
             if !coveredIDs.isEmpty {
                 for id in coveredIDs {
                     secretReveal.hideNSFW(id)
+                    ThumbnailCache.shared.remove(for: id)
                 }
-                writeQuickInsert()
-                await writeWidget()
+                let coveredSet = Set(coveredIDs)
+                removeClipsFromQuickInsert(ids: coveredSet)
+                narrowWidget(removingClipIDs: coveredSet)
             }
         } catch {
             Self.secretChoiceLogger.error(
@@ -105,6 +113,14 @@ extension MobileAppState {
             }
             switch outcome {
             case .saved:
+                if choice == .treatAsSecret {
+                    let hiddenIDs = Set(before.map(\.0.id)).union([item.id])
+                    for id in hiddenIDs {
+                        ThumbnailCache.shared.remove(for: id)
+                    }
+                    removeClipsFromQuickInsert(ids: hiddenIDs)
+                    narrowWidget(removingClipIDs: hiddenIDs)
+                }
                 await drawAgain(before)
                 offerUndo(since: mark)
             case .stillSecret:

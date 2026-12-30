@@ -240,6 +240,7 @@ extension MobilePasteboardGlobals {
                 isEnabled: { true }
             )
             let library = try await MobileTestLibrary(lock: lock)
+            await library.state.unlockHistory()
             let item = try await library.add("Hi Ana")
             library.state.lockHistory()
             #expect(library.state.isHistoryLockedNow())
@@ -250,6 +251,7 @@ extension MobilePasteboardGlobals {
             )
 
             #expect(made == nil)
+            await library.state.unlockHistory()
             try await library.refreshed()
             #expect(try #require(library.store.item(for: item.id)).isPinned == false)
         }

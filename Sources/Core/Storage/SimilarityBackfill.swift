@@ -12,6 +12,8 @@ public final class SimilarityBackfill {
     private let stepDelay: Duration
     private let pauseDelay: Duration
     private var task: Task<Void, Never>?
+    private var unwindingTask: Task<Void, Never>?
+    private var stopTask: Task<Void, Never>?
     private var runGeneration: UInt64 = 0
 
     public var isRunning: Bool {
@@ -28,10 +30,17 @@ public final class SimilarityBackfill {
         self.pauseDelay = pauseDelay
     }
 
-    public func start(service: StorageService, isPaused: @escaping @MainActor () -> Bool) {
+    public func start(
+        service: StorageService,
+        forceReload: Bool = false,
+        isPaused: @escaping @MainActor () -> Bool
+    ) {
         runGeneration &+= 1
         let generation = runGeneration
-        task?.cancel()
+        let previous = task ?? unwindingTask
+        previous?.cancel()
+        unwindingTask = nil
+        let pendingStop = stopTask
         let batchSize = batchSize
         let stepDelay = stepDelay
         let pauseDelay = pauseDelay
@@ -41,9 +50,12 @@ public final class SimilarityBackfill {
                     self?.task = nil
                 }
             }
+            await previous?.value
+            await pendingStop?.value
+            guard !Task.isCancelled, self?.runGeneration == generation else { return }
             do {
                 try await StorageWork.offMain(priority: .background) {
-                    try await service.loadSimilarityIndex()
+                    try await service.loadSimilarityIndex(force: forceReload)
                 }
                 var cursor: Date?
                 var excluding: Set<UUID> = []
@@ -74,22 +86,44 @@ public final class SimilarityBackfill {
         }
     }
 
+    /// Pauses background signing without discarding the warm in-memory index (used across normal app backgrounding
+    /// so warm foreground resume avoids reloading all clips from SQLite). Retains the unwinding handle so a subsequent
+    /// `stop(service:)` awaits full cancellation before dropping the index.
+    public func pause() {
+        runGeneration &+= 1
+        if let active = task {
+            active.cancel()
+            unwindingTask = active
+            task = nil
+        }
+    }
+
     /// Cancels backfill and drops the in-memory index so locked or wiped history leaves no signatures in RAM.
     public func stop(service: StorageService?) {
         runGeneration &+= 1
-        let previous = task
+        let generation = runGeneration
+        let previous = task ?? unwindingTask
         previous?.cancel()
         task = nil
+        unwindingTask = nil
         guard let service else { return }
-        Task(priority: .utility) {
+        let priorStop = stopTask
+        stopTask = Task(priority: .utility) { [weak self] in
+            await priorStop?.value
             await previous?.value
+            guard self?.runGeneration == generation else { return }
             await StorageWork.offMain(priority: .utility) {
                 await service.dropSimilarityIndex()
+            }
+            if self?.runGeneration == generation {
+                self?.stopTask = nil
             }
         }
     }
 
     public func waitUntilIdle() async {
         await task?.value
+        await unwindingTask?.value
+        await stopTask?.value
     }
 }

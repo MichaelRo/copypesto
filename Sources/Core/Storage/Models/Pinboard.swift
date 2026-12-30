@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 import Foundation
 import SwiftData
+import Synchronization
 
 /// User-curated organizational container — shown as a **Collection** in the UI.
 ///
@@ -65,13 +66,40 @@ public final class Pinboard {
 public typealias ClipCollection = Pinboard
 
 public extension Pinboard {
+    private enum CachedRule {
+        case valid(PredicateRuleSet)
+        case invalid
+
+        var value: PredicateRuleSet? {
+            if case let .valid(ruleSet) = self { ruleSet } else { nil }
+        }
+    }
+
+    private static let compiledRuleCache = Mutex<[Data: CachedRule]>([:])
+    private static let maxCachedRuleBytes = 65_536
+
     /// Decodes and validates a stored smart-collection rule blob, returning `nil` if missing, corrupt, or written by a
-    /// newer schema this version cannot compile.
+    /// newer schema this version cannot compile. Results are cached by raw bytes so scrolling and scope switches never
+    /// re-decode JSON on the main actor.
     static func compiledRuleSet(from data: Data?) -> PredicateRuleSet? {
-        guard let data,
-              let ruleSet = try? SmartCollectionPredicate.decodeRuleSet(data),
-              SmartCollectionPredicate.canCompileRuleSet(ruleSet) else { return nil }
-        return ruleSet
+        guard let data else { return nil }
+        if data.count <= maxCachedRuleBytes, let cached = compiledRuleCache.withLock({ $0[data] }) {
+            return cached.value
+        }
+        let decoded: CachedRule = if let ruleSet = try? SmartCollectionPredicate.decodeRuleSet(data),
+                                     SmartCollectionPredicate.canCompileRuleSet(ruleSet)
+        {
+            .valid(ruleSet)
+        } else {
+            .invalid
+        }
+        if data.count <= maxCachedRuleBytes {
+            compiledRuleCache.withLock { cache in
+                if cache.count >= 64 { cache.removeAll(keepingCapacity: true) }
+                cache[data] = decoded
+            }
+        }
+        return decoded.value
     }
 
     /// Decoded and validated rule set for a smart collection, or `nil` for a static collection or rules written by a
@@ -87,7 +115,8 @@ public extension Pinboard {
     }
 
     var isSnippetsSmartCollection: Bool {
-        compiledRuleSet == PredicateRuleSet.snippets
+        guard isSmart else { return false }
+        return compiledRuleSet == PredicateRuleSet.snippets
     }
 }
 

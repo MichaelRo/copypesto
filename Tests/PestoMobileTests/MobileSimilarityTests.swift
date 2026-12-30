@@ -28,6 +28,7 @@ struct MobileSimilarityTests {
                 isEnabled: { true }
             )
         )
+        await library.state.unlockHistory()
         let first = try await library.add(
             "Invoice INV-2026-001 for Acme Design submitted cleanly on Tuesday"
         )

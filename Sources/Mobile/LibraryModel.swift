@@ -24,6 +24,7 @@ final class LibraryModel {
 
     var previewClipID: UUID?
     var pendingOpenAfterPreview: UUID?
+    var pendingOpenForTypingAfterPreview = false
     /// The text editor open in the detail, kept here so a change of layout (the phone's sheet, the pad's inspector)
     /// does not lose what was typed. Memory only, never scene storage: it holds a clip's plaintext.
     var textEdit: TextEditSession?
@@ -37,6 +38,14 @@ final class LibraryModel {
     static let focusSettling = Duration.milliseconds(150)
     /// The first card showing in the grid, restored when the grid is drawn again by the other layout.
     @ObservationIgnored var scrollAnchor: CardIdentity?
+    /// Updated on quantized scroll threshold crossings (never observed in `LibraryGrid.body`) so D7 knows whether the
+    /// user is scrolled down when returning from a brief app switch.
+    @ObservationIgnored var isScrolledDown = false
+    /// Recorded ONLY on `.background` (never `.inactive`) for D7's hybrid `< 120s` stay-in-place scroll retention.
+    @ObservationIgnored var backgroundedAt: Date?
+    static let foregroundResortThreshold: TimeInterval = 120
+    /// Bumped when an active-chip tap, long background return (`>= 120s`), or explicit top jump should scroll to top.
+    var scrollToTopRequest = 0
     #if DEBUG
     /// `UITestLayout`: the width class a UI test forces, nil for the real one.
     var forcedSizeClass: UserInterfaceSizeClass? = UITestLayout.initialSizeClass
@@ -135,15 +144,22 @@ final class LibraryModel {
     }
 
     /// Opens a clip's detail from Quick Look Preview after the preview sheet finishes dismissing.
-    func openFromPreview(_ id: UUID) {
+    func openFromPreview(_ id: UUID, forTyping: Bool = false) {
         pendingOpenAfterPreview = id
+        pendingOpenForTypingAfterPreview = forTyping
         previewClipID = nil
     }
 
     func presentPendingDetailIfNeeded() {
         guard let pending = pendingOpenAfterPreview else { return }
+        let focusTyping = pendingOpenForTypingAfterPreview
         pendingOpenAfterPreview = nil
-        openClipID = pending
+        pendingOpenForTypingAfterPreview = false
+        if focusTyping {
+            openForTyping(pending)
+        } else {
+            openClipID = pending
+        }
     }
 
     func preview(_ id: UUID) {
@@ -267,7 +283,7 @@ final class LibraryModel {
 
     func selectAll(_ ids: [UUID]) {
         isSelecting = true
-        selectedClipIDs = Set(ids)
+        selectedClipIDs.formUnion(ids)
     }
 
     func applyDragSelection(
@@ -346,9 +362,12 @@ final class LibraryModel {
         openClipID = nil
         previewClipID = nil
         pendingOpenAfterPreview = nil
+        pendingOpenForTypingAfterPreview = false
         textEdit = nil
         snippetEditor = nil
         scrollAnchor = nil
+        isScrolledDown = false
+        backgroundedAt = nil
         showsSettings = false
         settingsPlace = SettingsPlace()
         isComposing = false
@@ -363,6 +382,7 @@ final class LibraryModel {
         sharing = nil
         cancelAsk()
         endSelection()
+        resort()
     }
 
     func didCopy(_ id: UUID) {
@@ -386,6 +406,7 @@ final class LibraryModel {
         openClipID = nil
         previewClipID = nil
         pendingOpenAfterPreview = nil
+        pendingOpenForTypingAfterPreview = false
         resort()
         if opensDetail {
             open(id)
@@ -438,6 +459,34 @@ final class LibraryModel {
         lastAppliedAskKeywords = nil
         query = ""
         filter.endSearch()
+    }
+}
+
+extension LibraryModel {
+    func resortAndScrollToTop() {
+        resort()
+        scrollToTopRequest &+= 1
+    }
+
+    /// D7: records background entry timestamp (called only on `.background`, never on `.inactive`).
+    func noteDidEnterBackground(at now: Date) {
+        backgroundedAt = now
+    }
+
+    /// D7: hybrid `< 120s` stay-in-place retention when scrolled down; resorts and scrolls to top after `>= 120s`,
+    /// or resorts in place when already near the top or on initial launch.
+    func handleDidBecomeActive(at now: Date) {
+        guard let backgroundedAt else {
+            resort()
+            return
+        }
+        self.backgroundedAt = nil
+        let elapsed = now.timeIntervalSince(backgroundedAt)
+        if elapsed >= Self.foregroundResortThreshold {
+            resortAndScrollToTop()
+        } else if !isScrolledDown {
+            resort()
+        }
     }
 
     var canOfferAsk: Bool {

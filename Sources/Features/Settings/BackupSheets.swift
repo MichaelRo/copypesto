@@ -472,7 +472,7 @@ struct RestoreSheet: View {
                     try await coordinator.restore(preview)
                 }
                 appState.clearShelfSuggestions()
-                appState.startSimilarityWork()
+                appState.startSimilarityWork(forceReload: true)
                 phase = .done(summary, settings: restoreSettingsIfAsked(from: preview))
             } catch {
                 phase = .failed(ErrorSentence.joined(String(localized: "Couldn\u{2019}t restore."), error))

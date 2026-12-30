@@ -191,7 +191,18 @@ class MobileUITestCase: XCTestCase {
     func openDetail(
         of target: XCUIElement, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line
     ) {
-        chooseContextMenuItem("Details", on: target, in: app, file: file, line: line)
+        withoutIdleAnimationWait(in: app) {
+            let editItem = app.buttons["Edit"].firstMatch
+            let detailsItem = app.buttons["Details"].firstMatch
+            target.press(forDuration: 1.0)
+            let deadline = Date.now.addingTimeInterval(timeout)
+            while !editItem.exists, !detailsItem.exists, Date.now < deadline {
+                RunLoop.current.run(until: Date.now.addingTimeInterval(0.1))
+            }
+            let chosen = editItem.exists ? editItem : detailsItem
+            XCTAssertTrue(chosen.exists, "expected Edit or Details in context menu", file: file, line: line)
+            tapWhenSettled(chosen, retries: true, file: file, line: line)
+        }
         XCTAssertTrue(
             element(MobileAccessibilityID.clipDetail, in: app).waitForExistence(timeout: timeout),
             "expected clip detail to open", file: file, line: line

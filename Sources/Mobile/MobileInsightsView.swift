@@ -144,7 +144,9 @@ struct MobileInsightsView: View {
             ForEach(summary.topSources) { source in
                 HStack(spacing: 10) {
                     Group {
-                        if let icon = appState.sourceApps.entry(for: source.bundleID).flatMap(ItemFootLineView.icon) {
+                        if let icon = appState.sourceApps.entry(for: source.bundleID)
+                            .flatMap({ ItemFootLineView.icon($0, catalogRevision: appState.sourceApps.revision) })
+                        {
                             Image(uiImage: icon).resizable().scaledToFit()
                         } else {
                             Image(systemName: "app.dashed").foregroundStyle(.secondary)

@@ -11,15 +11,20 @@ struct NewNoteView: View {
     @Query(sort: \Pinboard.sortOrder) private var collections: [Pinboard]
     @State private var text = ""
     @State private var isConfirmingDiscard = false
-    @FocusState private var isEditing: Bool
+    @State private var textHandle = ClipTextHandle()
 
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                TextEditor(text: $text)
-                    .accessibilityLabel("Note")
-                    .focused($isEditing)
-                    .padding(.horizontal, 12)
+                ClipTextView(
+                    text: $text,
+                    disablesSmartTypography: true,
+                    scrolls: true,
+                    identifier: "new-note-editor",
+                    accessibilityLabel: String(localized: "Note"),
+                    handle: textHandle
+                )
+                .padding(.horizontal, 12)
                 if MobileSnippetPlaceholders.suggestsSnippet(for: text) {
                     ViewThatFits(in: .horizontal) {
                         HStack(spacing: 12) {
@@ -60,7 +65,7 @@ struct NewNoteView: View {
                         .disabled(ClipCapture.text(text) == nil)
                 }
             }
-            .onAppear { isEditing = true }
+            .onAppear { textHandle.focus() }
             .confirmationDialog(
                 "Discard this note?",
                 isPresented: $isConfirmingDiscard,

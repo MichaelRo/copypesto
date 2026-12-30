@@ -2,6 +2,7 @@
 import PestoCore
 import SwiftData
 import SwiftUI
+import UIKit
 
 struct LibraryToolbar: ToolbarContent {
     let showsSettings: Bool
@@ -16,7 +17,6 @@ struct LibraryToolbar: ToolbarContent {
     @AppStorage(Setting.accentColorHex) private var accentColorHex: String
     @ScaledMetric(relativeTo: .title3) private var wordmarkHeight: CGFloat = WordmarkMetrics.baseHeight
     @Query(sort: \Pinboard.sortOrder) private var collections: [Pinboard]
-    @State private var idealTitleWidth: CGFloat = 0
 
     private var estimatedTitleMinX: CGFloat {
         showsSettings
@@ -54,8 +54,12 @@ struct LibraryToolbar: ToolbarContent {
     @ToolbarContentBuilder
     private var selectionItems: some ToolbarContent {
         ToolbarItem(placement: .topBarLeading) {
-            Button(everythingIsSelected ? "Deselect All" : "Select All") {
+            let showsDeselect = everythingIsSelected
+                || (library.visibleResultIDs.isEmpty && !library.selectedClipIDs.isEmpty)
+            Button(showsDeselect ? "Deselect All" : "Select All") {
                 if everythingIsSelected {
+                    library.selectedClipIDs.subtract(library.visibleResultIDs)
+                } else if library.visibleResultIDs.isEmpty {
                     library.selectedClipIDs = []
                 } else {
                     library.selectAll(library.visibleResultIDs)
@@ -63,11 +67,11 @@ struct LibraryToolbar: ToolbarContent {
             }
             .lineLimit(1)
             .fixedSize()
-            .disabled(library.visibleResultIDs.isEmpty)
+            .disabled(library.visibleResultIDs.isEmpty && library.selectedClipIDs.isEmpty)
             .accessibilityIdentifier(MobileAccessibilityID.selectAllButton)
         }
         ToolbarItem(placement: .principal) {
-            Text("\(library.selectedClipIDs.count) clips selected")
+            Text("\(CountText.clips(library.selectedClipIDs.count)) selected")
                 .font(.headline)
                 .monospacedDigit()
                 .lineLimit(1)
@@ -170,6 +174,7 @@ struct LibraryToolbar: ToolbarContent {
             let title = LibraryTitle.text(
                 for: library.filter.scope, collections: collections, sidebarVisible: sidebarVisible
             )
+            let measuredWidth = Self.measuredTitleWidth(title)
             Text(title)
                 .font(.title3.weight(.bold))
                 .foregroundStyle(.primary)
@@ -178,19 +183,19 @@ struct LibraryToolbar: ToolbarContent {
                 .truncationMode(.tail)
                 .frame(
                     width: LibraryTitleRoom.width(
-                        ideal: idealTitleWidth, titleMinX: estimatedTitleMinX, barMaxX: barMaxX, showsPaste: showsPaste
+                        ideal: measuredWidth, titleMinX: estimatedTitleMinX, barMaxX: barMaxX, showsPaste: showsPaste
                     ),
                     alignment: .leading
                 )
-                .background {
-                    Text(title)
-                        .font(.title3.weight(.bold))
-                        .lineLimit(1)
-                        .fixedSize()
-                        .hidden()
-                        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { idealTitleWidth = ceil($0) }
-                }
         }
+    }
+
+    /// Computes title width synchronously from UIKit font metrics so switching scopes never lags 1 frame behind
+    /// `.onGeometryChange` (D15).
+    private static func measuredTitleWidth(_ title: String) -> CGFloat {
+        let base = UIFont.preferredFont(forTextStyle: .title3)
+        let font = UIFont.systemFont(ofSize: base.pointSize, weight: .bold)
+        return ceil((title as NSString).size(withAttributes: [.font: font]).width)
     }
 }
 

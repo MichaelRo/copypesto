@@ -72,6 +72,19 @@ extension MobileAppState {
         widgetKeeper?.historyChanged()
     }
 
+    /// Strips deleted, covered, or newly secret clips from the widget snapshot immediately (0 ms privacy enforcement)
+    /// and schedules a debounced full backfill.
+    func narrowWidget(removingClipIDs ids: Set<UUID>) {
+        guard !ids.isEmpty else { return }
+        readyWidgetKeeper()?.narrow(removingClipIDs: ids)
+    }
+
+    /// Strips a newly locked collection (and all clips belonging to it) from the widget snapshot immediately and
+    /// schedules a debounced full backfill.
+    func narrowWidget(removingCollectionID id: UUID, clipIDs: Set<UUID> = []) {
+        readyWidgetKeeper()?.narrow(removingCollectionID: id, clipIDs: clipIDs)
+    }
+
     /// Writes the snapshot of what the store holds now, after any write still running.
     func writeWidget() async {
         await readyWidgetKeeper()?.write()

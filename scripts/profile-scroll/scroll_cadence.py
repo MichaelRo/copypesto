@@ -39,8 +39,10 @@ def is_sweep_pause(before, after, pauses=None):
     return gap >= SWEEP_PAUSE_MS
 
 
-def gaps(path, pauses=None):
+def gaps(path, pauses=None, min_start=None):
     times = [start for start, _, _ in frames_after_open(events(path))]
+    if min_start is not None:
+        times = [t for t in times if t >= min_start]
     return [b - a for a, b in zip(times, times[1:]) if not is_sweep_pause(a, b, pauses)], len(times)
 
 
@@ -64,7 +66,10 @@ def events(path):
         for line in handle:
             parts = line.rstrip("\n").split("\t")
             if len(parts) == 4:
-                rows.append((int(parts[2]) / 1e6, int(parts[3]) / 1e6, parts[1]))
+                try:
+                    rows.append((int(parts[2]) / 1e6, int(parts[3]) / 1e6, parts[1]))
+                except ValueError:
+                    continue
     rows.sort()
     return rows
 
@@ -106,7 +111,12 @@ def sweep_starts(path):
 def where(path, top=3, inputs=None, pauses=None):
     """The longest gaps, each with its place in the run and what happened inside it."""
     rows = events(path)
-    frames = [(t, body_totals(name)) for t, _, name in frames_after_open(rows)]
+    min_start = inputs[0] if inputs else None
+    frames = [
+        (t, body_totals(name))
+        for t, _, name in frames_after_open(rows)
+        if min_start is None or t >= min_start
+    ]
     opened = opened_at(rows)
     sweep, index, placed = 0, 0, []
     for (before, totals_before), (after, totals_after) in zip(frames, frames[1:]):
@@ -114,6 +124,10 @@ def where(path, top=3, inputs=None, pauses=None):
         if is_sweep_pause(before, after, pauses):
             sweep, index = sweep + 1, 0
             continue
+        if inputs and pauses == []:
+            active_sweep = max(0, sum(1 for start in inputs if start <= before) - 1)
+            if active_sweep != sweep:
+                sweep, index = active_sweep, 0
         index += 1
         built = None
         if totals_before and totals_after:
@@ -131,23 +145,55 @@ def where(path, top=3, inputs=None, pauses=None):
     return chosen
 
 
+def quartiles(values):
+    """Splits time-ordered frame gaps into four equal quartiles to detect smoothness degradation over distance."""
+    if len(values) < 16:
+        return []
+    q = len(values) // 4
+    out = []
+    for idx in range(4):
+        seg = values[idx * q : (idx + 1) * q if idx < 3 else len(values)]
+        summary = summarise(seg, len(seg))
+        summary["quartile"] = idx + 1
+        out.append(summary)
+    return out
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="How smoothly the shelf scrolled, from its perf timeline.")
     parser.add_argument("timeline")
     parser.add_argument("--where", action="store_true", help="list the three longest gaps and what was inside them")
+    parser.add_argument("--quartiles", action="store_true", help="print time-ordered Q1..Q4 cadence breakdown")
+    parser.add_argument(
+        "--require-quartiles",
+        action="store_true",
+        help="exit non-zero if fewer than 16 frame gaps were recorded (fails closed on empty/stalled runs)",
+    )
     parser.add_argument("--input", help="the scroll helper's output (its sweep start and pause times)")
     options = parser.parse_args()
     pauses = sweep_pauses(options.input) if options.input else None
-    values, frames = gaps(options.timeline, pauses=pauses)
+    inputs = sweep_starts(options.input) if options.input else None
+    min_start = inputs[0] if inputs else None
+    values, frames = gaps(options.timeline, pauses=pauses, min_start=min_start)
     row = summarise(values, frames)
     print(
         f"frames {row['frames']}  gap p50 {row['p50']} p95 {row['p95']} max {row['max']} ms  "
         f"over 16.7 ms {row['over17']}%  over 33 ms {row['over33']}%"
     )
+    q_rows = quartiles(values) if (options.quartiles or options.require_quartiles) else []
+    if options.quartiles and q_rows:
+        print(
+            "quartiles (time-ordered): "
+            + " | ".join(
+                f"Q{q['quartile']}(p50={q['p50']} p95={q['p95']} max={q['max']}ms >17={q['over17']}% >33={q['over33']}%)"
+                for q in q_rows
+            )
+        )
     if options.where:
-        inputs = sweep_starts(options.input) if options.input else None
         for late in where(options.timeline, inputs=inputs, pauses=pauses):
             print(
                 f"  gap {late['gap']} ms at {late['at']} ms after open, sweep {late['sweep']} frame {late['frame']}, "
                 f"cards built {late['built']}, since sweep input {late.get('sinceInput')} ms, inside: {late['inside']}"
             )
+    if options.require_quartiles and not q_rows:
+        raise SystemExit(f"scroll_cadence: expected >= 16 frame gaps for quartiles, got {len(values)}")

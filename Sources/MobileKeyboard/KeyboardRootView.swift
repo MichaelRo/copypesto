@@ -54,6 +54,10 @@ struct KeyboardRootView: View {
         return Color(hex: ContrastRatio.labelHex(onFill: hex)) ?? .white
     }
 
+    var hidesForCapture: Bool {
+        isScreenCaptured && model.menu.hidesWhileCaptured && model.menu.state == .ready
+    }
+
     private var resolvedSurface: Color {
         Color(hex: activeTheme.ground(dark: keyboardColorScheme == .dark)) ?? .opaqueSurface
     }
@@ -109,11 +113,11 @@ struct KeyboardRootView: View {
                     }
                 }
             }
-            .blur(radius: isScreenCaptured ? 16 : 0)
-            .allowsHitTesting(!isScreenCaptured)
-            .accessibilityHidden(isScreenCaptured)
+            .blur(radius: hidesForCapture ? 16 : 0)
+            .allowsHitTesting(!hidesForCapture)
+            .accessibilityHidden(hidesForCapture)
 
-            if isScreenCaptured, model.menu.state == .ready {
+            if hidesForCapture {
                 VStack(spacing: 4) {
                     Image(systemName: "eye.slash.fill")
                         .font(.title3)
@@ -168,7 +172,14 @@ struct KeyboardRootView: View {
         .onChange(of: model.menuRevision) { _, _ in
             if let pendingSnippet, !model.menu.entries(for: .all).contains(pendingSnippet.entry) { closeSnippetFill() }
         }
-        .onChange(of: isScreenCaptured) { _, captured in if captured { closeSnippetFill() } }
+        #if DEBUG || PESTO_TEST_HOOKS
+        .onChange(of: model.benchSelectedChip, initial: true) { _, next in
+                guard let next else { return }
+                model.clearShelfFilter()
+                chip = next
+            }
+        #endif
+            .onChange(of: hidesForCapture) { _, hidden in if hidden { closeSnippetFill() } }
     }
 
     private var selectedChip: KeyboardMenu.Chip? {

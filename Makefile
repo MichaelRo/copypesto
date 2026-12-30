@@ -562,6 +562,10 @@ bench-shelf: ## [Benchmarks] Measure an arrow press, a held arrow and a collecti
 bench-scroll: ## [Benchmarks] Measure shelf scrolling (hitches) on a mixed history and a long text history; the Mac must be unlocked
 	scripts/bench-scroll.sh
 
+.PHONY: bench-sustained
+bench-sustained: ## [Benchmarks] Measure sustained ultra-fast one-way scrolling across 5,000 complicated clips (Q1..Q4 cadence + RAM); the Mac must be unlocked
+	scripts/bench-sustained.sh
+
 .PHONY: bench-ios-device
 bench-ios-device: ## [Benchmarks] Run isolated Profile (-O) smoothness & hitch benchmarks on a connected physical iPhone/iPad (DEVICE="name" or DEVICE_ID=<udid>; TRACE=1 records Animation Hitches)
 	scripts/bench-ios-device.sh

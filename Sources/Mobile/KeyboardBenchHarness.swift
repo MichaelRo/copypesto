@@ -67,11 +67,11 @@ enum KeyboardBenchHarness {
             String(
                 format: "open#%d(cold=%d age=%.0fms didLoad=%.1fms key=%.1fms file=%.1fms "
                     + "add=%.1fms menu=%.1fms pre6=%.1fms open=%.1fms firstRender=%.1fms "
-                    + "ram=%.1fMB avail=%.1fMB clips=%d)",
+                    + "ram=%.1fMB avail=%.1fMB liveVC=%d clips=%d)",
                 idx + 1, metric.isCold ? 1 : 0, metric.procAgeMs, metric.viewDidLoadMs,
                 metric.keyFetchMs, metric.fileOpenMs, metric.additionsOpenMs, metric.menuBuildMs,
                 metric.predecode6Ms, metric.totalOpenMs, metric.firstRenderMs,
-                metric.physFootprintMB, metric.availableMemoryMB, metric.entryCount
+                metric.physFootprintMB, metric.availableMemoryMB, metric.liveVCCount, metric.entryCount
             )
         }
         return "LIVE_KB_APPEX count=\(metrics.count) | " + lines.joined(separator: " ; ")
@@ -121,7 +121,7 @@ enum KeyboardBenchHarness {
             uniqueKeysWithValues: RealisticSeed.sourceApps.map { ($0.bundleID, $0.iconData) }
         )
         let device = CardFootLineView.device
-        let rawSet = try QuickInsertSelection.set(
+        let baseSet = try QuickInsertSelection.set(
             in: ModelContext(container), now: .now, options: options,
             source: { CardFootLine.source(CardFootLine.origin(of: $0, peerDeviceNames: peerNames), device: device) },
             sourceApp: { item in
@@ -132,6 +132,7 @@ enum KeyboardBenchHarness {
             cleanTextCache: QuickInsertSelection.CleanTextCache()
         )
         .attachingAppIcons { iconsByBundleID[$0] }
+        let rawSet = Self.appendingTinyCollection(to: baseSet)
 
         let file = QuickInsertFile(root: root)
         try file.write(rawSet, with: key)
@@ -160,6 +161,31 @@ enum KeyboardBenchHarness {
 
         return FixtureInfo(
             fileBytes: fileBytes, entryCount: rawSet.entries.count, thumbCount: thumbCount, gifCount: gifCount
+        )
+    }
+
+    private static func appendingTinyCollection(to baseSet: QuickInsertSet) -> QuickInsertSet {
+        let tinyIDs = Array(baseSet.entries.dropFirst(min(30, max(0, baseSet.entries.count - 2))).prefix(2).map(\.id))
+        guard !tinyIDs.isEmpty else { return baseSet }
+        var collections = baseSet.collections
+        collections.insert(
+            QuickInsertCollection(
+                id: UUID(uuidString: "5E3D0A52-0000-4000-9900-000000000001") ?? UUID(),
+                name: "Tiny",
+                symbolName: "star.fill",
+                color: "#D97706",
+                entryIDs: tinyIDs
+            ),
+            at: 0
+        )
+        return QuickInsertSet(
+            createdAt: baseSet.createdAt, entries: baseSet.entries, collections: collections,
+            returnsAfterInsert: baseSet.returnsAfterInsert, accent: baseSet.accent,
+            keyboardSize: baseSet.keyboardSize, keyboardEnabled: baseSet.keyboardEnabled,
+            autoFillEnabled: baseSet.autoFillEnabled, isLocked: baseSet.isLocked,
+            expiresAt: baseSet.expiresAt, appIcons: baseSet.appIcons,
+            capture: baseSet.capture, asksWithModel: baseSet.asksWithModel,
+            hidesWhileCaptured: baseSet.hidesWhileCaptured
         )
     }
 

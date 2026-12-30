@@ -468,6 +468,7 @@ struct MobileWidgetTests {
     }
 }
 
+#if DEBUG
 extension MobileWidgetTests {
     @Test("disabling widgets while a write is running leaves no file and no key behind")
     func whenWidgetsDisabledDuringAWrite_thenNothingIsRecreated() async throws {
@@ -523,3 +524,4 @@ extension MobileWidgetTests {
         #expect(try fixture.target.keys.key() == nil)
     }
 }
+#endif

@@ -17,7 +17,7 @@ extension KeyboardRootView {
     }
 
     func insertRecognizedText(_ text: String, for entry: QuickInsertEntry) {
-        guard ensureUnlockedBeforeUse() else { return }
+        guard ensureUnlockedBeforeUse(), !hidesForCapture else { return }
         keys.insert(text)
         finishInsert(entry: entry, longPress: false)
     }
@@ -31,7 +31,7 @@ extension KeyboardRootView {
     }
 
     func copyPicture(_ entry: QuickInsertEntry) {
-        guard ensureUnlockedBeforeUse() else { return }
+        guard ensureUnlockedBeforeUse(), !hidesForCapture else { return }
         let setKey = KeyboardThumbnails.shared.setKey
         let original = entry.wholePicture(
             gifs: .current, pictures: .current, key: setKey ?? (try? QuickInsertKeyStore.shared().key())
@@ -52,7 +52,7 @@ extension KeyboardRootView {
     /// A tap does what the person chose in Settings (return to their keyboard, or stay); a long press does the other.
     /// Inserting over a selection replaces it, as any typing does.
     func insert(_ entry: QuickInsertEntry, longPress: Bool) {
-        guard ensureUnlockedBeforeUse() else { return }
+        guard ensureUnlockedBeforeUse(), !hidesForCapture else { return }
         if let plan = SnippetCopyPlan.plan(for: entry.text, isSnippet: entry.expandsOnInsert), plan.needsSheet {
             pendingSnippet = KeyboardPendingSnippet(
                 entry: entry, plan: plan, longPress: longPress, documentID: keys.documentID?()
@@ -66,7 +66,7 @@ extension KeyboardRootView {
 
     func finishSnippetFill(_ pending: KeyboardPendingSnippet, fills: SnippetFills) {
         closeSnippetFill()
-        guard ensureUnlockedBeforeUse(), !isScreenCaptured, pending.documentID == keys.documentID?(),
+        guard ensureUnlockedBeforeUse(), !hidesForCapture, pending.documentID == keys.documentID?(),
               model.menu.entries(for: .all).contains(pending.entry) else { return }
         insert(pending.entry, longPress: pending.longPress, fills: fills)
     }

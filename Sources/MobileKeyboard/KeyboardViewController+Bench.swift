@@ -54,15 +54,16 @@ extension KeyboardViewController {
                 physFootprintMB: footprintMB,
                 availableMemoryMB: availMB,
                 entryCount: entryCount,
-                predecodedCount: predecodedCount
+                predecodedCount: predecodedCount,
+                liveVCCount: Self.liveVCCount
             )
             let line = String(
                 format: "KB_APPEX cold=%d age=%.1fms didLoad=%.1fms key=%.1fms file=%.1fms "
                     + "add=%.1fms menu=%.1fms pre6=%.1fms open=%.1fms firstRender=%.1fms "
-                    + "ram=%.1fMB avail=%.1fMB",
+                    + "ram=%.1fMB avail=%.1fMB liveVC=%d",
                 isCold ? 1 : 0, procAgeMs, didLoadMs, metric.keyFetchMs, metric.fileOpenMs,
                 metric.additionsOpenMs, metric.menuBuildMs, metric.predecode6Ms,
-                metric.totalOpenMs, firstRenderMs, footprintMB, availMB
+                metric.totalOpenMs, firstRenderMs, footprintMB, availMB, metric.liveVCCount
             )
             Self.logger.notice("\(line, privacy: .public)")
             KeyboardBenchSandbox.appendMetric(metric)

@@ -74,6 +74,12 @@ final class ExtensiveMacBaselineBenchTests: XCTestCase {
         return max(0, peak.withLock { $0 } - baseline)
     }
 
+    override func tearDown() {
+        PreviewTextCache.shared.clear()
+        BarcodeDetector.clearCache()
+        super.tearDown()
+    }
+
     func emit(_ line: String) {
         PerfReport.emit("EXTENSIVE_MAC \(line)")
         let attachment = XCTAttachment(string: line)
@@ -89,7 +95,7 @@ final class ExtensiveMacBaselineBenchTests: XCTestCase {
         let context = ModelContext(container)
         let encryption = BlobEncryption()
         let boards = (0..<12).map { CollectionRef(id: UUID(), name: "Collection \($0)", symbolName: "folder") }
-        let fixture = try buildMenuCases(in: context, encryption: encryption)
+        let fixture = try buildMenuCases(in: context, container: container, encryption: encryption)
         let host = NSView(frame: NSRect(x: 0, y: 0, width: 220, height: 180))
         let clock = ContinuousClock()
 
@@ -97,7 +103,10 @@ final class ExtensiveMacBaselineBenchTests: XCTestCase {
             var samples: [Double] = []
             var cold = 0.0
             for iter in 0..<6 {
-                PreviewTextCache.shared.clear()
+                if iter == 0 {
+                    PreviewTextCache.shared.clear()
+                    BarcodeDetector.clearCache()
+                }
                 let card = ClipboardCard(item: menuCase.item, availableCollections: boards)
                 let start = clock.now
                 let menu = card.buildNativeContextMenu(
@@ -116,7 +125,8 @@ final class ExtensiveMacBaselineBenchTests: XCTestCase {
             )
         }
         await measureMenuWillOpenBarcodeStall(
-            imageItem: fixture.imageItem, pngByteCount: fixture.pngBytes, boards: boards, host: host
+            imageItem: fixture.imageItem, pngByteCount: fixture.pngBytes,
+            boards: boards, container: container, host: host
         )
     }
 
@@ -124,19 +134,21 @@ final class ExtensiveMacBaselineBenchTests: XCTestCase {
         imageItem: ClipboardItem,
         pngByteCount: Int,
         boards: [CollectionRef],
+        container: ModelContainer,
         host: NSView
     ) async {
-        let actions = Self.productionMenuActions()
+        let actions = Self.productionMenuActions(container: container)
         let clock = ContinuousClock()
         var openSamples: [Double] = []
         for _ in 0..<5 {
+            BarcodeDetector.clearCache()
             let card = ClipboardCard(item: imageItem, availableCollections: boards)
             let menu = card.buildNativeContextMenu(
                 anchorView: host, actions: actions, useAccessibleColorSubmenu: false
             )
             let start = clock.now
             menu.delegate?.menuWillOpen?(menu)
-            // Yield once so the @MainActor task scheduled by `onWillOpen` runs its synchronous `loadImageData`.
+            // Yield once so the @MainActor task scheduled by `onWillOpen` kicks off off-main barcode decoding.
             await Task.yield()
             let elapsed = Self.ms(clock.now - start)
             menu.delegate?.menuDidClose?(menu)
@@ -184,6 +196,7 @@ final class ExtensiveMacBaselineBenchTests: XCTestCase {
         try context.save()
 
         let controller = QuickLookPreviewController()
+        defer { controller.close() }
         let clock = ContinuousClock()
         var perStep: [Double] = []
         let totalStart = clock.now
@@ -224,38 +237,77 @@ final class ExtensiveMacBaselineBenchTests: XCTestCase {
             ),
             in: context, encryption: encryption
         )
+        let multiItems = try makeMultiDragItems(
+            pngNoisy: pngNoisy, text200K: text200K, in: context, encryption: encryption
+        )
         try context.save()
 
         let clock = ContinuousClock()
         var imgSamples: [Double] = []
         var txtSamples: [Double] = []
+        var multiSamples: [Double] = []
         for _ in 0..<8 {
-            let t0 = clock.now
-            let imgSession = CardDragPayloadBuilder.makeSession(
-                entries: [.init(item: imageItem, allowsExternal: true, offersFile: true, resolvePolicy: { nil })],
-                previewImage: nil, originInView: .zero, host: .shelf, appState: nil
-            )
-            imgSamples.append(Self.ms(clock.now - t0))
-            XCTAssertNotNil(imgSession)
-
-            let t1 = clock.now
-            let txtSession = CardDragPayloadBuilder.makeSession(
-                entries: [.init(item: textItem, allowsExternal: true, offersFile: false, resolvePolicy: { nil })],
-                previewImage: nil, originInView: .zero, host: .shelf, appState: nil
-            )
-            txtSamples.append(Self.ms(clock.now - t1))
-            XCTAssertNotNil(txtSession)
+            imgSamples.append(measureDragLift(entries: [
+                .init(item: imageItem, allowsExternal: true, offersFile: true, resolvePolicy: { nil })
+            ], clock: clock))
+            txtSamples.append(measureDragLift(entries: [
+                .init(item: textItem, allowsExternal: true, offersFile: false, resolvePolicy: { nil })
+            ], clock: clock))
+            multiSamples.append(measureDragLift(entries: multiItems.map { item in
+                .init(item: item, allowsExternal: true, offersFile: item.type == .image, resolvePolicy: { nil })
+            }, clock: clock))
         }
         let imgStats = Self.stats(imgSamples)
         let txtStats = Self.stats(txtSamples)
+        let multiStats = Self.stats(multiSamples)
         let fmt = "drag_lift[png_%dKB] p50=%.2fms p95=%.2fms max=%.2fms | "
-            + "drag_lift[text_200KB] p50=%.2fms p95=%.2fms max=%.2fms"
+            + "drag_lift[text_200KB] p50=%.2fms p95=%.2fms max=%.2fms | "
+            + "drag_lift[multi_25] p50=%.2fms p95=%.2fms max=%.2fms"
         emit(
             String(
                 format: fmt, pngNoisy.count / 1024, imgStats.p50, imgStats.p95, imgStats.max,
-                txtStats.p50, txtStats.p95, txtStats.max
+                txtStats.p50, txtStats.p95, txtStats.max,
+                multiStats.p50, multiStats.p95, multiStats.max
             )
         )
+    }
+
+    private func makeMultiDragItems(
+        pngNoisy: Data,
+        text200K: Data,
+        in context: ModelContext,
+        encryption: BlobEncryption
+    ) throws
+    -> [ClipboardItem] {
+        var result: [ClipboardItem] = []
+        result.reserveCapacity(25)
+        for idx in 0..<25 {
+            let isImage = idx % 5 == 0
+            let spec = EncryptedItemSpec(
+                type: isImage ? .image : .text,
+                preview: "Multi drag \(idx)",
+                payload: isImage ? pngNoisy : text200K,
+                mimeType: isImage ? "public.png" : "public.utf8-plain-text",
+                seq: Int64(10 + idx)
+            )
+            try result.append(makeEncryptedItem(spec, in: context, encryption: encryption))
+        }
+        return result
+    }
+
+    private func measureDragLift(entries: [CardDragPayloadBuilder.Entry], clock: ContinuousClock) -> Double {
+        let start = clock.now
+        let session = CardDragPayloadBuilder.makeSession(
+            entries: entries, previewImage: nil, originInView: .zero, host: .shelf, appState: nil
+        )
+        let elapsed = Self.ms(clock.now - start)
+        guard let session else {
+            XCTFail("Expected non-nil drag session for \(entries.count) entries")
+            return elapsed
+        }
+        XCTAssertEqual(session.items.count, entries.count)
+        XCTAssertEqual(session.draggedIDs.count, entries.count)
+        return elapsed
     }
 
     // MARK: 4. Live Search Typing + Rapid Backspace at 5,000 Clips
@@ -370,6 +422,6 @@ final class ExtensiveMacBaselineBenchTests: XCTestCase {
                 seedMs, unlockMs, Double(unlockFootprintBytes) / 1_048_576.0
             )
         )
-        try measureCrossSurfaceWriteStorm(in: container)
+        try measureCrossSurfaceWriteStorm(in: container, recognizedTexts: env.recognizedTexts)
     }
 }

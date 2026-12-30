@@ -367,7 +367,10 @@ extension MobileScrollPerformanceTests {
         }
     }
 
-    private func switchToPestoKeyboard(in app: XCUIApplication) -> Bool {
+    func switchToPestoKeyboard(in app: XCUIApplication) -> Bool {
+        if app.buttons["Search Clips"].waitForExistence(timeout: 1.5) {
+            return true
+        }
         let globePred = NSPredicate(format: "label ==[c] 'next keyboard'")
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let appGlobe = app.buttons.matching(globePred).firstMatch
@@ -396,42 +399,86 @@ extension MobileScrollPerformanceTests {
         return false
     }
 
-    /// Live `PestoKeyboard.appex` benchmark inside Pesto's isolated `-UITestMode` text editor using the auto-expiring
-    /// sibling `bench-quick-insert/` sandbox + separate Keychain account (zero personal data read or modified).
-    func test_21_whenOpeningLivePestoKeyboardInTextEditor_thenRealExtensionLaunchIsMeasured() {
-        logDeviceContext("test_21_live_keyboard")
-        let app = launchBenchApp(extraEnv: ["PESTO_UITEST_KEYBOARD_SANDBOX": "1"])
-        let readyEl = app.descendants(matching: .any)[MobileAccessibilityID.keyboardBenchSummary].firstMatch
-        XCTAssertTrue(readyEl.waitForExistence(timeout: 60), "Expected live keyboard sandbox to initialize")
-        let setupReport = readyEl.label
-        XCTAssertTrue(setupReport.contains("LIVE_KB_SANDBOX_READY"), "Sandbox setup failed: \(setupReport)")
-        NSLog("%@", setupReport)
-        let cleanedUp = Mutex(false)
+    /// Switches back off Pesto Keyboard (by tapping the Globe key once) so subsequent tests and normal typing
+    /// return to the system keyboard instead of staying pinned on Pesto Keyboard.
+    func restoreSystemKeyboard(in app: XCUIApplication) {
+        let searchClips = app.buttons["Search Clips"].firstMatch
+        guard searchClips.waitForExistence(timeout: 1.5) else { return }
+        let globePred = NSPredicate(format: "label ==[c] 'next keyboard'")
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let appGlobe = app.buttons.matching(globePred).firstMatch
+        let sbGlobe = springboard.buttons.matching(globePred).firstMatch
+        if appGlobe.waitForExistence(timeout: 1.0) {
+            appGlobe.tap()
+            _ = searchClips.waitForNonExistence(timeout: 1.5)
+        } else if sbGlobe.waitForExistence(timeout: 1.0) {
+            sbGlobe.tap()
+            _ = searchClips.waitForNonExistence(timeout: 1.5)
+        }
+    }
+
+    func registerLiveKeyboardTeardown(
+        for app: XCUIApplication,
+        isCleanedUp: @escaping @Sendable () -> Bool
+    ) {
         addTeardownBlock { [weak self] in
-            guard !cleanedUp.withLock({ $0 }), let self else { return }
+            guard let self else { return }
+            self.restoreSystemKeyboard(in: app)
+            guard !isCleanedUp() else { return }
             app.terminate()
             let cleaner = self.launchBenchApp(extraEnv: ["PESTO_UITEST_KEYBOARD_SANDBOX_READ": "1"])
             _ = cleaner.descendants(matching: .any)[MobileAccessibilityID.keyboardBenchSummary]
                 .firstMatch.waitForExistence(timeout: 20)
             cleaner.terminate()
         }
+    }
 
-        let searchField = app.searchFields.firstMatch
-        XCTAssertTrue(searchField.waitForExistence(timeout: 10))
-        searchField.tap()
-        searchField.typeText("Release 5 Checklist")
-        let card = app.descendants(matching: .any)[MobileAccessibilityID.clipCard].firstMatch
-        XCTAssertTrue(card.waitForExistence(timeout: 8))
+    /// Live `PestoKeyboard.appex` benchmark inside Pesto's isolated `-UITestMode` text editor using the auto-expiring
+    /// sibling `bench-quick-insert/` sandbox + separate Keychain account (zero personal data read or modified).
+    func test_21_whenOpeningLivePestoKeyboardInTextEditor_thenRealExtensionLaunchIsMeasured() throws {
+        logDeviceContext("test_21_live_keyboard")
+        let app = launchBenchApp(extraEnv: ["PESTO_UITEST_KEYBOARD_SANDBOX": "1"])
+        let cleanedUp = Mutex(false)
+        registerLiveKeyboardTeardown(for: app) { cleanedUp.withLock { $0 } }
+        let readyEl = app.descendants(matching: .any)[MobileAccessibilityID.keyboardBenchSummary].firstMatch
+        XCTAssertTrue(readyEl.waitForExistence(timeout: 60), "Expected live keyboard sandbox to initialize")
+        let setupReport = readyEl.label
+        XCTAssertTrue(setupReport.contains("LIVE_KB_SANDBOX_READY"), "Sandbox setup failed: \(setupReport)")
+        NSLog("%@", setupReport)
+
+        // Pick the pinned "Release 5 Checklist" text card directly on screen (never focusing searchField), so
+        // dismissing Edit genuinely dismisses PestoKeyboard down between every cycle.
+        let card = app.descendants(matching: .any).matching(
+            NSPredicate(
+                format: "identifier == %@ AND label CONTAINS[c] %@",
+                MobileAccessibilityID.clipCard, "Release 5 Checklist"
+            )
+        ).firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 8), "Expected pinned Release 5 Checklist card on screen")
 
         var switchedToPesto = false
         for cycle in 0..<10 {
             openDetails(of: card, in: app)
             let editor = app.textViews[MobileAccessibilityID.textEditor].firstMatch
             XCTAssertTrue(editor.waitForExistence(timeout: 5))
-            editor.tap()
-            if cycle == 0 { switchedToPesto = switchToPestoKeyboard(in: app) }
-            RunLoop.current.run(until: Date().addingTimeInterval(1.5))
+            if cycle == 0 {
+                switchedToPesto = switchToPestoKeyboard(in: app)
+                try XCTSkipUnless(switchedToPesto, "Pesto Keyboard is not enabled on this device")
+            } else {
+                _ = app.buttons["Search Clips"].firstMatch.waitForExistence(timeout: 3)
+            }
+            RunLoop.current.run(until: Date().addingTimeInterval(1.2))
+            if cycle == 0 {
+                let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+                shot.name = "LiveKB_Visible_Open1"
+                shot.lifetime = .keepAlways
+                add(shot)
+            }
+            if cycle == 9 {
+                restoreSystemKeyboard(in: app)
+            }
             dismissDetails(in: app)
+            _ = app.buttons["Search Clips"].firstMatch.waitForNonExistence(timeout: 3)
             RunLoop.current.run(until: Date().addingTimeInterval(0.6))
         }
 
@@ -446,5 +493,9 @@ extension MobileScrollPerformanceTests {
         attachment.name = "LiveKeyboardAppexBench"
         attachment.lifetime = .keepAlways
         add(attachment)
+        XCTAssertFalse(
+            metricsReport.contains("LIVE_KB_APPEX_EMPTY") || metricsReport.contains("ERROR"),
+            "Live keyboard recorded no valid opens: \(metricsReport)"
+        )
     }
 }

@@ -25,6 +25,10 @@ final class KeyboardModel {
     /// Bumped once when off-main thumbnail predecoding completes so image cards display cached frames without
     /// cancelling GIF decodes or invalidating text/code/link cards (K2).
     var thumbnailPredecodeRevision: UInt64 = 0
+    #if DEBUG || PESTO_TEST_HOOKS
+    /// Test-only chip switch trigger driving the exact same `@State chip` transition as tapping a `KeyboardChip`.
+    var benchSelectedChip: KeyboardMenu.Chip?
+    #endif
 
     var showsGlobeKey = true
     /// What became of the last save, shown in the chip row for a moment.

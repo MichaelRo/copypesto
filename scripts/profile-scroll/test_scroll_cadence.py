@@ -102,6 +102,37 @@ class CadenceTests(unittest.TestCase):
         values, _ = cadence.gaps(timeline, pauses=[])
         self.assertIn(450.0, values)
 
+    def test_whenPreSweepIdleSleepExists_thenMinStartExcludesIt(self):
+        path = self.lines([
+            (0, "overlayShow"),
+            (100, "scrollFrame(cards=8 bodyUs=4000)"),
+            (6_100, "scrollFrame(cards=8 bodyUs=4000)"),
+            (6_116, "scrollFrame(cards=9 bodyUs=4500)"),
+            (6_132, "scrollFrame(cards=10 bodyUs=5000)"),
+        ])
+        values, frames = cadence.gaps(path, pauses=[], min_start=6_000.0)
+        self.assertEqual((frames, values), (3, [16.0, 16.0]))
+
+    def test_whenGapsDegradeAcrossDistance_thenQuartilesExposeQ1ToQ4Degradation(self):
+        values = [8.0] * 10 + [16.0] * 10 + [25.0] * 10 + [40.0] * 10
+        qs = cadence.quartiles(values)
+        self.assertEqual(len(qs), 4)
+        self.assertEqual([q["p50"] for q in qs], [8.0, 16.0, 25.0, 40.0])
+        self.assertEqual(qs[0]["over33"], 0.0)
+        self.assertEqual(qs[3]["over33"], 100.0)
+
+    def test_whenSustainedModeHasNoPauses_thenWhereAttributesSweepFromInputsAndSkipsBadTSVRows(self):
+        handle = tempfile.NamedTemporaryFile("w", suffix=".tsv", delete=False)
+        handle.write("category\tevent\tstart\tend\n")
+        times = list(range(0, 2001, 50)) + [2120, 2128]
+        for ms in times:
+            handle.write(f"Shelf\tscrollFrame(cards=1 bodyUs=100)\t{int(ms * 1e6)}\t{int(ms * 1e6)}\n")
+        handle.close()
+        self.addCleanup(os.unlink, handle.name)
+        late = cadence.where(handle.name, top=1, inputs=[0.0, 1000.0, 2000.0], pauses=[])[0]
+        self.assertEqual(late["sweep"], 2)
+        self.assertEqual(late["gap"], 120.0)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -67,8 +67,10 @@ extension HostedGlobals {
             await PollUntil.holds(timeout: .seconds(5), interval: .milliseconds(20), condition)
         }
 
-        @Test("a search that hides every selected clip keeps the selection, and leaving the collection drops it")
-        func whenSearching_thenTheSelectionStays() async throws {
+        @Test(
+            "a search or switching to Pinned that hides every selected clip keeps the selection until Escape clears it"
+        )
+        func whenSearchingOrSwitchingToPinned_thenTheSelectionStays() async throws {
             let (controller, appState) = try await shelf()
             defer { controller.hide(immediately: true) }
             #expect(await holds {
@@ -81,6 +83,10 @@ extension HostedGlobals {
             #expect(appState.isSelectionBarVisible)
 
             appState.showPinnedOnly = true
+            try await Task.sleep(for: .milliseconds(150))
+            #expect(appState.isSelectionBarVisible)
+
+            try press("\u{1B}", keyCode: 53)
             #expect(await holds { !appState.isSelectionBarVisible })
         }
 

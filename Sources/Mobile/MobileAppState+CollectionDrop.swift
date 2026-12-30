@@ -1,9 +1,17 @@
 // SPDX-License-Identifier: MIT
 import PestoCore
 import SwiftData
+import SwiftUI
 import UIKit
 
 extension MobileAppState {
+    func unfileDraggedClip(from providers: [NSItemProvider]) -> Bool {
+        guard !isHistoryLockedNow() else { return false }
+        return ClipDrag.loadClipID(from: providers) { [weak self] sourceID in
+            if let sourceID { self?.unfileDraggedClip(sourceID) }
+        }
+    }
+
     func fileDraggedClip(from providers: [NSItemProvider], into collectionID: UUID) -> Bool {
         guard !isHistoryLockedNow() else { return false }
         return ClipDrag.loadClipID(from: providers) { [weak self] sourceID in
@@ -52,9 +60,11 @@ extension MobileAppState {
             guard order != current else { return }
             let byID = Dictionary(collections.map { ($0.id, $0) }) { first, _ in first }
             let mark = undoHistory?.recordedCount ?? 0
-            try collectionStore(context: context).edit(.reorder, collections) {
-                for (offset, id) in order.enumerated() {
-                    byID[id]?.sortOrder = offset
+            try withAnimation(Motion.animation(.pestoMove)) {
+                try collectionStore(context: context).edit(.reorder, collections) {
+                    for (offset, id) in order.enumerated() {
+                        byID[id]?.sortOrder = offset
+                    }
                 }
             }
             offerUndo(since: mark)
@@ -76,6 +86,66 @@ extension MobileAppState {
         }
         guard let itemToPin else { return }
         await setPinned([itemToPin], pinned: true)
+    }
+
+    func moveCollection(_ board: Pinboard, direction: Int, among collections: [Pinboard]) {
+        guard let context = board.modelContext,
+              let currentIndex = collections.firstIndex(where: { $0.id == board.id }) else { return }
+        let targetIndex = currentIndex + direction
+        guard collections.indices.contains(targetIndex) else { return }
+        let visibleOrder = CollectionReorder.order(collections.map(\.id), moving: board.id, toIndex: targetIndex)
+        report("Couldn\u{2019}t reorder collections.") {
+            let all = try context.fetch(FetchDescriptor<Pinboard>(sortBy: [SortDescriptor(\.sortOrder)]))
+            let visibleSet = Set(visibleOrder)
+            let hidden = all.map(\.id).filter { !visibleSet.contains($0) }
+            let fullOrder = visibleOrder + hidden
+            let byID = Dictionary(all.map { ($0.id, $0) }) { first, _ in first }
+            let mark = undoHistory?.recordedCount ?? 0
+            try withAnimation(Motion.animation(.pestoMove)) {
+                try collectionStore(context: context).edit(.reorder, all) {
+                    for (offset, id) in fullOrder.enumerated() {
+                        byID[id]?.sortOrder = offset
+                    }
+                }
+            }
+            offerUndo(since: mark)
+        }
+    }
+
+    func reorderCollections(fromOffsets source: IndexSet, toOffset destination: Int, among displayed: [Pinboard]) {
+        guard !isHistoryLockedNow(), let context = historyContainer?.mainContext else { return }
+        var ids = displayed.map(\.id)
+        ids.move(fromOffsets: source, toOffset: destination)
+        report("Couldn\u{2019}t reorder collections.") {
+            let all = try context.fetch(FetchDescriptor<Pinboard>(sortBy: [SortDescriptor(\.sortOrder)]))
+            let displayedSet = Set(ids)
+            let hidden = all.map(\.id).filter { !displayedSet.contains($0) }
+            let finalOrder = ids + hidden
+            let byID = Dictionary(all.map { ($0.id, $0) }) { first, _ in first }
+            let mark = undoHistory?.recordedCount ?? 0
+            try withAnimation(Motion.animation(.pestoMove)) {
+                try collectionStore(context: context).edit(.reorder, all) {
+                    for (offset, id) in finalOrder.enumerated() {
+                        byID[id]?.sortOrder = offset
+                    }
+                }
+            }
+            offerUndo(since: mark)
+        }
+    }
+
+    private func unfileDraggedClip(_ sourceID: UUID) {
+        guard !isHistoryLockedNow(), let context = historyContainer?.mainContext else { return }
+        report("Couldn\u{2019}t move the clip.") {
+            guard let item = try context.fetch(FetchDescriptor<ClipboardItem>(predicate: #Predicate {
+                $0.id == sourceID
+            })).first, item.collectionID != nil, secretReveal.concealment(for: item).allowsDrag else { return }
+            let lock = secretReveal.collectionLock(locked: AppDefaults.store.value(for: Setting.lockedCollections))
+            guard lock.admits(collectionID: item.collectionID, in: nil) else { return }
+            let mark = undoHistory?.recordedCount ?? 0
+            moveToCollection(item, collectionID: nil)
+            offerUndo(since: mark)
+        }
     }
 
     private func fileDraggedClip(_ sourceID: UUID, into collectionID: UUID) {

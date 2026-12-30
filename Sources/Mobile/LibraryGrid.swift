@@ -171,7 +171,11 @@ struct LibraryGrid: View {
             }
         }
         .task(id: library.query) { await updateMeaningMatches() }
-        .onDrop(of: ClipDrag.externalDropTypes, isTargeted: nil, perform: handleExternalDrop)
+        .modifier(LibraryExternalDropModifier(
+            isLocked: { lockedScope != nil || appState.isHistoryLockedNow() },
+            targetCollectionName: targetCollectionName,
+            onDrop: handleExternalDrop
+        ))
         .onKeyPress(.escape) {
             guard library.isSearching,
                   library.openClipID == nil,
@@ -319,8 +323,13 @@ struct LibraryGrid: View {
         lockedScope(for: listedScope ?? library.filter.scope)
     }
 
+    private var targetCollectionName: String? {
+        guard let id = library.targetCollectionID(in: collections) else { return nil }
+        return collections.first(where: { $0.id == id })?.name
+    }
+
     private func handleExternalDrop(_ providers: [NSItemProvider]) -> Bool {
-        guard !ClipDrag.isOwnDrag(providers), lockedScope == nil else { return false }
+        guard !ClipDrag.isOwnDrag(providers), lockedScope == nil, !appState.isHistoryLockedNow() else { return false }
         Task { await appState.add(from: providers, method: .drop, into: library.targetCollectionID(in: collections)) }
         return true
     }

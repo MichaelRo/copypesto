@@ -35,8 +35,8 @@ struct CollectionListView: View {
                     Text("No collections yet. Add one, or let Pesto suggest some from what you copy.")
                         .foregroundStyle(Color.primary.opacity(0.7))
                 }
-                ForEach(pinboards) { pinboard in
-                    row(pinboard)
+                ForEach(Array(pinboards.enumerated()), id: \.element.id) { index, pinboard in
+                    row(pinboard, index: index, total: pinboards.count)
                 }
                 .onMove(perform: move)
             } header: {
@@ -89,7 +89,7 @@ struct CollectionListView: View {
 
     // MARK: - Smart collections
 
-    private func row(_ pinboard: Pinboard) -> some View {
+    private func row(_ pinboard: Pinboard, index: Int, total: Int) -> some View {
         let tint = Color(hex: pinboard.colorHex) ?? accent
         return Button {
             editing = pinboard
@@ -121,6 +121,14 @@ struct CollectionListView: View {
             }
         }
         .accessibilityHint("Opens the collection to edit")
+        .accessibilityActions {
+            if index > 0 {
+                Button("Move Up") { move(from: IndexSet(integer: index), to: index - 1) }
+            }
+            if index + 1 < total {
+                Button("Move Down") { move(from: IndexSet(integer: index), to: index + 2) }
+            }
+        }
     }
 
     private var dismissed: Set<String> {

@@ -10,6 +10,79 @@ import UniformTypeIdentifiers
 extension ClipboardCard {
     private static let maxFallbackPNGPixel = 4096
 
+    /// Compact opaque drag platter (~188×40 pt) so dragging a full-size card over 24 pt collection chips never
+    /// obscures the drop targets, and never renders unmasked secret, NSFW, pending, or privacy-covered content.
+    var compactDragPreview: some View {
+        let concealed = hidesItsContent
+        return HStack(spacing: 8) {
+            dragPreviewLeading(concealed: concealed)
+            Text(dragPreviewTitle(concealed: concealed))
+                .font(.caption.weight(.medium))
+                .foregroundStyle(.primary)
+                .lineLimit(1)
+                .truncationMode(.tail)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 7)
+        .frame(maxWidth: 200, alignment: .leading)
+        .background(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(Color.opaqueSurface)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.18), lineWidth: 1)
+        )
+        .padding(2)
+    }
+
+    private func dragPreviewTitle(concealed: Bool) -> String {
+        if concealed {
+            return item.sensitivity != nil ? String(localized: "Secret") : String(localized: "Hidden clip")
+        }
+        return dragPreviewSummary
+    }
+
+    @ViewBuilder
+    private func dragPreviewLeading(concealed: Bool) -> some View {
+        if concealed {
+            Image(systemName: "lock.fill")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .frame(width: 22, height: 22)
+        } else if item.type == .color, let swatch = Color(hex: item.displayPreviewText) {
+            RoundedRectangle(cornerRadius: 5, style: .continuous)
+                .fill(swatch)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 5, style: .continuous)
+                        .strokeBorder(Color.primary.opacity(0.2), lineWidth: 0.5)
+                )
+                .frame(width: 22, height: 22)
+        } else if item.type == .image, let thumb = shownThumbnail {
+            Image(nsImage: thumb.image)
+                .resizable()
+                .aspectRatio(contentMode: .fill)
+                .frame(width: 24, height: 24)
+                .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+        } else {
+            Image(systemName: item.type.presentation.symbolName)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .frame(width: 22, height: 22)
+        }
+    }
+
+    private var dragPreviewSummary: String {
+        if let title = item.customTitle?.trimmingCharacters(in: .whitespacesAndNewlines), !title.isEmpty {
+            return title
+        }
+        let flattened = item.displayPreviewText
+            .components(separatedBy: .newlines)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .first(where: { !$0.isEmpty }) ?? ""
+        return flattened.isEmpty ? item.type.presentation.label : flattened
+    }
+
     func makeItemProvider() -> NSItemProvider {
         let provider = NSItemProvider()
         let lockedCollections = LockedCollections.current()
@@ -266,5 +339,16 @@ extension ClipboardCard {
             }
             return nil
         }
+    }
+}
+
+extension View {
+    func gatedDrag<Preview: View>(
+        allowed: Bool,
+        _ data: @escaping () -> NSItemProvider,
+        @ViewBuilder preview: () -> Preview
+    )
+    -> some View {
+        onDrag({ allowed ? data() : NSItemProvider() }, preview: preview)
     }
 }

@@ -12,42 +12,34 @@ struct CollectionClipDropTarget: ViewModifier {
     @Environment(\.layoutDirection) private var direction
     @Environment(\.pestoAccent) private var accent
     @State private var dropSide: CollectionReorder.Side?
+    @State private var reorderCommitCount = 0
 
     func body(content: Content) -> some View {
         if let collectionID {
             content
-                .overlay {
-                    if let dropSide {
-                        HStack(spacing: 0) {
-                            if dropSide == .after { Spacer(minLength: 0) }
-                            Capsule()
-                                .fill(accent)
-                                .frame(width: 3.5)
-                                .padding(.vertical, 6)
-                                .shadow(color: accent.opacity(0.45), radius: 3)
-                                .offset(x: dropSide == .before ? -5 : 5)
-                            if dropSide == .before { Spacer(minLength: 0) }
-                        }
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
-                    }
-                }
+                .overlay { insertionBarOverlay }
                 .onDrop(of: [ClipDrag.clipIDType], delegate: CollectionClipDropDelegate(
+                    isSelf: { library.draggingClipID == itemID },
                     sideAt: { location in
                         let x = direction == .rightToLeft ? width - location.x : location.x
                         return CollectionReorder.Side.at(x: x, width: width)
                     },
                     track: { dropSide = $0 },
                     reorder: { providers, side in
+                        library.draggingClipID = nil
                         guard ClipDrag.isOwnDrag(providers) else { return false }
                         Task {
                             guard let source = await ClipDrag.clipID(in: providers),
+                                  source != itemID,
                                   library.collectionIDForReordering == collectionID else { return }
                             appState.reorderCollectionClip(source, relativeTo: itemID, side: side, in: library)
+                            reorderCommitCount &+= 1
                         }
                         return true
                     }
                 ))
+                .sensoryFeedback(.selection, trigger: dropSide) { _, new in new != nil }
+                .sensoryFeedback(.impact(weight: .light), trigger: reorderCommitCount)
                 .accessibilityActions {
                     if let index = listing.indexByID[itemID] {
                         if index > 0 {
@@ -67,6 +59,27 @@ struct CollectionClipDropTarget: ViewModifier {
         }
     }
 
+    private var insertionBarOverlay: some View {
+        ZStack {
+            if let dropSide, library.draggingClipID != itemID {
+                HStack(spacing: 0) {
+                    if dropSide == .after { Spacer(minLength: 0) }
+                    Capsule()
+                        .fill(accent)
+                        .frame(width: DragVisualTokens.insertionBarWidth)
+                        .padding(.vertical, DragVisualTokens.cardInsertionVerticalInset)
+                        .shadow(color: accent.opacity(0.45), radius: DragVisualTokens.insertionGlowRadius)
+                        .offset(x: dropSide == .before ? -5 : 5)
+                    if dropSide == .before { Spacer(minLength: 0) }
+                }
+                .transition(.opacity)
+            }
+        }
+        .animation(Motion.animation(.pestoQuick), value: dropSide)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
     private func move(relativeTo neighbor: UUID, side: CollectionReorder.Side, collectionID: UUID) {
         guard library.collectionIDForReordering == collectionID else { return }
         appState.reorderCollectionClip(itemID, relativeTo: neighbor, side: side, in: library)
@@ -74,15 +87,20 @@ struct CollectionClipDropTarget: ViewModifier {
 }
 
 private struct CollectionClipDropDelegate: DropDelegate {
+    let isSelf: () -> Bool
     let sideAt: (CGPoint) -> CollectionReorder.Side
     let track: (CollectionReorder.Side?) -> Void
     let reorder: ([NSItemProvider], CollectionReorder.Side) -> Bool
 
     func validateDrop(info: DropInfo) -> Bool {
-        info.hasItemsConforming(to: [ClipDrag.clipIDType])
+        !isSelf() && info.hasItemsConforming(to: [ClipDrag.clipIDType])
     }
 
     func dropUpdated(info: DropInfo) -> DropProposal? {
+        guard !isSelf() else {
+            track(nil)
+            return DropProposal(operation: .cancel)
+        }
         track(sideAt(info.location))
         return DropProposal(operation: .move)
     }
@@ -93,6 +111,7 @@ private struct CollectionClipDropDelegate: DropDelegate {
 
     func performDrop(info: DropInfo) -> Bool {
         defer { track(nil) }
+        guard !isSelf() else { return false }
         return reorder(info.itemProviders(for: [ClipDrag.clipIDType]), sideAt(info.location))
     }
 }

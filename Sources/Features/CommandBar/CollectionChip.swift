@@ -37,7 +37,7 @@ struct CollectionChip: View {
     }
 
     private var fillOpacity: Double {
-        if isDropTargeted { return 0.28 }
+        if isDropTargeted { return DragVisualTokens.targetFillOpacity }
         if isSelected { return 0.25 }
         return isHovered ? 0.18 : 0.10
     }
@@ -69,7 +69,7 @@ struct CollectionChip: View {
             .accessibilityValue(isLocked ? String(localized: "Locked") : "")
             .accessibilityAddTraits(isSelected ? .isSelected : [])
             .accessibilityIdentifier(AccessibilityID.collectionChip(name))
-            .scaleEffect(isDropTargeted && !Motion.reduceMotion ? 1.04 : 1)
+            .scaleEffect(isDropTargeted && !Motion.reduceMotion ? DragVisualTokens.targetScale : 1)
             .animation(Motion.animation(.pestoQuick), value: isSelected)
             .animation(Motion.animation(.pestoQuick), value: isDropTargeted)
     }
@@ -99,7 +99,7 @@ struct CollectionChip: View {
         // `.circular` avoids a macOS CoreAnimation `.continuous` capsule strokeBorder artifact (vertical bars at ends).
         .overlay(Capsule(style: .circular).strokeBorder(
             tintColor.opacity(borderOpacity),
-            lineWidth: isDropTargeted ? 2 : (isSelected && differentiate ? 1.5 : 1)
+            lineWidth: isDropTargeted ? DragVisualTokens.targetBorderWidth : (isSelected && differentiate ? 1.5 : 1)
         ))
         .foregroundStyle(
             isSelected || isHovered || isDropTargeted || isKeyboardFocused || contrast == .increased

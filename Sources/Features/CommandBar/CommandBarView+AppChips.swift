@@ -37,17 +37,17 @@ extension CommandBarView {
         .id(Self.allChipID)
         .onDrop(
             of: [UTType(exportedAs: DragTypes.clipIDType), UTType.data],
-            isTargeted: $isAllDropTarget
-        ) { _ in
-            guard let itemID = appState.draggingItemID else { return false }
-            defer {
-                appState.draggingItemID = nil
-                if appState.draggingPinboardID == nil { appState.isDragging = false }
+            delegate: ClipOnlyDropDelegate(appState: appState, isTargeted: $isAllDropTarget) {
+                guard let itemID = appState.draggingItemID else { return false }
+                defer {
+                    appState.draggingItemID = nil
+                    if appState.draggingPinboardID == nil { appState.isDragging = false }
+                }
+                guard !appState.isHistoryLockedNow() else { return false }
+                moveItem(id: itemID, toCollectionID: nil)
+                return true
             }
-            guard !appState.isHistoryLockedNow() else { return false }
-            moveItem(id: itemID, toCollectionID: nil)
-            return true
-        }
+        )
         .contextMenu {
             Button("New Clip\u{2026}") { appState.openNewClip?(nil) }
             Button("New Snippet\u{2026}") { appState.openNewSnippet?() }
@@ -76,10 +76,10 @@ extension CommandBarView {
         .id(Self.pinnedChipID)
         .onDrop(
             of: [UTType(exportedAs: DragTypes.clipIDType), UTType.data],
-            isTargeted: $isPinnedDropTarget
-        ) { _ in
-            appState.pinDroppedClip(in: modelContext)
-        }
+            delegate: ClipOnlyDropDelegate(appState: appState, isTargeted: $isPinnedDropTarget) {
+                appState.pinDroppedClip(in: modelContext)
+            }
+        )
         .transition(.scale(scale: 0.85).combined(with: .opacity))
     }
 

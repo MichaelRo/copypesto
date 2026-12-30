@@ -20,12 +20,12 @@ struct PinboardChipView: View {
     var onMove: ((Int) -> Void)?
     var canMoveLeft = false
     var canMoveRight = false
-    var insertionSide: CollectionReorder.Side?
-    var chipWidth: CGFloat = 80
-    var chipInsertionBar: Binding<CollectionReorder.InsertionBar?>?
+    var chipGeometry: ChipGeometryBox?
+    var chipInsertion: ChipInsertionModel?
     var onReorderChip: ((UUID, CollectionReorder.Side) -> Void)?
 
     @Environment(AppState.self) private var appState: AppState
+    @Environment(\.layoutDirection) private var layoutDirection
     @AppStorage(Setting.lockedCollections) private var lockedCollectionsStored: String
     @State private var isEditing = false
     @State private var isDropTarget = false
@@ -61,15 +61,10 @@ struct PinboardChipView: View {
         )
         // The chip being dragged stays in the row at 35% opacity so the row never changes width, and one accent bar
         // marks the gap where it will land (`ChipRowDropDelegate`).
-        .opacity(isDragSource ? 0.35 : 1)
-            .overlay(alignment: insertionSide == .before ? .leading : .trailing) {
-                if let insertionSide {
-                    RoundedRectangle(cornerRadius: 1, style: .continuous)
-                        .fill(accent)
-                        .frame(width: 2, height: 20)
-                        .offset(x: insertionSide == .before ? -5 : 5)
-                        .transition(.opacity)
-                        .accessibilityHidden(true)
+        .opacity(isDragSource ? DragVisualTokens.sourceDimmedOpacity : 1)
+            .overlay {
+                if let chipInsertion {
+                    ChipInsertionBarOverlay(pinboardID: pinboard.id, model: chipInsertion)
                 }
             }
             .background {
@@ -114,9 +109,10 @@ struct PinboardChipView: View {
                 delegate: ChipDropDelegate(
                     appState: appState,
                     targetID: pinboard.id,
-                    chipWidth: chipWidth,
+                    chipWidth: { chipGeometry?.frames[pinboard.id]?.width ?? 80 },
+                    isRTL: layoutDirection == .rightToLeft,
                     isTargeted: $isDropTarget,
-                    insertionBar: chipInsertionBar,
+                    insertion: chipInsertion,
                     onClipDrop: { onDrop?() },
                     onChipReorder: onReorderChip,
                     acceptsClips: CollectionTargets.accepts(pinboard)
@@ -187,59 +183,68 @@ private extension View {
 private struct ChipDropDelegate: DropDelegate {
     let appState: AppState
     let targetID: UUID
-    let chipWidth: CGFloat
+    let chipWidth: () -> CGFloat
+    let isRTL: Bool
     @Binding var isTargeted: Bool
-    var insertionBar: Binding<CollectionReorder.InsertionBar?>?
+    var insertion: ChipInsertionModel?
     let onClipDrop: () -> Void
     var onChipReorder: ((UUID, CollectionReorder.Side) -> Void)?
     /// False on a smart collection, which fills itself from rules and takes no clip by hand.
     var acceptsClips = true
 
+    private func side(for location: CGPoint) -> CollectionReorder.Side {
+        let width = max(chipWidth(), 1)
+        let logicalX = isRTL ? width - location.x : location.x
+        return CollectionReorder.Side.at(x: logicalX, width: width)
+    }
+
     func validateDrop(info _: DropInfo) -> Bool {
         if let sourceID = appState.draggingPinboardID {
             return sourceID != targetID && onChipReorder != nil
         }
+        guard appState.isDragging, appState.draggingItemID != nil else { return false }
         return acceptsClips
     }
 
     func dropEntered(info: DropInfo) {
         if let sourceID = appState.draggingPinboardID {
             guard sourceID != targetID else { return }
-            let side = CollectionReorder.Side.at(x: info.location.x, width: max(chipWidth, 1))
-            insertionBar?.wrappedValue = CollectionReorder.InsertionBar(target: targetID, side: side)
-        } else {
-            isTargeted = true
+            insertion?.update(CollectionReorder.InsertionBar(target: targetID, side: side(for: info.location)))
+        } else if appState.isDragging, appState.draggingItemID != nil, acceptsClips {
+            if !isTargeted {
+                isTargeted = true
+                NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+            }
         }
     }
 
     func dropUpdated(info: DropInfo) -> DropProposal? {
         if let sourceID = appState.draggingPinboardID {
             guard sourceID != targetID else { return nil }
-            let side = CollectionReorder.Side.at(x: info.location.x, width: max(chipWidth, 1))
-            let next = CollectionReorder.InsertionBar(target: targetID, side: side)
-            if insertionBar?.wrappedValue != next { insertionBar?.wrappedValue = next }
+            insertion?.update(CollectionReorder.InsertionBar(target: targetID, side: side(for: info.location)))
             return DropProposal(operation: .move)
+        }
+        guard appState.isDragging, appState.draggingItemID != nil else {
+            if isTargeted { isTargeted = false }
+            return DropProposal(operation: .forbidden)
         }
         return DropProposal(operation: acceptsClips ? .copy : .forbidden)
     }
 
     func dropExited(info _: DropInfo) {
         isTargeted = false
-        if insertionBar?.wrappedValue?.target == targetID {
-            insertionBar?.wrappedValue = nil
-        }
+        insertion?.clearIfTargeting(targetID)
     }
 
     func performDrop(info: DropInfo) -> Bool {
         if let sourceID = appState.draggingPinboardID {
             defer {
-                insertionBar?.wrappedValue = nil
+                insertion?.clear()
                 appState.isDragging = false
                 appState.draggingPinboardID = nil
             }
             guard sourceID != targetID else { return false }
-            let side = CollectionReorder.Side.at(x: info.location.x, width: max(chipWidth, 1))
-            onChipReorder?(sourceID, side)
+            onChipReorder?(sourceID, side(for: info.location))
             return true
         }
         defer {
@@ -263,14 +268,13 @@ struct ChipFramesKey: PreferenceKey {
 }
 
 /// One drop for the whole row of chips, so a dragged chip is accepted (a move) wherever the pointer is in the row. The
-/// chips stay in place while a 2 pt accent bar marks the gap where the dragged chip will land.
+/// chips stay in place while an accent capsule bar marks the gap where the dragged chip will land.
 struct ChipRowDropDelegate: DropDelegate {
     let appState: AppState
     let baseOrder: [UUID]
-    let frames: [UUID: CGRect]
-    @Binding var frozenFrames: [UUID: CGRect]?
-    @Binding var liveOrder: [UUID]?
-    @Binding var insertionBar: CollectionReorder.InsertionBar?
+    var isRTL = false
+    let geometry: ChipGeometryBox
+    let insertion: ChipInsertionModel
     let onCommit: ([UUID]) -> Void
 
     func validateDrop(info _: DropInfo) -> Bool {
@@ -279,46 +283,50 @@ struct ChipRowDropDelegate: DropDelegate {
 
     func dropUpdated(info: DropInfo) -> DropProposal? {
         guard let source = appState.draggingPinboardID else { return nil }
-        let slots = frozenFrames ?? frames
-        if frozenFrames == nil { frozenFrames = frames }
+        let slots = geometry.frozenFrames ?? geometry.frames
+        if geometry.frozenFrames == nil { geometry.frozenFrames = geometry.frames }
         let others = baseOrder.filter { $0 != source }
-        let mids = others.compactMap { slots[$0]?.midX }
-        guard mids.count == others.count else { return DropProposal(operation: .move) }
-        let current = (liveOrder ?? baseOrder).firstIndex(of: source) ?? 0
-        let index = CollectionReorder.insertionIndex(slotMidXs: mids, pointerX: info.location.x, currentIndex: current)
+        let rawMids = others.compactMap { slots[$0]?.midX }
+        guard rawMids.count == others.count else { return DropProposal(operation: .move) }
+        let mids = isRTL ? rawMids.map { -$0 } : rawMids
+        let pointerX = isRTL ? -info.location.x : info.location.x
+        let current = (geometry.liveOrder ?? baseOrder).firstIndex(of: source) ?? 0
+        let index = CollectionReorder.insertionIndex(slotMidXs: mids, pointerX: pointerX, currentIndex: current)
         let order = CollectionReorder.order(baseOrder, moving: source, toIndex: index)
         let bar = CollectionReorder.insertionBar(baseOrder, moving: source, toIndex: index)
-        if order != liveOrder { liveOrder = order }
-        if bar != insertionBar { insertionBar = bar }
+        if order != geometry.liveOrder { geometry.liveOrder = order }
+        insertion.update(bar)
         return DropProposal(operation: .move)
     }
 
     func dropExited(info _: DropInfo) {
-        liveOrder = nil
-        insertionBar = nil
-        frozenFrames = nil
+        geometry.resetDrag()
+        insertion.clear()
     }
 
     func performDrop(info: DropInfo) -> Bool {
+        let currentBar = insertion.bar
+        let currentLive = geometry.liveOrder
+        let currentSlots = geometry.frozenFrames ?? geometry.frames
         defer {
-            liveOrder = nil
-            insertionBar = nil
-            frozenFrames = nil
+            geometry.resetDrag()
+            insertion.clear()
             appState.isDragging = false
             appState.draggingPinboardID = nil
         }
         guard let source = appState.draggingPinboardID else { return false }
-        let order: [UUID]? = if let bar = insertionBar, bar.target != source {
+        let order: [UUID]? = if let bar = currentBar, bar.target != source {
             CollectionReorder.order(baseOrder, moving: source, relativeTo: bar.target, side: bar.side)
-        } else if let liveOrder, liveOrder != baseOrder {
-            liveOrder
+        } else if let currentLive, currentLive != baseOrder {
+            currentLive
         } else {
             Self.fallbackOrder(
                 source: source,
                 baseOrder: baseOrder,
-                insertionBar: insertionBar,
-                slots: frozenFrames ?? frames,
-                pointerX: info.location.x
+                insertionBar: currentBar,
+                slots: currentSlots,
+                pointerX: info.location.x,
+                isRTL: isRTL
             )
         }
         guard let order, order != baseOrder else { return false }
@@ -333,17 +341,22 @@ struct ChipRowDropDelegate: DropDelegate {
         baseOrder: [UUID],
         insertionBar: CollectionReorder.InsertionBar?,
         slots: [UUID: CGRect],
-        pointerX: CGFloat
+        pointerX: CGFloat,
+        isRTL: Bool = false
     )
     -> [UUID]? {
         if let bar = insertionBar, bar.target != source {
             return CollectionReorder.order(baseOrder, moving: source, relativeTo: bar.target, side: bar.side)
         }
         let others = baseOrder.filter { $0 != source }
-        let mids = others.compactMap { slots[$0]?.midX }
-        guard mids.count == others.count, !others.isEmpty else { return nil }
+        let rawMids = others.compactMap { slots[$0]?.midX }
+        guard rawMids.count == others.count, !others.isEmpty else { return nil }
+        let mids = isRTL ? rawMids.map { -$0 } : rawMids
+        let normalizedPointer = isRTL ? -pointerX : pointerX
         let current = baseOrder.firstIndex(of: source) ?? 0
-        let index = CollectionReorder.insertionIndex(slotMidXs: mids, pointerX: pointerX, currentIndex: current)
+        let index = CollectionReorder.insertionIndex(
+            slotMidXs: mids, pointerX: normalizedPointer, currentIndex: current
+        )
         return CollectionReorder.order(baseOrder, moving: source, toIndex: index)
     }
 }

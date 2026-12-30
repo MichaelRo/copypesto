@@ -587,7 +587,7 @@ extension GridView {
             isPasting = false
             appState.isDragging = false
             appState.draggingItemID = nil
-            cardInsertionBar = nil
+            cardInsertion.clear()
             ShelfAnnouncement.opened(clipCount: cachedFilteredItems.count, isLocked: appState.isHistoryLocked)
         } else {
             pendingDelete = nil

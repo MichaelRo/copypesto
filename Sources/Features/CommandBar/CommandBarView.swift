@@ -9,6 +9,7 @@ import UniformTypeIdentifiers
 /// on ⌘F or when the user starts typing.
 struct CommandBarView: View {
     @Environment(\.pestoAccent) var accent
+    @Environment(\.layoutDirection) var layoutDirection
     @Environment(AppState.self) var appState: AppState
     @Environment(\.modelContext) var modelContext
     /// The window this bar is in; each publishes its own app chips (`AppState.appChipLists`).
@@ -36,10 +37,8 @@ struct CommandBarView: View {
     @State var appChipHover = AppChipHoverModel()
     /// Bumped by a chip's keyboard action to open that chip's menu.
     @State var openRequests: [String: Int] = [:]
-    @State var chipLiveOrder: [UUID]?
-    @State var chipInsertionBar: CollectionReorder.InsertionBar?
-    @State var chipFrozenFrames: [UUID: CGRect]?
-    @State var chipFrames: [UUID: CGRect] = [:]
+    @State var chipInsertion = ChipInsertionModel()
+    @State var chipGeometry = ChipGeometryBox()
     @State var isAllDropTarget = false
     @State var isPinnedDropTarget = false
     @State private var isNewCollectionDropTarget = false
@@ -199,9 +198,8 @@ struct CommandBarView: View {
                     onMove: { movePinboard(pinboard.id, by: $0) },
                     canMoveLeft: pinboards.first?.id != pinboard.id,
                     canMoveRight: pinboards.last?.id != pinboard.id,
-                    insertionSide: chipInsertionBar?.target == pinboard.id ? chipInsertionBar?.side : nil,
-                    chipWidth: chipFrames[pinboard.id]?.width ?? 80,
-                    chipInsertionBar: $chipInsertionBar,
+                    chipGeometry: chipGeometry,
+                    chipInsertion: chipInsertion,
                     onReorderChip: { reorderPinboard($0, relativeTo: pinboard.id, side: $1) }
                 )
                 .transition(.scale(scale: 0.85).combined(with: .opacity))
@@ -240,16 +238,14 @@ struct CommandBarView: View {
         .animation(Motion.animation(.pestoMove), value: creating)
         .animation(Motion.animation(.pestoPop), value: pinboards.map(\.id))
         .animation(Motion.animation(.pestoQuick), value: appState.draggingPinboardID)
-        .animation(Motion.animation(.pestoQuick), value: chipInsertionBar)
         .onChange(of: appState.draggingPinboardID) { _, id in
             if id == nil {
-                chipLiveOrder = nil
-                chipInsertionBar = nil
-                chipFrozenFrames = nil
+                chipGeometry.resetDrag()
+                chipInsertion.clear()
             }
         }
         .coordinateSpace(name: ChipFramesKey.space)
-        .onPreferenceChange(ChipFramesKey.self) { chipFrames = $0 }
+        .onPreferenceChange(ChipFramesKey.self) { chipGeometry.frames = $0 }
         .background { chipRowDropLayer }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Collections and filters")
@@ -270,6 +266,8 @@ struct CommandBarView: View {
             .accessibilityLabel("Search")
             .accessibilityIdentifier(AccessibilityID.searchButton)
 
+            let newCollectionHighlighted = isNewCollectionDropTarget
+                && appState.isDragging && appState.draggingItemID != nil && appState.draggingPinboardID == nil
             Button {
                 guard !appState.isCreatingCollection else { return }
                 withAnimation(Motion.animation()) { appState.isCreatingCollection = true }
@@ -280,15 +278,24 @@ struct CommandBarView: View {
                     .pestoQuiet()
             }
             .modifier(SearchButtonStyle())
+            .background(Capsule(style: .circular).fill(
+                accent.opacity(newCollectionHighlighted ? DragVisualTokens.targetFillOpacity : 0)
+            ))
             .overlay {
-                if isNewCollectionDropTarget, appState.isDragging, appState.draggingItemID != nil {
-                    Capsule(style: .circular).strokeBorder(accent, lineWidth: 2)
+                if newCollectionHighlighted {
+                    Capsule(style: .circular).strokeBorder(accent, lineWidth: DragVisualTokens.targetBorderWidth)
                 }
             }
+            .scaleEffect(newCollectionHighlighted && !Motion.reduceMotion ? DragVisualTokens.targetScale : 1)
+            .animation(Motion.animation(.pestoQuick), value: newCollectionHighlighted)
             .onDrop(
                 of: [UTType(exportedAs: DragTypes.clipIDType), UTType.data],
-                isTargeted: $isNewCollectionDropTarget
-            ) { _ in dropOnNewCollection() }
+                delegate: ClipOnlyDropDelegate(
+                    appState: appState,
+                    isTargeted: $isNewCollectionDropTarget,
+                    onDrop: dropOnNewCollection
+                )
+            )
             .contextMenu {
                 Button("Import Collection\u{2026}") { appState.importCollection?() }
             }

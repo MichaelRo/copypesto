@@ -7,26 +7,51 @@ struct LibrarySidebar: View {
     @Environment(MobileAppState.self) private var appState
     @Environment(LibraryModel.self) private var library
     @Environment(\.pestoAccent) private var accent
+    @AppStorage(Setting.lockedCollections) private var lockedStored: String
     @ScaledMetric(relativeTo: .title3) private var wordmarkHeight: CGFloat = WordmarkMetrics.baseHeight
     @Query(sort: \Pinboard.sortOrder) private var collections: [Pinboard]
+    @State private var targetedDrop: SidebarDropTarget?
+    @State private var dropCommitCount = 0
+
+    private enum SidebarDropTarget: Equatable {
+        case all
+        case pinned
+        case newCollection
+        case collection(UUID)
+    }
 
     var body: some View {
         List(selection: selection) {
-            sidebarLabel(LibraryScope.all.title, systemImage: LibraryScope.all.symbolName).tag(LibraryScope.all)
+            sidebarLabel(LibraryScope.all.title, systemImage: LibraryScope.all.symbolName)
+                .tag(LibraryScope.all)
+                .modifier(sidebarDropModifier(target: .all, tint: accent, accepts: true) { providers in
+                    appState.unfileDraggedClip(from: providers)
+                })
             sidebarLabel(LibraryScope.pinned.title, systemImage: LibraryScope.pinned.symbolName)
                 .tag(LibraryScope.pinned)
+                .modifier(sidebarDropModifier(target: .pinned, tint: accent, accepts: true) { providers in
+                    appState.pinDraggedClip(from: providers)
+                })
             Section("Collections") {
                 ForEach(collections, id: \.id) { board in
                     collectionRow(board)
                 }
+                .onMove { source, destination in
+                    appState.reorderCollections(fromOffsets: source, toOffset: destination, among: collections)
+                }
                 Button { library.isNamingCollection = true } label: {
                     sidebarLabel("New Collection", systemImage: "plus")
                 }
+                .modifier(sidebarDropModifier(target: .newCollection, tint: accent, accepts: true) { providers in
+                    appState.beginCollection(fromDraggedClip: providers, in: library)
+                })
                 Button { library.isImportingCollection = true } label: {
                     sidebarLabel("Import Collection\u{2026}", systemImage: "square.and.arrow.down")
                 }
             }
         }
+        .sensoryFeedback(.selection, trigger: targetedDrop) { _, new in new != nil }
+        .sensoryFeedback(.impact(weight: .light), trigger: dropCommitCount)
         .accessibilityIdentifier(MobileAccessibilityID.sidebar)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -58,19 +83,118 @@ struct LibrarySidebar: View {
     }
 
     private func collectionRow(_ board: Pinboard) -> some View {
-        Label {
+        let isLocked = LockedCollections.ids(from: lockedStored).contains(board.id)
+        let tint = Color(hex: board.colorHex) ?? accent
+        let currentIndex = collections.firstIndex(where: { $0.id == board.id })
+        return Label {
             Text(board.name)
                 .fixedSize(horizontal: false, vertical: true)
         } icon: {
-            CollectionIcon(symbol: board.symbolName)
+            CollectionIcon(symbol: isLocked ? "lock.fill" : board.symbolName)
                 .foregroundStyle(Color(hex: board.colorHex) ?? .secondary)
         }
         .tag(LibraryScope.collection(board.id))
-        .contextMenu { CollectionMenu(board: board, collections: collections, allowsHideOnPhone: false) }
-        .onDrop(of: [ClipDrag.clipIDType], isTargeted: nil) { providers in
-            guard !board.isSmart else { return false }
-            return appState.fileDraggedClip(from: providers, into: board.id)
+        .accessibilityValue(isLocked ? String(localized: "Locked") : "")
+        .accessibilityActions {
+            if let currentIndex, collections.count > 1 {
+                if currentIndex > 0 {
+                    Button("Move Up") { appState.moveCollection(board, direction: -1, among: collections) }
+                }
+                if currentIndex + 1 < collections.count {
+                    Button("Move Down") { appState.moveCollection(board, direction: 1, among: collections) }
+                }
+            }
         }
+        .contextMenu { CollectionMenu(board: board, collections: collections, allowsHideOnPhone: false) }
+        .modifier(sidebarDropModifier(
+            target: .collection(board.id),
+            tint: tint,
+            accepts: !board.isSmart
+        ) { providers in
+            appState.fileDraggedClip(from: providers, into: board.id)
+        })
+    }
+
+    private func sidebarDropModifier(
+        target: SidebarDropTarget,
+        tint: Color,
+        accepts: Bool,
+        perform: @escaping ([NSItemProvider]) -> Bool
+    )
+    -> SidebarRowDropModifier {
+        SidebarRowDropModifier(
+            isTargeted: targetedDrop == target,
+            tint: tint,
+            accepts: accepts,
+            onHoverChange: { hovering in
+                if hovering {
+                    if targetedDrop != target { targetedDrop = target }
+                } else if targetedDrop == target {
+                    targetedDrop = nil
+                }
+            },
+            onPerform: { providers in
+                targetedDrop = nil
+                library.draggingClipID = nil
+                let ok = perform(providers)
+                if ok { dropCommitCount &+= 1 }
+                return ok
+            }
+        )
+    }
+}
+
+private struct SidebarRowDropModifier: ViewModifier {
+    let isTargeted: Bool
+    let tint: Color
+    let accepts: Bool
+    let onHoverChange: (Bool) -> Void
+    let onPerform: ([NSItemProvider]) -> Bool
+
+    func body(content: Content) -> some View {
+        content
+            .listRowBackground(
+                isTargeted
+                    ? RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(tint.opacity(0.18))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .strokeBorder(tint, lineWidth: DragVisualTokens.targetBorderWidth)
+                    )
+                    : nil
+            )
+            .animation(Motion.animation(.pestoQuick), value: isTargeted)
+            .onDrop(of: [ClipDrag.clipIDType], delegate: SidebarRowDropDelegate(
+                accepts: accepts, onHoverChange: onHoverChange, onPerform: onPerform
+            ))
+    }
+}
+
+private struct SidebarRowDropDelegate: DropDelegate {
+    let accepts: Bool
+    let onHoverChange: (Bool) -> Void
+    let onPerform: ([NSItemProvider]) -> Bool
+
+    func validateDrop(info: DropInfo) -> Bool {
+        info.hasItemsConforming(to: [ClipDrag.clipIDType])
+    }
+
+    func dropEntered(info _: DropInfo) {
+        if accepts { onHoverChange(true) }
+    }
+
+    func dropUpdated(info _: DropInfo) -> DropProposal? {
+        DropProposal(operation: accepts ? .move : .forbidden)
+    }
+
+    func dropExited(info _: DropInfo) {
+        onHoverChange(false)
+    }
+
+    func performDrop(info: DropInfo) -> Bool {
+        onHoverChange(false)
+        guard accepts else { return false }
+        return onPerform(info.itemProviders(for: [ClipDrag.clipIDType]))
     }
 }
 

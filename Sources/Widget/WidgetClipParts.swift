@@ -1,5 +1,12 @@
 // SPDX-License-Identifier: MIT
+#if canImport(PestoExtensionCore)
+import PestoExtensionCore
+#else
 import PestoCore
+#endif
+#if PESTO_MOBILE_TESTS
+import PestoMobileUI
+#endif
 import SwiftUI
 import WidgetKit
 
@@ -16,7 +23,7 @@ struct WidgetFootLine: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            if !copied, let appIcon, let image = PlatformImage(data: appIcon) {
+            if !copied, let appIcon, let image = WidgetPicture.downsampledImage(from: appIcon, maxPixel: 40) {
                 WidgetPicture.image(image)
                     .resizable()
                     .interpolation(.high)
@@ -73,8 +80,21 @@ struct WidgetPicture: View {
         renderingMode == .fullColor ? 28 : 0
     }
 
+    /// Decodes widget thumbnails lazily at exact tile pixel dimensions (`maxPixel`) so `PestoWidget` stays well
+    /// below iOS WidgetKit's 30 MB Jetsam ceiling (E2).
+    static func downsampledImage(from data: Data, maxPixel: Int) -> PlatformImage? {
+        guard let cgImage = ImageDownsampler.thumbnailCGImage(from: data, maxPixel: maxPixel) else {
+            return PlatformImage(data: data)
+        }
+        #if os(macOS)
+        return PlatformImage(cgImage: cgImage, size: NSSize(width: cgImage.width, height: cgImage.height))
+        #else
+        return PlatformImage(cgImage: cgImage, scale: 1, orientation: .up)
+        #endif
+    }
+
     var body: some View {
-        if let data, let image = PlatformImage(data: data) {
+        if let data, let image = Self.downsampledImage(from: data, maxPixel: 360) {
             let aspect = image.size.height > 0 ? Double(image.size.width / image.size.height) : 1
             let isTransparent = signals?.hasTransparency == true
             let fit = PictureFit.decide(
@@ -90,7 +110,8 @@ struct WidgetPicture: View {
                     .clipped()
                     .contentShape(.rect)
             } else {
-                backdrop(image, isTransparent: isTransparent)
+                let smallBackdrop = Self.downsampledImage(from: data, maxPixel: 12) ?? image
+                backdrop(smallBackdrop, isTransparent: isTransparent)
                     .overlay {
                         let band = footerBand
                         let placement = PictureFrameLayout { size in
@@ -120,7 +141,9 @@ extension WidgetPicture {
             Color.clear
         case .blurredCopy:
             Color.black
-                .overlay { Self.image(image).resizable().scaledToFill().blur(radius: 14).opacity(0.7) }
+                .overlay {
+                    Self.image(image).resizable().interpolation(.high).scaledToFill().opacity(0.65)
+                }
         case .cardGround:
             Color.clear
         }

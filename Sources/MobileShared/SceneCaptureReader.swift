@@ -4,23 +4,27 @@ import UIKit
 
 /// Whether iOS is recording, mirroring or AirPlaying this scene: the scene's `sceneCaptureState` trait (iOS 17; the
 /// older `UIScreen.isCaptured` is deprecated), read when the view joins a window and on every change of that trait.
-struct SceneCaptureReader: UIViewRepresentable {
-    let onChange: @MainActor (Bool) -> Void
+public struct SceneCaptureReader: UIViewRepresentable {
+    public let onChange: @MainActor (Bool) -> Void
 
-    func makeUIView(context _: Context) -> CaptureStateView {
+    public init(onChange: @escaping @MainActor (Bool) -> Void) {
+        self.onChange = onChange
+    }
+
+    public func makeUIView(context _: Context) -> CaptureStateView {
         CaptureStateView(onChange: onChange)
     }
 
-    func updateUIView(_ view: CaptureStateView, context _: Context) {
+    public func updateUIView(_ view: CaptureStateView, context _: Context) {
         view.onChange = onChange
     }
 }
 
-final class CaptureStateView: UIView {
-    var onChange: @MainActor (Bool) -> Void
+public final class CaptureStateView: UIView {
+    public var onChange: @MainActor (Bool) -> Void
     private var reported: Bool?
 
-    init(onChange: @escaping @MainActor (Bool) -> Void) {
+    public init(onChange: @escaping @MainActor (Bool) -> Void) {
         self.onChange = onChange
         super.init(frame: .zero)
         isUserInteractionEnabled = false
@@ -31,11 +35,11 @@ final class CaptureStateView: UIView {
     }
 
     @available(*, unavailable)
-    required init?(coder _: NSCoder) {
+    public required init?(coder _: NSCoder) {
         nil
     }
 
-    override func didMoveToWindow() {
+    override public func didMoveToWindow() {
         super.didMoveToWindow()
         report()
     }

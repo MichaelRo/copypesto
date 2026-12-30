@@ -13,13 +13,16 @@ struct MobileSubmissionTests {
         "Sources/MobileAutoFill",
         "Sources/MobileKeyboard",
         "Sources/MobileWidget",
-        "Sources/MobileCoreFramework"
+        "Sources/MobileCoreFramework",
+        "Sources/MobileExtensionCoreFramework",
+        "Sources/MobileUIFramework"
     ]
 
-    /// Every bundle the iOS app ships, with the code in its own binary: the shared Core framework too (ADR 0020), whose
-    /// binary is where most preferences and file-date calls now live.
+    /// Every bundle the iOS app ships, with the code in its own binary: the shared Core frameworks too (ADR 0020),
+    /// whose binaries are where most preferences and file-date calls live.
     static let bundleTargets = [
-        "PestoMobile", "PestoShare", "PestoAutoFill", "PestoKeyboard", "PestoWidget", "PestoCoreFramework"
+        "PestoMobile", "PestoShare", "PestoAutoFill", "PestoKeyboard", "PestoWidget",
+        "PestoCoreFramework", "PestoExtensionCoreFramework", "PestoMobileUIFramework"
     ]
 
     private func targetBlock(_ name: String) throws -> Substring {
@@ -60,7 +63,13 @@ struct MobileSubmissionTests {
         #expect(reasons["NSPrivacyAccessedAPICategoryFileTimestamp"]?.contains("C617.1") == true)
 
         let sourceSubdir = folder.replacingOccurrences(of: "Sources/", with: "")
-        let files = (try? SourceTree.swiftFiles(in: sourceSubdir, minimum: 0)) ?? []
+        let scannedSubdirs: [String] = switch sourceSubdir {
+        case "MobileCoreFramework": ["Core"]
+        case "MobileExtensionCoreFramework": ["ExtensionCore"]
+        case "MobileUIFramework": ["MobileShared"]
+        default: [sourceSubdir]
+        }
+        let files = try scannedSubdirs.flatMap { try SourceTree.swiftFiles(in: $0, minimum: 1) }
         let combined = try files.map { try String(contentsOf: $0, encoding: .utf8) }.joined(separator: "\n")
         if combined.contains("UITextInputMode.activeInputModes") {
             let message = "\(folder) calls UITextInputMode.activeInputModes and must declare "

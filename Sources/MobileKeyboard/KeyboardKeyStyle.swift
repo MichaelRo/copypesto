@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+import PestoMobileUI
 import SwiftUI
 
 /// A key drawn like the system keyboard's: the label fills the key with no inset of its own, a character key light

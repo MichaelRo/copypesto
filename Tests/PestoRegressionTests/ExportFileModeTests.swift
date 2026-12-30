@@ -17,7 +17,7 @@ struct ExportFileModeTests {
 
     @Test("performance signposts never log a clip id publicly")
     func whenSignposting_thenDetailIsPrivate() throws {
-        let file = SourceTree.sources.appendingPathComponent("Core/Runtime/PerfSignposts.swift")
+        let file = SourceTree.sources.appendingPathComponent("ExtensionCore/Runtime/PerfSignposts.swift")
         let text = try String(contentsOf: file, encoding: .utf8)
         #expect(!text.contains("privacy: .public"), "the event detail carries a clip id")
     }

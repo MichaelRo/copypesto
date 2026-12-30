@@ -1,9 +1,13 @@
 // SPDX-License-Identifier: MIT
 import CoreGraphics
 import Foundation
+#if canImport(PestoExtensionCore)
+import PestoExtensionCore
+#else
 import PestoCore
+#endif
 
-enum CardFace: Equatable {
+public enum CardFace: Equatable {
     case covered(isSecret: Bool)
     case shownSecret
     case shownSecretPicture
@@ -20,26 +24,62 @@ enum CardFace: Equatable {
     case file
     case text
 
-    struct Input {
-        var type: ClipboardType
-        var text: String
-        var isConcealed: Bool
-        var isSecret = false
-        var isTemplate = false
-        var detectedLanguage: String?
-        var entityHint: EntityCardSpecimen?
-        var pictureAspect: Double?
-        var isAnimated = false
-        var isScreenCapture = false
-        var hasTransparency = false
-        var pixelSize: CGSize?
-        var cardSize: CGSize?
-        var hasLinkPicture = false
-        var hasLinkMetadata = false
-        var isDark = false
+    public struct Input {
+        public var type: ClipboardType
+        public var text: String
+        public var isConcealed: Bool
+        public var isSecret = false
+        public var isTemplate = false
+        public var detectedLanguage: String?
+        public var entityHint: EntityCardSpecimen?
+        public var pictureAspect: Double?
+        public var isAnimated = false
+        public var isScreenCapture = false
+        public var hasTransparency = false
+        public var pixelSize: CGSize?
+        public var cardSize: CGSize?
+        public var hasLinkPicture = false
+        public var hasLinkMetadata = false
+        public var isDark = false
+
+        public init(
+            type: ClipboardType,
+            text: String,
+            isConcealed: Bool,
+            isSecret: Bool = false,
+            isTemplate: Bool = false,
+            detectedLanguage: String? = nil,
+            entityHint: EntityCardSpecimen? = nil,
+            pictureAspect: Double? = nil,
+            isAnimated: Bool = false,
+            isScreenCapture: Bool = false,
+            hasTransparency: Bool = false,
+            pixelSize: CGSize? = nil,
+            cardSize: CGSize? = nil,
+            hasLinkPicture: Bool = false,
+            hasLinkMetadata: Bool = false,
+            isDark: Bool = false
+        ) {
+            self.type = type
+            self.text = text
+            self.isConcealed = isConcealed
+            self.isSecret = isSecret
+            self.isTemplate = isTemplate
+            self.detectedLanguage = detectedLanguage
+            self.entityHint = entityHint
+            self.pictureAspect = pictureAspect
+            self.isAnimated = isAnimated
+            self.isScreenCapture = isScreenCapture
+            self.hasTransparency = hasTransparency
+            self.pixelSize = pixelSize
+            self.cardSize = cardSize
+            self.hasLinkPicture = hasLinkPicture
+            self.hasLinkMetadata = hasLinkMetadata
+            self.isDark = isDark
+        }
     }
 
-    static func decide(_ input: Input) -> CardFace {
+    public static func decide(_ input: Input) -> CardFace {
         if input.isConcealed { return .covered(isSecret: input.isSecret) }
         if input.isSecret { return input.type == .image ? .shownSecretPicture : .shownSecret }
         if input.type == .url, input.hasLinkPicture { return .linkPicture }
@@ -114,7 +154,7 @@ enum CardFace: Equatable {
     /// What a card writes above its content: the person's title as a kicker, and for a link its page title beside it
     /// (ADR 0015). A cover keeps the person's title (a name is not the secret) and hides the page title; the
     /// screen-share cover and Hide Clip Contents (`showsPersonTitle` false) show neither.
-    static func faceTitles(
+    public static func faceTitles(
         type: ClipboardType,
         isConcealed: Bool,
         showsPersonTitle: Bool,
@@ -128,7 +168,7 @@ enum CardFace: Equatable {
         return showsPersonTitle ? titles : (nil, nil)
     }
 
-    static func showsCustomTitleOnFace(showsPersonTitle: Bool, customTitle: String?) -> Bool {
+    public static func showsCustomTitleOnFace(showsPersonTitle: Bool, customTitle: String?) -> Bool {
         showsPersonTitle && CardTitles.clean(customTitle) != nil
     }
 }

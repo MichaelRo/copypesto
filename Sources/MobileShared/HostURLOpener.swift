@@ -1,19 +1,23 @@
 // SPDX-License-Identifier: MIT
 import os
+#if canImport(PestoExtensionCore)
+import PestoExtensionCore
+#else
 import PestoCore
+#endif
 import UIKit
 
 /// Opens Pesto's own `pesto://` links from an iOS app extension (ADRs 0021, 0022). `NSExtensionContext.open` does
 /// nothing in a keyboard and may be unsupported in other extensions, so the host application is located along the
 /// responder chain and called via public `UIApplication.open(_:options:completionHandler:)`, never a string selector.
 @MainActor
-enum HostURLOpener {
+public enum HostURLOpener {
     private static let logger = Logger(subsystem: AppIdentity.logSubsystem, category: "HostURLOpener")
 
     /// Opens `url` if its scheme matches `AppIdentity.urlScheme`. Returns `false` when the scheme is refused or no
     /// `UIApplication` exists on the responder chain. Always invokes `completion` on the main actor when supplied.
     @discardableResult
-    static func open(
+    public static func open(
         _ url: URL,
         from start: UIResponder,
         completion: (@MainActor (Bool) -> Void)? = nil

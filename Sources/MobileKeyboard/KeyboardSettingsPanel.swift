@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
-import PestoCore
+import PestoExtensionCore
+import PestoMobileUI
 import SwiftUI
 
 /// Settings inside the keyboard (ADR 0022), opened from the gear chip at the end of the chip row: the card size,

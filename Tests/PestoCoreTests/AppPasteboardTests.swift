@@ -2,6 +2,7 @@
 import AppKit
 import Testing
 @testable import PestoCore
+@testable import PestoExtensionCore
 
 @Suite("AppPasteboard isolation")
 struct AppPasteboardTests {

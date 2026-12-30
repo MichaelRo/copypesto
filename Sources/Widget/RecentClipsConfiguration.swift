@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: MIT
 import AppIntents
+#if canImport(PestoExtensionCore)
+import PestoExtensionCore
+#else
 import PestoCore
+#endif
 import WidgetKit
 
 /// The widget's own settings (ADR 0023): what a tap on a clip does, and whether it shows the newest clips, the pinned

@@ -117,7 +117,7 @@ custom_rules:
   no_swiftui_in_core:
     name: "Core/ must not import SwiftUI"
     regex: '^import SwiftUI'
-    included: 'Sources/Core/.*'
+    included: 'Sources/(Core|ExtensionCore)/.*'
     message: "Core/ is UI-free. Move UI-dependent code to Features/."
     severity: error
 
@@ -131,14 +131,14 @@ custom_rules:
   no_direct_user_defaults:
     name: "Use AppDefaults.store, not UserDefaults.standard"
     regex: 'UserDefaults\.standard'
-    excluded: '(Sources/Core/Runtime/AppDefaults|Tests/PestoCoreTests/AppDefaultsTests)\.swift'
+    excluded: '(Sources/(Core|ExtensionCore)/Runtime/AppDefaults|Tests/PestoCoreTests/AppDefaultsTests)\.swift'
     message: "AppDefaults.store is the private suite under test; .standard writes to the user's real preferences."
     severity: error
 
   no_direct_general_pasteboard:
     name: "Use AppPasteboard.general, not NSPasteboard.general or UIPasteboard.general"
     regex: '(NS|UI)Pasteboard\.general'
-    excluded: '(Sources/Core/Runtime/(AppPasteboard|RuntimeConfiguration)|Sources/CLI/main|Tests/.*)\.swift'
+    excluded: '(Sources/(Core|ExtensionCore)/Runtime/(AppPasteboard|RuntimeConfiguration)|Sources/CLI/main|Tests/.*)\.swift'
     message: "AppPasteboard.general is a private pasteboard under test; .general is the user's real clipboard."
     severity: error
 

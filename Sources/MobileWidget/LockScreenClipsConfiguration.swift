@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 import AppIntents
-import PestoCore
+import PestoExtensionCore
 import WidgetKit
 
 /// Per-widget source and action. The old disclosure parameter stays in the intent schema for installed widgets.

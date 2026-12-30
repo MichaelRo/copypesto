@@ -4,6 +4,7 @@ import Foundation
 import Testing
 import UniformTypeIdentifiers
 @testable import PestoCore
+@testable import PestoExtensionCore
 
 @Suite("The sealed inbox the share extension writes")
 struct SharedInboxTests {

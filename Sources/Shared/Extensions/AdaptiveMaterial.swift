@@ -14,7 +14,7 @@ import SwiftUI
 /// busy desktop when a user asks for reduced transparency (or dials up macOS 26+'s transparency
 /// intensity). These helpers swap the material for an opaque, theme-aware surface in that case,
 /// keeping every translucent surface legible with one shared decision point.
-extension Color {
+public extension Color {
     /// Opaque, theme-adaptive stand-in for a frosted panel when transparency is reduced.
     static var opaqueSurface: Color {
         #if os(macOS)
@@ -25,7 +25,7 @@ extension Color {
     }
 }
 
-extension EnvironmentValues {
+public extension EnvironmentValues {
     /// Preview/test-only override for the reduced-transparency branch below.
     ///
     /// SwiftUI exposes `\.accessibilityReduceTransparency` as a read-only `KeyPath` (it reads
@@ -39,7 +39,7 @@ extension EnvironmentValues {
     @Entry var shelfDrawsGlass: Bool?
 }
 
-extension View {
+public extension View {
     /// `.background(.ultraThinMaterial)`, or an opaque surface under Reduce Transparency.
     func adaptiveMaterialBackground() -> some View {
         modifier(AdaptiveMaterialBackground(shape: nil))
@@ -51,7 +51,7 @@ extension View {
     }
 }
 
-extension Shape {
+public extension Shape {
     /// A flat translucent fill for a card that sits on the shelf's glass. A card on its own blur costs a backdrop
     /// sample per card per frame while the row scrolls; this is one colour, and the shelf behind already blurs.
     func adaptiveCardFill() -> some View {

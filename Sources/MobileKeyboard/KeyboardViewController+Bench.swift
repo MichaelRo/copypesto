@@ -3,7 +3,8 @@
 import Darwin
 import Foundation
 import os
-import PestoCore
+import PestoExtensionCore
+import PestoMobileUI
 
 extension KeyboardViewController {
     struct OpenStageTimings {

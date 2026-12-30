@@ -22,7 +22,7 @@ struct DemoOnlyCodeTests {
         "Sources/Mobile/UITestLayout.swift",
         "Sources/Features/Marketing/MarketingPage.swift",
         "Sources/Core/Storage/Sync/SyncUITestSeed.swift",
-        "Sources/Core/Crypto/QuickInsert/KeyboardBenchSandbox.swift",
+        "Sources/ExtensionCore/Crypto/QuickInsert/KeyboardBenchSandbox.swift",
         "Sources/Mobile/KeyboardBenchHarness.swift",
         "Sources/MobileKeyboard/KeyboardViewController+Bench.swift",
         "Sources/Core/Storage/RealisticSeed.swift",
@@ -47,7 +47,7 @@ struct DemoOnlyCodeTests {
     private let profileBenchFiles: Set<String> = [
         "Sources/Mobile/MobileSeed.swift",
         "Sources/Mobile/MobileSeedArt.swift",
-        "Sources/Core/Crypto/QuickInsert/KeyboardBenchSandbox.swift",
+        "Sources/ExtensionCore/Crypto/QuickInsert/KeyboardBenchSandbox.swift",
         "Sources/Mobile/KeyboardBenchHarness.swift",
         "Sources/MobileKeyboard/KeyboardViewController+Bench.swift",
         "Sources/Core/Storage/RealisticSeed.swift",

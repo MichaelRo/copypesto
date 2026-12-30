@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 import Foundation
-import PestoCore
+import PestoExtensionCore
+import PestoMobileUI
 
 extension KeyboardRootView {
     /// Gates every clip insert and picture copy against a History Lock grace deadline that passed while the keyboard

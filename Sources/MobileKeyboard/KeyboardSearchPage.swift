@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
-import PestoCore
+import PestoExtensionCore
+import PestoMobileUI
 import SwiftUI
 import UIKit
 
@@ -185,32 +186,79 @@ struct KeyboardSearchPage: View {
         KeyboardSearchCaret(color: accent, lastEdit: query.text)
     }
 
-    /// The matches, led by the Ask control once the field holds words (ADR 0022). The control stays in the lead slot
-    /// while the matches scroll beside it, and Done never asks.
+    /// The matches, led by the Ask control once the field holds words (ADR 0022). While actively typing a trailing
+    /// `@` or `from:` token, compact zero-height autocomplete pills sit in the existing match row with zero added
+    /// vertical chrome (D5).
     @ViewBuilder
     private func matchRow(_ fit: KeyboardSearchLayout) -> some View {
-        let offersAsk = AskHeuristic.offersAsk(text: query.text, lastAppliedKeywords: nil)
-        let currentResults = results
-        if !offersAsk, currentResults.isEmpty {
-            noMatches
+        let hints = KeyboardTokenAutocomplete.suggestions(for: query.text, in: model.menu)
+        if !hints.isEmpty {
+            autocompleteRow(fit, hints: hints)
         } else {
-            HStack(spacing: 6) {
-                if offersAsk {
-                    KeyboardAskControl(
-                        form: askForm(fit), isQuestion: AskHeuristic.looksLikeQuestion(query.text),
-                        isAsking: model.isAsking, ask: { model.ask() }
-                    )
-                    .padding(.leading, 3)
+            let offersAsk = AskHeuristic.offersAsk(text: query.text, lastAppliedKeywords: nil)
+            let currentResults = results
+            if !offersAsk, currentResults.isEmpty {
+                noMatches
+            } else {
+                HStack(spacing: 6) {
+                    if offersAsk {
+                        KeyboardAskControl(
+                            form: askForm(fit), isQuestion: AskHeuristic.looksLikeQuestion(query.text),
+                            isAsking: model.isAsking, ask: { model.ask() }
+                        )
+                        .padding(.leading, 3)
+                    }
+                    if currentResults.isEmpty {
+                        // Beside the field there is no room for both; Ask says more than a cut-off "No clips match."
+                        if offersAsk, fit.matches == .inline { Spacer(minLength: 0) } else { noMatches }
+                    } else {
+                        matches(fit, results: currentResults)
+                    }
                 }
-                if currentResults.isEmpty {
-                    // Beside the field there is no room for both; Ask says more than a cut-off "No clips match."
-                    if offersAsk, fit.matches == .inline { Spacer(minLength: 0) } else { noMatches }
-                } else {
-                    matches(fit, results: currentResults)
+                .environment(\.layoutDirection, searchDirection)
+            }
+        }
+    }
+
+    private func autocompleteRow(_ fit: KeyboardSearchLayout, hints: [SearchTokenHint]) -> some View {
+        let pillHeight = fit.matches == .inline ? fit.fieldHeight - 4 : min(34, fit.trayHeight - 6)
+        let dark = colorScheme == .dark
+        return ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                ForEach(hints) { hint in
+                    Button {
+                        UIDevice.current.playInputClick()
+                        model.applySearchAutocomplete(hint)
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: hint.symbolName)
+                                .font(.caption2.weight(.semibold))
+                                .foregroundStyle(accent)
+                                .accessibilityHidden(true)
+                            Text(hint.token)
+                                .font(.footnote.weight(.medium))
+                                .foregroundStyle(.primary)
+                                .lineLimit(1)
+                        }
+                        .padding(.horizontal, 10)
+                        .frame(height: pillHeight)
+                        .background {
+                            Capsule()
+                                .fill(KeyboardKeyStyle.fill(
+                                    isAccent: false, isFunction: false, pressed: false, dark: dark, accent: accent
+                                ))
+                                .shadow(color: KeyboardChrome.keyShadow(dark: dark), radius: 0, x: 0, y: 1)
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text(hint.label))
+                    .accessibilityHint(Text("Inserts \(hint.token) filter"))
                 }
             }
-            .environment(\.layoutDirection, searchDirection)
+            .padding(.horizontal, 3)
         }
+        .keyboardScrollEdgesHidden()
+        .environment(\.layoutDirection, searchDirection)
     }
 
     private var noMatches: some View {
@@ -266,6 +314,7 @@ struct KeyboardSearchPage: View {
                 feedback: nil, theme: model.menu.accent, appIcon: model.menu.appIcon(for: entry),
                 mediaRevision: model.mediaReloadRevision
             )
+            .equatable()
         case .strip:
             KeyboardMatchPill(entry: entry, height: fit.trayHeight - 4)
         case .inline:

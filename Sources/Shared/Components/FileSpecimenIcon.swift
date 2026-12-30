@@ -3,29 +3,29 @@ import SwiftUI
 
 /// Bespoke Pesto tactile stationery icon family for single files, archival Pine-Nut folders, and fanned multi-file
 /// stacks. Shared across macOS, iOS, iPadOS, Keyboard, AutoFill, and Widgets without importing `PestoCore` or UIKit.
-struct FileSpecimenIcon: View {
-    enum Family: String, CaseIterable {
+public struct FileSpecimenIcon: View {
+    public enum Family: String, CaseIterable {
         case pdf, code, document, spreadsheet, presentation, imageDesign, video, audio, archive, generic
     }
 
-    enum MotifVariant: String {
+    public enum MotifVariant: String {
         case standard, braces, vector
     }
 
-    enum Kind: Equatable {
+    public enum Kind: Equatable {
         case single(family: Family, extensionLabel: String?, variant: MotifVariant = .standard)
         case folder
         case stack(count: Int)
     }
 
-    enum Size {
+    public enum Size {
         case widget, compact, regular, large
 
-        var dimensions: CGSize {
+        public var dimensions: CGSize {
             metrics.dimensions
         }
 
-        var metrics: SizeMetrics {
+        public var metrics: SizeMetrics {
             switch self {
             case .widget: SizeMetrics(28, 32, 3.5, 7.5, 11.5, .xSmall)
             case .compact: SizeMetrics(32, 38, 4.0, 8.5, 13.0, .small)
@@ -35,30 +35,33 @@ struct FileSpecimenIcon: View {
         }
     }
 
-    struct SizeMetrics {
-        let dimensions: CGSize
-        let cornerRadius, foldSize, ribbonHeight: CGFloat
-        let dynamicType: DynamicTypeSize
+    public struct SizeMetrics {
+        public let dimensions: CGSize
+        public let cornerRadius, foldSize, ribbonHeight: CGFloat
+        public let dynamicType: DynamicTypeSize
 
-        init(
-            _ width: CGFloat, _ height: CGFloat, _ cornerRadius: CGFloat, _ foldSize: CGFloat, _ ribbonHeight: CGFloat,
-            _ dynamicType: DynamicTypeSize
+        public init(
+            _ width: CGFloat, _ height: CGFloat, _ cornerRadius: CGFloat, _ foldSize: CGFloat,
+            _ ribbonHeight: CGFloat, _ dynamicType: DynamicTypeSize
         ) {
             dimensions = CGSize(width: width, height: height)
-            self.cornerRadius = cornerRadius
-            self.foldSize = foldSize
-            self.ribbonHeight = ribbonHeight
-            self.dynamicType = dynamicType
+            (self.cornerRadius, self.foldSize, self.ribbonHeight, self.dynamicType) = (
+                cornerRadius, foldSize, ribbonHeight, dynamicType
+            )
         }
     }
 
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var contrast
 
-    let kind: Kind
-    var size: Size = .regular
-    var isFlattened = false
-    var isDimmed = false
+    public let kind: Kind
+    public var size: Size = .regular
+    public var isFlattened = false
+    public var isDimmed = false
+
+    public init(kind: Kind, size: Size = .regular, isFlattened: Bool = false, isDimmed: Bool = false) {
+        (self.kind, self.size, self.isFlattened, self.isDimmed) = (kind, size, isFlattened, isDimmed)
+    }
 
     var isDark: Bool {
         colorScheme == .dark
@@ -68,7 +71,7 @@ struct FileSpecimenIcon: View {
         contrast == .increased
     }
 
-    var body: some View {
+    public var body: some View {
         let dims = size.dimensions
         Group {
             switch kind {

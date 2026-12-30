@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 import os
-import PestoCore
+import PestoExtensionCore
+import PestoMobileUI
 import UIKit
 
 /// The keyboard's one reader of the clipboard (ADR 0022). While the keyboard is open with Full Access it looks at the
@@ -122,7 +123,7 @@ final class KeyboardClipboardCapture {
 
     private func save(_ providers: [NSItemProvider], isRemote: Bool) async {
         do {
-            guard let item = try await InboxItemReader.item(from: providers, budget: .keyboard) else {
+            guard let item = try await QuickInboxReader.item(from: providers, budget: .keyboard) else {
                 notify(.notSaved)
                 return
             }

@@ -5,7 +5,8 @@ import Darwin
 #endif
 import Foundation
 import os
-import PestoCore
+import PestoExtensionCore
+import PestoMobileUI
 
 extension KeyboardViewController {
     nonisolated static func open(_ file: QuickInsertFile, benchRoot: URL? = nil) -> Opened? {
@@ -40,13 +41,11 @@ extension KeyboardViewController {
             #if DEBUG || PESTO_TEST_HOOKS
             let tMenu = clock_gettime_nsec_np(CLOCK_UPTIME_RAW)
             #endif
-            stages.next("predecode6")
-            let predecoded: [(UUID, KeyboardThumbnails.Picture)] = isLocked
-                ? []
-                : KeyboardThumbnails.predecodePictures(for: menu.entries(for: .all), key: key, benchRoot: resolvedBench)
+            // Decouple thumbnail decode from open() so text/code/link cards commit immediately; top-6 image thumbnails
+            // decode in parallel right after `commitOpened` (K2).
             var result = Opened(
                 set: set, additions: additions, key: isLocked ? nil : key,
-                menu: menu, predecodedThumbnails: predecoded
+                menu: menu, predecodedThumbnails: []
             )
             #if DEBUG || PESTO_TEST_HOOKS
             let tEnd = clock_gettime_nsec_np(CLOCK_UPTIME_RAW)
@@ -160,12 +159,40 @@ extension KeyboardViewController {
         #if DEBUG || PESTO_TEST_HOOKS
         KeyboardThumbnails.shared.benchRoot = opened?.benchRoot
         #endif
+        predecodeTask?.cancel()
+        predecodeTask = nil
+        searchWarmTask?.cancel()
+        searchWarmTask = nil
         let generation = KeyboardThumbnails.shared.currentGeneration
         if !isLockedNow, let opened {
             KeyboardThumbnails.shared.installPredecoded(opened.predecodedThumbnails, expectedGeneration: generation)
             model.loadingTheme = opened.menu.accent
             model.menu = opened.menu
             scheduleLockExpiryIfNeeded(at: now)
+            if let activeKey {
+                let entries = opened.menu.entries(for: .all)
+                #if DEBUG || PESTO_TEST_HOOKS
+                let activeBenchRoot = opened.benchRoot
+                #else
+                let activeBenchRoot: URL? = nil
+                #endif
+                predecodeTask = Task { [weak self] in
+                    await KeyboardThumbnails.shared.predecodeInParallel(
+                        for: entries,
+                        key: activeKey,
+                        benchRoot: activeBenchRoot,
+                        expectedGeneration: generation
+                    ) { [weak self] in
+                        self?.model.thumbnailPredecodeRevision &+= 1
+                    }
+                }
+            }
+            let menuToWarm = opened.menu
+            searchWarmTask = Task.detached(priority: .utility) {
+                try? await Task.sleep(for: .milliseconds(150))
+                guard !Task.isCancelled else { return }
+                menuToWarm.warmSearchIndex()
+            }
         } else {
             showSet()
         }

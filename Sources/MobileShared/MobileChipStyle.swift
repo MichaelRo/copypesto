@@ -3,25 +3,41 @@ import SwiftUI
 
 /// Pesto's chip on the ground, as the Mac's `PestoChip` draws it: a light wash of the accent (or the collection's
 /// color), stronger and outlined when chosen, with a check mark when Differentiate Without Color is on.
-struct MobileChipStyle: ButtonStyle {
-    static let horizontalInset: CGFloat = 12
+public struct MobileChipStyle: ButtonStyle {
+    public static let horizontalInset: CGFloat = 12
 
-    let isActive: Bool
-    let tint: Color?
-    var isDimmed = false
-    var chipHeight: CGFloat = 34
-    var touchMinimum: CGFloat? = TouchTarget.minimum
-    var usesGlass = false
+    public let isActive: Bool
+    public let tint: Color?
+    public var isDimmed = false
+    public var chipHeight: CGFloat = 34
+    public var touchMinimum: CGFloat? = TouchTarget.minimum
+    public var usesGlass = false
     @Environment(\.pestoAccent) private var accent
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.accessibilityReduceTransparency) private var systemReduceTransparency
     @Environment(\.reduceTransparencyOverride) private var reduceTransparencyOverride
 
+    public init(
+        isActive: Bool,
+        tint: Color?,
+        isDimmed: Bool = false,
+        chipHeight: CGFloat = 34,
+        touchMinimum: CGFloat? = TouchTarget.minimum,
+        usesGlass: Bool = false
+    ) {
+        self.isActive = isActive
+        self.tint = tint
+        self.isDimmed = isDimmed
+        self.chipHeight = chipHeight
+        self.touchMinimum = touchMinimum
+        self.usesGlass = usesGlass
+    }
+
     private var reduceTransparency: Bool {
         reduceTransparencyOverride ?? systemReduceTransparency
     }
 
-    func makeBody(configuration: Configuration) -> some View {
+    public func makeBody(configuration: Configuration) -> some View {
         let activeColor = tint ?? accent
         let fillColor = tint ?? accent
         let fill = isActive ? 0.25 : configuration.isPressed ? 0.18 : 0.10

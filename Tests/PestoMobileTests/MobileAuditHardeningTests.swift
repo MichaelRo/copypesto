@@ -201,7 +201,7 @@ struct MobileAuditHardeningTests {
     func whenTextFileProviderExceedsLimit_thenFailsTooLargeWithoutDataLoad() async throws {
         let tempFile = FileManager.default.temporaryDirectory
             .appendingPathComponent("pesto-plt012-\(UUID().uuidString).txt")
-        try Data(repeating: 0x61, count: InboxItemReader.Budget.keyboard.maxTextBytes + 1024).write(to: tempFile)
+        try Data(repeating: 0x61, count: QuickInboxReader.Budget.keyboard.maxTextBytes + 1024).write(to: tempFile)
         defer { try? FileManager.default.removeItem(at: tempFile) }
 
         let provider = NSItemProvider()
@@ -215,7 +215,7 @@ struct MobileAuditHardeningTests {
         }
 
         await #expect(throws: InboxError.tooLarge) {
-            _ = try await InboxItemReader.item(from: [provider], budget: .keyboard)
+            _ = try await QuickInboxReader.item(from: [provider], budget: .keyboard)
         }
     }
 

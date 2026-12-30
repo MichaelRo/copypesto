@@ -4,8 +4,10 @@ import CryptoKit
 import Darwin
 #endif
 import os
-import PestoCore
+import PestoExtensionCore
+import PestoMobileUI
 import SwiftUI
+import Synchronization
 import UIKit
 import UniformTypeIdentifiers
 
@@ -18,6 +20,7 @@ final class KeyboardViewController: UIInputViewController {
 
     let model = KeyboardModel()
     private var appearance = KeyboardAppearanceStyle()
+    private var hostingController: UIHostingController<KeyboardRootView>?
     private var heightConstraint: NSLayoutConstraint?
     let capture = KeyboardClipboardCapture()
     var openedSet: QuickInsertSet?
@@ -31,12 +34,14 @@ final class KeyboardViewController: UIInputViewController {
     var additionsWrite: Task<Void, Never>?
     var isAppearing = false
     private var isShown = false
-    private var isObservingSetUpdates = false
+    private var darwinObserverToken: UInt64?
     private var loadingStamp: Date??
     private var loadTask: Task<Void, Never>?
     var preloadTask: Task<Opened?, Never>?
     var preloadStamp: Date??
     var preloadWatchdog: Task<Void, Never>?
+    var predecodeTask: Task<Void, Never>?
+    var searchWarmTask: Task<Void, Never>?
     private var lockExpiryTask: Task<Void, Never>?
     /// Cached size override read on appearance / set reload rather than on every text change (ADR 0022).
     private var cachedSizeRecord: KeyboardSizeStore.Record?
@@ -46,6 +51,12 @@ final class KeyboardViewController: UIInputViewController {
     var openedStamp: Date??
     #if DEBUG || PESTO_TEST_HOOKS
     static var benchOpenCount = 0
+    nonisolated static let liveVCCountStorage = Mutex<Int>(0)
+    static var liveVCCount: Int {
+        liveVCCountStorage.withLock { $0 }
+    }
+
+    private var didCountLiveVC = false
     var benchViewDidLoadMs: Double = 0
     var benchAppearStartNanos: UInt64 = 0
     var benchFirstRenderInterval: PerfInterval?
@@ -62,6 +73,12 @@ final class KeyboardViewController: UIInputViewController {
         let loadStart = clock_gettime_nsec_np(CLOCK_UPTIME_RAW)
         #endif
         super.viewDidLoad()
+        #if DEBUG || PESTO_TEST_HOOKS
+        if !didCountLiveVC {
+            didCountLiveVC = true
+            Self.liveVCCountStorage.withLock { $0 += 1 }
+        }
+        #endif
         if hasFullAccess {
             cachedSizeRecord = loadSizeRecord()
             if let record = cachedSizeRecord {
@@ -70,18 +87,7 @@ final class KeyboardViewController: UIInputViewController {
             }
             startPreloadIfPossible()
         }
-        let host = UIHostingController(rootView: KeyboardRootView(model: model, keys: makeKeys(), controller: self))
-        host.view.backgroundColor = .clear
-        addChild(host)
-        host.view.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(host.view)
-        NSLayoutConstraint.activate([
-            host.view.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            host.view.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            host.view.topAnchor.constraint(equalTo: view.topAnchor),
-            host.view.bottomAnchor.constraint(equalTo: view.bottomAnchor)
-        ])
-        host.didMove(toParent: self)
+        attachHostIfNeeded()
         setUpCapture()
 
         // Without an explicit height the hosted view reports none and the keyboard collapses to nothing.
@@ -111,6 +117,7 @@ final class KeyboardViewController: UIInputViewController {
         benchFirstRenderInterval = PerfSignposts.keyboard.begin("firstRender")
         #endif
         super.viewWillAppear(animated)
+        attachHostIfNeeded()
         isAppearing = true
         preloadWatchdog?.cancel()
         preloadWatchdog = nil
@@ -157,15 +164,51 @@ final class KeyboardViewController: UIInputViewController {
         unregisterForQuickInsertUpdates()
         cancelPreload()
         cancelLoad()
+        predecodeTask?.cancel()
+        predecodeTask = nil
+        searchWarmTask?.cancel()
+        searchWarmTask = nil
         lockExpiryTask?.cancel()
         lockExpiryTask = nil
         capture.stop()
     }
 
     isolated deinit {
+        #if DEBUG || PESTO_TEST_HOOKS
+        if didCountLiveVC {
+            Self.liveVCCountStorage.withLock { $0 -= 1 }
+        }
+        #endif
         unregisterForQuickInsertUpdates()
         preloadTask?.cancel()
         preloadWatchdog?.cancel()
+        predecodeTask?.cancel()
+        searchWarmTask?.cancel()
+    }
+
+    private func attachHostIfNeeded() {
+        guard hostingController == nil else { return }
+        let host = UIHostingController(rootView: KeyboardRootView(model: model, keys: makeKeys(), controller: self))
+        host.view.backgroundColor = .clear
+        addChild(host)
+        host.view.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(host.view)
+        NSLayoutConstraint.activate([
+            host.view.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            host.view.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            host.view.topAnchor.constraint(equalTo: view.topAnchor),
+            host.view.bottomAnchor.constraint(equalTo: view.bottomAnchor)
+        ])
+        host.didMove(toParent: self)
+        hostingController = host
+    }
+
+    private func detachHost() {
+        guard let host = hostingController else { return }
+        host.willMove(toParent: nil)
+        host.view.removeFromSuperview()
+        host.removeFromParent()
+        hostingController = nil
     }
 
     private func purgeDecryptedCaches(clearKey: Bool = false) {
@@ -182,14 +225,24 @@ final class KeyboardViewController: UIInputViewController {
 
     override func didReceiveMemoryWarning() {
         super.didReceiveMemoryWarning()
+        predecodeTask?.cancel()
+        predecodeTask = nil
+        searchWarmTask?.cancel()
+        searchWarmTask = nil
         purgeDecryptedCaches()
         model.menu.clearSearchIndex()
     }
 
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
-        // A keyboard process can stay warm in the background: keep no opened clips in it.
+        // A keyboard process can stay warm in the background: keep no opened clips in it (ADR 0022).
         cancelPreload()
+        predecodeTask?.cancel()
+        predecodeTask = nil
+        searchWarmTask?.cancel()
+        searchWarmTask = nil
+        detachHost()
+        model.menu.clearSearchIndex()
         model.menu = KeyboardMenu(hasFullAccess: false) { nil }
         model.keyboardSize = .system
         model.loadingTheme = .brand
@@ -375,30 +428,6 @@ final class KeyboardViewController: UIInputViewController {
         capture.finished = { [weak self] outcome in self?.captureFinished(outcome) }
     }
 
-    private func handleLockExpired() {
-        lockExpiryTask?.cancel()
-        lockExpiryTask = nil
-        additions = KeyboardAdditions()
-        setKey = nil
-        purgeDecryptedCaches(clearKey: true)
-        showSet()
-        model.closeSearch()
-        model.isFillingSnippet = false
-        updateHeightIfNeeded()
-    }
-
-    func scheduleLockExpiryIfNeeded(at now: Date) {
-        lockExpiryTask?.cancel()
-        lockExpiryTask = nil
-        guard let expiresAt = openedSet?.expiresAt, openedSet?.isLockedAt(now) == false else { return }
-        let delay = max(0, expiresAt.timeIntervalSince(now))
-        lockExpiryTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(delay))
-            guard !Task.isCancelled, let self, isAppearing else { return }
-            handleLockExpired()
-        }
-    }
-
     func showSet() {
         let now = Date.now
         if openedSet?.isLockedAt(now) == true {
@@ -409,7 +438,9 @@ final class KeyboardViewController: UIInputViewController {
         model.menu = KeyboardMenu(hasFullAccess: true, now: now) { shown }
         scheduleLockExpiryIfNeeded(at: now)
     }
+}
 
+extension KeyboardViewController {
     private func captureFinished(_ outcome: KeyboardClipboardCapture.Outcome) {
         let notice: KeyboardCaptureNotice
         switch outcome {
@@ -483,15 +514,17 @@ private extension KeyboardViewController {
     }
 
     func registerForQuickInsertUpdates() {
-        guard !isObservingSetUpdates else { return }
-        isObservingSetUpdates = true
+        guard darwinObserverToken == nil else { return }
+        let token = KeyboardDarwinRegistry.register(self)
+        darwinObserverToken = token
         let name = AppIdentity.quickInsertDidUpdateNotification as CFString
-        let observer = Unmanaged.passUnretained(self).toOpaque()
+        guard let observer = UnsafeRawPointer(bitPattern: UInt(token)) else { return }
         CFNotificationCenterAddObserver(
             CFNotificationCenterGetDarwinNotifyCenter(), observer,
             { _, rawObserver, _, _, _ in
                 guard let rawObserver else { return }
-                let vc = Unmanaged<KeyboardViewController>.fromOpaque(rawObserver).takeUnretainedValue()
+                let token = UInt64(UInt(bitPattern: rawObserver))
+                guard let vc = KeyboardDarwinRegistry.controller(for: token) else { return }
                 Task { @MainActor in vc.handleQuickInsertUpdatedNotification() }
             },
             name, nil, .deliverImmediately
@@ -499,9 +532,10 @@ private extension KeyboardViewController {
     }
 
     func unregisterForQuickInsertUpdates() {
-        guard isObservingSetUpdates else { return }
-        isObservingSetUpdates = false
-        let observer = Unmanaged.passUnretained(self).toOpaque()
+        guard let token = darwinObserverToken else { return }
+        darwinObserverToken = nil
+        KeyboardDarwinRegistry.unregister(token)
+        guard let observer = UnsafeRawPointer(bitPattern: UInt(token)) else { return }
         CFNotificationCenterRemoveObserver(CFNotificationCenterGetDarwinNotifyCenter(), observer, nil, nil)
     }
 
@@ -510,5 +544,37 @@ private extension KeyboardViewController {
         openedStamp = nil
         loadingStamp = nil
         refresh(checkSetFile: true)
+    }
+}
+
+extension KeyboardViewController {
+    func handleLockExpired() {
+        lockExpiryTask?.cancel()
+        lockExpiryTask = nil
+        predecodeTask?.cancel()
+        predecodeTask = nil
+        searchWarmTask?.cancel()
+        searchWarmTask = nil
+        capture.stop()
+        additions = KeyboardAdditions()
+        setKey = nil
+        model.selection = nil
+        purgeDecryptedCaches(clearKey: true)
+        showSet()
+        model.closeSearch()
+        model.isFillingSnippet = false
+        updateHeightIfNeeded()
+    }
+
+    func scheduleLockExpiryIfNeeded(at now: Date) {
+        lockExpiryTask?.cancel()
+        lockExpiryTask = nil
+        guard let expiresAt = openedSet?.expiresAt, openedSet?.isLockedAt(now) == false else { return }
+        let delay = max(0, expiresAt.timeIntervalSince(now))
+        lockExpiryTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(delay))
+            guard !Task.isCancelled, let self, isAppearing else { return }
+            handleLockExpired()
+        }
     }
 }

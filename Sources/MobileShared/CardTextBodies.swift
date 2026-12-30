@@ -1,23 +1,27 @@
 // SPDX-License-Identifier: MIT
+#if canImport(PestoExtensionCore)
+import PestoExtensionCore
+#else
 import PestoCore
+#endif
 import SwiftUI
 
 /// A card's words, with a snippet's names in the accent (ADR 0016).
-enum CardBodyText {
-    static func make(_ text: String, isSnippet: Bool, accent: Color) -> AttributedString {
+public enum CardBodyText {
+    public static func make(_ text: String, isSnippet: Bool, accent: Color) -> AttributedString {
         let shown = CardPreviewText.display(text)
         guard isSnippet else { return AttributedString(CardPreviewText.withBreakOpportunities(shown)) }
         return styledSnippet(shown, accent: accent)
     }
 
-    static func paragraphs(_ text: String, isSnippet: Bool, accent: Color) -> [AttributedString] {
+    public static func paragraphs(_ text: String, isSnippet: Bool, accent: Color) -> [AttributedString] {
         let source = isSnippet ? SnippetCardText.withoutCutToken(text) : text
         let parts = CardPreviewText.paragraphs(source)
         guard isSnippet else { return parts.map { AttributedString(CardPreviewText.withBreakOpportunities($0)) } }
         return parts.map { styledSnippet($0, accent: accent) }
     }
 
-    static func direction(for type: ClipboardType, text: String) -> LayoutDirection? {
+    public static func direction(for type: ClipboardType, text: String) -> LayoutDirection? {
         switch TextDirection.forClip(type: type, text: text) {
         case .leftToRight: .leftToRight
         case .rightToLeft: .rightToLeft
@@ -34,17 +38,33 @@ enum CardBodyText {
     }
 }
 
-struct PlainTextBody: View {
-    let text: AttributedString
-    var paragraphs: [AttributedString] = []
-    let isCode: Bool
-    let metrics: CardMetrics
-    var hasTitle = false
-    var contentDirection: LayoutDirection?
+public struct PlainTextBody: View {
+    public let text: AttributedString
+    public var paragraphs: [AttributedString] = []
+    public let isCode: Bool
+    public let metrics: CardMetrics
+    public var hasTitle = false
+    public var contentDirection: LayoutDirection?
 
     @Environment(\.layoutDirection) private var environmentDirection
 
-    var body: some View {
+    public init(
+        text: AttributedString,
+        paragraphs: [AttributedString] = [],
+        isCode: Bool,
+        metrics: CardMetrics,
+        hasTitle: Bool = false,
+        contentDirection: LayoutDirection? = nil
+    ) {
+        self.text = text
+        self.paragraphs = paragraphs
+        self.isCode = isCode
+        self.metrics = metrics
+        self.hasTitle = hasTitle
+        self.contentDirection = contentDirection
+    }
+
+    public var body: some View {
         let resolved = isCode ? .leftToRight : (contentDirection ?? environmentDirection)
         if text.characters.isEmpty {
             Image(systemName: "text.alignleft")
@@ -81,15 +101,27 @@ struct PlainTextBody: View {
     }
 }
 
-struct LargeTextBody: View {
-    let text: AttributedString
-    let points: Double
-    let metrics: CardMetrics
-    var contentDirection: LayoutDirection?
+public struct LargeTextBody: View {
+    public let text: AttributedString
+    public let points: Double
+    public let metrics: CardMetrics
+    public var contentDirection: LayoutDirection?
 
     @Environment(\.layoutDirection) private var environmentDirection
 
-    var body: some View {
+    public init(
+        text: AttributedString,
+        points: Double,
+        metrics: CardMetrics,
+        contentDirection: LayoutDirection? = nil
+    ) {
+        self.text = text
+        self.points = points
+        self.metrics = metrics
+        self.contentDirection = contentDirection
+    }
+
+    public var body: some View {
         Text(text)
             .scaledFont(size: metrics.points(points), weight: .semibold, maxScale: CardMetrics.maxTextScale)
             .foregroundStyle(.primary.opacity(0.92))
@@ -101,15 +133,27 @@ struct LargeTextBody: View {
     }
 }
 
-struct LinkBody: View {
-    let link: LinkDisplay
-    let metrics: CardMetrics
-    var hasTitle = false
+public struct LinkBody: View {
+    public let link: LinkDisplay
+    public let metrics: CardMetrics
+    public var hasTitle = false
     /// The link's own page title, a caption above the host (ADR 0015); the person's title is the kicker the frame
     /// draws.
-    var pageTitle: String?
+    public var pageTitle: String?
 
-    var body: some View {
+    public init(
+        link: LinkDisplay,
+        metrics: CardMetrics,
+        hasTitle: Bool = false,
+        pageTitle: String? = nil
+    ) {
+        self.link = link
+        self.metrics = metrics
+        self.hasTitle = hasTitle
+        self.pageTitle = pageTitle
+    }
+
+    public var body: some View {
         VStack(alignment: .leading, spacing: metrics.isSearchCompact ? 2 : 4) {
             if let pageTitle {
                 Text(pageTitle)

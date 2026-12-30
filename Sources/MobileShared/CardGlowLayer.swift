@@ -1,14 +1,23 @@
 // SPDX-License-Identifier: MIT
+#if canImport(PestoExtensionCore)
+import PestoExtensionCore
+#else
 import PestoCore
+#endif
 import SwiftUI
 
 /// The foot glow drawn behind a card's content and over its fill (ADR 0013): Core's `CardGlow` rising from the foot.
 /// `reach` stretches the stops for a short card (the keyboard's), where 40% of the height is too little to read.
-struct CardGlowLayer: View {
-    let glow: CardGlow?
-    var reach = 1.0
+public struct CardGlowLayer: View {
+    public let glow: CardGlow?
+    public var reach = 1.0
 
-    var body: some View {
+    public init(glow: CardGlow?, reach: Double = 1.0) {
+        self.glow = glow
+        self.reach = reach
+    }
+
+    public var body: some View {
         if let glow, let color = Color(hex: glow.hex) {
             LinearGradient(
                 stops: CardGlow.stops.map { stop in
@@ -22,7 +31,7 @@ struct CardGlowLayer: View {
     }
 
     /// Faces that carry their own color or a picture keep it: the glow is for faces drawn on the card's fill.
-    static func shows(on face: CardFace) -> Bool {
+    public static func shows(on face: CardFace) -> Bool {
         switch face {
         case .text, .glyph, .shortText, .entity, .table, .structuredText, .code, .link, .file, .shownSecret,
              .covered(isSecret: true):

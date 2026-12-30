@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: MIT
+#if canImport(PestoExtensionCore)
+import PestoExtensionCore
+#else
 import PestoCore
+#endif
 import SwiftUI
 
 /// The theme's ground and accent from the snapshot, and a color clip's swatch with its ink, as the card draws them.

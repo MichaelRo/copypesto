@@ -16,8 +16,9 @@ let package = Package(
         .iOS(.v18)
     ],
     products: [
+        .library(name: "PestoExtensionCore", targets: ["PestoExtensionCore"]),
         .library(name: "PestoCore", targets: ["PestoCore"]),
-        .library(name: "PestoCoreExtension", targets: ["PestoCore"]),
+        .library(name: "PestoCoreExtension", targets: ["PestoExtensionCore"]),
         .library(name: "PestoCoreNetworking", targets: ["PestoCoreNetworking"])
     ],
     dependencies: [
@@ -25,7 +26,15 @@ let package = Package(
     ],
     targets: [
         .target(
+            name: "PestoExtensionCore",
+            path: "Sources/ExtensionCore",
+            swiftSettings: [
+                .enableUpcomingFeature("ExistentialAny")
+            ]
+        ),
+        .target(
             name: "PestoCore",
+            dependencies: ["PestoExtensionCore"],
             path: "Sources/Core",
             exclude: [
                 "AI/CLAUDE.md", "Backup/CLAUDE.md", "Paste/CLAUDE.md", "Pasteboard/CLAUDE.md", "Storage/CLAUDE.md",
@@ -63,13 +72,13 @@ let package = Package(
         ),
         .testTarget(
             name: "PestoCoreTests",
-            dependencies: ["PestoCore", "PestoCoreNetworking", "SyncPeerTool"],
+            dependencies: ["PestoExtensionCore", "PestoCore", "PestoCoreNetworking", "SyncPeerTool"],
             path: "Tests/PestoCoreTests",
             exclude: ["Fixtures"]
         ),
         .testTarget(
             name: "PestoRegressionTests",
-            dependencies: ["PestoCore"],
+            dependencies: ["PestoExtensionCore", "PestoCore"],
             path: "Tests/PestoRegressionTests"
         )
     ]

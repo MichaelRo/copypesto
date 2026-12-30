@@ -51,8 +51,9 @@ struct PlatformFenceTests {
 
     @Test("a Core file imports a platform framework only inside an #if os(…) block")
     func platformImportsAreFenced() throws {
-        let offenders = try SourceTree.swiftFiles(in: "Core", minimum: 120)
-            .flatMap { try Self.read($0).unfencedImports }
+        let files = try SourceTree.swiftFiles(in: "Core", minimum: 120)
+            + SourceTree.swiftFiles(in: "ExtensionCore", minimum: 100)
+        let offenders = try files.flatMap { try Self.read($0).unfencedImports }
 
         #expect(offenders.isEmpty, "wrap the import in #if os(macOS): \(offenders.sorted().joined(separator: ", "))")
     }
@@ -60,10 +61,13 @@ struct PlatformFenceTests {
     @Test("the number of Mac-only files in a Core directory never grows")
     func macOnlyFilesOnlyShrink() throws {
         var counts: [String: Int] = [:]
-        let core = SourceTree.sources.appendingPathComponent("Core").path + "/"
-        for file in try SourceTree.swiftFiles(in: "Core", minimum: 120) where try Self.read(file).isMacOnly {
-            let directory = file.path.replacingOccurrences(of: core, with: "").split(separator: "/").first
-            counts[directory.map(String.init) ?? "", default: 0] += 1
+        for rootName in ["Core", "ExtensionCore"] {
+            let prefix = SourceTree.sources.appendingPathComponent(rootName).path + "/"
+            let files = try SourceTree.swiftFiles(in: rootName, minimum: 100)
+            for file in files where try Self.read(file).isMacOnly {
+                let directory = file.path.replacingOccurrences(of: prefix, with: "").split(separator: "/").first
+                counts[directory.map(String.init) ?? "", default: 0] += 1
+            }
         }
 
         #expect(

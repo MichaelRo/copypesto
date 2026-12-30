@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 import Foundation
-import PestoCore
+import PestoExtensionCore
+import PestoMobileUI
 
 /// What the search page left on the shelf (ADR 0022): the words typed, or what Ask found in a question. Both
 /// live and die the same way, under one term chip.
@@ -28,7 +29,14 @@ enum KeyboardShelfFilter: Equatable {
         case let .words(words):
             menu.entries(matching: words)
         case let .asked(_, query):
-            menu.entries(keywords: query.keywords, types: query.types, range: query.range, now: now)
+            menu.entries(
+                keywords: query.keywords,
+                types: query.types,
+                range: query.range,
+                remoteOnly: query.remoteOnly,
+                sensitiveOnly: query.sensitiveOnly,
+                now: now
+            )
         }
     }
 }

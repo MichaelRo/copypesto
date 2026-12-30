@@ -3,6 +3,7 @@ import Foundation
 import SwiftData
 import Testing
 @testable import PestoCore
+@testable import PestoExtensionCore
 
 @Suite("v1.14.0 Core Security, Parser Hardening & Specimen Regression Tests")
 struct V114HardeningAndSpecimensTests {

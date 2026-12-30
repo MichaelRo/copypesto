@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: MIT
 import Foundation
+#if canImport(PestoExtensionCore)
+import PestoExtensionCore
+#else
 import PestoCore
+#endif
 
 /// The pages widgets show, in the widget extension's own preferences (ADR 0023): a page number and two dates per
 /// key, never any content.

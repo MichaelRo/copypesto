@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 import Foundation
-import PestoCore
+import PestoExtensionCore
+import PestoMobileUI
 
 /// What a key does to the field being typed in, set by the view controller that owns the text document proxy.
 @MainActor

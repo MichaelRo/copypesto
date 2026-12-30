@@ -1,27 +1,55 @@
 // SPDX-License-Identifier: MIT
+#if canImport(PestoExtensionCore)
+import PestoExtensionCore
+#else
 import PestoCore
+#endif
 import SwiftUI
 import UIKit
 
 /// The line of facts at a card's foot: where the clip came from and its age, then its pin, collection, or badge.
 /// On a picture it sits on a pill of the card's own ground; on a color it is the fill's ink.
-struct CardFootLineView: View {
-    let line: CardFootLine
-    var isPinned = false
-    var collectionBadge: CardCollectionBadge?
-    var onPicture = false
-    var ink: Color?
-    var showsGIF = false
-    var trailingMark: String?
-    var trailingSymbol: String?
+public struct CardFootLineView: View {
+    public let line: CardFootLine
+    public var isPinned = false
+    public var collectionBadge: CardCollectionBadge?
+    public var onPicture = false
+    public var ink: Color?
+    public var showsGIF = false
+    public var trailingMark: String?
+    public var trailingSymbol: String?
     /// The source app's icon, when this device knows it (ADR 0013); it takes the place of the line's symbol.
-    var appIcon: UIImage?
+    public var appIcon: UIImage?
     /// The person's mark (ADR 0015), drawn before the pin.
-    var mark: CardMarkDisplay?
+    public var mark: CardMarkDisplay?
     @Environment(\.pestoSurface) private var surface
     @Environment(\.colorSchemeContrast) private var contrast
 
-    var body: some View {
+    public init(
+        line: CardFootLine,
+        isPinned: Bool = false,
+        collectionBadge: CardCollectionBadge? = nil,
+        onPicture: Bool = false,
+        ink: Color? = nil,
+        showsGIF: Bool = false,
+        trailingMark: String? = nil,
+        trailingSymbol: String? = nil,
+        appIcon: UIImage? = nil,
+        mark: CardMarkDisplay? = nil
+    ) {
+        self.line = line
+        self.isPinned = isPinned
+        self.collectionBadge = collectionBadge
+        self.onPicture = onPicture
+        self.ink = ink
+        self.showsGIF = showsGIF
+        self.trailingMark = trailingMark
+        self.trailingSymbol = trailingSymbol
+        self.appIcon = appIcon
+        self.mark = mark
+    }
+
+    public var body: some View {
         HStack(spacing: 6) {
             lead(line)
                 .modifier(PillGround(isOn: onPicture))
@@ -117,7 +145,7 @@ struct CardFootLineView: View {
         }
     }
 
-    static let device: CardFootLine.Device = UIDevice.current.userInterfaceIdiom == .pad
+    public static let device: CardFootLine.Device = UIDevice.current.userInterfaceIdiom == .pad
         ? .init(name: String(localized: "iPad"), symbol: "ipad")
         : .init(name: String(localized: "iPhone"), symbol: "iphone")
 }

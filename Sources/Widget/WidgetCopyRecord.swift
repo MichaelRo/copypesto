@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: MIT
 import Foundation
+#if canImport(PestoExtensionCore)
+import PestoExtensionCore
+#else
 import PestoCore
+#endif
 
 /// Which tile copied in place last, and when, in the widget extension's own preferences: an id and a time, never any
 /// content, so the next timeline shows that tile as Copied for a moment.

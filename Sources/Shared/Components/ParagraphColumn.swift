@@ -4,24 +4,29 @@ import SwiftUI
 /// Lays a text card's paragraphs and the gaps between them top to bottom inside a height budget: whole paragraphs while
 /// they fit, then the paragraph that crosses the budget gets what is left (Text cuts it at a whole line with an
 /// ellipsis), and nothing after it is drawn.
-struct ParagraphColumn: Layout {
-    var budget: CGFloat
-    var gap: CGFloat = 6
+public struct ParagraphColumn: Layout {
+    public var budget: CGFloat
+    public var gap: CGFloat = 6
+
+    public init(budget: CGFloat, gap: CGFloat = 6) {
+        self.budget = budget
+        self.gap = gap
+    }
 
     private struct IsGap: LayoutValueKey {
         static let defaultValue = false
     }
 
-    static func gap(_ height: CGFloat = 6) -> some View {
+    public static func gap(_ height: CGFloat = 6) -> some View {
         ParagraphGap(height: height).layoutValue(key: IsGap.self, value: true)
     }
 
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache _: inout ()) -> CGSize {
+    public func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache _: inout ()) -> CGSize {
         let placed = arrange(width: proposal.width ?? 200, subviews: subviews)
         return CGSize(width: proposal.width ?? placed.width, height: placed.height)
     }
 
-    func placeSubviews(in bounds: CGRect, proposal _: ProposedViewSize, subviews: Subviews, cache _: inout ()) {
+    public func placeSubviews(in bounds: CGRect, proposal _: ProposedViewSize, subviews: Subviews, cache _: inout ()) {
         let width = bounds.width
         let placed = arrange(width: width, subviews: subviews)
         for (index, subview) in subviews.enumerated() {

@@ -65,11 +65,11 @@ struct WidgetSnapshotSealingTests {
         #expect(throws: SealedFileError.self) { try open(sealed.prefix(sealed.count - 1), key) }
         #expect(throws: SealedFileError.damaged) { try open(sealed.prefix(9), key) }
         var otherVersion = Data(sealed)
-        otherVersion[8] = 2
+        otherVersion[8] = 3
         #expect(throws: SealedFileError.damaged) { try open(otherVersion, key) }
         let otherPurpose = SealedFileFormat(
-            fileName: AppIdentity.widgetSnapshotFileName, magic: "PESTOWGT", version: 1,
-            purpose: "pesto.quick-insert.v1", maxFileBytes: WidgetSnapshotPolicy.maxFileBytes
+            fileName: AppIdentity.widgetSnapshotFileName, magic: "PESTOWGT", version: 2,
+            purpose: "pesto.quick-insert.v2", maxFileBytes: WidgetSnapshotPolicy.maxFileBytes
         )
         #expect(throws: SealedFileError.wrongKey) {
             try SealedFileEnvelope.open(WidgetSnapshot.self, from: sealed, as: otherPurpose, with: key)

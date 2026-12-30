@@ -48,6 +48,30 @@ public final class ClipboardBlob {
         .init(envelope: .init(ciphertext: encryptedData, nonce: nonceData), associatedData: associatedData)
     }
 
+    /// Detached ciphertext snapshot safe to decrypt off the `ModelContext` thread outside `StoreMutationGate`.
+    public struct SealedPayload: Sendable {
+        public let ciphertext: Data
+        public let nonce: Data
+        public let associatedData: Data?
+    }
+
+    public var detachedSealedPayload: SealedPayload? {
+        guard !aadBound || item != nil else { return nil }
+        return SealedPayload(
+            ciphertext: StoreMutationGate.copyDetached(encryptedData),
+            nonce: StoreMutationGate.copyDetached(nonceData),
+            associatedData: associatedData
+        )
+    }
+
+    public static func decryptText(_ payload: SealedPayload) -> String? {
+        let envelope = BlobEncryption.EncryptedEnvelope(ciphertext: payload.ciphertext, nonce: payload.nonce)
+        guard let data = try? BlobEncryption().decrypt(envelope, associatedData: payload.associatedData) else {
+            return nil
+        }
+        return String(data: data, encoding: .utf8)
+    }
+
     /// Decrypts the blob payload. Returns nil on key-not-found or decryption failure, and for a bound blob that is
     /// no longer attached to its item.
     public func decryptedData() -> Data? {

@@ -16,6 +16,22 @@ public extension ClipboardItem {
         return openedMetadata ?? ItemMetadata()
     }
 
+    /// Reads `ItemMetadata` without populating `PreviewTextCache.metadataEntries` on cache misses, so bulk index
+    /// scans over 5,000+ clips do not evict hot viewport entries or bloat resident RAM.
+    var uncachedMetadata: ItemMetadata {
+        uncachedMetadataIfReadable ?? ItemMetadata()
+    }
+
+    /// Returns decoded `ItemMetadata` without populating `PreviewTextCache`, or `nil` when sealed metadata exists
+    /// but cannot be opened (wrong/missing key or tampered AAD).
+    var uncachedMetadataIfReadable: ItemMetadata? {
+        guard let ciphertext = metadataCiphertext, let nonce = metadataNonce else { return legacyMetadata }
+        if let hit = PreviewTextCache.shared.cachedMetadata(id: id, nonce: nonce) { return hit }
+        let envelope = BlobEncryption.EncryptedEnvelope(ciphertext: ciphertext, nonce: nonce)
+        return (try? BlobEncryption().decrypt(envelope, associatedData: metadataAssociatedData))
+            .flatMap { try? JSONDecoder().decode(ItemMetadata.self, from: $0) }
+    }
+
     /// True when sealed metadata exists but cannot be opened. Such a clip reads as having none, and must not be
     /// edited: the edit would be built from nothing and replace what is still there under a key that may come back.
     var metadataIsUnreadable: Bool {

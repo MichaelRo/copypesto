@@ -19,7 +19,7 @@ public enum LastItemStore {
 
     private static let logger = Logger(subsystem: AppIdentity.logSubsystem, category: "LastItemStore")
 
-    #if DEBUG
+    #if DEBUG || PESTO_TEST_HOOKS
     /// Override point for tests: swapped to a temp-dir URL in test suites. It does not exist in a Release build, so
     /// nothing shipped can redirect where the last-item file is written.
     nonisolated(unsafe) static var testFileURL: URL?

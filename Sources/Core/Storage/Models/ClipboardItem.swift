@@ -260,6 +260,10 @@ public extension ClipboardItem {
     var mimeType: String? {
         blob?.mimeType
     }
+
+    var knownIsAnimated: Bool? {
+        uncachedMetadata.isAnimated
+    }
 }
 
 // MARK: - PredicateEvaluatable

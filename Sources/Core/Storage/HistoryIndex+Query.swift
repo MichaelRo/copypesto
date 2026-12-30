@@ -10,11 +10,16 @@ extension HistoryIndex {
     /// The ids of the clips that pass `criteria`, in the history's order. A smart collection is the caller's rule,
     /// because it reads the clip itself; it replaces the plain collection check.
     public func matching(_ criteria: HistoryCriteria, smartCollection: ((UUID) -> Bool)? = nil) -> [UUID] {
-        let query = CompiledQuery(criteria: criteria, index: self, smartCollection: smartCollection)
+        let rowSmart: ((HistoryRow) -> Bool)? = smartCollection.map { check in { check($0.id) } }
+        return matching(criteria, smartRowPredicate: rowSmart)
+    }
+
+    func matching(_ criteria: HistoryCriteria, smartRowPredicate: ((HistoryRow) -> Bool)?) -> [UUID] {
+        let query = CompiledQuery(criteria: criteria, index: self, hasSmartCollection: smartRowPredicate != nil)
         if !hasSearchText, !query.textIsEmpty { return [] }
         if query.cannotMatch { return [] }
 
-        let isPlainCollection = criteria.collectionID != nil && smartCollection == nil
+        let isPlainCollection = criteria.collectionID != nil && smartRowPredicate == nil
         return haystackArena.withUnsafeBytes { arenaBuf in
             query.needle.withUnsafeBytes { needleBuf in
                 rows.withUnsafeBufferPointer { rowBuf in
@@ -24,7 +29,8 @@ extension HistoryIndex {
                         )
                     }
                     return matchLinear(
-                        rows: rowBuf, arena: arenaBuf, needle: needleBuf, query: query, smartCollection: smartCollection
+                        rows: rowBuf, arena: arenaBuf, needle: needleBuf, query: query,
+                        smartRowPredicate: smartRowPredicate
                     )
                 }
             }
@@ -36,7 +42,7 @@ extension HistoryIndex {
         arena: UnsafeRawBufferPointer,
         needle: UnsafeRawBufferPointer,
         query: CompiledQuery,
-        smartCollection: ((UUID) -> Bool)?
+        smartRowPredicate: ((HistoryRow) -> Bool)?
     )
     -> [UUID] {
         var result: [UUID] = []
@@ -48,7 +54,7 @@ extension HistoryIndex {
 
         for i in 0..<rows.count {
             let row = rows[i]
-            if query.hasScopeFilters, !query.matchesScope(row, smartCollection: smartCollection) { continue }
+            if query.hasScopeFilters, !query.matchesScope(row, smartRowPredicate: smartRowPredicate) { continue }
             if query.hasChipFilters, !query.matchesChips(row) { continue }
             if query.hasTokenFilters, !query.matchesTokens(row) { continue }
             if needleCount > 0 {
@@ -85,7 +91,7 @@ extension HistoryIndex {
 
         for i in 0..<rows.count {
             let row = rows[i]
-            if query.hasScopeFilters, !query.matchesScope(row, smartCollection: nil) { continue }
+            if query.hasScopeFilters, !query.matchesScope(row, smartRowPredicate: nil) { continue }
             if query.hasChipFilters, !query.matchesChips(row) { continue }
             if query.hasTokenFilters, !query.matchesTokens(row) { continue }
             if needleCount > 0 {
@@ -131,13 +137,13 @@ extension HistoryIndex {
         let tagChecks: [TagCheck]
         let needle: [UInt8]
 
-        init(criteria: HistoryCriteria, index: HistoryIndex, smartCollection: ((UUID) -> Bool)?) {
+        init(criteria: HistoryCriteria, index: HistoryIndex, hasSmartCollection: Bool) {
             self.criteria = criteria
             let parsed = SearchTokenParser.parse(criteria.query)
             self.parsed = parsed
             textIsEmpty = parsed.isEmpty
             hasTokenFilters = parsed.hasStructuredFilters
-            scopeScopeID = smartCollection == nil ? criteria.collectionID : nil
+            scopeScopeID = hasSmartCollection ? nil : criteria.collectionID
 
             let apps = criteria.searchActive ? criteria.appBundleIDs.union(criteria.sources) : criteria.appBundleIDs
             let (scopeApps, scopeImpossible) = Self.buildScopeApps(apps, index: index)
@@ -145,7 +151,7 @@ extension HistoryIndex {
 
             hasScopeFilters = criteria.now != nil || criteria.hidesSensitive || criteria.pinnedOnly
                 || scopeApps != nil || criteria.collectionLock != .none
-                || smartCollection != nil || criteria.collectionID != nil
+                || hasSmartCollection || criteria.collectionID != nil
 
             let chipMask = criteria.searchActive ? Self.typeMask(for: criteria.types) : 0
             chipTypeMask = chipMask
@@ -230,7 +236,7 @@ extension HistoryIndex {
         }
 
         @inline(__always)
-        func matchesScope(_ row: HistoryRow, smartCollection: ((UUID) -> Bool)?) -> Bool {
+        func matchesScope(_ row: HistoryRow, smartRowPredicate: ((HistoryRow) -> Bool)?) -> Bool {
             if let now = criteria.now, !row.isPinned, let expiry = row.expiresAt, expiry != .distantPast,
                expiry <= now
             {
@@ -240,7 +246,7 @@ extension HistoryIndex {
             if criteria.pinnedOnly, !row.isPinned || row.isTemplate { return false }
             if let allowed = allowedScopeApps, !allowed[Int(row.bundleIDIndex)] { return false }
             if !criteria.collectionLock.admits(collectionID: row.collectionID, in: scopeScopeID) { return false }
-            if let smartCollection { return smartCollection(row.id) }
+            if let smartRowPredicate { return smartRowPredicate(row) }
             if let collection = criteria.collectionID { return row.collectionID == collection }
             return true
         }

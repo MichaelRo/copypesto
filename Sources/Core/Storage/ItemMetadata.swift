@@ -75,6 +75,9 @@ public struct ItemMetadata: Codable, Equatable, Sendable {
     /// When this clip was brought back by Undo after a deletion, so restoring an older backup that still carries the
     /// deletion tombstone does not remove it again. Local to this device, never synced or backed up.
     public var restoredAt: Date?
+    /// True when an image clip holds an animated GIF/WebP/APNG so cards, smart collections, and quick-insert can check
+    /// animation without faulting `ClipboardBlob` (P0-1 / P0-4).
+    public var isAnimated: Bool?
 
     public init(
         customTitle: String? = nil, userNote: String? = nil, tags: [String] = [],
@@ -88,7 +91,7 @@ public struct ItemMetadata: Codable, Equatable, Sendable {
         entityHint: EntityCardSpecimen? = nil,
         foldedSyncIDs: [UUID]? = nil, alwaysCovered: Bool? = nil, shownByChoice: Bool? = nil,
         isConcealedCopy: Bool? = nil, concealedSourceBundleID: String? = nil,
-        pendingGIFSourceURL: String? = nil, restoredAt: Date? = nil
+        pendingGIFSourceURL: String? = nil, restoredAt: Date? = nil, isAnimated: Bool? = nil
     ) {
         self.customTitle = customTitle
         self.userNote = userNote
@@ -116,6 +119,7 @@ public struct ItemMetadata: Codable, Equatable, Sendable {
         self.concealedSourceBundleID = concealedSourceBundleID
         self.pendingGIFSourceURL = pendingGIFSourceURL
         self.restoredAt = restoredAt
+        self.isAnimated = isAnimated
     }
 
     public var isEmpty: Bool {
@@ -131,7 +135,7 @@ public struct ItemMetadata: Codable, Equatable, Sendable {
             && entityHint == nil
             && (foldedSyncIDs ?? []).isEmpty && alwaysCovered != true && shownByChoice != true
             && isConcealedCopy != true && concealedSourceBundleID == nil && pendingGIFSourceURL == nil
-            && restoredAt == nil
+            && restoredAt == nil && isAnimated == nil
     }
 
     public static let pasteDayWindow = 30

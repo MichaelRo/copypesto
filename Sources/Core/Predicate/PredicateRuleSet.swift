@@ -46,18 +46,34 @@ public struct PredicateRuleSet: Codable, Sendable, Equatable {
     // MARK: - Evaluation
 
     public func matches<T: PredicateEvaluatable>(_ item: T) -> Bool {
-        let groupResults = groups.map { group in
-            let ruleResults = group.rules.map { rule in
-                PredicateRuleSet.evaluateRule(rule, against: item)
+        guard !groups.isEmpty else { return true }
+        let evalGroup: (Group) -> Bool = { group in
+            guard !group.rules.isEmpty else { return group.combinator == .and }
+            if group.combinator == .and {
+                // Evaluate cheap flag/type/metadata rules before previewText/contentShape to avoid decrypt storms.
+                for rule in group.rules where !Self.isExpensiveRule(rule) {
+                    if !Self.evaluateRule(rule, against: item) { return false }
+                }
+                for rule in group.rules where Self.isExpensiveRule(rule) {
+                    if !Self.evaluateRule(rule, against: item) { return false }
+                }
+                return true
             }
-            return group.combinator == .and
-                ? ruleResults.allSatisfy(\.self)
-                : ruleResults.contains { $0 }
+            for rule in group.rules where !Self.isExpensiveRule(rule) {
+                if Self.evaluateRule(rule, against: item) { return true }
+            }
+            for rule in group.rules where Self.isExpensiveRule(rule) {
+                if Self.evaluateRule(rule, against: item) { return true }
+            }
+            return false
         }
-        if groupResults.isEmpty { return true }
         return combinator == .and
-            ? groupResults.allSatisfy(\.self)
-            : groupResults.contains { $0 }
+            ? groups.allSatisfy(evalGroup)
+            : groups.contains(where: evalGroup)
+    }
+
+    private static func isExpensiveRule(_ rule: PredicateRule) -> Bool {
+        rule.field == .previewText || rule.field == .contentShape
     }
 
     // MARK: - Rule evaluation
@@ -148,6 +164,7 @@ public struct PredicateRuleSet: Codable, Sendable, Equatable {
         case "color": return "color"
         case "file": return "file"
         case "image":
+            if let known = item.knownIsAnimated { return known ? "gif" : "image" }
             let mime = item.mimeType ?? ""
             if mime == "com.compuserve.gif" || mime == "public.gif" { return "gif" }
             return "image"

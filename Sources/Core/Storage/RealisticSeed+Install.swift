@@ -45,6 +45,7 @@ public extension RealisticSeed {
         try await applyPostIngestMetadata(
             entries: entries, container: container, service: service, showsRemoteOrigin: showsRemoteOrigin, now: now
         )
+        RealisticSeedArt.clearCache()
         return entries.count
     }
 

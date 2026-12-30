@@ -3,33 +3,230 @@ import Foundation
 import SwiftData
 
 public extension QuickInsertSelection {
-    /// Serialized container entry point (P0.1): acquires `StoreMutationGate.withReadLock` around an ephemeral
-    /// `ModelContext` with `\.blob` prefetching inside `autoreleasepool` so concurrent deletes cannot `SIGTRAP`.
+    /// Serialized container entry point (P0.1, P0-7): acquires `StoreMutationGate.withReadLock` only for lightweight
+    /// SwiftData reads; on cold/miss paths with default blob decryption, decrypts and secret-scans candidate blobs in
+    /// parallel outside the read lock so concurrent writers are never stalled.
     static func set(
         in container: ModelContainer, now: Date, options: Options = Options(),
         recognizedTexts: RecognizedTextStore = RecognizedTextStore(),
         source: ((ClipboardItem) -> (name: String?, isThisDevice: Bool))? = nil,
         sourceApp: @escaping (ClipboardItem) -> SourceAppLook = { $0.sourceAppLook },
-        text: @escaping (ClipboardItem) -> String? = { $0.blob?.decryptedText() },
+        text: ((ClipboardItem) -> String?)? = nil,
         cleanTextCache: CleanTextCache? = nil
     ) throws
         -> QuickInsertSet
     {
-        try StoreMutationGate.withReadLock(for: container) {
+        if let customText = text {
+            return try StoreMutationGate.withReadLock(for: container) {
+                try autoreleasepool {
+                    let context = ModelContext(container)
+                    return try set(
+                        in: context, now: now, options: options, recognizedTexts: recognizedTexts,
+                        source: source, sourceApp: sourceApp, text: customText, cleanTextCache: cleanTextCache
+                    )
+                }
+            }
+        }
+        let effectiveCache = cleanTextCache ?? CleanTextCache()
+        let startGeneration = effectiveCache.currentGeneration
+        let ocrKey = recognizedTexts.loadKey()
+        let reader = Reader(
+            text: { $0.blob?.decryptedText() },
+            recognizedText: { item in
+                RecognizedText.rawText(of: item, store: recognizedTexts, key: ocrKey)
+            },
+            source: source ?? { defaultSource(for: $0) },
+            sourceApp: sourceApp
+        )
+        let phaseA = try collectOrBuildWarm(
+            in: container, now: now, options: options, reader: reader, cache: effectiveCache
+        )
+        if let warmSet = phaseA.builtSet {
+            return warmSet
+        }
+        if !Task.isCancelled, effectiveCache.currentGeneration == startGeneration {
+            decryptAndScreenInParallel(phaseA.misses, into: effectiveCache, expectedGeneration: startGeneration)
+        }
+        if Task.isCancelled || effectiveCache.currentGeneration != startGeneration {
+            throw CancellationError()
+        }
+        return try StoreMutationGate.withReadLock(for: container) {
             try autoreleasepool {
                 let context = ModelContext(container)
                 return try set(
-                    in: context, now: now, options: options, recognizedTexts: recognizedTexts,
-                    source: source, sourceApp: sourceApp, text: text, cleanTextCache: cleanTextCache
+                    in: context, now: now, options: options, reader: reader, cleanTextCache: effectiveCache
                 )
             }
         }
     }
 }
 
+private extension QuickInsertSelection {
+    struct SealedTextCandidate {
+        let id: UUID
+        let contentHash: String
+        let byteSize: Int
+        let textLength: Int
+        let payload: ClipboardBlob.SealedPayload
+    }
+
+    struct PhaseAResult {
+        let builtSet: QuickInsertSet?
+        let misses: [SealedTextCandidate]
+    }
+
+    static func collectOrBuildWarm(
+        in container: ModelContainer,
+        now: Date,
+        options: Options,
+        reader: Reader,
+        cache: CleanTextCache
+    ) throws
+    -> PhaseAResult {
+        try StoreMutationGate.withReadLock(for: container) {
+            try autoreleasepool {
+                let context = ModelContext(container)
+                let prefetchBlobs = cache.isEmpty
+                let pinned = try WidgetSnapshotSelection.newestPinned(
+                    in: context, locked: options.lockedCollectionIDs,
+                    limit: QuickInsertPolicy.scanLimit, prefetchBlobs: prefetchBlobs
+                )
+                var recentDesc = FetchDescriptor<ClipboardItem>(
+                    predicate: #Predicate { !$0.isPinned },
+                    sortBy: [SortDescriptor(\.timestamp, order: .reverse)]
+                )
+                recentDesc.fetchLimit = QuickInsertPolicy.scanLimit
+                if prefetchBlobs { recentDesc.relationshipKeyPathsForPrefetching = [\.blob] }
+                let recent = try context.fetch(recentDesc)
+                let chosen = try members(of: options, in: context, prefetchBlobs: prefetchBlobs)
+                let misses = extractTextMisses(
+                    pinned: pinned, recent: recent, collections: chosen,
+                    locked: options.lockedCollectionIDs, cache: cache
+                )
+                // Warm path: zero text misses, so build the set directly on the fetched rows without a second pass.
+                if misses.isEmpty {
+                    let builtLists = lists(
+                        pinned: pinned, recent: recent, collections: chosen, reader: reader,
+                        rememberFillIns: options.rememberFillIns, locked: options.lockedCollectionIDs,
+                        cleanTextCache: cache
+                    )
+                    let warmSet = QuickInsertSet(
+                        createdAt: now, entries: builtLists.entries, collections: builtLists.collections,
+                        returnsAfterInsert: options.returnsAfterInsert,
+                        accent: options.accent, keyboardSize: options.keyboardSize,
+                        keyboardEnabled: options.keyboardEnabled, autoFillEnabled: options.autoFillEnabled,
+                        capture: options.keyboardCapture, asksWithModel: options.asksWithModel,
+                        hidesWhileCaptured: options.hidesWhileCaptured
+                    )
+                    return PhaseAResult(builtSet: warmSet, misses: [])
+                }
+                return PhaseAResult(builtSet: nil, misses: misses)
+            }
+        }
+    }
+
+    private struct MissCollector {
+        let locked: Set<UUID>
+        let cache: CleanTextCache
+        let maxCandidates = QuickInsertPolicy.maxPinned + QuickInsertPolicy.maxSnippets + QuickInsertPolicy.maxRecent
+        var remainingBudget = QuickInsertPolicy.maxTotalBytes
+        var seen: Set<UUID> = []
+        var candidates: [SealedTextCandidate] = []
+
+        mutating func collect(from items: [ClipboardItem], slotLimit: inout Int) {
+            for item in items where slotLimit > 0 && remainingBudget > 0 && candidates.count < maxCandidates {
+                guard seen.insert(item.id).inserted else { continue }
+                guard item.type != .image, QuickInsertSelection.isEligible(item, locked: locked),
+                      !item.contentHash.isEmpty, item.byteSize <= QuickInsertPolicy.maxEntryBytes else { continue }
+                if let verdict = cache.textVerdict(for: item) {
+                    if case let .clean(cached) = verdict {
+                        let cost = EncodedText.bytes(cached)
+                        if cost <= remainingBudget {
+                            remainingBudget -= cost
+                            slotLimit -= 1
+                        }
+                    }
+                    continue
+                }
+                guard item.byteSize <= remainingBudget,
+                      let payload = item.blob?.detachedSealedPayload else { continue }
+                remainingBudget -= min(remainingBudget, max(item.byteSize, 1))
+                slotLimit -= 1
+                candidates.append(SealedTextCandidate(
+                    id: item.id, contentHash: item.contentHash,
+                    byteSize: item.byteSize, textLength: item.textLength, payload: payload
+                ))
+            }
+        }
+    }
+
+    static func extractTextMisses(
+        pinned: [ClipboardItem],
+        recent: [ClipboardItem],
+        collections: [Members],
+        locked: Set<UUID>,
+        cache: CleanTextCache
+    )
+    -> [SealedTextCandidate] {
+        var collector = MissCollector(locked: locked, cache: cache)
+        var pinSlots = QuickInsertPolicy.maxPinned + QuickInsertPolicy.maxSnippets
+        var recentSlots = QuickInsertPolicy.maxRecent
+        collector.collect(from: pinned.filter { $0.collectionID == nil }, slotLimit: &pinSlots)
+        collector.collect(from: recent, slotLimit: &recentSlots)
+        collector.collect(from: pinned.filter { $0.collectionID != nil }, slotLimit: &pinSlots)
+        for group in collections {
+            var boardSlots = QuickInsertPolicy.maxCollectionClips
+            collector.collect(from: group.items, slotLimit: &boardSlots)
+        }
+        return collector.candidates
+    }
+
+    static func decryptAndScreenInParallel(
+        _ candidates: [SealedTextCandidate],
+        into cache: CleanTextCache,
+        expectedGeneration: UInt64
+    ) {
+        let count = candidates.count
+        if count <= 2 {
+            for candidate in candidates {
+                screenCandidate(candidate, into: cache, expectedGeneration: expectedGeneration)
+            }
+            return
+        }
+        DispatchQueue.concurrentPerform(iterations: count) { index in
+            screenCandidate(candidates[index], into: cache, expectedGeneration: expectedGeneration)
+        }
+    }
+
+    static func screenCandidate(
+        _ candidate: SealedTextCandidate,
+        into cache: CleanTextCache,
+        expectedGeneration: UInt64
+    ) {
+        guard cache.currentGeneration == expectedGeneration else { return }
+        guard let body = ClipboardBlob.decryptText(candidate.payload) else { return }
+        if body.isEmpty || body.utf8.count > QuickInsertPolicy.maxEntryBytes
+            || SensitiveContentDetector.detectAnywhere(in: body) != nil
+        {
+            cache.storePrewarmed(
+                .rejected, id: candidate.id, contentHash: candidate.contentHash,
+                byteSize: candidate.byteSize, textLength: candidate.textLength,
+                expectedGeneration: expectedGeneration
+            )
+            return
+        }
+        cache.storePrewarmed(
+            .clean(body), id: candidate.id, contentHash: candidate.contentHash,
+            byteSize: candidate.byteSize, textLength: candidate.textLength,
+            expectedGeneration: expectedGeneration
+        )
+    }
+}
+
 extension QuickInsertSelection {
     static func members(
-        ofBoards boards: [Pinboard], in context: ModelContext, locked: Set<UUID> = []
+        ofBoards boards: [Pinboard], in context: ModelContext,
+        locked: Set<UUID> = [], prefetchBlobs: Bool = true
     ) throws
     -> [Members] {
         let capped = Array(boards.filter { !locked.contains($0.id) }.prefix(QuickInsertPolicy.maxCollections))
@@ -37,12 +234,9 @@ extension QuickInsertSelection {
         let plainBuckets = try fetchPlainCollectionBuckets(
             plainIDs: plainIDs,
             limit: QuickInsertPolicy.collectionScanLimit,
-            in: context
+            in: context,
+            prefetchBlobs: prefetchBlobs
         )
-        let allPlainItems = plainBuckets.values.flatMap(\.self)
-        if !allPlainItems.isEmpty {
-            CollectionOrder.warmMetadata(for: allPlainItems)
-        }
         var smartWindow: [ClipboardItem]?
         var found: [Members] = []
         found.reserveCapacity(capped.count)
@@ -54,7 +248,7 @@ extension QuickInsertSelection {
                         sortBy: [SortDescriptor(\.timestamp, order: .reverse)]
                     )
                     newest.fetchLimit = QuickInsertPolicy.smartScanLimit
-                    newest.relationshipKeyPathsForPrefetching = [\.blob]
+                    if prefetchBlobs { newest.relationshipKeyPathsForPrefetching = [\.blob] }
                     smartWindow = try context.fetch(newest)
                 }
                 items = WidgetSnapshotSelection.smartMatches(
@@ -74,12 +268,15 @@ extension QuickInsertSelection {
         plainIDs: Set<UUID>,
         limit: Int,
         in context: ModelContext,
-        sharedWindowLimit: Int? = nil
+        sharedWindowLimit: Int? = nil,
+        prefetchBlobs: Bool = true
     ) throws
     -> [UUID: [ClipboardItem]] {
         guard !plainIDs.isEmpty, limit > 0 else { return [:] }
         if plainIDs.count == 1, let singleID = plainIDs.first {
-            return try [singleID: fetchSinglePlainBoard(id: singleID, limit: limit, in: context)]
+            return try [singleID: fetchSinglePlainBoard(
+                id: singleID, limit: limit, in: context, prefetchBlobs: prefetchBlobs
+            )]
         }
         let windowLimit = sharedWindowLimit ?? min(plainIDs.count * limit * 2, 5000)
         var descriptor = FetchDescriptor<ClipboardItem>(
@@ -87,7 +284,7 @@ extension QuickInsertSelection {
             sortBy: [SortDescriptor(\.timestamp, order: .reverse)]
         )
         descriptor.fetchLimit = windowLimit
-        descriptor.relationshipKeyPathsForPrefetching = [\.blob]
+        if prefetchBlobs { descriptor.relationshipKeyPathsForPrefetching = [\.blob] }
         let fetched = try context.fetch(descriptor)
 
         var buckets: [UUID: [ClipboardItem]] = [:]
@@ -106,14 +303,16 @@ extension QuickInsertSelection {
 
         if fetched.count >= windowLimit {
             for boardID in plainIDs where (buckets[boardID]?.count ?? 0) < limit {
-                buckets[boardID] = try fetchSinglePlainBoard(id: boardID, limit: limit, in: context)
+                buckets[boardID] = try fetchSinglePlainBoard(
+                    id: boardID, limit: limit, in: context, prefetchBlobs: prefetchBlobs
+                )
             }
         }
         return buckets
     }
 
     private static func fetchSinglePlainBoard(
-        id: UUID, limit: Int, in context: ModelContext
+        id: UUID, limit: Int, in context: ModelContext, prefetchBlobs: Bool
     ) throws
     -> [ClipboardItem] {
         var newest = FetchDescriptor<ClipboardItem>(
@@ -121,7 +320,7 @@ extension QuickInsertSelection {
             sortBy: [SortDescriptor(\.timestamp, order: .reverse)]
         )
         newest.fetchLimit = limit
-        newest.relationshipKeyPathsForPrefetching = [\.blob]
+        if prefetchBlobs { newest.relationshipKeyPathsForPrefetching = [\.blob] }
         return try context.fetch(newest)
     }
 }

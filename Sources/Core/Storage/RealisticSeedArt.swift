@@ -54,6 +54,15 @@ public enum RealisticSeedArt {
         }
     }
 
+    /// Releases cached seed templates once `RealisticSeed.install` finishes so benchmarks do not keep ~15–25 MB of
+    /// dead generator PNG/GIF buffers pinned in RAM.
+    public static func clearCache() {
+        pngCache.withLock { $0.removeAll() }
+        gifCache.withLock { $0.removeAll() }
+        ogCache.withLock { $0 = nil }
+        iconCache.withLock { $0.removeAll() }
+    }
+
     private struct ArtSpec {
         let width: Int
         let height: Int

@@ -68,18 +68,20 @@ public final class PreviewTextCache: Sendable {
         }
     }
 
-    public static let shared = PreviewTextCache(capacity: 10_000, textCapacity: 1024)
+    public static let shared = PreviewTextCache(capacity: 10_000, textCapacity: 1024, metadataCapacity: 768)
 
     private let capacity: Int
     private let textCapacity: Int
+    private let metadataCapacity: Int
     private let entries = Mutex(Bounded<String>())
     private let foldedEntries = Mutex(Bounded<String>())
     private let metadataEntries = Mutex(Bounded<ItemMetadata>())
     private let embeddingEntries = Mutex(Bounded<Data>())
 
-    public init(capacity: Int = 10_000, textCapacity: Int? = nil) {
+    public init(capacity: Int = 10_000, textCapacity: Int? = nil, metadataCapacity: Int? = nil) {
         self.capacity = capacity
         self.textCapacity = textCapacity ?? capacity
+        self.metadataCapacity = metadataCapacity ?? capacity
     }
 
     public var count: Int {
@@ -117,12 +119,21 @@ public final class PreviewTextCache: Sendable {
         return folded
     }
 
+    /// Non-populating metadata lookup for bulk index passes (`ClipboardItem.uncachedMetadata`).
+    public func cachedMetadata(id: UUID, nonce: Data) -> ItemMetadata? {
+        metadataEntries.withLock { $0[Key(id: id, nonce: nonce)] }
+    }
+
+    var metadataCount: Int {
+        metadataEntries.withLock { $0.count }
+    }
+
     /// A clip's title, note and tags, opened once per ciphertext.
     public func metadata(id: UUID, nonce: Data, decrypt: () -> ItemMetadata?) -> ItemMetadata? {
         let key = Key(id: id, nonce: nonce)
         if let hit = metadataEntries.withLock({ $0[key] }) { return hit }
         guard let value = decrypt() else { return nil }
-        metadataEntries.withLock { $0.insert(value, for: key, capacity: capacity) }
+        metadataEntries.withLock { $0.insert(value, for: key, capacity: metadataCapacity) }
         return value
     }
 
@@ -179,7 +190,7 @@ public final class PreviewTextCache: Sendable {
         metadataEntries.withLock { cache in
             guard cache.generation == startGeneration else { return }
             for (key, meta) in decoded {
-                cache.insert(meta, for: key, capacity: capacity)
+                cache.insert(meta, for: key, capacity: metadataCapacity)
             }
         }
     }

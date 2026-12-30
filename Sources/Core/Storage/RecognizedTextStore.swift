@@ -24,11 +24,21 @@ public struct RecognizedTextStore: Sendable {
     }
 
     public func load(for id: UUID) -> String? {
+        guard let key = try? key() else { return nil }
+        return load(for: id, using: key)
+    }
+
+    /// Opens the sealed recognized-text sidecar using a caller-hoisted key so batch rebuilds (`QuickInsertSelection`,
+    /// `WidgetSnapshotSelection`) do not re-enter Keychain lookup per image.
+    public func load(for id: UUID, using key: SymmetricKey) -> String? {
         guard let combined = try? Data(contentsOf: fileURL(for: id)),
-              let box = try? AES.GCM.SealedBox(combined: combined),
-              let key = try? key() else { return nil }
+              let box = try? AES.GCM.SealedBox(combined: combined) else { return nil }
         let aad = Self.associatedData(for: id)
         return (try? AES.GCM.open(box, using: key, authenticating: aad)).flatMap { String(bytes: $0, encoding: .utf8) }
+    }
+
+    public func loadKey() -> SymmetricKey? {
+        try? key()
     }
 
     /// Whether a text is stored for the clip, without opening it: the menu asks this when it opens.

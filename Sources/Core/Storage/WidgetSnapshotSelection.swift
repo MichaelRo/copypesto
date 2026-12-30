@@ -25,8 +25,9 @@ public enum WidgetSnapshotSelection {
             recognizedText: @escaping (ClipboardItem) -> String? = { _ in nil },
             sourceApp: @escaping (ClipboardItem) -> SourceAppLook = { $0.sourceAppLook },
             isAnimated: @escaping (ClipboardItem) -> Bool = {
-                $0.type == .image
-                    && ($0.blob?.mimeType == "com.compuserve.gif" || $0.blob?.mimeType == "public.gif")
+                guard $0.type == .image else { return false }
+                if let known = $0.uncachedMetadata.isAnimated { return known }
+                return $0.blob?.mimeType == "com.compuserve.gif" || $0.blob?.mimeType == "public.gif"
             }
         ) {
             self.source = source
@@ -66,150 +67,6 @@ public enum WidgetSnapshotSelection {
 
     private static let copyableKinds: Set<ClipboardType> = [.text, .code, .url, .color]
 
-    /// Async entry point that routes uncached picture thumbnails through `MediaDecoding.current` (sandboxed
-    /// `PestoImageDecoder.xpc` on macOS) one image at a time without holding a `ModelContext` across awaits.
-    public static func snapshotAsync(
-        in container: ModelContainer, now: Date, theme: WidgetSnapshot.Theme, previous: WidgetSnapshot? = nil,
-        recognizedTexts: RecognizedTextStore = RecognizedTextStore(),
-        sourceApp: @escaping @Sendable (ClipboardItem) -> SourceAppLook = { $0.sourceAppLook },
-        lockedCollections: Set<UUID>,
-        decoder: (any MediaDecodeBackend)? = nil,
-        source: @escaping @Sendable (ClipboardItem) -> String?
-    ) async throws
-        -> WidgetSnapshot
-    {
-        let inputs = AsyncSnapshotInputs(
-            now: now, theme: theme, previous: previous, recognizedTexts: recognizedTexts,
-            sourceApp: sourceApp, lockedCollections: lockedCollections, source: source
-        )
-        let plan = try prepareAsyncSnapshot(in: container, inputs: inputs)
-        guard !plan.uncachedImageIDs.isEmpty, plan.remainingThumbnailBudget > 0 else { return plan.snapshot }
-        let mediaDecoder = decoder ?? MediaDecoding.current
-        var remaining = plan.remainingThumbnailBudget
-        var decoded: [UUID: Data] = [:]
-        for id in plan.uncachedImageIDs where remaining > 0 {
-            if Task.isCancelled { break }
-            guard let payload = fetchImagePayload(id: id, in: container, lockedCollections: lockedCollections) else {
-                continue
-            }
-            guard let thumb = await mediaDecoder.snapshotThumbnail(
-                from: payload.data,
-                maxPixel: WidgetSnapshotPolicy.thumbnailMaxPixel,
-                maxBytes: WidgetSnapshotPolicy.maxThumbnailBytes,
-                keepsTransparency: payload.keepsTransparency
-            ), thumb.count <= WidgetSnapshotPolicy.maxThumbnailBytes, thumb.count <= remaining else { continue }
-            decoded[id] = thumb
-            remaining -= thumb.count
-        }
-        return plan.snapshot.attachingThumbnails(decoded)
-    }
-
-    private struct AsyncSnapshotInputs {
-        let now: Date
-        let theme: WidgetSnapshot.Theme
-        let previous: WidgetSnapshot?
-        let recognizedTexts: RecognizedTextStore
-        let sourceApp: (ClipboardItem) -> SourceAppLook
-        let lockedCollections: Set<UUID>
-        let source: (ClipboardItem) -> String?
-    }
-
-    private struct AsyncSnapshotPlan {
-        let snapshot: WidgetSnapshot
-        let uncachedImageIDs: [UUID]
-        let remainingThumbnailBudget: Int
-    }
-
-    private static func prepareAsyncSnapshot(
-        in container: ModelContainer, inputs: AsyncSnapshotInputs
-    ) throws
-        -> AsyncSnapshotPlan
-    {
-        try StoreMutationGate.withReadLock(for: container) {
-            try autoreleasepool {
-                let context = ModelContext(container)
-                let kept = inputs.previous?.allThumbnails ?? [:]
-                let keptAnimated = Dictionary(
-                    (inputs.previous?.allClips ?? []).map { ($0.id, $0.isAnimated) },
-                    uniquingKeysWith: { first, _ in first }
-                )
-                var uncached: [UUID] = []
-                var seenUncached: Set<UUID> = []
-                let reader = Reader(
-                    source: inputs.source,
-                    thumbnail: { item in
-                        if let cached = kept[item.id] { return cached }
-                        if seenUncached.insert(item.id).inserted { uncached.append(item.id) }
-                        return nil
-                    },
-                    fullText: { item in
-                        item.byteSize <= WidgetSnapshotPolicy.maxFullTextBytes ? item.blob?.decryptedText() : nil
-                    },
-                    recognizedText: { item in
-                        item.type == .image && inputs.recognizedTexts.exists(for: item.id)
-                            ? inputs.recognizedTexts.load(for: item.id)
-                            : nil
-                    },
-                    sourceApp: inputs.sourceApp,
-                    isAnimated: { item in
-                        guard item.type == .image else { return false }
-                        if let cached = keptAnimated[item.id] { return cached }
-                        return item.blob?.mimeType == "com.compuserve.gif" || item.blob?.mimeType == "public.gif"
-                    }
-                )
-                let base = try snapshot(
-                    in: context,
-                    now: inputs.now,
-                    theme: inputs.theme,
-                    reader: reader,
-                    lockedCollections: inputs.lockedCollections
-                )
-                let usedBytes = base.thumbnails.values.reduce(0) { $0 + $1.count }
-                return AsyncSnapshotPlan(
-                    snapshot: base,
-                    uncachedImageIDs: uncached,
-                    remainingThumbnailBudget: max(0, WidgetSnapshotPolicy.maxThumbnailTotalBytes - usedBytes)
-                )
-            }
-        }
-    }
-
-    private struct SealedImageDTO {
-        let ciphertext: Data
-        let nonce: Data
-        let aad: Data?
-        let keepsTransparency: Bool
-    }
-
-    private static func fetchImagePayload(
-        id: UUID,
-        in container: ModelContainer,
-        lockedCollections: Set<UUID>
-    )
-    -> (data: Data, keepsTransparency: Bool)? {
-        let dto: SealedImageDTO? = StoreMutationGate.withReadLock(for: container) {
-            autoreleasepool { () -> SealedImageDTO? in
-                let context = ModelContext(container)
-                var descriptor = FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.id == id })
-                descriptor.fetchLimit = 1
-                descriptor.relationshipKeyPathsForPrefetching = [\.blob]
-                guard let item = (try? context.fetch(descriptor))?.first,
-                      isEligible(item, locked: lockedCollections),
-                      let blob = item.blob else { return nil }
-                return SealedImageDTO(
-                    ciphertext: StoreMutationGate.copyDetached(blob.encryptedData),
-                    nonce: StoreMutationGate.copyDetached(blob.nonceData),
-                    aad: blob.associatedData,
-                    keepsTransparency: item.metadata.pictureSignals?.hasTransparency == true
-                )
-            }
-        }
-        guard let dto else { return nil }
-        let envelope = BlobEncryption.EncryptedEnvelope(ciphertext: dto.ciphertext, nonce: dto.nonce)
-        guard let data = try? BlobEncryption().decrypt(envelope, associatedData: dto.aad) else { return nil }
-        return (data, dto.keepsTransparency)
-    }
-
     /// `previous` lends its thumbnails to the same clips, so a rewrite decodes only pictures that are new to it. Reads
     /// with the given context, so it runs wherever that context belongs.
     public static func snapshot(
@@ -226,31 +83,41 @@ public enum WidgetSnapshotSelection {
             (previous?.allClips ?? []).map { ($0.id, $0.isAnimated) },
             uniquingKeysWith: { first, _ in first }
         )
+        let ocrKey = recognizedTexts.loadKey()
+        var imageItemsByID: [UUID: ClipboardItem] = [:]
         let reader = Reader(
             source: source,
             thumbnail: { item in
-                kept[item.id] ?? item.blob?.decryptedData().flatMap {
-                    ImageDownsampler.snapshotThumbnail(
-                        from: $0, maxPixel: WidgetSnapshotPolicy.thumbnailMaxPixel,
-                        maxBytes: WidgetSnapshotPolicy.maxThumbnailBytes,
-                        keepsTransparency: item.metadata.pictureSignals?.hasTransparency == true
-                    )
+                if imageItemsByID[item.id] == nil {
+                    imageItemsByID[item.id] = item
                 }
+                return nil
             },
             fullText: { item in
                 item.byteSize <= WidgetSnapshotPolicy.maxFullTextBytes ? item.blob?.decryptedText() : nil
             },
             recognizedText: { item in
-                item.type == .image && recognizedTexts.exists(for: item.id) ? recognizedTexts.load(for: item.id) : nil
+                guard item.type == .image, recognizedTexts.exists(for: item.id) else { return nil }
+                return ocrKey.map { recognizedTexts.load(for: item.id, using: $0) }
+                    ?? recognizedTexts.load(for: item.id)
             },
             sourceApp: sourceApp,
             isAnimated: { item in
                 guard item.type == .image else { return false }
                 if let cached = keptAnimated[item.id] { return cached }
+                if let known = item.uncachedMetadata.isAnimated { return known }
                 return item.blob?.mimeType == "com.compuserve.gif" || item.blob?.mimeType == "public.gif"
             }
         )
-        return try snapshot(in: context, now: now, theme: theme, reader: reader, lockedCollections: lockedCollections)
+        let base = try snapshot(
+            in: context, now: now, theme: theme, reader: reader, lockedCollections: lockedCollections
+        )
+        let thumbnails = resolveSyncThumbnails(
+            for: base,
+            kept: kept,
+            imageItemsByID: imageItemsByID
+        )
+        return base.attachingThumbnails(thumbnails)
     }
 
     public static func snapshot(
@@ -281,14 +148,16 @@ public enum WidgetSnapshotSelection {
 
     /// The newest pinned clips outside the locked collections. It reads further while locked ones take the places, by a
     /// growing limit: SwiftData does not apply a fetch offset to clips that are not saved yet.
-    public static func newestPinned(in context: ModelContext, locked: Set<UUID>, limit: Int) throws
+    public static func newestPinned(
+        in context: ModelContext, locked: Set<UUID>, limit: Int, prefetchBlobs: Bool = true
+    ) throws
         -> [ClipboardItem]
     {
         var newest = FetchDescriptor<ClipboardItem>(
             predicate: #Predicate { $0.isPinned },
             sortBy: [SortDescriptor(\.timestamp, order: .reverse)]
         )
-        newest.relationshipKeyPathsForPrefetching = [\.blob]
+        if prefetchBlobs { newest.relationshipKeyPathsForPrefetching = [\.blob] }
         var reach = max(limit, 1)
         while true {
             newest.fetchLimit = reach
@@ -309,7 +178,7 @@ public enum WidgetSnapshotSelection {
                 .prefix(WidgetSnapshotPolicy.maxCollections)
         )
         let plainIDs = Set(collections.filter { !$0.isSmart }.map(\.id))
-        let plainWindows = try fetchPlainCollectionWindows(plainIDs: plainIDs, in: context, locked: locked)
+        let plainWindows = try fetchPlainCollectionWindowsBatched(plainIDs: plainIDs, in: context, locked: locked)
         var smartWindow: [ClipboardItem]?
         var members: [Members] = []
         members.reserveCapacity(collections.count)
@@ -327,45 +196,12 @@ public enum WidgetSnapshotSelection {
                 )
             } else {
                 let window = plainWindows[board.id] ?? []
+                CollectionOrder.warmMetadata(for: window)
                 items = CollectionOrder.top(WidgetSnapshotPolicy.maxClips, of: window, prewarmed: true)
             }
             members.append(Members(collection: widgetCollection(board), items: items))
         }
         return members
-    }
-
-    private static func fetchPlainCollectionWindows(
-        plainIDs: Set<UUID>,
-        in context: ModelContext,
-        locked: Set<UUID>
-    ) throws
-    -> [UUID: [ClipboardItem]] {
-        guard !plainIDs.isEmpty else { return [:] }
-        let limit = WidgetSnapshotPolicy.collectionScanLimit
-        var windows: [UUID: [ClipboardItem]] = [:]
-        windows.reserveCapacity(plainIDs.count)
-        var toWarm: [ClipboardItem] = []
-        toWarm.reserveCapacity(plainIDs.count * limit)
-        for boardID in plainIDs {
-            let eligible = try fetchSingleCollectionWindow(boardID: boardID, limit: limit, in: context, locked: locked)
-            windows[boardID] = eligible
-            toWarm.append(contentsOf: eligible)
-        }
-        CollectionOrder.warmMetadata(for: toWarm)
-        return windows
-    }
-
-    private static func fetchSingleCollectionWindow(
-        boardID: UUID, limit: Int, in context: ModelContext, locked: Set<UUID>
-    ) throws
-    -> [ClipboardItem] {
-        var newest = FetchDescriptor<ClipboardItem>(
-            predicate: #Predicate { $0.collectionID == boardID },
-            sortBy: [SortDescriptor(\.timestamp, order: .reverse)]
-        )
-        newest.fetchLimit = limit
-        newest.relationshipKeyPathsForPrefetching = [\.blob]
-        return try context.fetch(newest).filter { isEligible($0, locked: locked) }
     }
 
     /// The lists come newest first and each collection in its own order. The newest clips are chosen first, then the

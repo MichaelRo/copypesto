@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 import Foundation
+import Synchronization
 
 // MARK: - Building the index
 
@@ -30,5 +31,16 @@ extension HistoryStore {
         while build != nil {
             buildSlice(Self.indexSlice)
         }
+    }
+}
+
+final class SavesInFlight: Sendable {
+    private let value = Mutex(0)
+    var isPending: Bool {
+        value.withLock { $0 > 0 }
+    }
+
+    func add(_ delta: Int) {
+        value.withLock { $0 += delta }
     }
 }

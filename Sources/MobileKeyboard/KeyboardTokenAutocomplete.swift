@@ -36,38 +36,52 @@ enum KeyboardTokenAutocomplete {
         let kinds = menu.availableKinds
         var candidates: [SearchTokenHint] = []
         if menu.hasPinnedEntries {
-            candidates.append(SearchTokenHint(token: "@pinned", label: "Pinned", symbolName: "pin"))
+            candidates.append(SearchTokenHint(
+                token: "@pinned", label: String(localized: "Pinned"), symbolName: "pin"
+            ))
         }
         if menu.hasSnippetEntries {
-            candidates.append(SearchTokenHint(token: "@snippets", label: "Snippets", symbolName: "curlybraces"))
+            candidates.append(SearchTokenHint(
+                token: "@snippets", label: String(localized: "Snippets"), symbolName: "curlybraces"
+            ))
         }
         if kinds.contains(.text) {
-            candidates.append(SearchTokenHint(token: "@text", label: "Text", symbolName: "doc.text"))
+            candidates.append(SearchTokenHint(
+                token: "@text", label: String(localized: "Text"), symbolName: "doc.text"
+            ))
         }
         if kinds.contains(.url) {
-            candidates.append(SearchTokenHint(token: "@link", label: "Links", symbolName: "link"))
+            candidates.append(SearchTokenHint(
+                token: "@link", label: String(localized: "Links"), symbolName: "link"
+            ))
         }
         if kinds.contains(.image) {
-            candidates.append(SearchTokenHint(token: "@image", label: "Images", symbolName: "photo"))
+            candidates.append(SearchTokenHint(
+                token: "@image", label: String(localized: "Images"), symbolName: "photo"
+            ))
         }
         if kinds.contains(.code) {
             candidates.append(SearchTokenHint(
                 token: "@code",
-                label: "Code",
+                label: String(localized: "Code"),
                 symbolName: "chevron.left.forwardslash.chevron.right"
             ))
         }
         if kinds.contains(.color) {
-            candidates.append(SearchTokenHint(token: "@color", label: "Colors", symbolName: "paintpalette"))
+            candidates.append(SearchTokenHint(
+                token: "@color", label: String(localized: "Colors"), symbolName: "paintpalette"
+            ))
         }
         candidates.append(contentsOf: [
-            SearchTokenHint(token: "@today", label: "Today", symbolName: "calendar"),
-            SearchTokenHint(token: "@yesterday", label: "Yesterday", symbolName: "calendar"),
-            SearchTokenHint(token: "@week", label: "This Week", symbolName: "calendar"),
-            SearchTokenHint(token: "@month", label: "This Month", symbolName: "calendar")
+            SearchTokenHint(token: "@today", label: String(localized: "Today"), symbolName: "calendar"),
+            SearchTokenHint(token: "@yesterday", label: String(localized: "Yesterday"), symbolName: "calendar"),
+            SearchTokenHint(token: "@week", label: String(localized: "This Week"), symbolName: "calendar"),
+            SearchTokenHint(token: "@month", label: String(localized: "This Month"), symbolName: "calendar")
         ])
         if menu.hasRemoteEntries {
-            candidates.append(SearchTokenHint(token: "@remote", label: "Other Devices", symbolName: "laptopcomputer"))
+            candidates.append(SearchTokenHint(
+                token: "@remote", label: String(localized: "Other Devices"), symbolName: "laptopcomputer"
+            ))
         }
         if prefix.isEmpty {
             return Array(candidates.prefix(limit))

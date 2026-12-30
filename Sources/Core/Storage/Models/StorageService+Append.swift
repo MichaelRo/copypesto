@@ -85,18 +85,18 @@ extension StorageService {
             let newEnvelope = try encryption.encrypt(
                 Data(combined.utf8), associatedData: BlobEncryption.associatedData(itemID: target.id, field: .blob)
             )
-            plan.blob.encryptedData = newEnvelope.ciphertext
-            plan.blob.nonceData = newEnvelope.nonce
-            plan.blob.encryptedRichData = nil
-            plan.blob.richNonceData = nil
-            plan.blob.aadBound = true
-            try applyPreview(of: combined, appended: appendString, to: target)
-            target.contentHash = ContentHash.stored(
-                Data(combined.utf8).sha256Hex,
-                key: try? encryption.loadOrCreateKey()
-            )
-            target.bringToFront(at: capture.timestamp)
-            try saveOrRollback()
+            let key = try? encryption.loadOrCreateKey()
+            try StoreMutationGate.withWriteLock(for: modelContainer) {
+                plan.blob.encryptedData = newEnvelope.ciphertext
+                plan.blob.nonceData = newEnvelope.nonce
+                plan.blob.encryptedRichData = nil
+                plan.blob.richNonceData = nil
+                plan.blob.aadBound = true
+                try applyPreview(of: combined, appended: appendString, to: target)
+                target.contentHash = ContentHash.stored(Data(combined.utf8).sha256Hex, key: key)
+                target.bringToFront(at: capture.timestamp)
+                try saveOrRollback()
+            }
         } catch {
             modelContext.rollback()
             throw error

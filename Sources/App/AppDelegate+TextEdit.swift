@@ -64,9 +64,9 @@ extension AppDelegate {
 
     /// The Clip window for any clip (ADR 0016), above the shelf without closing it. Its text is editable only when Edit
     /// Text would be (ADR 0016) and the clip is no secret or its secret is shown on its card (that Show already asked
-    /// for Touch ID): a hidden clip's text is never read here. Only Edit Text (`secretShown`, which Show Details never
-    /// passes) puts the focus in the text (ADR 0016).
-    func requestTextEdit(of item: ClipboardItem, secretShown: Bool) {
+    /// for Touch ID): a hidden clip's text is never read here. Editable clips focus the text field by default so ⌘I
+    /// and the Edit menu command behave identically without revealing hidden secrets.
+    func requestTextEdit(of item: ClipboardItem, secretShown: Bool, focusesText: Bool? = nil) {
         guard !appState.isHistoryLockedNow() else { return }
         let nsfwMode = NSFWMode(rawValue: AppDefaults.store.value(for: Setting.nsfwMode)) ?? .blur
         let isNSFWAllowed = !item.isCoveredByContentFilter(in: nsfwMode)
@@ -85,7 +85,7 @@ extension AppDelegate {
             revision: item.contentHash,
             isMonospaced: item.type == .code || item.type == .color,
             isEditable: text != nil,
-            focusesText: secretShown && text != nil,
+            focusesText: (focusesText ?? true) && text != nil,
             isPinned: item.isPinned
         )
     }

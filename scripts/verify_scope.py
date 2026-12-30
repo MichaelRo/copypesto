@@ -68,14 +68,17 @@ def compute_scope(changed_files):
             touches_build_config = True
         elif (
             path.startswith("Sources/Core/")
+            or path.startswith("Sources/ExtensionCore/")
             or path.startswith("Tests/PestoCoreTests/")
             or path.startswith("Tests/PestoRegressionTests/")
             or path.startswith("scripts/")
         ):
             touches_core = True
+            if path.startswith("Sources/ExtensionCore/"):
+                touches_mobile = True
             if stem.endswith("Tests"):
                 core_test_names.add(stem)
-            elif path.startswith("Sources/Core/") and p.suffix == ".swift":
+            elif (path.startswith("Sources/Core/") or path.startswith("Sources/ExtensionCore/")) and p.suffix == ".swift":
                 base_stem = stem.split("+")[0]
                 core_test_names.add(f"{base_stem}Tests")
         elif path.startswith("Sources/Features/") or path.startswith("Sources/Shared/"):

@@ -17,6 +17,7 @@ extension MobileAppState {
         AppDefaults.store.set(LockedCollections.toggle(id, in: stored), forKey: Setting.lockedCollections.name)
         if locked {
             secretReveal.closeCollection(id)
+            CardMedia.clearAnimationCache()
             if let store = historyStore, !store.isHydratingInitialFetch {
                 let clipIDs = Set(store.items.filter { $0.collectionID == id }.map(\.id))
                 for clipID in clipIDs {
@@ -25,6 +26,7 @@ extension MobileAppState {
                 removeCollectionFromQuickInsert(collectionID: id, clipIDs: clipIDs)
                 narrowWidget(removingCollectionID: id, clipIDs: clipIDs)
             } else {
+                ThumbnailCache.shared.clear()
                 emptyQuickInsert()
                 performWidgetEmpty()
                 scheduleQuickInsertBackfill()

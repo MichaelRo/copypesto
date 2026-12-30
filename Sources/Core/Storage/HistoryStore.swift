@@ -54,6 +54,7 @@ public final class HistoryStore {
     @ObservationIgnored private var pendingRefresh: Task<Void, Never>?
     @ObservationIgnored private var hiddenRefreshTask: Task<Void, Never>?
     @ObservationIgnored private var initialHydrationTask: Task<Void, Never>?
+    @ObservationIgnored private var hydrationGeneration: UInt64 = 0
     @ObservationIgnored private let initialFetchLimit: Int?
     @ObservationIgnored private var hasCompletedFullFetch = false
     @ObservationIgnored private let quietRefreshDelay: Duration
@@ -165,6 +166,7 @@ public final class HistoryStore {
             if initialHydrationTask != nil, !hasCompletedFullFetch {
                 isStale = true
             }
+            hydrationGeneration &+= 1
             initialHydrationTask?.cancel()
             initialHydrationTask = nil
         }
@@ -232,6 +234,7 @@ public final class HistoryStore {
         pendingRefresh?.cancel()
         pendingRefresh = nil
         cancelHiddenRefresh()
+        hydrationGeneration &+= 1
         initialHydrationTask?.cancel()
         initialHydrationTask = nil
         buildTask?.cancel()
@@ -288,6 +291,7 @@ public final class HistoryStore {
         if initialHydrationTask != nil, !hasCompletedFullFetch {
             isStale = true
         }
+        hydrationGeneration &+= 1
         initialHydrationTask?.cancel()
         initialHydrationTask = nil
         searchTextDropped = true
@@ -317,6 +321,7 @@ public final class HistoryStore {
         pendingRefresh?.cancel()
         pendingRefresh = nil
         cancelHiddenRefresh()
+        hydrationGeneration &+= 1
         initialHydrationTask?.cancel()
         initialHydrationTask = nil
         wasTrimmed = false
@@ -370,11 +375,13 @@ public final class HistoryStore {
             buildTask?.cancel()
             build = nil
             index = HistoryIndex(items: fetched)
+            hydrationGeneration &+= 1
+            let generation = hydrationGeneration
             initialHydrationTask = Task { @MainActor [weak self] in
                 await Task.yield()
-                guard let self else { return }
+                guard !Task.isCancelled, let self, self.hydrationGeneration == generation else { return }
                 self.initialHydrationTask = nil
-                guard !Task.isCancelled, self.isVisible, !self.isHistoryLocked(), self.syncBatchDepth == 0 else {
+                guard self.isVisible, !self.isHistoryLocked(), self.syncBatchDepth == 0 else {
                     self.isStale = true
                     return
                 }
@@ -542,13 +549,9 @@ private extension HistoryStore {
             items = next
         } else if !changed.isEmpty || !deleted.isEmpty {
             revision &+= 1
-            if filterScopeChanged {
-                structuralRevision &+= 1
-            }
+            if filterScopeChanged { structuralRevision &+= 1 }
         }
-        if mediaChanged {
-            mediaRevision &+= 1
-        }
+        if mediaChanged { mediaRevision &+= 1 }
     }
 
     func forgetItems(_ gone: Set<PersistentIdentifier>) {
@@ -585,16 +588,5 @@ private extension HistoryStore {
                   !self.searchTextDropped, !self.isHistoryLocked() else { return }
             self.refresh()
         }
-    }
-}
-
-private final class SavesInFlight: Sendable {
-    private let value = Mutex(0)
-    var isPending: Bool {
-        value.withLock { $0 > 0 }
-    }
-
-    func add(_ delta: Int) {
-        value.withLock { $0 += delta }
     }
 }

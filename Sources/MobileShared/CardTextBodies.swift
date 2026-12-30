@@ -66,7 +66,7 @@ public struct PlainTextBody: View {
 
     public var body: some View {
         let resolved = isCode ? .leftToRight : (contentDirection ?? environmentDirection)
-        if text.characters.isEmpty {
+        if text.characters.isEmpty, paragraphs.isEmpty {
             Image(systemName: "text.alignleft")
                 .scaledFont(
                     size: metrics.isSearchCompact ? 15 : 20,

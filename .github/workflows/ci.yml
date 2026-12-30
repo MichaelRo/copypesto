@@ -76,7 +76,7 @@ jobs:
           fi
 
           # The iOS tests (about 15 minutes) run only when something the iPhone and iPad app builds from changed.
-          ios_pattern='^(Sources/(Mobile|Core|Shared|Widget|Resources)|Tests/(PestoMobile|PestoCoreTests/(Sync|Support))|Package\.|Pesto\.yml|Pesto\.resolved|scripts/(verify|check-ios-size\.sh)|\.github/workflows/)'
+          ios_pattern='^(Sources/(Mobile|Core|ExtensionCore|Shared|Widget|Resources)|Tests/(PestoMobile|PestoCoreTests/(Sync|Support))|Package\.|Pesto\.yml|Pesto\.resolved|scripts/(verify|check-ios-size\.sh)|\.github/workflows/)'
           if echo "$diff_files" | grep -qE "$ios_pattern"; then
             echo "ios=true" >> "$GITHUB_OUTPUT"
           else
@@ -135,10 +135,10 @@ jobs:
 
   # The same gate as `scripts/verify.sh` on a developer machine, minus the UI tests (they drive real windows and need
   # a Mac that has granted the runner automation permission; run them locally, see docs/testing.md), in five parts
-  # scheduled in three balanced lanes (at most 3 concurrent `xcode-27` runners per run; each re-runnable alone via
-  # "Re-run failed jobs"): Wave 1 runs `lint-core` (`--stage=core`), `build-hosted` (`--stage=app`), and `ios-unit`
-  # (`--stage=mobile`); Wave 2 runs `macos-size` after `build-hosted` and `ios-size` after `lint-core`, failing fast
-  # without burning size runners when Wave 1 fails. `verify` below is the check main's ruleset waits for.
+  # scheduled in two balanced lanes (at most 2 concurrent `xcode-27` runners per run; each re-runnable alone via
+  # "Re-run failed jobs"): Lane 1 runs `lint-core` (`--stage=core`) → `macos-size`; Lane 2 runs `build-hosted`
+  # (`--stage=app`) → `ios-unit` (`--stage=mobile`) → `ios-size`, failing fast without burning downstream runners
+  # when earlier stages fail. `verify` below is the check main's ruleset waits for.
   #
   # Every pull request (including stacked branches) and every push to `main` runs the parts unless `detect-changes`
   # finds a green `seen` marker in the current or base ref's cache scope for the exact code-tree hash and iOS coverage

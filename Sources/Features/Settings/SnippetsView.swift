@@ -418,7 +418,9 @@ struct SnippetsView: View {
         guard let service = unlockedStorage else { return }
         Task {
             await appState.attempt("Couldn\u{2019}t delete the snippet") {
-                try await service.deleteItems(ids: ids, reason: .user)
+                _ = try await StorageWork.offMain {
+                    try await service.deleteItems(ids: ids, reason: .user)
+                }
             }
         }
     }

@@ -36,4 +36,37 @@ extension MobileAppState {
         await pruneHistory()
         startSimilarityWork()
     }
+
+    /// Pesto left the foreground: whatever was shown hides again (ADR 0003), and the AutoFill set and the widget's
+    /// snapshot are brought up to date before iOS may suspend the app (ADR 0022, ADR 0023).
+    func didLeaveForeground() {
+        isActivated = false
+        if UsageEvidence.countsAsCopiedThenLeft(copiedAt: lastClipCopyAt, leftAt: clock()) {
+            UsageEvidenceStore().record(.copiedThenLeft)
+            noteCopiedThenLeft()
+        }
+        lastClipCopyAt = nil
+        cancelPendingCollectionImport()
+        let now = clock()
+        historyLock.didLeaveForeground(at: now)
+        if historyLock.locksImmediatelyOnBackground { lockHistory() }
+        closeAI()
+        if !historyLock.isLocked { pauseSimilarityWork() }
+        secretReveal.hideAll()
+        decodedJWT = nil
+        let expectedExpiry = historyLock.outsideExpiresAt(at: now)
+        let expiryMoved = lastQuickInsertSet != nil && lastQuickInsertSet?.expiresAt != expectedExpiry
+        let needsQuickInsertFlush = !historyLock.holdsOutsideSurfaces
+            && (quickInsertNeedsWrite || quickInsertRewrite != nil
+                || lastQuickInsertSet == nil || quickInsertPicturesUse == nil || expiryMoved)
+        let hold = backgroundWork.hold("Widget snapshot") { [weak self] in self?.quickInsertPictures?.cancel() }
+        if needsQuickInsertFlush { startQuickInsertWrite() }
+        Task {
+            await Task.detached(priority: .utility) { LinkPreviewCache.shared.flush() }.value
+            if needsQuickInsertFlush { await quickInsertSettled() }
+            await refreshWidgetPresence()
+            if needsQuickInsertFlush { await quickInsertPicturesSettled() }
+            hold.finish()
+        }
+    }
 }

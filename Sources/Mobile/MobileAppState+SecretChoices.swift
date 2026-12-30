@@ -87,6 +87,7 @@ extension MobileAppState {
                     secretReveal.hideNSFW(id)
                     ThumbnailCache.shared.remove(for: id)
                 }
+                CardMedia.clearAnimationCache()
                 let coveredSet = Set(coveredIDs)
                 removeClipsFromQuickInsert(ids: coveredSet)
                 narrowWidget(removingClipIDs: coveredSet)

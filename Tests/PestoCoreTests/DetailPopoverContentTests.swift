@@ -183,4 +183,15 @@ struct DetailPopoverContentTests {
         #expect(DetailPopoverContent.mediaFormat(type: .text, mimeType: nil, isTemplate: true) == "Snippet")
         #expect(DetailPopoverContent.mediaFormat(type: .image, mimeType: "public.png") == nil)
     }
+
+    @Test("a 900 KB single-line text compacts in linear time without quadratic String.count scans")
+    func whenSingleLine900KBText_thenCompactsInLinearTime() {
+        let large = String(repeating: "a", count: 900_000)
+        let start = ContinuousClock.now
+        let result = DetailPopoverContent.shown(large)
+        let elapsed = ContinuousClock.now - start
+        #expect(result.wasCut)
+        #expect(result.text.count == DetailPopoverContent.maxCharacters)
+        #expect(elapsed < .milliseconds(100), "compactForPopover regressed to quadratic: \(elapsed)")
+    }
 }

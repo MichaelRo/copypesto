@@ -59,6 +59,7 @@ public enum DetailPopoverContent {
         let sanitized = DisplayTextSanitizer.stripBidiOverrides(inputPrefix)
         var lines: [String] = []
         var current = ""
+        var currentCount = 0
         var outputChars = 0
         var exceededLimit = false
 
@@ -75,6 +76,7 @@ public enum DetailPopoverContent {
                 outputChars += compacted.count
             }
             current.removeAll(keepingCapacity: true)
+            currentCount = 0
         }
 
         for ch in sanitized {
@@ -85,7 +87,8 @@ public enum DetailPopoverContent {
                 }
             } else {
                 current.append(ch)
-                if current.count > limit * 4 {
+                currentCount += 1
+                if currentCount > limit * 4 {
                     flush()
                     if outputChars > limit { exceededLimit = true
                         break

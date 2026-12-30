@@ -36,22 +36,23 @@ struct ModuleBoundaryTests {
         #expect(found.isEmpty, "use SafeHostingView(pesto:): \(found)")
     }
 
-    @Test("Shared does not import PestoCore: it sits below Core and Features")
+    @Test("Shared does not import PestoCore or PestoExtensionCore: it sits below Core and Features")
     func sharedImportsNothingAbove() throws {
         let files = try SourceTree.swiftFiles(in: "Shared", minimum: 15)
         let found = try offenders(
-            in: files, matching: #"^\s*(@preconcurrency\s+|@_exported\s+)?import\s+(\w+\s+)?PestoCore\b"#
+            in: files, matching: #"^\s*(@preconcurrency\s+|@_exported\s+)?import\s+(\w+\s+)?Pesto(Extension)?Core\b"#
         )
-        #expect(found.isEmpty, "Shared may not import Core: \(found)")
+        #expect(found.isEmpty, "Shared may not import Core or ExtensionCore: \(found)")
     }
 
-    @Test("Core never imports SwiftUI, in any spelling")
+    @Test("Core and ExtensionCore never import SwiftUI, in any spelling")
     func coreDoesNotImportSwiftUI() throws {
         let files = try SourceTree.swiftFiles(in: "Core", minimum: 120)
+            + SourceTree.swiftFiles(in: "ExtensionCore", minimum: 20)
         let found = try offenders(
             in: files, matching: #"^\s*(@preconcurrency\s+|@_exported\s+)?import\s+(\w+\s+)?SwiftUI\b"#
         )
-        #expect(found.isEmpty, "Core may not import SwiftUI: \(found)")
+        #expect(found.isEmpty, "Core and ExtensionCore may not import SwiftUI: \(found)")
     }
 
     @Test("Pesto.yml packages are the three the app is allowed to depend on")

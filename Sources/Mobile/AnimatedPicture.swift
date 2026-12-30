@@ -66,6 +66,7 @@ final class AnimatedImageView: UIImageView {
     private var displayLink: CADisplayLink?
     private var activeObserver: (any NSObjectProtocol)?
     private var resignObserver: (any NSObjectProtocol)?
+    private var reduceMotionObserver: (any NSObjectProtocol)?
 
     override func willMove(toWindow newWindow: UIWindow?) {
         super.willMove(toWindow: newWindow)
@@ -78,6 +79,10 @@ final class AnimatedImageView: UIImageView {
             if let resignObserver {
                 NotificationCenter.default.removeObserver(resignObserver)
                 self.resignObserver = nil
+            }
+            if let reduceMotionObserver {
+                NotificationCenter.default.removeObserver(reduceMotionObserver)
+                self.reduceMotionObserver = nil
             }
         } else if activeObserver == nil {
             activeObserver = NotificationCenter.default.addObserver(
@@ -96,6 +101,15 @@ final class AnimatedImageView: UIImageView {
             ) { [weak self] _ in
                 Task { @MainActor in
                     self?.pauseAndReleaseDecoder()
+                }
+            }
+            reduceMotionObserver = NotificationCenter.default.addObserver(
+                forName: UIAccessibility.reduceMotionStatusDidChangeNotification,
+                object: nil,
+                queue: .main
+            ) { [weak self] _ in
+                Task { @MainActor in
+                    self?.updateDisplayLink()
                 }
             }
         }

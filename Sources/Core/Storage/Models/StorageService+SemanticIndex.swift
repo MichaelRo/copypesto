@@ -67,32 +67,32 @@ public extension StorageService {
         for start in stride(from: 0, to: ids.count, by: pageSize) {
             try Task.checkCancellation()
             let page = Array(ids[start..<min(start + pageSize, ids.count)])
-            let pageContext = ModelContext(modelContainer)
-            let items = try pageContext.fetch(FetchDescriptor<ClipboardItem>(
-                predicate: #Predicate { page.contains($0.persistentModelID) }
-            ))
-            var pageFlagged = 0
-            for item in items {
-                if item.typeRaw == imageRaw {
-                    let text = recognizedTexts.load(for: item.id) ?? item.displayPreviewText
-                    if NSFWURLDetector.keywordScore(in: text) >= 0.85 {
-                        item.isNSFW = true
-                        pageFlagged += 1
-                    } else if let data = decryptedBlobData(for: item.persistentModelID),
-                              await imageScreener.isSensitive(imageData: data)
-                    {
-                        item.isNSFW = true
-                        pageFlagged += 1
+            let candidates = try loadNSFWCandidates(for: page, imageRaw: imageRaw)
+            var flaggedIDs: [UUID] = []
+            for candidate in candidates {
+                try Task.checkCancellation()
+                if candidate.isImage {
+                    if NSFWURLDetector.keywordScore(in: candidate.text) >= 0.85 {
+                        flaggedIDs.append(candidate.id)
+                    } else if let data = candidate.blobData, await imageScreener.isSensitive(imageData: data) {
+                        flaggedIDs.append(candidate.id)
                     }
-                } else if item.typeRaw == urlRaw {
-                    let urlText = item.blob?.decryptedText() ?? item.displayPreviewText
-                    if LearnedSensitivityJudge.isExplicitLink(urlText, rules: learned) {
-                        item.isNSFW = true
-                        pageFlagged += 1
-                    }
+                } else if LearnedSensitivityJudge.isExplicitLink(candidate.text, rules: learned) {
+                    flaggedIDs.append(candidate.id)
                 }
             }
-            if pageFlagged > 0 { try pageContext.saveOrRollback() }
+            if !flaggedIDs.isEmpty {
+                try StoreMutationGate.withWriteLock(for: modelContainer) {
+                    let writeContext = ModelContext(modelContainer)
+                    let surviving = try writeContext.fetch(FetchDescriptor<ClipboardItem>(
+                        predicate: #Predicate { flaggedIDs.contains($0.id) }
+                    ))
+                    for item in surviving {
+                        item.isNSFW = true
+                    }
+                    if !surviving.isEmpty { try writeContext.saveOrRollback() }
+                }
+            }
             await Task.yield()
         }
         let countContext = ModelContext(modelContainer)
@@ -100,10 +100,28 @@ public extension StorageService {
         return try countContext.fetchCount(totalDescriptor)
     }
 
-    private func decryptedBlobData(for persistentID: PersistentIdentifier) -> Data? {
-        let context = ModelContext(modelContainer)
-        var descriptor = FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.persistentModelID == persistentID })
-        descriptor.fetchLimit = 1
-        return (try? context.fetch(descriptor))?.first?.blob?.decryptedData()
+    private func loadNSFWCandidates(for page: [PersistentIdentifier], imageRaw: String) throws -> [NSFWCandidate] {
+        try StoreMutationGate.withReadLock(for: modelContainer) {
+            let pageContext = ModelContext(modelContainer)
+            let items = try pageContext.fetch(FetchDescriptor<ClipboardItem>(
+                predicate: #Predicate { page.contains($0.persistentModelID) }
+            ))
+            return items.map { item in
+                if item.typeRaw == imageRaw {
+                    let text = recognizedTexts.load(for: item.id) ?? item.displayPreviewText
+                    let data = NSFWURLDetector.keywordScore(in: text) >= 0.85 ? nil : item.blob?.decryptedData()
+                    return NSFWCandidate(id: item.id, isImage: true, text: text, blobData: data)
+                }
+                let urlText = item.blob?.decryptedText() ?? item.displayPreviewText
+                return NSFWCandidate(id: item.id, isImage: false, text: urlText, blobData: nil)
+            }
+        }
     }
+}
+
+private struct NSFWCandidate {
+    let id: UUID
+    let isImage: Bool
+    let text: String
+    let blobData: Data?
 }

@@ -81,13 +81,15 @@ extension StorageService {
         let wasLink = item.type == .url
         do {
             let contentHash = ContentHash.stored(plainHash, key: key)
-            try sealText(payload, mimeType: mimeType, into: item)
-            try applyEditedText(text, classified: classified, contentHash: contentHash, to: item)
-            item.contentHash = contentHash
-            if wasLink { forgetLinkPreview(of: item) }
-            try beforeSave(item)
-            StorageCachePurge.clearPlaintextMemos()
-            try saveOrRollback()
+            try StoreMutationGate.withWriteLock(for: modelContainer) {
+                try sealText(payload, mimeType: mimeType, into: item)
+                try applyEditedText(text, classified: classified, contentHash: contentHash, to: item)
+                item.contentHash = contentHash
+                if wasLink { forgetLinkPreview(of: item) }
+                try beforeSave(item)
+                StorageCachePurge.clearPlaintextMemos()
+                try saveOrRollback()
+            }
         } catch {
             modelContext.rollback()
             throw error

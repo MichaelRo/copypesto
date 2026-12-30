@@ -1,7 +1,7 @@
 # Design language
 
 One look across the shelf, Settings, the About window, the icon and the website. The palette comes from
-`BrandPalette` (`Sources/Core/Runtime/BrandPalette.swift`); the website's tokens are `src/styles/tokens.css` in the
+`BrandPalette` (`Sources/ExtensionCore/Runtime/BrandPalette.swift`); the website's tokens are `src/styles/tokens.css` in the
 website repository.
 
 ## Rules
@@ -50,4 +50,4 @@ website repository.
 | Theme cards and miniatures | `ThemePicker.swift`, `ThemeMiniature.swift` |
 | Appearance preview | `SettingsShelfPreview` in `AppearancePreviews.swift` |
 | About window | `AboutView.swift`, `Sources/App/AppDelegate+About.swift` |
-| Theme values | `Sources/Core/Runtime/AppTheme.swift`, ADR 0013 |
+| Theme values | `Sources/ExtensionCore/Runtime/AppTheme.swift`, ADR 0013 |

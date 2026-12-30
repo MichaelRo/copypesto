@@ -87,7 +87,8 @@ public enum ShelfKeyReference {
             needsCommand: true
         ),
         ShelfKey(
-            keys: ["⌘", "I"], action: "Show the clip's details: its title, note, tags and text", keyCodes: [34],
+            keys: ["⌘", "I"], action: "Edit the clip (or show details on pictures, files and covered clips)",
+            keyCodes: [34],
             needsCommand: true
         ),
         ShelfKey(

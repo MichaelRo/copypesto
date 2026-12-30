@@ -61,7 +61,9 @@ extension AppState {
         let ids = items.map(\.id)
         Task {
             await attempt("Couldn\u{2019}t save the change") {
-                try await service.noteUsedBatch(ids: ids, countPaste: false, baseDate: baseDate)
+                try await StorageWork.offMain {
+                    try await service.noteUsedBatch(ids: ids, countPaste: false, baseDate: baseDate)
+                }
             }
         }
     }
@@ -85,7 +87,9 @@ extension AppState {
         let baseDate = Date()
         Task {
             await attempt("Couldn\u{2019}t save the change") {
-                try await service.noteUsedBatch(ids: ids, countPaste: true, baseDate: baseDate)
+                try await StorageWork.offMain {
+                    try await service.noteUsedBatch(ids: ids, countPaste: true, baseDate: baseDate)
+                }
             }
         }
     }

@@ -401,8 +401,7 @@ extension StorageService {
             }
             let remoteStampNewer = stampR > stamp(liveLookalike.changeClock)
             if isLaterEdit || remoteStampNewer {
-                let effectiveStamp = max(stampR, stamp(liveLookalike.changeClock))
-                settle(liveLookalike, stamp: effectiveStamp, edit: remote.edit)
+                settle(liveLookalike, stamp: max(stampR, stamp(liveLookalike.changeClock)), edit: remote.edit)
                 if remoteStampNewer, noteResult.noteChanged || (isLaterEdit && noteResult.preserveLocalNote),
                    let clock = SyncJournal.clock(for: modelContainer)
                 {
@@ -411,17 +410,26 @@ extension StorageService {
             } else if noteResult.noteChanged {
                 liveLookalike.syncFingerprint = liveLookalike.syncFingerprintValue()
             }
-            if modelContext.hasChanges { try saveOrRollback() }
-            if replacedStill {
-                ThumbnailService.invalidate(id: liveLookalike.id)
-                BarcodeDetector.invalidate(id: liveLookalike.id)
-            }
+            try commitFoldedLookalike(liveLookalike, replacedStill: replacedStill)
             summary.folded += 1
             return true
         } catch {
             modelContext.rollback()
             throw error
         }
+    }
+
+    private func commitFoldedLookalike(_ item: ClipboardItem, replacedStill: Bool) throws {
+        if modelContext.hasChanges {
+            if replacedStill {
+                try StoreMutationGate.withWriteLock(for: modelContainer) { try saveOrRollback() }
+            } else {
+                try saveOrRollback()
+            }
+        }
+        guard replacedStill else { return }
+        ThumbnailService.invalidate(id: item.id)
+        BarcodeDetector.invalidate(id: item.id)
     }
 
     /// If this device only held a stale Universal Clipboard copy stamped at app-open time, restore the original
@@ -541,17 +549,14 @@ extension StorageService {
             )
             try applyCuration(meta.curation, to: inserted)
             applyTextCausalState(
-                to: inserted,
-                versions: SyncVersionVector.sanitized(meta.textVersions),
+                to: inserted, versions: SyncVersionVector.sanitized(meta.textVersions),
                 winningTextEdit: meta.textEditStamp(in: stamp)
             )
             let noteVersions = SyncVersionVector.sanitized(meta.curation.noteVersions)
             if !noteVersions.isEmpty || meta.curation.noteEdited != nil {
                 inserted.updateMetadata {
                     if !noteVersions.isEmpty { $0.noteVersions = noteVersions }
-                    if let noteEdited = meta.curation.noteEdited {
-                        $0.noteEditedClock = min(noteEdited, stamp).encoded
-                    }
+                    if let noteEdited = meta.curation.noteEdited { $0.noteEditedClock = min(noteEdited, stamp).encoded }
                 }
             }
             inserted.adoptFirstCopy(meta.curation.copiedAt)
@@ -567,34 +572,5 @@ extension StorageService {
             throw error
         }
         insertedClip?.finish()
-    }
-
-    private func recordFoldedSyncID(_ remoteID: UUID, on item: ClipboardItem) {
-        guard remoteID != item.id else { return }
-        var existing = item.metadata.foldedSyncIDs ?? []
-        guard !existing.contains(remoteID) else { return }
-        existing.append(remoteID)
-        item.updateMetadata { $0.foldedSyncIDs = existing }
-    }
-
-    private func remoteLookalikePicture(meta: SyncItemRecord, payload: Data) async throws -> UUID? {
-        guard clipboardType(for: meta.mimeType, payloadString: nil).0 == .image,
-              let probed = await PictureFingerprint.ingestImage(payload, readingSignals: false) else { return nil }
-        let (pixelWidth, pixelHeight, readings) = (probed.width, probed.height, probed.readings)
-        let fingerprint = readings.fingerprint
-        guard let perceptualHash = readings.hash else { return nil }
-        if meta.mimeType == "com.compuserve.gif" {
-            let imageType = ClipboardType.image.rawValue
-            let sameFirstFrame = FetchDescriptor<ClipboardItem>(predicate: #Predicate {
-                $0.typeRaw == imageType && $0.perceptualHash == perceptualHash
-            })
-            if let keeper = try modelContext.fetch(sameFirstFrame).first(where: {
-                $0.metadata.foldedSyncIDs?.contains(meta.id) == true
-            }) { return keeper.id }
-        }
-        return await perceptualDuplicate(
-            of: perceptualHash, payload: payload, fingerprint: fingerprint,
-            pixelWidth: pixelWidth, pixelHeight: pixelHeight
-        )
     }
 }

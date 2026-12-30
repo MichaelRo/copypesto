@@ -81,32 +81,34 @@ struct CardDetailPopover: View {
 
     @ViewBuilder
     private var content: some View {
-        switch bodyKind {
+        let shown = shownText
+        let kind = DetailPopoverContent.body(type: clip.type, isSensitive: isSensitive, text: shown.text)
+        switch kind {
         case .text:
-            let direction = resolvedDirection(for: shownText.text)
+            let direction = resolvedDirection(for: shown.text)
             if clip.isTemplate {
-                scrolling(text: shownText.text, direction: direction) {
+                scrolling(text: shown.text, direction: direction) {
                     Text(snippetAttributedText).scaledFont(size: 12).lineSpacing(2)
                 }
             } else {
-                scrolling(text: shownText.text, direction: direction) { Text(shownText.text).scaledFont(size: 12) }
+                scrolling(text: shown.text, direction: direction) { Text(shown.text).scaledFont(size: 12) }
             }
         case .markdown:
-            let direction = resolvedDirection(for: shownText.text)
+            let direction = resolvedDirection(for: shown.text)
             if clip.isTemplate {
-                scrolling(text: shownText.text, direction: direction) {
+                scrolling(text: shown.text, direction: direction) {
                     Text(snippetAttributedText).scaledFont(size: 12).lineSpacing(2)
                 }
             } else if let attributed = renderedMarkdown {
-                scrolling(text: shownText.text, direction: direction) {
+                scrolling(text: shown.text, direction: direction) {
                     Text(attributed).scaledFont(size: 12).lineSpacing(3)
                 }
             } else {
-                scrolling(text: shownText.text, direction: direction) { Text(shownText.text).scaledFont(size: 12) }
+                scrolling(text: shown.text, direction: direction) { Text(shown.text).scaledFont(size: 12) }
             }
         case .code:
-            scrolling(text: shownText.text, wraps: false, direction: .leftToRight) {
-                Text(highlighted ?? AttributedString(shownText.text))
+            scrolling(text: shown.text, wraps: false, direction: .leftToRight) {
+                Text(highlighted ?? AttributedString(shown.text))
             }
         case .link:
             linkBody

@@ -6,17 +6,26 @@ import SwiftUI
 /// right every filter; each scrolls on its own and fades at its trailing edge, where it runs out of room.
 extension CommandBarView {
     var searchScopeStrip: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 6) {
-                scrollableChips
-                if !appChips.isEmpty { pinnedAppChips }
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) {
+                    scrollableChips
+                    if !appChips.isEmpty { pinnedAppChips }
+                }
+                .padding(.horizontal, 6)
+                .padding(.vertical, 3) // room for focus ring, drop-target lift, and capsule end caps; taken back below
             }
-            .padding(.horizontal, 6)
-            .padding(.vertical, 3) // room for focus ring, drop-target lift, and capsule end caps; taken back below
+            .mask(Self.edgeFade(leading: false))
+            .padding(.horizontal, -6)
+            .padding(.vertical, -3)
+            .onChange(of: appState.selectedCollectionID) { scrollToSelection(proxy) }
+            .onChange(of: appState.showPinnedOnly) { scrollToSelection(proxy) }
+            .onChange(of: appState.appChipFilter) { _, filter in
+                if let activeID = appChips.first(where: { filter.contains($0.bundleID) })?.bundleID {
+                    scroll(to: AppChipsRow.scrollID(activeID), in: proxy, anchor: .center)
+                }
+            }
         }
-        .mask(Self.edgeFade(leading: false))
-        .padding(.horizontal, -6)
-        .padding(.vertical, -3)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Collections and apps")
     }

@@ -247,6 +247,7 @@ struct OverlayRootView: View {
                         .padding(.top, ShelfHeight.commandTopInset)
                         .padding(.bottom, ShelfHeight.commandBottomInset)
                 }
+                .zIndex(2)
                 .onGeometryChange(for: CGFloat.self) { proxy in
                     proxy.size.height
                 } action: { height in

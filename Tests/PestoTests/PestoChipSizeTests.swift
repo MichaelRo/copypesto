@@ -90,4 +90,67 @@ struct PestoChipSizeTests {
             "collection chips and app chips share the same 24 pt height"
         )
     }
+
+    @Test("floating app chip hover pill clamps cleanly inside container edges")
+    func whenHoverPillNearEdges_thenCenterXClampsInsideContainer() {
+        #expect(AppChipHoverPillOverlay.clampedCenterX(anchorMidX: 10, pillWidth: 80, containerWidth: 400) == 44)
+        #expect(AppChipHoverPillOverlay.clampedCenterX(anchorMidX: 200, pillWidth: 80, containerWidth: 400) == 200)
+        #expect(AppChipHoverPillOverlay.clampedCenterX(anchorMidX: 392, pillWidth: 80, containerWidth: 400) == 356)
+        #expect(AppChipHoverPillOverlay.clampedCenterX(anchorMidX: 20, pillWidth: 200, containerWidth: 100) == 50)
+    }
+
+    @Test("overlapping chip hover events switch to the newly entered chip without dropping hover")
+    func whenEnteringNextChipBeforeLeavingPrevious_thenModelKeepsNextChip() {
+        let model = AppChipHoverModel()
+        let safari = SourceApp(bundleID: "com.apple.Safari", name: "Safari")
+        let notes = SourceApp(bundleID: "com.apple.Notes", name: "Notes")
+        let chips = [safari, notes]
+
+        model.hoverChanged(
+            bundleID: safari.bundleID, isHovering: true, collapsesLabels: true,
+            chips: chips, activeFilter: [], now: 0
+        )
+        model.tickForTesting(at: 0.20)
+        #expect(model.revealed == safari)
+
+        // Neighbor enter arrives BEFORE previous chip exit (common macOS SwiftUI event ordering):
+        model.hoverChanged(
+            bundleID: notes.bundleID, isHovering: true, collapsesLabels: true,
+            chips: chips, activeFilter: [], now: 0.25
+        )
+        model.hoverChanged(
+            bundleID: safari.bundleID, isHovering: false, collapsesLabels: true,
+            chips: chips, activeFilter: [], now: 0.26
+        )
+        #expect(model.revealed == notes)
+
+        // Activating the filter mid-hover immediately clears the floating pill (inline name takes over):
+        model.updateActiveFilter([notes.bundleID])
+        #expect(model.revealed == nil)
+
+        // Clearing collapses state cleanly:
+        model.clear()
+        #expect(model.revealed == nil)
+    }
+
+    @Test("hovering a collapsed app chip changes row width by zero points")
+    func whenCollapsedAppChipIsHovered_thenRowWidthDoesNotShift() {
+        let safari = SourceApp(bundleID: "com.apple.Safari", name: "Safari")
+        let notes = SourceApp(bundleID: "com.apple.Notes", name: "Notes")
+        let model = AppChipHoverModel()
+        let appState = AppState()
+
+        let row = AppChipsRow(
+            recent: [safari, notes], frontmost: nil, collapsesLabels: true, hoverModel: model
+        ).environment(appState)
+
+        let before = NSHostingController(rootView: row).sizeThatFits(in: CGSize(width: 600, height: 100)).width
+        model.hoverChanged(
+            bundleID: safari.bundleID, isHovering: true, collapsesLabels: true,
+            chips: [safari, notes], activeFilter: [], now: 0
+        )
+        let after = NSHostingController(rootView: row).sizeThatFits(in: CGSize(width: 600, height: 100)).width
+
+        #expect(abs(before - after) < 0.5, "hovering an inactive app chip must not shift layout")
+    }
 }

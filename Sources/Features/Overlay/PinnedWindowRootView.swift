@@ -28,6 +28,7 @@ struct PinnedWindowRootView: View {
                     .padding(.horizontal, 16)
                     .padding(.top, appState.isSearchActive ? 26 : Self.titlebarClearance)
                     .padding(.bottom, appState.isSearchActive ? 2 : 8)
+                    .zIndex(2)
 
                 BiometricLockOverlay {
                     GridView(

@@ -33,6 +33,7 @@ struct CommandBarView: View {
     @AppStorage(Setting.keepsRemoteCopies) var keepsRemoteCopies: Bool
     @AppStorage(Setting.pinnedAppChipBundleIDs) var pinnedAppChipsRaw: String
     @State var suggestionsModel = CommandBarSuggestionsModel()
+    @State var appChipHover = AppChipHoverModel()
     /// Bumped by a chip's keyboard action to open that chip's menu.
     @State var openRequests: [String: Int] = [:]
     @State var chipLiveOrder: [UUID]?
@@ -70,6 +71,9 @@ struct CommandBarView: View {
                 HStack(spacing: 14) {
                     searchScopeStrip
                         .frame(maxWidth: .infinity, alignment: .leading)
+                        .anchorPreference(key: AppChipAnchorKey.self, value: .bounds) {
+                            [Self.scopeViewportAnchorKey: $0]
+                        }
                     HStack(spacing: 8) {
                         searchInput
                             .frame(width: ShelfHeight.searchFieldWidth(shelfWidth: commandBarWidth))
@@ -90,6 +94,13 @@ struct CommandBarView: View {
             }
         }
         .onGeometryChange(for: CGFloat.self, of: \.size.width) { commandBarWidth = $0 }
+        .overlayPreferenceValue(AppChipAnchorKey.self) { anchors in
+            AppChipHoverPillOverlay(
+                model: appChipHover,
+                anchors: anchors,
+                visibleBoundsAnchor: appState.isSearchActive ? anchors[Self.scopeViewportAnchorKey] : nil
+            )
+        }
         .animation(Motion.animation(.pestoMove), value: appState.isSearchActive)
         .onChange(of: appState.showsCustomDateRange) { _, shown in
             if !shown, appState.isSearchActive {
@@ -102,6 +113,7 @@ struct CommandBarView: View {
             appState.handleTokenAutocompleteKey = { keyCode in handleTokenHintKey(keyCode) }
         }
         .onDisappear {
+            appChipHover.clear()
             resetSearchPopovers(dismissTokens: true)
             appState.handleTokenAutocompleteKey = nil
             suggestionsModel.stop()

@@ -14,13 +14,15 @@ struct AppChipsRow: View {
     /// When the user has custom collections on the bar, app chips show only their icon at rest so the collections have
     /// room; when there are no collections, app chips show their names at rest too.
     var collapsesLabels = true
-
-    @State private var intent = ChipHoverIntent()
-    @State private var measuredWidths: [String: CGFloat] = [:]
-    @State private var pointerX: CGFloat?
+    /// Floating hover pill model owned by `CommandBarView`, so hovering an inactive chip reveals its name without
+    /// shifting neighboring chips or re-evaluating the bar.
+    var hoverModel: AppChipHoverModel?
 
     static let spacing: CGFloat = 8
-    private static let restWidth: CGFloat = 24
+
+    static func scrollID(_ bundleID: String) -> AnyHashable {
+        AnyHashable("app-chip-\(bundleID)")
+    }
 
     /// The row, in order. The command bar publishes the same list to `AppState.appChips` for ⌥⌘[ and ⌥⌘].
     static func chips(
@@ -51,61 +53,63 @@ struct AppChipsRow: View {
     }
 
     var body: some View {
-        if !chips.isEmpty {
-            row
+        let currentChips = chips
+        if !currentChips.isEmpty {
+            row(currentChips)
         }
     }
 
-    private var row: some View {
+    private func row(_ currentChips: [SourceApp]) -> some View {
         HStack(spacing: Self.spacing) {
-            ForEach(Array(chips.enumerated()), id: \.element.bundleID) { index, app in
-                chip(app, index: index)
+            ForEach(currentChips, id: \.bundleID) { app in
+                chip(app, in: currentChips)
             }
         }
         .accessibilityElement(children: .contain)
-        .onContinuousHover { phase in
-            switch phase {
-            case let .active(point):
-                pointerX = point.x
-                intent.pointerMoved(over: slot(at: point.x), at: Self.now)
-            case .ended:
-                pointerX = nil
-                intent.pointerMoved(over: nil, at: Self.now)
-            }
+        .onChange(of: appState.isOverlayVisible) { hoverModel?.clear() }
+        .onChange(of: appState.isPinnedWindowVisible) { hoverModel?.clear() }
+        .onChange(of: appState.isSearchActive) { hoverModel?.clear() }
+        .onChange(of: appState.isHistoryLocked) { hoverModel?.clear() }
+        .onChange(of: appState.appChipFilter) { _, filter in hoverModel?.updateActiveFilter(filter) }
+        .onChange(of: currentChips.map(\.bundleID)) {
+            hoverModel?.syncChips(currentChips, activeFilter: appState.appChipFilter)
         }
-        .contentShape(Rectangle())
-        .onPreferenceChange(ChipWidthKey.self) { measuredWidths = $0 }
-        .onChange(of: appState.isOverlayVisible) { resetPointer() }
-        .onDisappear { resetPointer() }
-        .onChange(of: chips.map(\.bundleID)) {
-            // The apps behind the chips changed under a resting pointer: start over, and decide again where it is.
-            intent = ChipHoverIntent()
-            if let pointerX { intent.pointerMoved(over: slot(at: pointerX), at: Self.now) }
-        }
-        .task(id: intent.isPending) {
-            while !Task.isCancelled, intent.isPending {
-                try? await Task.sleep(for: .milliseconds(30))
-                withAnimation(Motion.animation(.pestoQuick)) { intent.tick(at: Self.now) }
-            }
-        }
+        .onDisappear { hoverModel?.clear() }
     }
 
-    private func chip(_ app: SourceApp, index: Int) -> some View {
+    private func chip(_ app: SourceApp, in currentChips: [SourceApp]) -> some View {
         let isActive = appState.appChipFilter.contains(app.bundleID)
         let isPinned = AppChips.pinnedIDs(from: pinnedAppChipsRaw).contains(app.bundleID)
         return PestoChip(
             label: app.name, icon: "app.badge.checkmark",
             iconImage: SourceIconCache.shared.image(forBundleID: app.bundleID), isActive: isActive,
             collapsesLabel: collapsesLabels,
-            isRevealed: intent.expanded == index,
+            suppressesHelp: collapsesLabels && !isActive && hoverModel != nil,
             helpText: isActive
                 ? String(localized: "Showing clips from \(app.name), click to remove")
-                : String(localized: "Show clips from \(app.name)")
-        ) {
-            toggleFilter(for: app.bundleID)
+                : String(localized: "Show clips from \(app.name)"),
+            onFocusChange: { focused in
+                if focused { hoverModel?.clear() }
+            },
+            action: {
+                hoverModel?.clear()
+                toggleFilter(for: app.bundleID)
+            }
+        )
+        .id(Self.scrollID(app.bundleID))
+        .anchorPreference(key: AppChipAnchorKey.self, value: .bounds) { [app.bundleID: $0] }
+        .onHover { hovering in
+            hoverModel?.hoverChanged(
+                bundleID: app.bundleID,
+                isHovering: hovering,
+                collapsesLabels: collapsesLabels,
+                chips: currentChips,
+                activeFilter: appState.appChipFilter
+            )
         }
         .contextMenu {
             Button {
+                hoverModel?.clear()
                 toggleFilter(for: app.bundleID)
             } label: {
                 Label(
@@ -116,6 +120,7 @@ struct AppChipsRow: View {
                 )
             }
             Button {
+                hoverModel?.clear()
                 pinnedAppChipsRaw = AppChips.togglePinned(app.bundleID, in: pinnedAppChipsRaw)
             } label: {
                 Label(isPinned ? "Unpin App" : "Pin App", systemImage: isPinned ? "pin.slash" : "pin")
@@ -123,6 +128,7 @@ struct AppChipsRow: View {
             if !ExclusionRules.defaultExcludedBundleIDs.contains(app.bundleID) {
                 Divider()
                 Button(role: .destructive) {
+                    hoverModel?.clear()
                     ignoreCopies(from: app.bundleID)
                 } label: {
                     Label("Ignore Copies from \(app.name)", systemImage: "eye.slash")
@@ -130,9 +136,6 @@ struct AppChipsRow: View {
             }
         }
         .accessibilityIdentifier(AccessibilityID.appChip(app.bundleID))
-        .background(GeometryReader { proxy in
-            Color.clear.preference(key: ChipWidthKey.self, value: [app.bundleID: proxy.size.width])
-        })
     }
 
     private func toggleFilter(for bundleID: String) {
@@ -151,39 +154,6 @@ struct AppChipsRow: View {
         }
         pinnedAppChipsRaw = AppChips.removePinned(bundleID, in: pinnedAppChipsRaw)
         appState.appChipFilter.remove(bundleID)
-    }
-
-    /// Where each chip sits when none is open: the pointer is matched to these, so a chip growing under it never
-    /// changes which chip it is on.
-    private func slot(at x: CGFloat) -> Int? {
-        guard collapsesLabels else { return nil }
-        let restWidths = chips.map { app in
-            appState.appChipFilter.contains(app.bundleID) ? measuredWidths[app.bundleID] ?? Self.restWidth : Self
-                .restWidth
-        }
-        let expanded = intent.expanded.flatMap { open -> ChipSlots.Expanded? in
-            guard chips.indices.contains(open), let width = measuredWidths[chips[open].bundleID] else { return nil }
-            return ChipSlots.Expanded(index: open, width: width)
-        }
-        return ChipSlots.target(x: x, restWidths: restWidths, spacing: Self.spacing, expanded: expanded)
-    }
-
-    /// The shelf closing or the row leaving the screen can swallow the pointer's exit; nothing may stay open from it.
-    private func resetPointer() {
-        intent = ChipHoverIntent()
-        pointerX = nil
-    }
-
-    private static var now: Double {
-        ProcessInfo.processInfo.systemUptime
-    }
-}
-
-private struct ChipWidthKey: PreferenceKey {
-    static let defaultValue: [String: CGFloat] = [:]
-
-    static func reduce(value: inout [String: CGFloat], nextValue: () -> [String: CGFloat]) {
-        value.merge(nextValue()) { $1 }
     }
 }
 

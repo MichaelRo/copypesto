@@ -13,7 +13,7 @@ No. Download Pesto for Mac from [copypesto.net](https://copypesto.net/download/)
 ### Which macOS versions are supported?
 macOS 15 and later. On-device AI needs Apple Intelligence on macOS 26 or later; Describe Image and picture screening need macOS 27.
 
-### How do I see clipboard history on a Mac?
+### How to see clipboard history on a Mac
 macOS 26 and later include a basic Spotlight history (**⌘Space**, then **⌘4**); macOS 15 has none. With Pesto, press **⇧⌘V** to open the shelf, browse with arrow keys or start typing to search, and press **Return** or double-click to paste. The website [compares Pesto with Spotlight](https://copypesto.net/compare/spotlight/).
 
 ## Sync and devices
@@ -29,8 +29,8 @@ Signed releases share the sync key via iCloud Keychain automatically. Self-signe
 
 ## Shortcuts and the shelf
 
-### What is the clipboard history shortcut, and can I change or disable it?
-Pesto's default is **⇧⌘V** (Spotlight's on macOS 26+ is **⌘Space**, then **⌘4**). Change any global shortcut in *Settings → Shortcuts*, or open its row menu for *Turn Off* or *Reset to Default*. Pesto refuses keys macOS reserves and flags conflicts with other apps.
+### What is the Mac clipboard history shortcut?
+Spotlight's is **⌘Space**, then **⌘4**, on macOS 26 or later. Pesto's default is **⇧⌘V**. Change any global shortcut in *Settings → Shortcuts*, or open its row menu for *Turn Off* or *Reset to Default*. Pesto refuses keys macOS reserves and flags conflicts with other apps.
 
 ### I use ⇧⌘V to paste as plain text. How do I do that now?
 Press **⇧⌘V**, then **⇧Return** to paste the newest clip as plain text (works for text, code, links and colors). To paste the current clipboard as plain text in one press, use **⌃⌥⌘V**. Or move *Open the shelf* to another shortcut in *Settings → Shortcuts*.

@@ -154,13 +154,12 @@ struct LibraryChipRow: View {
     @ViewBuilder
     private func collectionChip(_ chip: LibraryChip, board: Pinboard, isDropTargeted: Bool) -> some View {
         let isLocked = LockedCollections.ids(from: lockedStored).contains(board.id)
-        let isDragSource = draggingCollectionID == board.id
         let visible = visibleCollections
         let currentIndex = visible.firstIndex(where: { $0.id == board.id })
         let button = chipButton(
             chip, label: board.name, symbol: isLocked ? "lock.fill" : board.symbolName,
             tint: Color(hex: board.colorHex), labelWidth: collectionLabelWidth,
-            isDimmed: isDragSource, isDropTargeted: isDropTargeted
+            isDropTargeted: isDropTargeted
         )
         .accessibilityValue(isLocked ? String(localized: "Locked") : "")
         .accessibilityActions {
@@ -448,6 +447,7 @@ private extension LibraryChipRow {
                 isActive: active, tint: tint, isDimmed: isDimmed, isDropTargeted: isDropTargeted, usesGlass: true
             )
         )
+        .animation(Motion.animation(.pestoQuick), value: isDropTargeted)
         .accessibilityLabel(label)
         .accessibilityAddTraits(active ? .isSelected : [])
     }

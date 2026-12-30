@@ -50,14 +50,17 @@ extension PasteboardWatcher {
     }
 
     /// Emits a notice only when a non-concealed copy was dropped because a frontmost/recent excluded app was in front
-    /// (not when the pasteboard itself declared an excluded `org.nspasteboard.source`).
+    /// (never when the pasteboard itself declared an excluded `org.nspasteboard.source`).
     func emitExcludedNotice(
         reason: ExclusionRules.BlockReason,
         typeIdentifiers: [String],
         sources: [String?],
+        declaredSource: String? = nil,
         changeCount: Int
     ) async {
+        let declaredExcluded = declaredSource.map { exclusionRules.isExcluded($0) } ?? false
         guard reason == .excludedApp,
+              !declaredExcluded,
               !typeIdentifiers.contains(where: ExclusionRules.concealedTypeMarkers.contains),
               let bundleID = exclusionRules.firstExcludedBundleID(in: sources) else
         {
@@ -109,7 +112,10 @@ extension PasteboardWatcher {
         }
         let types = pasteboard.types()
         let typeIdentifiers = types.map(\.rawValue)
-        guard !RemoteCopyMarkers.isFromAnotherDevice(types: typeIdentifiers),
+        let declaredExcluded = readDeclaredSourceBundleID(types: types)
+            .map { exclusionRules.isExcluded($0) } ?? false
+        guard !declaredExcluded,
+              !RemoteCopyMarkers.isFromAnotherDevice(types: typeIdentifiers),
               !typeIdentifiers.contains(where: ExclusionRules.concealedTypeMarkers.contains) else
         {
             excludedNoticeHandler?(nil)

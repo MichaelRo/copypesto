@@ -209,11 +209,12 @@ extension StorageService {
                 completedAnalysis = analysis
                 if !Task.isCancelled,
                    RuntimeConfiguration.current.mode != .uiTest,
+                   gifSource == nil,
                    input.clipType == .image,
                    analysis.sensitivity == nil,
                    !analysis.isNSFW,
                    let imageData = input.image,
-                   await mayPrewarmThumbnail(for: itemID)
+                   await mayPrewarmThumbnail(for: itemID, expectedContentHash: input.contentHash)
                 {
                     await ThumbnailService.prewarm(id: itemID, imageData: imageData, maxPixel: 480)
                 }
@@ -223,7 +224,7 @@ extension StorageService {
                 judging.end()
             }
             await releaseAnalysisSlot()
-            if await mayPrewarmThumbnail(for: itemID) {
+            if await mayCacheDerivedMetadata(for: itemID) {
                 await Self.detectBarcodesIfEligible(
                     itemID: itemID, input: input, analysis: completedAnalysis, barcodeToken: barcodeToken
                 )
@@ -286,10 +287,19 @@ extension StorageService {
         untrackBackgroundTask(id, for: itemID)
     }
 
-    private func mayPrewarmThumbnail(for itemID: UUID) -> Bool {
+    private func mayCacheDerivedMetadata(for itemID: UUID) -> Bool {
         var descriptor = FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.id == itemID })
         descriptor.fetchLimit = 1
         guard let item = try? modelContext.fetch(descriptor).first else { return false }
+        return item.sensitivityRaw == nil && !item.isNSFW && !item.isAlwaysCovered
+    }
+
+    private func mayPrewarmThumbnail(for itemID: UUID, expectedContentHash: String?) -> Bool {
+        var descriptor = FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.id == itemID })
+        descriptor.fetchLimit = 1
+        guard let item = try? modelContext.fetch(descriptor).first else { return false }
+        guard item.blob?.mimeType != "com.compuserve.gif" else { return false }
+        if let expectedContentHash, item.contentHash != expectedContentHash { return false }
         return item.sensitivityRaw == nil && !item.isNSFW && !item.isAlwaysCovered
     }
 

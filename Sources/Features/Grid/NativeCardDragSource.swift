@@ -34,6 +34,8 @@ final class CardDragCoordinator {
     var host: GridHost
     var isBlocked: () -> Bool = { false }
     private var anchors: [UUID: AnchorEntry] = [:]
+    // AppKit event-monitor token is only mutated on @MainActor and removed once in deinit after all references are
+    // gone.
     private nonisolated(unsafe) var localMonitor: Any?
     private weak var monitoredWindow: NSWindow?
     private var pending: PendingDrag?
@@ -77,7 +79,9 @@ final class CardDragCoordinator {
         } else {
             removeMonitor()
             pending = nil
-            anchors.removeAll()
+            // Keep live mounted anchors across transient hide -> reopen so `.equatable()` cards remain draggable under
+            // VoiceOver without requiring every card body to re-run; only prune deallocated views.
+            anchors = anchors.filter { $0.value.view != nil }
         }
     }
 

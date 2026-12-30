@@ -70,12 +70,8 @@ extension AppDelegate {
 
     private func makeExcludedNoticeHandler() -> @Sendable (ExcludedCopyNotice?) -> Void {
         let state = appState
-        let noticeSeq = Mutex<UInt64>(0)
         return { [weak self] notice in
-            let seq = noticeSeq.withLock { value -> UInt64 in
-                value &+= 1
-                return value
-            }
+            let seq = state.nextExcludedCopySequence()
             Task { @MainActor [weak self] in
                 guard let self else { return }
                 guard let notice else {
@@ -152,6 +148,7 @@ extension AppDelegate {
         stackHUDController.setContentCovered(covered)
         if covered {
             appState.welcomePractice.startOver()
+            appState.dismissExcludedCopyNotice()
             LastItemStore.clear()
         }
         if let service = storageService {

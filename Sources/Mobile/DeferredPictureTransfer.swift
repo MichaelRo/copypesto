@@ -25,13 +25,20 @@ struct DeferredPictureTransfer: Transferable {
             isGIF: item.mimeType?.contains("gif") == true,
             isPDF: item.mimeType == UTType.pdf.identifier,
             resolvePolicy: { [weak appState] in
-                guard let appState, !appState.isHistoryLockedNow(), !appState.secretReveal.isHiddenByHand else {
+                guard let appState,
+                      !appState.isHistoryLockedNow(),
+                      !appState.secretReveal.isCoveredForPrivacy(itemID) else
+                {
                     return nil
                 }
+                let selection = NSFWMode.Selection(
+                    displayModeRaw: AppDefaults.store.value(for: Setting.nsfwMode),
+                    strict: AppDefaults.store.value(for: Setting.skipSensitiveMedia)
+                )
                 return SealedClipLoader.Policy(
                     lockedCollectionIDs: LockedCollections.current(),
                     requiresNonSecret: true,
-                    nsfwMode: NSFWMode(rawValue: AppDefaults.store.value(for: Setting.nsfwMode)) ?? .blur,
+                    nsfwMode: selection.displayMode,
                     isNSFWRevealed: appState.secretReveal.isNSFWShown(itemID),
                     rejectsCredentials: true
                 )

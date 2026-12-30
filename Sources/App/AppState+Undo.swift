@@ -78,13 +78,17 @@ extension AppState {
         if undoOffer != nil { undoOffer = nil }
     }
 
-    func setExcludedCopyNotice(_ notice: ExcludedCopyNotice?, sequence: UInt64? = nil) {
-        if let sequence {
-            guard sequence >= excludedCopySequence else { return }
-            excludedCopySequence = sequence
-        } else {
-            excludedCopySequence &+= 1
+    nonisolated func nextExcludedCopySequence() -> UInt64 {
+        excludedCopySequence.withLock { value in
+            value &+= 1
+            return value
         }
+    }
+
+    func setExcludedCopyNotice(_ notice: ExcludedCopyNotice?, sequence: UInt64? = nil) {
+        let targetSequence = sequence ?? nextExcludedCopySequence()
+        guard targetSequence >= appliedExcludedCopySequence else { return }
+        appliedExcludedCopySequence = targetSequence
         excludedCopyDismissal?.cancel()
         excludedCopyDismissal = nil
         excludedCopyNotice = notice
@@ -98,7 +102,7 @@ extension AppState {
     }
 
     func dismissExcludedCopyNotice() {
-        excludedCopySequence &+= 1
+        appliedExcludedCopySequence = nextExcludedCopySequence()
         excludedCopyDismissal?.cancel()
         excludedCopyDismissal = nil
         excludedCopyNotice = nil

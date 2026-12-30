@@ -111,6 +111,7 @@ extension HostedGlobals {
                     layoutDirection: .rightToLeft,
                     surface: .black,
                     accent: .green,
+                    accentLabel: .black,
                     scale: 2
                 )
             )
@@ -232,21 +233,52 @@ extension HostedGlobals {
             #expect(!secretSession.allowsExternal)
         }
 
-        @Test("CardDragCoordinator purges anchors on unregister and deactivation (preventing retention leaks)")
-        func whenCoordinatorDeactivatesOrUnregisters_thenAnchorsAreCleared() {
+        @Test("ClipFilePromiseProvider retains ImagePromiseDelegate after CardDragSession is released")
+        func whenCardDragSessionReleased_thenFilePromiseDelegateStaysAlive() throws {
+            let container = try ModelContainerSetup.makeInMemory()
+            let imageClip = ClipboardItem(
+                type: .image, previewText: "Photo", contentHash: "promise-keep", byteSize: 3,
+                deviceID: "test", sequenceNumber: 1
+            )
+            let sealed = try BlobEncryption().encrypt(Data([0x89, 0x50, 0x4E]))
+            imageClip.blob = ClipboardBlob(
+                encryptedData: sealed.ciphertext, nonceData: sealed.nonce, mimeType: UTType.png.identifier
+            )
+            container.mainContext.insert(imageClip)
+            try container.mainContext.save()
+
+            let provider: NSFilePromiseProvider? = {
+                let session = CardDragPayloadBuilder.makeSession(
+                    entries: [.init(item: imageClip, allowsExternal: true, offersFile: true, resolvePolicy: { nil })],
+                    previewImage: nil, originInView: .zero, host: .shelf, appState: nil
+                )
+                return session?.items.first?.item as? NSFilePromiseProvider
+            }()
+            let unwrapped = try #require(provider)
+            #expect(unwrapped.delegate != nil)
+        }
+
+        @Test("CardDragCoordinator unregisters views, keeps live mounted anchors on hide, and prunes deallocated views")
+        func whenCoordinatorDeactivatesOrUnregisters_thenLiveAnchorsStayAndDeadViewsPrune() {
             let coordinator = CardDragCoordinator(host: .shelf)
-            let view = NSView(frame: NSRect(x: 0, y: 0, width: 100, height: 100))
+            let liveView = NSView(frame: NSRect(x: 0, y: 0, width: 100, height: 100))
             let idA = UUID()
             let idB = UUID()
-            coordinator.register(id: idA, view: view, isAllowed: { true }, makeSession: { _, _ in nil })
-            coordinator.register(id: idB, view: view, isAllowed: { true }, makeSession: { _, _ in nil })
+            let idDead = UUID()
+            coordinator.register(id: idA, view: liveView, isAllowed: { true }, makeSession: { _, _ in nil })
+            coordinator.register(id: idB, view: liveView, isAllowed: { true }, makeSession: { _, _ in nil })
+            autoreleasepool {
+                let transient = NSView(frame: NSRect(x: 0, y: 0, width: 50, height: 50))
+                coordinator.register(id: idDead, view: transient, isAllowed: { true }, makeSession: { _, _ in nil })
+            }
+            #expect(coordinator.registeredAnchorCount == 3)
+
+            coordinator.unregister(id: idA, view: liveView)
             #expect(coordinator.registeredAnchorCount == 2)
 
-            coordinator.unregister(id: idA, view: view)
-            #expect(coordinator.registeredAnchorCount == 1)
-
             coordinator.setActive(false, host: .shelf, appState: AppState())
-            #expect(coordinator.registeredAnchorCount == 0)
+            // Live mounted anchor `idB` survives hide -> reopen; deallocated `idDead` is pruned.
+            #expect(coordinator.registeredAnchorCount == 1)
         }
     }
 }

@@ -15,8 +15,8 @@ public struct CardConcealment: Equatable, Sendable {
     /// Masked text secrets keep their source app foot glow (ADR 0003); screen-share, NSFW, and pending covers do not.
     public let allowsFootGlow: Bool
     /// Dragging is blocked under screen-share / Hide Clip Contents and pending analysis; masked secrets and NSFW cards
-    /// may still be dragged to organize collections or drop in-memory (matching paste semantics, never writing temp
-    /// files to disk for secrets).
+    /// may still be dragged inside Pesto to organize collections (`allowsExternalDrag` blocks external drag-out until
+    /// revealed, and credentials never drag out).
     private let allowsUnblockedDrag: Bool
     /// Password-manager credential copies (ADR 0004) are never exported via drag-and-drop to external apps.
     private let isCredential: Bool

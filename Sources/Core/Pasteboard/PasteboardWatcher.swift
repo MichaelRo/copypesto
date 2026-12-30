@@ -245,6 +245,7 @@ public actor PasteboardWatcher {
                 reason: reason,
                 typeIdentifiers: typeIdentifiers,
                 sources: sources,
+                declaredSource: declaredSource,
                 changeCount: current
             )
             return nil

@@ -53,7 +53,7 @@ extension ClipboardCard {
         if concealed {
             Image(systemName: "lock.fill")
                 .font(.caption.weight(.semibold))
-                .foregroundStyle(.secondary)
+                .pestoQuiet()
                 .frame(width: 22, height: 22)
         } else if item.type == .color, let swatch = Color(hex: item.displayPreviewText) {
             RoundedRectangle(cornerRadius: 5, style: .continuous)
@@ -72,7 +72,7 @@ extension ClipboardCard {
         } else {
             Image(systemName: item.type.presentation.symbolName)
                 .font(.caption.weight(.semibold))
-                .foregroundStyle(.secondary)
+                .pestoQuiet()
                 .frame(width: 22, height: 22)
         }
     }
@@ -95,6 +95,7 @@ extension ClipboardCard {
             layoutDirection: layoutDirection,
             surface: surface,
             accent: accent,
+            accentLabel: accentLabel,
             scale: scale
         )
         return actions.buildDragSession?(item, origin) { count in

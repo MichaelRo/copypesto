@@ -35,7 +35,6 @@ struct CardDragSource: ViewModifier {
                 let allowsExternal = card.concealment.allowsExternalDrag && !isInLockedCollection
                 let itemID = card.item.id
                 card.library.draggingClipID = itemID
-                card.library.draggingClipIDs = [itemID]
                 return ClipDrag.lazyProvider(
                     for: card.item,
                     container: state.historyContainer,
@@ -169,7 +168,10 @@ struct SelectionAwareCard: View {
     @Environment(LibraryModel.self) private var library
 
     var body: some View {
-        let isDimmed = library.draggingClipID == item.id || library.draggingClipIDs.contains(item.id)
+        // Multi-select drags use `UIDragInteraction` (`MultiSelectDragOverlay`) whose `session:didEndWith:` clears
+        // `draggingClipIDs` deterministically; single-card `.onDrag` relies on UIKit's native lift feedback so a
+        // cancelled or Split-View external drag never leaves a card stuck dimmed.
+        let isDimmed = library.draggingClipIDs.contains(item.id)
         ClipCard(
             item: item, width: width, height: height, collections: collections, isFocused: isFocused,
             collectionBadge: collectionBadge,

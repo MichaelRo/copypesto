@@ -26,8 +26,13 @@ extension HostedGlobals {
 
         @Test("AppState clears excludedCopyNotice on clipWasStored, lockHistory, moved changeCount, and expiry")
         func whenNoticeAgesOrStateResets_thenActiveExcludedCopyNoticeClears() {
+            let previousLockEnabled = AppDefaults.store.value(for: Setting.biometricLockEnabled)
+            AppDefaults.store.set(true, for: Setting.biometricLockEnabled)
+            defer { AppDefaults.store.set(previousLockEnabled, for: Setting.biometricLockEnabled) }
+
             let state = AppState()
             let now = Date.now
+            state.lastBiometricUnlock = now
             let notice = ExcludedCopyNotice(
                 bundleID: "com.1password.1password",
                 appName: "1Password",
@@ -48,6 +53,20 @@ extension HostedGlobals {
             state.excludedCopyNotice = notice
             state.lockHistory()
             #expect(state.excludedCopyNotice == nil)
+
+            // Shared monotonic sequence: Dismiss + Lock + clipWasStored never blocks future watcher notices,
+            // while an out-of-order older sequence IS rejected.
+            let staleSeq = state.nextExcludedCopySequence()
+            state.dismissExcludedCopyNotice()
+            state.lockHistory()
+            state.isHistoryLocked = false
+            state.clipWasStored()
+            state.setExcludedCopyNotice(notice, sequence: staleSeq)
+            #expect(state.excludedCopyNotice == nil)
+
+            let freshSeq = state.nextExcludedCopySequence()
+            state.setExcludedCopyNotice(notice, sequence: freshSeq)
+            #expect(state.excludedCopyNotice == notice)
         }
 
         @Test("Status menu shows Keep This Clip only when unlocked, unpaused, uncovered, and notice is current")

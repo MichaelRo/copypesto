@@ -90,11 +90,9 @@ public struct MobileChipStyle: ButtonStyle {
             }
         }
         .scaleEffect(isDropTargeted && !reduceMotion ? 1.04 : 1)
-        .animation(reduceMotion ? nil : .snappy(duration: 0.16), value: isDropTargeted)
         .foregroundStyle(isActive || isDropTargeted || contrast == .increased ? Color.primary : Color.primary
             .opacity(0.8))
         .opacity(isDimmed ? 0.35 : 1)
-        .animation(reduceMotion ? nil : .snappy(duration: 0.16), value: isDimmed)
         .frame(minWidth: touchMinimum, minHeight: touchMinimum)
         .contentShape(.rect)
     }

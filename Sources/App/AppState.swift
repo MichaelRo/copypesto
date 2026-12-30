@@ -5,6 +5,7 @@ import os
 import PestoCore
 import SwiftData
 import SwiftUI
+import Synchronization
 
 /// Central observable state object threaded through the view hierarchy.
 @MainActor
@@ -55,7 +56,10 @@ final class AppState {
     /// Ephemeral notice when a non-concealed copy was skipped while an excluded app was in front (ADR 0004).
     var excludedCopyNotice: ExcludedCopyNotice?
     @ObservationIgnored var excludedCopyDismissal: Task<Void, Never>?
-    @ObservationIgnored var excludedCopySequence: UInt64 = 0
+    /// Shared monotonic counter between `PasteboardWatcher.onExcludedNotice` and `AppState` dismissals so local
+    /// dismissals can never drift ahead of future watcher emissions.
+    @ObservationIgnored let excludedCopySequence = Mutex<UInt64>(0)
+    @ObservationIgnored var appliedExcludedCopySequence: UInt64 = 0
     @ObservationIgnored var keepExcludedCopyAction: (@MainActor (ExcludedCopyNotice) async -> Void)?
 
     /// The quiet line under the cards that says a double-click pastes (`ClickHintPolicy`).

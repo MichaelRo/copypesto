@@ -403,6 +403,7 @@ struct GridView: View {
             coordinator: dragCoordinator,
             host: isPinnedHost ? .pinnedWindow : .shelf,
             isVisible: isHostVisible,
+            isBlocked: { isConfirmingAction || appState.isCreatingCollection || appState.shelfAuthentication != nil },
             appState: appState
         ))
         .onAppear {

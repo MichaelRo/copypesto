@@ -21,6 +21,7 @@ struct CardDragSource: ViewModifier {
                     nsfwMode: card.nsfwMode,
                     onTap: { card.library.toggleSelection(card.item.id) }
                 )
+                .accessibilityHidden(true)
             }
         } else if card.concealment.allowsDrag {
             content.onDrag {
@@ -34,18 +35,22 @@ struct CardDragSource: ViewModifier {
                 let allowsExternal = card.concealment.allowsExternalDrag && !isInLockedCollection
                 let itemID = card.item.id
                 card.library.draggingClipID = itemID
+                card.library.draggingClipIDs = [itemID]
                 return ClipDrag.lazyProvider(
                     for: card.item,
                     container: state.historyContainer,
                     allowsExternal: allowsExternal,
                     resolvePolicy: { [weak state] in
                         guard let state, !state.isHistoryLockedNow(),
-                              !state.secretReveal.isHiddenByHand else { return nil }
-                        let mode = NSFWMode(rawValue: AppDefaults.store.value(for: Setting.nsfwMode)) ?? .blur
+                              !state.secretReveal.isCoveredForPrivacy(itemID) else { return nil }
+                        let selection = NSFWMode.Selection(
+                            displayModeRaw: AppDefaults.store.value(for: Setting.nsfwMode),
+                            strict: AppDefaults.store.value(for: Setting.skipSensitiveMedia)
+                        )
                         return SealedClipLoader.Policy(
                             lockedCollectionIDs: LockedCollections.current(),
                             requiresNonSecret: !state.secretReveal.isShown(itemID),
-                            nsfwMode: mode,
+                            nsfwMode: selection.displayMode,
                             isNSFWRevealed: state.secretReveal.isNSFWShown(itemID),
                             rejectsCredentials: true
                         )
@@ -164,7 +169,7 @@ struct SelectionAwareCard: View {
     @Environment(LibraryModel.self) private var library
 
     var body: some View {
-        let isDimmed = library.draggingClipIDs.contains(item.id)
+        let isDimmed = library.draggingClipID == item.id || library.draggingClipIDs.contains(item.id)
         ClipCard(
             item: item, width: width, height: height, collections: collections, isFocused: isFocused,
             collectionBadge: collectionBadge,

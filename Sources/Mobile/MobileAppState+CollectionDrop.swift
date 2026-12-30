@@ -26,7 +26,9 @@ extension MobileAppState {
             guard let self, !sourceIDs.isEmpty, !isHistoryLockedNow() else { return }
             let lock = secretReveal.collectionLock(locked: AppDefaults.store.value(for: Setting.lockedCollections))
             let eligible = sourceIDs.filter { id in
-                guard let item = historyStore?.item(for: id) else { return true }
+                guard let item = historyStore?.item(for: id),
+                      !item.isDeleted,
+                      secretReveal.concealment(for: item).allowsDrag else { return false }
                 return lock.admits(collectionID: item.collectionID, in: nil)
             }
             guard !eligible.isEmpty else { return }

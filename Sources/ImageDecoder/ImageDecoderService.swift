@@ -229,6 +229,27 @@ final class ImageDecoderService: NSObject, ImageDecoderXPCProtocol, NSXPCListene
         }
     }
 
+    func dragExportPicture(
+        data: Data, storedUTI: String, stripMetadata: Bool, reply: @escaping (Data?, String?) -> Void
+    ) {
+        let sendReply = unsafeBitCast(reply, to: (@Sendable (Data?, String?) -> Void).self)
+        guard data.count <= Self.maxInputBytes else {
+            sendReply(nil, nil)
+            return
+        }
+        Self.heavyQueue.async {
+            autoreleasepool {
+                guard let result = ImageDownsampler.dragExportPicture(
+                    from: data, storedUTI: storedUTI, stripMetadata: stripMetadata
+                ) else {
+                    sendReply(nil, nil)
+                    return
+                }
+                sendReply(result.data, result.uti)
+            }
+        }
+    }
+
     #if DEBUG
     func sandboxSelfTest(probePath: String, reply: @escaping (Bool, Bool, Bool) -> Void) {
         let canRead = FileManager.default.isReadableFile(atPath: probePath)

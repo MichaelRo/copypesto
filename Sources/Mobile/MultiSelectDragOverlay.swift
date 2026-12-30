@@ -5,7 +5,7 @@ import UIKit
 
 /// Native `UIDragInteraction` overlay activated only when dragging 1 of N (> 1) selected cards in multi-select mode,
 /// so single-card tap/contextMenu/scroll stay untouched while multi-select drags carry all N clips with UIKit's
-/// native stacked platter, count badge, and deterministic `sessionDidEnd` cleanup.
+/// native stacked platter, count badge, safe concealed preview, and deterministic `sessionDidEnd` cleanup.
 struct MultiSelectDragOverlay: UIViewRepresentable {
     let leadItemID: UUID
     let appState: MobileAppState
@@ -26,6 +26,8 @@ struct MultiSelectDragOverlay: UIViewRepresentable {
     func makeUIView(context: Context) -> UIView {
         let view = UIView()
         view.backgroundColor = .clear
+        view.isAccessibilityElement = false
+        view.accessibilityElementsHidden = true
         let drag = UIDragInteraction(delegate: context.coordinator)
         drag.isEnabled = true
         view.addInteraction(drag)
@@ -82,6 +84,7 @@ struct MultiSelectDragOverlay: UIViewRepresentable {
             var startedIDs: Set<UUID> = []
             for id in orderedIDs {
                 guard let item = store.item(for: id),
+                      !item.isDeleted,
                       appState.canUseBeforeExpiry(item),
                       lock.admits(collectionID: item.collectionID, in: item.collectionID) else { continue }
                 let concealment = appState.secretReveal.concealment(for: item, nsfwMode: nsfwMode)
@@ -95,18 +98,28 @@ struct MultiSelectDragOverlay: UIViewRepresentable {
                     allowsExternal: allowsExternal,
                     resolvePolicy: { [weak state] in
                         guard let state, !state.isHistoryLockedNow(),
-                              !state.secretReveal.isHiddenByHand else { return nil }
-                        let mode = NSFWMode(rawValue: AppDefaults.store.value(for: Setting.nsfwMode)) ?? .blur
+                              !state.secretReveal.isCoveredForPrivacy(id) else { return nil }
+                        let selection = NSFWMode.Selection(
+                            displayModeRaw: AppDefaults.store.value(for: Setting.nsfwMode),
+                            strict: AppDefaults.store.value(for: Setting.skipSensitiveMedia)
+                        )
                         return SealedClipLoader.Policy(
                             lockedCollectionIDs: LockedCollections.current(),
                             requiresNonSecret: !state.secretReveal.isShown(id),
-                            nsfwMode: mode,
+                            nsfwMode: selection.displayMode,
                             isNSFWRevealed: state.secretReveal.isNSFWShown(id),
                             rejectsCredentials: true
                         )
                     }
                 )
-                dragItems.append(UIDragItem(itemProvider: provider))
+                let dragItem = UIDragItem(itemProvider: provider)
+                let platter = Self.makePreview(
+                    for: item,
+                    concealed: concealment.isConcealed || item.analysisPending,
+                    coveredForPrivacy: appState.secretReveal.isCoveredForPrivacy(id)
+                )
+                dragItem.previewProvider = { platter }
+                dragItems.append(dragItem)
                 startedIDs.insert(id)
             }
             if !startedIDs.isEmpty {
@@ -117,8 +130,52 @@ struct MultiSelectDragOverlay: UIViewRepresentable {
         }
 
         func dragInteraction(_: UIDragInteraction, session _: any UIDragSession, didEndWith _: UIDropOperation) {
-            library.draggingClipID = nil
-            library.draggingClipIDs = []
+            library.clearDrag()
+        }
+
+        private static func makePreview(
+            for item: ClipboardItem, concealed: Bool, coveredForPrivacy: Bool
+        )
+        -> UIDragPreview {
+            let symbolName = concealed ? "lock.fill" : item.type.presentation.symbolName
+            let title: String
+            if concealed {
+                title = (coveredForPrivacy || item.analysisPending || item.sensitivityRaw == nil)
+                    ? String(localized: "Hidden clip")
+                    : String(localized: "Secret")
+            } else if let custom = item.customTitle?.trimmingCharacters(in: .whitespacesAndNewlines), !custom.isEmpty {
+                title = custom
+            } else {
+                let firstLine = item.displayPreviewText
+                    .components(separatedBy: .newlines)
+                    .map { $0.trimmingCharacters(in: .whitespaces) }
+                    .first(where: { !$0.isEmpty }) ?? ""
+                title = firstLine.isEmpty ? item.type.presentation.label : firstLine
+            }
+
+            let container = UIView(frame: CGRect(x: 0, y: 0, width: 204, height: 48))
+            container.backgroundColor = .secondarySystemGroupedBackground
+            container.layer.cornerRadius = 12
+            container.layer.cornerCurve = .continuous
+            container.layer.borderWidth = 1
+            container.layer.borderColor = UIColor.separator.cgColor
+
+            let icon = UIImageView(image: UIImage(systemName: symbolName))
+            icon.tintColor = .secondaryLabel
+            icon.contentMode = .scaleAspectFit
+            icon.frame = CGRect(x: 12, y: 14, width: 20, height: 20)
+            container.addSubview(icon)
+
+            let label = UILabel(frame: CGRect(x: 40, y: 8, width: 152, height: 32))
+            label.text = title
+            label.font = .preferredFont(forTextStyle: .subheadline)
+            label.textColor = .label
+            label.lineBreakMode = .byTruncatingTail
+            container.addSubview(label)
+
+            let params = UIDragPreviewParameters()
+            params.visiblePath = UIBezierPath(roundedRect: container.bounds, cornerRadius: 12)
+            return UIDragPreview(view: container, parameters: params)
         }
 
         static func orderedDragIDs(lead: UUID, selected: Set<UUID>, visibleOrder: [UUID]) -> [UUID] {

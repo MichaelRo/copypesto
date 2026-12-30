@@ -92,11 +92,17 @@ extension ClipboardCard {
         return flattened.isEmpty ? item.type.presentation.label : flattened
     }
 
-    func buildNativeDragSession(origin: NSPoint) -> CardDragSession? {
+    func buildNativeDragSession(origin: NSPoint, scale: CGFloat) -> CardDragSession? {
         let preview = compactDragPreview
-        let accent = accent
+        let style = CardDragPayloadBuilder.PlatterStyle(
+            colorScheme: colorScheme,
+            layoutDirection: layoutDirection,
+            surface: surface,
+            accent: accent,
+            scale: scale
+        )
         return actions.buildDragSession?(item, origin) { count in
-            CardDragPayloadBuilder.renderPlatter(preview: preview, count: count, accent: accent, scale: 2)
+            CardDragPayloadBuilder.renderPlatter(preview: preview, count: count, style: style)
         }
     }
 
@@ -273,9 +279,13 @@ extension ClipboardCard {
                             completion(nil, CocoaError(.fileReadNoPermission))
                             return
                         }
-                        let imageData = ImageDownsampler.dragExportPicture(
+                        guard let exported = await MediaDecoding.current.dragExportPicture(
                             from: rawData, storedUTI: storedMime, stripMetadata: stripMetadata
-                        ).data
+                        ) else {
+                            completion(nil, CocoaError(.fileReadCorruptFile))
+                            return
+                        }
+                        let imageData = exported.data
                         if isRenderedSVG {
                             let png = await MediaDecoding.current.svgThumbnailPNG(from: imageData, maxPixel: 1024)
                             completion(png, png == nil ? CocoaError(.fileReadCorruptFile) : nil)
@@ -315,10 +325,13 @@ extension ClipboardCard {
                     completion(nil, false, CocoaError(.fileReadNoPermission))
                     return
                 }
-                let data = ImageDownsampler.dragExportPicture(
+                guard let exported = await MediaDecoding.current.dragExportPicture(
                     from: rawData, storedUTI: request.storedUTI, stripMetadata: request.stripMetadata
-                ).data
-                let file = DragFile.write(data, named: request.name, forItemID: request.itemID)
+                ) else {
+                    completion(nil, false, CocoaError(.fileWriteUnknown))
+                    return
+                }
+                let file = DragFile.write(exported.data, named: request.name, forItemID: request.itemID)
                 if let file {
                     DragFile.scheduleCleanup(of: file, forItemID: request.itemID)
                 }
@@ -383,7 +396,7 @@ extension View {
         allowed: Bool,
         itemID: UUID,
         coordinator: CardDragCoordinator?,
-        makeSession: @escaping (NSPoint) -> CardDragSession?
+        makeSession: @escaping (NSPoint, CGFloat) -> CardDragSession?
     )
     -> some View {
         background {

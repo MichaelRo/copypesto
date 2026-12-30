@@ -143,10 +143,14 @@ struct LibrarySidebar: View {
                 }
             },
             onPerform: { providers in
+                let wasMultiSelect = library.draggingClipIDs.count > 1
                 targetedDrop = nil
-                library.draggingClipID = nil
+                library.clearDrag()
                 let ok = perform(providers)
-                if ok { dropCommitCount &+= 1 }
+                if ok {
+                    dropCommitCount &+= 1
+                    if wasMultiSelect { library.endSelection() }
+                }
                 return ok
             }
         )

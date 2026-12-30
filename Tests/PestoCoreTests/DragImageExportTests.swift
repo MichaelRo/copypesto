@@ -38,21 +38,60 @@ struct DragImageExportTests {
     @Test("stripMetadata false keeps original JPEG bytes and GPS untouched; true removes GPS and EXIF")
     func whenStripMetadataToggled_thenGPSKeptOrRemoved() throws {
         let jpeg = try Self.makeJPEGWithGPS()
-        let kept = ImageDownsampler.dragExportPicture(
+        let kept = try #require(ImageDownsampler.dragExportPicture(
             from: jpeg, storedUTI: UTType.jpeg.identifier, stripMetadata: false
-        )
+        ))
         #expect(kept.data == jpeg)
         #expect(kept.uti == UTType.jpeg.identifier)
 
-        let stripped = ImageDownsampler.dragExportPicture(
-            from: jpeg, storedUTI: UTType.jpeg.identifier, stripMetadata: true
-        )
+        let stripped = try #require(ImageDownsampler.dragExportPicture(
+            from: jpeg, storedUTI: "PUBLIC.JPEG", stripMetadata: true
+        ))
         #expect(stripped.uti == UTType.jpeg.identifier)
         let source = try #require(CGImageSourceCreateWithData(stripped.data as CFData, nil))
         let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any] ?? [:]
         #expect(props[kCGImagePropertyGPSDictionary] == nil)
         let exif = props[kCGImagePropertyExifDictionary] as? [CFString: Any] ?? [:]
         #expect(exif[kCGImagePropertyExifUserComment] == nil)
+    }
+
+    @Test("stripMetadata fails closed on corrupt bytes instead of leaking original data")
+    func whenStripMetadataCannotDecode_thenFailsClosed() {
+        let garbage = Data("not-an-image-with-gps".utf8)
+        let result = ImageDownsampler.dragExportPicture(
+            from: garbage, storedUTI: UTType.jpeg.identifier, stripMetadata: true
+        )
+        #expect(result == nil)
+    }
+
+    @Test("TIFF with GPS strips metadata and converts cleanly to PNG matching dragExportFileUTI")
+    func whenStrippingTIFF_thenExportsCleanPNG() throws {
+        let colorSpace = CGColorSpaceCreateDeviceRGB()
+        let context = try #require(CGContext(
+            data: nil, width: 12, height: 12, bitsPerComponent: 8, bytesPerRow: 0,
+            space: colorSpace, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ))
+        context.setFillColor(CGColor(red: 0.4, green: 0.2, blue: 0.7, alpha: 1))
+        context.fill(CGRect(x: 0, y: 0, width: 12, height: 12))
+        let cgImage = try #require(context.makeImage())
+        let tiff = NSMutableData()
+        let dest = try #require(CGImageDestinationCreateWithData(tiff, UTType.tiff.identifier as CFString, 1, nil))
+        CGImageDestinationAddImage(dest, cgImage, [
+            kCGImagePropertyGPSDictionary: [kCGImagePropertyGPSLatitude: 32.0, kCGImagePropertyGPSLatitudeRef: "N"]
+        ] as CFDictionary)
+        #expect(CGImageDestinationFinalize(dest))
+
+        let exported = try #require(ImageDownsampler.dragExportPicture(
+            from: tiff as Data, storedUTI: UTType.tiff.identifier, stripMetadata: true
+        ))
+        #expect(exported.uti == UTType.png.identifier)
+        #expect(exported.uti == ImageDownsampler.dragExportFileUTI(
+            storedUTI: UTType.tiff.identifier,
+            stripMetadata: true
+        ))
+        let source = try #require(CGImageSourceCreateWithData(exported.data as CFData, nil))
+        let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any] ?? [:]
+        #expect(props[kCGImagePropertyGPSDictionary] == nil)
     }
 
     @Test("dragExportFileUTI preserves JPEG, PNG, SVG, PDF, GIF and converts HEIC/TIFF to PNG when stripping")

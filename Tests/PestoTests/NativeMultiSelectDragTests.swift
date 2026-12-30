@@ -8,6 +8,11 @@ import Testing
 import UniformTypeIdentifiers
 @testable import Pesto
 
+@MainActor
+private final class NativeDragLockFlag {
+    var unlocked = true
+}
+
 extension HostedGlobals {
     @Suite("Native macOS multi-select drag, file promises, and host isolation", .serialized)
     @MainActor
@@ -99,7 +104,15 @@ extension HostedGlobals {
             try context.save()
 
             let platter = CardDragPayloadBuilder.renderPlatter(
-                preview: Text("3 clips").padding(6), count: 3, accent: .green, scale: 2
+                preview: Text("3 clips").padding(6),
+                count: 3,
+                style: .init(
+                    colorScheme: .dark,
+                    layoutDirection: .rightToLeft,
+                    surface: .black,
+                    accent: .green,
+                    scale: 2
+                )
             )
             #expect(platter != nil)
 
@@ -162,6 +175,78 @@ extension HostedGlobals {
             #expect(shelfStarted == 0)
             #expect(shelfEnded == 0)
             #expect(pinnedEnded == 0)
+        }
+
+        @Test("LazyDataProvider fulfills text via StoreMutationGate and blocks mid-drag History Lock")
+        func whenFulfillingLazyPasteboard_thenEnforcesLivePolicyAndMarker() throws {
+            let container = try ModelContainerSetup.makeInMemory()
+            let context = container.mainContext
+            let textClip = ClipboardItem(
+                type: .text, previewText: "Hello", contentHash: "fulfill-1", byteSize: 5,
+                deviceID: "test", sequenceNumber: 1
+            )
+            let sealed = try BlobEncryption().encrypt(Data("Hello world".utf8))
+            textClip.blob = ClipboardBlob(
+                encryptedData: sealed.ciphertext, nonceData: sealed.nonce, mimeType: UTType.utf8PlainText.identifier
+            )
+            context.insert(textClip)
+            try context.save()
+
+            let lockFlag = NativeDragLockFlag()
+            let policy: @MainActor @Sendable () -> SealedClipLoader.Policy? = {
+                lockFlag.unlocked ? SealedClipLoader.Policy(lockedCollectionIDs: []) : nil
+            }
+            let session = try #require(CardDragPayloadBuilder.makeSession(
+                entries: [.init(item: textClip, allowsExternal: true, offersFile: false, resolvePolicy: policy)],
+                previewImage: nil, originInView: .zero, host: .shelf, appState: nil
+            ))
+            let writer = try #require(session.items[0].item as? NSPasteboardItem)
+            let pb = NSPasteboard.withUniqueName()
+            defer { pb.releaseGlobally() }
+            pb.clearContents()
+            pb.writeObjects([writer])
+            #expect(pb.string(forType: .string) == "Hello world")
+            #expect(pb.data(forType: NSPasteboard.PasteboardType(DragTypes.clipIDType)) == Data([1]))
+
+            lockFlag.unlocked = false
+            let lockedSession = try #require(CardDragPayloadBuilder.makeSession(
+                entries: [.init(item: textClip, allowsExternal: true, offersFile: false, resolvePolicy: policy)],
+                previewImage: nil, originInView: .zero, host: .shelf, appState: nil
+            ))
+            let lockedWriter = try #require(lockedSession.items[0].item as? NSPasteboardItem)
+            pb.clearContents()
+            pb.writeObjects([lockedWriter])
+            #expect(pb.string(forType: .string) == nil)
+        }
+
+        @Test("Secret-only drag session omits external drop operations")
+        func whenDraggingOnlySecrets_thenAllowsExternalIsFalse() throws {
+            let secretClip = ClipboardItem(
+                type: .text, previewText: "****", sensitivity: .apiKey, contentHash: "fulfill-2", byteSize: 20,
+                deviceID: "test", sequenceNumber: 2
+            )
+            let secretSession = try #require(CardDragPayloadBuilder.makeSession(
+                entries: [.init(item: secretClip, allowsExternal: false, offersFile: false, resolvePolicy: { nil })],
+                previewImage: nil, originInView: .zero, host: .shelf, appState: nil
+            ))
+            #expect(!secretSession.allowsExternal)
+        }
+
+        @Test("CardDragCoordinator purges anchors on unregister and deactivation (preventing retention leaks)")
+        func whenCoordinatorDeactivatesOrUnregisters_thenAnchorsAreCleared() {
+            let coordinator = CardDragCoordinator(host: .shelf)
+            let view = NSView(frame: NSRect(x: 0, y: 0, width: 100, height: 100))
+            let idA = UUID()
+            let idB = UUID()
+            coordinator.register(id: idA, view: view, isAllowed: { true }, makeSession: { _, _ in nil })
+            coordinator.register(id: idB, view: view, isAllowed: { true }, makeSession: { _, _ in nil })
+            #expect(coordinator.registeredAnchorCount == 2)
+
+            coordinator.unregister(id: idA, view: view)
+            #expect(coordinator.registeredAnchorCount == 1)
+
+            coordinator.setActive(false, host: .shelf, appState: AppState())
+            #expect(coordinator.registeredAnchorCount == 0)
         }
     }
 }

@@ -123,10 +123,11 @@ struct CollectionChipStrip<Chip: View>: View {
     }
 
     private func performDrop(kind: CollectionChipDrop.Kind, providers: [NSItemProvider], at point: CGPoint) -> Bool {
+        let wasMultiSelect = kind == .clip && library.draggingClipIDs.count > 1
         defer {
             activeDrop = nil
             activeEdge = nil
-            library.draggingClipID = nil
+            library.clearDrag()
             if kind == .collection { draggingCollectionID = nil }
         }
         let succeeded: Bool
@@ -150,7 +151,10 @@ struct CollectionChipStrip<Chip: View>: View {
                 from: providers, relativeTo: insertion.id, side: insertion.side
             )
         }
-        if succeeded { dropCommitCount &+= 1 }
+        if succeeded {
+            dropCommitCount &+= 1
+            if wasMultiSelect { library.endSelection() }
+        }
         return succeeded
     }
 

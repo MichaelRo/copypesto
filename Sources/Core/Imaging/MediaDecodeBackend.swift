@@ -48,11 +48,19 @@ public protocol MediaDecodeBackend: Sendable {
     func pictureSignals(from data: Data) async -> PictureSignals?
     func screeningFrames(from data: Data, maxPixel: Int, maxFrames: Int) async -> [Data]?
     func ingestProbe(from data: Data, readingSignals: Bool) async -> MediaIngestProbe?
+    func dragExportPicture(from data: Data, storedUTI: String, stripMetadata: Bool) async -> (data: Data, uti: String)?
 }
 
 public extension MediaDecodeBackend {
     var decodesInProcess: Bool {
         false
+    }
+
+    func dragExportPicture(
+        from data: Data, storedUTI: String, stripMetadata: Bool
+    ) async
+    -> (data: Data, uti: String)? {
+        stripMetadata ? nil : (data, storedUTI)
     }
 
     /// Re-encodes an animated picture into a GIF that fits within `maxBytes`, stepping down pixel size and frame count
@@ -136,6 +144,13 @@ public struct InProcessMediaDecodeBackend: MediaDecodeBackend {
 
     public func ingestProbe(from _: Data, readingSignals _: Bool) async -> MediaIngestProbe? {
         nil
+    }
+
+    public func dragExportPicture(
+        from data: Data, storedUTI: String, stripMetadata: Bool
+    ) async
+    -> (data: Data, uti: String)? {
+        ImageDownsampler.dragExportPicture(from: data, storedUTI: storedUTI, stripMetadata: stripMetadata)
     }
 }
 

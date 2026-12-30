@@ -22,9 +22,8 @@ extension AppState {
             ))) ?? []
             let byID = Dictionary(fetched.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
             for id in dragged {
-                if let item = byID[id] {
-                    guard collectionLock.admits(collectionID: item.collectionID, in: nil) else { continue }
-                }
+                guard let item = byID[id], !item.isDeleted,
+                      collectionLock.admits(collectionID: item.collectionID, in: nil) else { continue }
                 eligible.append(id)
             }
         } else {

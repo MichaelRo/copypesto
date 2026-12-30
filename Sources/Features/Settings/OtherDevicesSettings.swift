@@ -53,8 +53,8 @@ struct OtherDevicesSettings: View {
                     "Photo metadata",
                     message: """
                     Removes GPS location, camera model, date and author metadata when you drag a photo out of Pesto \
-                    into another app. JPEG and PNG photos keep their original pixels; HEIC and TIFF photos convert \
-                    to clean PNG or JPEG. Off by default so originals stay untouched.
+                    into another app. JPEG and PNG photos keep their original pixels; HEIC, TIFF and WebP photos \
+                    convert to clean PNG. Off by default so originals stay untouched.
                     """
                 )
             }

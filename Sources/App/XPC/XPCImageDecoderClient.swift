@@ -18,6 +18,11 @@ final class XPCImageDecoderClient: MediaDecodeBackend, Sendable {
         let lightTriState: Int
     }
 
+    private struct DragExportOutcome {
+        let data: Data?
+        let uti: String?
+    }
+
     struct SandboxProbeOutcome {
         let canRead: Bool
         let isSandboxed: Bool
@@ -165,6 +170,22 @@ final class XPCImageDecoderClient: MediaDecodeBackend, Sendable {
             proxy.ingestProbe(data: data, readingSignals: readingSignals) { finish($0) }
         }) else { return nil }
         return try? JSONDecoder().decode(MediaIngestProbe.self, from: encoded)
+    }
+
+    func dragExportPicture(
+        from data: Data, storedUTI: String, stripMetadata: Bool
+    ) async
+    -> (data: Data, uti: String)? {
+        guard stripMetadata else {
+            return (data, ImageDownsampler.dragExportFileUTI(storedUTI: storedUTI, stripMetadata: false))
+        }
+        let outcome = await channel.call(fallback: DragExportOutcome(data: nil, uti: nil)) { proxy, finish in
+            proxy.dragExportPicture(data: data, storedUTI: storedUTI, stripMetadata: true) { outData, outUTI in
+                finish(DragExportOutcome(data: outData, uti: outUTI))
+            }
+        }
+        guard let outData = outcome.data, let outUTI = outcome.uti else { return nil }
+        return (outData, outUTI)
     }
 
     #if DEBUG

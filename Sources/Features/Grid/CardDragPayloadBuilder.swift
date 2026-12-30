@@ -16,6 +16,18 @@ enum CardDragPayloadBuilder {
         let resolvePolicy: @MainActor @Sendable () -> SealedClipLoader.Policy?
     }
 
+    struct PlatterStyle {
+        let colorScheme: ColorScheme
+        let layoutDirection: LayoutDirection
+        let surface: Color
+        let accent: Color
+        let scale: CGFloat
+    }
+
+    /// Fixed 1-byte marker for `DragTypes.clipIDType` on macOS: internal drop targets read `appState.draggingItemIDs`
+    /// directly, so Pesto never exposes persistent clip UUIDs on the global macOS drag pasteboard.
+    private nonisolated static let internalDragMarker = Data([1])
+
     private static let promiseQueue: OperationQueue = {
         let queue = OperationQueue()
         queue.name = "net.copypesto.drag.filepromise"
@@ -58,6 +70,7 @@ enum CardDragPayloadBuilder {
             items: draggingItems,
             draggedIDs: entries.map(\.item.id),
             host: host,
+            allowsExternal: entries.contains(where: \.allowsExternal),
             appState: appState,
             retainedProviders: retained
         )
@@ -66,8 +79,7 @@ enum CardDragPayloadBuilder {
     static func renderPlatter<Preview: View>(
         preview: Preview,
         count: Int,
-        accent: Color,
-        scale: CGFloat
+        style: PlatterStyle
     )
     -> NSImage? {
         let view = ZStack(alignment: .topTrailing) {
@@ -87,14 +99,18 @@ enum CardDragPayloadBuilder {
                     .foregroundStyle(.white)
                     .padding(.horizontal, 6)
                     .padding(.vertical, 2)
-                    .background(Capsule().fill(accent))
+                    .background(Capsule().fill(style.accent))
                     .overlay(Capsule().strokeBorder(Color.opaqueSurface, lineWidth: 1.5))
                     .offset(x: 6, y: -6)
             }
         }
         .padding(8)
+        .environment(\.colorScheme, style.colorScheme)
+        .environment(\.layoutDirection, style.layoutDirection)
+        .environment(\.pestoSurface, style.surface)
+        .environment(\.pestoAccent, style.accent)
         let renderer = ImageRenderer(content: view)
-        renderer.scale = max(scale, 1)
+        renderer.scale = max(style.scale, 1)
         return renderer.nsImage
     }
 
@@ -119,9 +135,7 @@ enum CardDragPayloadBuilder {
                 ),
                 resolvePolicy: entry.resolvePolicy
             )
-            let provider = ClipFilePromiseProvider(
-                itemID: item.id, fileType: exportUTI, delegate: delegate
-            )
+            let provider = ClipFilePromiseProvider(fileType: exportUTI, delegate: delegate)
             return (provider, [delegate])
         }
 
@@ -133,13 +147,6 @@ enum CardDragPayloadBuilder {
     }
 
     private final class ClipFilePromiseProvider: NSFilePromiseProvider {
-        private let itemID: UUID
-
-        init(itemID: UUID, fileType: String, delegate: any NSFilePromiseProviderDelegate) {
-            self.itemID = itemID
-            super.init(fileType: fileType, delegate: delegate)
-        }
-
         override func writableTypes(for pasteboard: NSPasteboard) -> [NSPasteboard.PasteboardType] {
             var types = super.writableTypes(for: pasteboard)
             let ownType = NSPasteboard.PasteboardType(DragTypes.clipIDType)
@@ -149,7 +156,7 @@ enum CardDragPayloadBuilder {
 
         override func pasteboardPropertyList(forType type: NSPasteboard.PasteboardType) -> Any? {
             if type.rawValue == DragTypes.clipIDType {
-                return Data(itemID.uuidString.utf8)
+                return CardDragPayloadBuilder.internalDragMarker
             }
             return super.pasteboardPropertyList(forType: type)
         }
@@ -207,9 +214,14 @@ enum CardDragPayloadBuilder {
                     finish(CocoaError(.fileReadNoPermission))
                     return
                 }
-                let exported = ImageDownsampler.dragExportPicture(
+                // All macOS ImageIO metadata stripping runs inside sandboxed PestoImageDecoder.xpc (ADR 0019) and
+                // fails closed if the helper or stripping fails.
+                guard let exported = await MediaDecoding.current.dragExportPicture(
                     from: loaded.payload, storedUTI: storedUTI, stripMetadata: stripMetadata
-                )
+                ) else {
+                    finish(CocoaError(.fileWriteUnknown))
+                    return
+                }
                 do {
                     try exported.data.write(to: url, options: .atomic)
                     finish(nil)
@@ -253,18 +265,21 @@ enum CardDragPayloadBuilder {
                 guard !isRemoteFile else { return [ownType] }
                 return [.fileURL, NSPasteboard.PasteboardType(DragTypes.filenamesPboardType), ownType]
             case .image:
-                guard let storedUTI else { return [ownType] }
-                let exportUTI = ImageDownsampler.dragExportFileUTI(storedUTI: storedUTI, stripMetadata: stripMetadata)
-                return DragTypes.imageIdentifiers(storedUTI: exportUTI).map { NSPasteboard.PasteboardType($0) }
-                    + [ownType]
+                // In-memory-only images (e.g. revealed secret/NSFW pictures) never run unsandboxed ImageIO on the main
+                // process (ADR 0019). When `stripMetadata` is on, fail closed for synchronous in-memory image delivery
+                // rather than handing out unstripped pixels; otherwise serve only the stored UTI bytes verbatim.
+                guard !stripMetadata, let storedUTI else { return [ownType] }
+                let canonical = ImageDownsampler.dragExportFileUTI(storedUTI: storedUTI, stripMetadata: false)
+                return [NSPasteboard.PasteboardType(canonical), ownType]
             }
         }
 
+        /// AppKit invokes `NSPasteboardItemDataProvider` synchronously on the main thread at drop time.
         func pasteboard(
             _: NSPasteboard?, item: NSPasteboardItem, provideDataForType type: NSPasteboard.PasteboardType
         ) {
             if type.rawValue == DragTypes.clipIDType {
-                item.setData(Data(itemID.uuidString.utf8), forType: type)
+                item.setData(CardDragPayloadBuilder.internalDragMarker, forType: type)
                 return
             }
             guard allowsExternal, let container else { return }
@@ -287,92 +302,45 @@ enum CardDragPayloadBuilder {
             }
         }
 
-        @MainActor
         private static func resolveSynchronously(
             _ request: LazyPayloadRequest, policy: SealedClipLoader.Policy
         )
         -> ResolvedDragPayload? {
-            guard let record = fetchAuthorizedRecord(
-                id: request.id, in: request.container, policy: policy
-            ) else { return nil }
             switch request.kind {
-            case .text, .code, .color, .url:
-                return resolveText(record, typeRaw: request.typeRaw)
             case .file:
-                return resolveFiles(record, typeRaw: request.typeRaw)
+                guard let urls = SealedClipLoader.verifiedLocalFileURLsSynchronously(
+                    itemID: request.id, container: request.container, policy: policy
+                ) else { return nil }
+                if request.typeRaw == NSPasteboard.PasteboardType.fileURL.rawValue, let first = urls.first {
+                    return .string(first.absoluteString)
+                }
+                if request.typeRaw == DragTypes.filenamesPboardType,
+                   let data = try? PropertyListSerialization.data(
+                       fromPropertyList: urls.map(\.path), format: .xml, options: 0
+                   )
+                {
+                    return .data(data)
+                }
+                return nil
+
+            case .text, .code, .color, .url:
+                guard let loaded = SealedClipLoader.loadSynchronously(
+                    itemID: request.id, container: request.container, policy: policy
+                ), let text = String(data: loaded.payload, encoding: .utf8), !text.isEmpty else { return nil }
+                if request.typeRaw == NSPasteboard.PasteboardType.URL.rawValue {
+                    let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+                    guard let url = URL(string: trimmed), url.scheme != nil else { return nil }
+                    return .string(url.absoluteString)
+                }
+                return .string(text)
+
             case .image:
-                return resolveImage(
-                    record, storedUTI: request.storedUTI, stripMetadata: request.stripMetadata, typeRaw: request.typeRaw
-                )
+                guard !request.stripMetadata,
+                      let loaded = SealedClipLoader.loadSynchronously(
+                          itemID: request.id, container: request.container, policy: policy
+                      ), !loaded.payload.isEmpty else { return nil }
+                return .data(loaded.payload)
             }
-        }
-
-        @MainActor
-        private static func fetchAuthorizedRecord(
-            id: UUID, in container: ModelContainer, policy: SealedClipLoader.Policy
-        )
-        -> ClipboardItem? {
-            let context = ModelContext(container)
-            var descriptor = FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.id == id })
-            descriptor.fetchLimit = 1
-            guard let record = try? context.fetch(descriptor).first,
-                  !record.isDeleted,
-                  !record.analysisPending,
-                  record.timedExpiry.map({ $0 > .now }) != false else { return nil }
-            if let collectionID = record.collectionID, policy.lockedCollectionIDs.contains(collectionID) { return nil }
-            if policy.rejectsCredentials, record.sensitivityRaw != nil, record.isKeptConcealedCopy { return nil }
-            if policy.requiresNonSecret, record.sensitivityRaw != nil { return nil }
-            let covered = record.isAlwaysCovered || (record.isNSFW && policy.nsfwMode.detectsContent)
-            return covered && !policy.isNSFWRevealed ? nil : record
-        }
-
-        @MainActor
-        private static func resolveText(_ record: ClipboardItem, typeRaw: String) -> ResolvedDragPayload? {
-            guard let text = record.blob?.decryptedData().flatMap({ String(data: $0, encoding: .utf8) })
-                ?? (record.displayPreviewText.isEmpty ? nil : record.displayPreviewText),
-                !text.isEmpty else { return nil }
-            if typeRaw == NSPasteboard.PasteboardType.URL.rawValue {
-                let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-                guard let url = URL(string: trimmed), url.scheme != nil else { return nil }
-                return .string(url.absoluteString)
-            }
-            return .string(text)
-        }
-
-        @MainActor
-        private static func resolveFiles(_ record: ClipboardItem, typeRaw: String) -> ResolvedDragPayload? {
-            guard !record.isRemote, record.syncOrigin == nil else { return nil }
-            let urls = FileClip.urls(from: record.displayPreviewText)
-            guard !urls.isEmpty else { return nil }
-            if typeRaw == NSPasteboard.PasteboardType.fileURL.rawValue, let first = urls.first {
-                return .string(first.absoluteString)
-            }
-            if typeRaw == DragTypes.filenamesPboardType,
-               let data = try? PropertyListSerialization.data(
-                   fromPropertyList: urls.map(\.path), format: .xml, options: 0
-               )
-            {
-                return .data(data)
-            }
-            return nil
-        }
-
-        @MainActor
-        private static func resolveImage(
-            _ record: ClipboardItem, storedUTI: String?, stripMetadata: Bool, typeRaw: String
-        )
-        -> ResolvedDragPayload? {
-            guard let rawData = record.blob?.decryptedData(), !rawData.isEmpty, let storedUTI else { return nil }
-            let exported = ImageDownsampler.dragExportPicture(
-                from: rawData, storedUTI: storedUTI, stripMetadata: stripMetadata
-            )
-            if typeRaw == UTType.png.identifier, exported.uti != UTType.png.identifier {
-                guard let rep = NSImage(data: exported.data)?.tiffRepresentation
-                    .flatMap(NSBitmapImageRep.init(data:)),
-                    let png = rep.representation(using: .png, properties: [:]) else { return nil }
-                return .data(png)
-            }
-            return .data(exported.data)
         }
     }
 }

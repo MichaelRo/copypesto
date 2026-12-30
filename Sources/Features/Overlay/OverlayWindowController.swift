@@ -20,6 +20,7 @@ final class OverlayWindowController {
     private var isRetakingKeyFocus = false
     private var dragClearancePhase = ShelfDragClearance.Phase.insidePanel
     private var dragClearanceIsLive = true
+    private var chipReentryDwellTimer: Timer?
     /// Bumped by every show() so a hide animation that finishes after a re-show cannot order the panel out.
     private var showGeneration = 0
     private var pendingCompletion: (() -> Void)?
@@ -114,6 +115,9 @@ final class OverlayWindowController {
         showGeneration += 1
         panel.contentView?.layer?.removeAnimation(forKey: "hideOverlay")
         panel.contentView?.layer?.removeAnimation(forKey: "dragClearanceOpacity")
+        chipReentryDwellTimer?.invalidate()
+        chipReentryDwellTimer = nil
+        dragClearancePhase = .insidePanel
         dragClearanceIsLive = true
         let frame = BottomShelfPositioning.frame(banners: appState.shelfTopOverflow)
         panel.setFrame(frame, display: false)
@@ -180,6 +184,9 @@ final class OverlayWindowController {
         stopAXPolling()
         let panelRef = panel
         let alreadyCleared = !dragClearanceIsLive
+        chipReentryDwellTimer?.invalidate()
+        chipReentryDwellTimer = nil
+        dragClearancePhase = .insidePanel
         dragClearanceIsLive = true
         panelRef.ignoresMouseEvents = false
         panelRef.contentView?.layer?.removeAnimation(forKey: "dragClearanceOpacity")
@@ -422,6 +429,8 @@ private extension OverlayWindowController {
     func beginDragClearance() {
         // Never hijack a drag started from the Floating Window while the bottom shelf is closed.
         guard appState.isOverlayVisible, !isHiding else { return }
+        chipReentryDwellTimer?.invalidate()
+        chipReentryDwellTimer = nil
         dragClearancePhase = .insidePanel
         dragClearanceIsLive = true
         panel.ignoresMouseEvents = false
@@ -443,8 +452,34 @@ private extension OverlayWindowController {
             now: ProcessInfo.processInfo.systemUptime
         )
         dragClearancePhase = step.phase
+        syncChipReentryDwellTimer(for: step.phase)
         guard step.isLive != dragClearanceIsLive else { return }
         applyDragClearanceLive(step.isLive)
+    }
+
+    /// Arms a single one-shot timer in `.common` RunLoop mode while the pointer rests stationary over the chip strip
+    /// of a cleared shelf, so holding still for `ShelfDragClearance.chipReentryDwell` wakes the shelf even without
+    /// further `movedTo:` callbacks.
+    func syncChipReentryDwellTimer(for phase: ShelfDragClearance.Phase) {
+        if case let .cleared(chipEnteredAt: .some(enteredAt)) = phase {
+            guard chipReentryDwellTimer == nil else { return }
+            let remaining = max(
+                0.01,
+                ShelfDragClearance.chipReentryDwell - (ProcessInfo.processInfo.systemUptime - enteredAt)
+            )
+            let timer = Timer(timeInterval: remaining + 0.005, repeats: false) { [weak self] _ in
+                guard let self else { return }
+                MainActor.assumeIsolated {
+                    self.chipReentryDwellTimer = nil
+                    self.updateDragClearance(pointer: NSEvent.mouseLocation)
+                }
+            }
+            RunLoop.main.add(timer, forMode: .common)
+            chipReentryDwellTimer = timer
+        } else {
+            chipReentryDwellTimer?.invalidate()
+            chipReentryDwellTimer = nil
+        }
     }
 
     func applyDragClearanceLive(_ isLive: Bool) {
@@ -480,6 +515,8 @@ private extension OverlayWindowController {
     /// drop handler has already completed. Closes the shelf if dropped outside, or restores live state and keyboard
     /// focus if ended or cancelled inside the shelf.
     func finishNativeDragClearance() {
+        chipReentryDwellTimer?.invalidate()
+        chipReentryDwellTimer = nil
         let endedOutside = Self.shouldDismissAfterDrag(phase: dragClearancePhase)
         dragClearancePhase = .insidePanel
         guard !isHiding, appState.isOverlayVisible else { return }

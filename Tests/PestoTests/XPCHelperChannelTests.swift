@@ -137,6 +137,12 @@ private final class FakeDecoderProxy: NSObject, ImageDecoderXPCProtocol, @unchec
         reply(nil)
     }
 
+    func dragExportPicture(
+        data _: Data, storedUTI _: String, stripMetadata _: Bool, reply: @escaping (Data?, String?) -> Void
+    ) {
+        reply(nil, nil)
+    }
+
     #if DEBUG
     func sandboxSelfTest(probePath _: String, reply: @escaping (Bool, Bool, Bool) -> Void) {
         reply(false, true, false)

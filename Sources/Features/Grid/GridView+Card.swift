@@ -398,6 +398,11 @@ extension GridView {
         let targetClips = clips(targetIDs)
         let candidates = targetClips.isEmpty ? [leadItem] : targetClips
         let entries: [CardDragPayloadBuilder.Entry] = candidates.compactMap { clip in
+            guard !clip.isDeleted,
+                  appState.collectionLock.admits(
+                      collectionID: clip.collectionID,
+                      in: appState.selectedCollectionID
+                  ) else { return nil }
             let isShown = revealedIDs.contains(clip.id)
             let concealment = CardConcealment(
                 item: clip,
@@ -434,12 +439,15 @@ extension GridView {
                   !appState.isContentCovered(
                       screenSharingPrivacy: AppDefaults.store.value(for: Setting.screenSharingPrivacy)
                   ) else { return nil }
-            let mode = NSFWMode(rawValue: AppDefaults.store.value(for: Setting.nsfwMode)) ?? .blur
+            let selection = NSFWMode.Selection(
+                displayModeRaw: AppDefaults.store.value(for: Setting.nsfwMode),
+                strict: AppDefaults.store.value(for: Setting.skipSensitiveMedia)
+            )
             return SealedClipLoader.Policy(
                 lockedCollectionIDs: LockedCollections.current(),
                 requiresNonSecret: !appState.revealedSecretIDs.contains(itemID),
-                nsfwMode: mode,
-                isNSFWRevealed: revealedIDs.contains(itemID),
+                nsfwMode: selection.displayMode,
+                isNSFWRevealed: appState.revealedCoverIDs.contains(itemID),
                 rejectsCredentials: true
             )
         }

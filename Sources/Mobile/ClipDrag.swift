@@ -177,9 +177,13 @@ enum ClipDrag {
                         completion(nil, CocoaError(.fileReadNoPermission))
                         return
                     }
-                    let imageData = ImageDownsampler.dragExportPicture(
+                    guard let exported = ImageDownsampler.dragExportPicture(
                         from: rawData, storedUTI: storedMime, stripMetadata: stripMetadata
-                    ).data
+                    ) else {
+                        completion(nil, CocoaError(.fileReadCorruptFile))
+                        return
+                    }
+                    let imageData = exported.data
                     if isStoredForm {
                         completion(imageData, nil)
                     } else {

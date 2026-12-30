@@ -18,7 +18,7 @@ final class CardDragCoordinator {
     struct AnchorEntry {
         weak var view: NSView?
         let isAllowed: () -> Bool
-        let makeSession: (NSPoint) -> CardDragSession?
+        let makeSession: (NSPoint, CGFloat) -> CardDragSession?
     }
 
     private struct PendingDrag {
@@ -32,8 +32,9 @@ final class CardDragCoordinator {
 
     weak var appState: AppState?
     var host: GridHost
+    var isBlocked: () -> Bool = { false }
     private var anchors: [UUID: AnchorEntry] = [:]
-    private var localMonitor: Any?
+    private nonisolated(unsafe) var localMonitor: Any?
     private weak var monitoredWindow: NSWindow?
     private var pending: PendingDrag?
     private var activeSession: CardDragSession?
@@ -42,12 +43,19 @@ final class CardDragCoordinator {
         self.host = host
     }
 
+    deinit {
+        if let monitor = localMonitor {
+            NSEvent.removeMonitor(monitor)
+        }
+    }
+
     func register(
         id: UUID,
         view: NSView,
         isAllowed: @escaping () -> Bool,
-        makeSession: @escaping (NSPoint) -> CardDragSession?
+        makeSession: @escaping (NSPoint, CGFloat) -> CardDragSession?
     ) {
+        anchors = anchors.filter { $0.value.view != nil }
         anchors[id] = AnchorEntry(view: view, isAllowed: isAllowed, makeSession: makeSession)
         if monitoredWindow == nil, let window = view.window {
             monitoredWindow = window
@@ -60,19 +68,27 @@ final class CardDragCoordinator {
         }
     }
 
-    func setActive(_ active: Bool, host: GridHost, appState: AppState) {
+    func setActive(_ active: Bool, host: GridHost, appState: AppState, isBlocked: @escaping () -> Bool = { false }) {
         self.host = host
         self.appState = appState
+        self.isBlocked = isBlocked
         if active {
             installMonitorIfNeeded()
         } else {
             removeMonitor()
             pending = nil
+            anchors.removeAll()
         }
     }
 
     func attachWindow(_ window: NSWindow?) {
-        monitoredWindow = window
+        if let window {
+            monitoredWindow = window
+        }
+    }
+
+    var registeredAnchorCount: Int {
+        anchors.count
     }
 
     private func installMonitorIfNeeded() {
@@ -94,8 +110,9 @@ final class CardDragCoordinator {
 
     private func handleEvent(_ event: NSEvent) -> NSEvent? {
         guard activeSession == nil,
+              let monitoredWindow,
               let window = event.window,
-              monitoredWindow == nil || window === monitoredWindow else
+              window === monitoredWindow else
         {
             if event.type == .leftMouseUp { pending = nil }
             return event
@@ -104,7 +121,8 @@ final class CardDragCoordinator {
         case .leftMouseDown:
             pending = nil
             guard event.clickCount == 1,
-                  !(window.firstResponder is NSTextView),
+                  !isBlocked(),
+                  !Self.hitsInteractiveControl(in: window, at: event.locationInWindow),
                   let hit = hitAnchor(in: window, at: event.locationInWindow) else { return event }
             pending = PendingDrag(
                 itemID: hit.id, view: hit.view, originInWindow: event.locationInWindow, downEvent: event
@@ -112,7 +130,7 @@ final class CardDragCoordinator {
             return event
 
         case .leftMouseDragged:
-            guard let pending, let view = pending.view, view.window === window else {
+            guard let pending, let view = pending.view, view.window === window, !isBlocked() else {
                 self.pending = nil
                 return event
             }
@@ -124,7 +142,8 @@ final class CardDragCoordinator {
             self.pending = nil
             guard let entry = anchors[pending.itemID], entry.isAllowed() else { return event }
             let localOrigin = view.convert(pending.originInWindow, from: nil)
-            guard let session = entry.makeSession(localOrigin), !session.items.isEmpty else { return event }
+            let scale = window.backingScaleFactor
+            guard let session = entry.makeSession(localOrigin, scale), !session.items.isEmpty else { return event }
             activeSession = session
             session.onFinish = { [weak self] in self?.activeSession = nil }
             view.beginDraggingSession(with: session.items, event: pending.downEvent, source: session)
@@ -139,11 +158,24 @@ final class CardDragCoordinator {
         }
     }
 
+    /// Rejects drags starting on interactive AppKit controls (buttons, text fields, text editors, scrollbars) while
+    /// still letting users drag cards freely when the Search field in the command bar has keyboard focus.
+    private static func hitsInteractiveControl(in window: NSWindow, at locationInWindow: NSPoint) -> Bool {
+        var current = window.contentView?.hitTest(locationInWindow)
+        while let view = current {
+            if view is NSControl || view is NSTextView || view is NSScroller {
+                return true
+            }
+            current = view.superview
+        }
+        return false
+    }
+
     private func hitAnchor(in window: NSWindow, at locationInWindow: NSPoint) -> (id: UUID, view: NSView)? {
         for (id, entry) in anchors {
             guard let view = entry.view, view.window === window, !view.isHiddenOrHasHiddenAncestor else { continue }
             let point = view.convert(locationInWindow, from: nil)
-            if view.bounds.contains(point), entry.isAllowed() {
+            if view.visibleRect.contains(point), entry.isAllowed() {
                 return (id, view)
             }
         }
@@ -156,11 +188,21 @@ struct CardDragAnchor: NSViewRepresentable {
     let itemID: UUID
     let coordinator: CardDragCoordinator?
     let isAllowed: () -> Bool
-    let makeSession: (NSPoint) -> CardDragSession?
+    let makeSession: (NSPoint, CGFloat) -> CardDragSession?
 
     final class PassiveAnchorView: NSView {
+        weak var coordinator: CardDragCoordinator?
+        var itemID: UUID?
+
         override func hitTest(_: NSPoint) -> NSView? {
             nil
+        }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            if window == nil, let itemID {
+                coordinator?.unregister(id: itemID, view: self)
+            }
         }
     }
 
@@ -171,12 +213,20 @@ struct CardDragAnchor: NSViewRepresentable {
     }
 
     func updateNSView(_ view: PassiveAnchorView, context _: Context) {
+        if let previousID = view.itemID, previousID != itemID {
+            view.coordinator?.unregister(id: previousID, view: view)
+        }
+        view.coordinator = coordinator
+        view.itemID = itemID
         coordinator?.register(id: itemID, view: view, isAllowed: isAllowed, makeSession: makeSession)
     }
 
     static func dismantleNSView(_ view: PassiveAnchorView, coordinator _: ()) {
-        // Unregistration happens naturally via weak reference on `AnchorEntry.view`.
-        _ = view
+        if let itemID = view.itemID {
+            view.coordinator?.unregister(id: itemID, view: view)
+        }
+        view.coordinator = nil
+        view.itemID = nil
     }
 }
 
@@ -187,6 +237,7 @@ final class CardDragSession: NSObject, NSDraggingSource {
     let items: [NSDraggingItem]
     let draggedIDs: [UUID]
     let host: GridHost
+    let allowsExternal: Bool
     weak var appState: AppState?
     var onFinish: (() -> Void)?
     /// Keeps promise/pasteboard delegates alive for the full lifetime of the drag session.
@@ -196,12 +247,14 @@ final class CardDragSession: NSObject, NSDraggingSource {
         items: [NSDraggingItem],
         draggedIDs: [UUID],
         host: GridHost,
+        allowsExternal: Bool,
         appState: AppState?,
         retainedProviders: [AnyObject]
     ) {
         self.items = items
         self.draggedIDs = draggedIDs
         self.host = host
+        self.allowsExternal = allowsExternal
         self.appState = appState
         self.retainedProviders = retainedProviders
     }
@@ -210,7 +263,8 @@ final class CardDragSession: NSObject, NSDraggingSource {
         _: NSDraggingSession, sourceOperationMaskFor context: NSDraggingContext
     )
     -> NSDragOperation {
-        context == .withinApplication ? [.copy, .move] : .copy
+        if context == .withinApplication { return [.copy, .move] }
+        return allowsExternal ? .copy : []
     }
 
     func draggingSession(_: NSDraggingSession, willBeginAt _: NSPoint) {
@@ -221,9 +275,11 @@ final class CardDragSession: NSObject, NSDraggingSource {
         appState.draggingItemIDs = draggedIDs
     }
 
-    func draggingSession(_: NSDraggingSession, movedTo screenPoint: NSPoint) {
+    func draggingSession(_: NSDraggingSession, movedTo _: NSPoint) {
         guard host == .shelf else { return }
-        appState?.onShelfDragMoved?(screenPoint)
+        // `movedTo` passes the dragging image's lower-left origin, not the cursor; `NSEvent.mouseLocation` is the true
+        // pointer screen coordinate that `ShelfDragClearance` expects.
+        appState?.onShelfDragMoved?(NSEvent.mouseLocation)
     }
 
     func draggingSession(_: NSDraggingSession, endedAt _: NSPoint, operation _: NSDragOperation) {
@@ -248,6 +304,7 @@ struct GridDragLifecycleModifier: ViewModifier {
     let coordinator: CardDragCoordinator
     let host: GridHost
     let isVisible: Bool
+    let isBlocked: () -> Bool
     let appState: AppState
 
     private var isActive: Bool {
@@ -257,10 +314,10 @@ struct GridDragLifecycleModifier: ViewModifier {
     func body(content: Content) -> some View {
         content
             .background(HostWindowReader { coordinator.attachWindow($0) })
-            .onAppear { coordinator.setActive(isActive, host: host, appState: appState) }
-            .onDisappear { coordinator.setActive(false, host: host, appState: appState) }
+            .onAppear { coordinator.setActive(isActive, host: host, appState: appState, isBlocked: isBlocked) }
+            .onDisappear { coordinator.setActive(false, host: host, appState: appState, isBlocked: isBlocked) }
             .onChange(of: isActive) { _, active in
-                coordinator.setActive(active, host: host, appState: appState)
+                coordinator.setActive(active, host: host, appState: appState, isBlocked: isBlocked)
             }
     }
 }

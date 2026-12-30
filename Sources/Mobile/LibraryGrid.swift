@@ -94,7 +94,7 @@ struct LibraryGrid: View {
                 .scrollDismissesKeyboard(.immediately)
                 .onChange(of: listedScope) { oldScope, newScope in
                     guard oldScope != nil, oldScope != newScope else { return }
-                    library.draggingClipID = nil
+                    library.clearDrag()
                     scrollProxy.scrollTo("library-grid-top", anchor: .top)
                 }
                 .onChange(of: scrollToTopToken) { _, _ in
@@ -180,7 +180,7 @@ struct LibraryGrid: View {
             onDrop: handleExternalDrop
         ))
         .onChange(of: scenePhase) { _, phase in
-            if phase != .active { library.draggingClipID = nil }
+            if phase != .active { library.clearDrag() }
         }
         .onKeyPress(.escape) {
             guard library.isSearching,
@@ -195,7 +195,7 @@ struct LibraryGrid: View {
             commandRouter?.register(listCommandActions, owner: commandOwner)
         }
         .onDisappear {
-            library.draggingClipID = nil
+            library.clearDrag()
             ScrollDecodeLimiter.shared.setScrolling(false)
             commandRouter?.unregister(owner: commandOwner)
         }

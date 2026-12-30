@@ -71,6 +71,7 @@ enum MobileAccessibilityID {
     static let welcomeBack = "welcome-back"
     static let showsClipsOutsideToggle = "shows-clips-outside"
     static let captureCoverToggle = "cover-while-captured"
+    static let stripDragMetadataToggle = "strip-drag-metadata"
     static let hideContentsToggle = "hide-clip-contents"
     static let learnedRulesButton = "settings-learned-rules"
     static let learnsFromChoicesToggle = "settings-learns-from-choices"

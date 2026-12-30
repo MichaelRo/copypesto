@@ -36,15 +36,13 @@ struct OverlayReshowTests {
         state.onDragEnded = { restored += 1 }
 
         state.onClipDragStarted?()
-        await settle(0.4)
+        state.onShelfDragEnded?()
         #expect(restored == 0)
 
         state.isOverlayVisible = true
         controller.show()
         state.onClipDragStarted?()
-        for _ in 0..<200 where restored == 0 {
-            await settle(0.02)
-        }
+        state.onShelfDragEnded?()
         #expect(restored == 1)
 
         state.isOverlayVisible = false

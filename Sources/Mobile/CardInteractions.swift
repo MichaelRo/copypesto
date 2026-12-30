@@ -8,7 +8,21 @@ struct CardDragSource: ViewModifier {
     let card: ClipCard
 
     func body(content: Content) -> some View {
-        if card.concealment.allowsDrag {
+        let isMultiSelectDrag = card.concealment.allowsDrag
+            && card.library.isSelecting
+            && card.library.selectedClipIDs.contains(card.item.id)
+            && card.library.selectedClipIDs.count > 1
+        if isMultiSelectDrag {
+            content.overlay {
+                MultiSelectDragOverlay(
+                    leadItemID: card.item.id,
+                    appState: card.appState,
+                    library: card.library,
+                    nsfwMode: card.nsfwMode,
+                    onTap: { card.library.toggleSelection(card.item.id) }
+                )
+            }
+        } else if card.concealment.allowsDrag {
             content.onDrag {
                 let state = card.appState
                 let stored = AppDefaults.store.value(for: Setting.lockedCollections)
@@ -150,6 +164,7 @@ struct SelectionAwareCard: View {
     @Environment(LibraryModel.self) private var library
 
     var body: some View {
+        let isDimmed = library.draggingClipIDs.contains(item.id)
         ClipCard(
             item: item, width: width, height: height, collections: collections, isFocused: isFocused,
             collectionBadge: collectionBadge,
@@ -157,5 +172,7 @@ struct SelectionAwareCard: View {
             nsfwMode: nsfwMode, revision: revision
         )
         .equatable()
+        .opacity(isDimmed ? DragVisualTokens.sourceDimmedOpacity : 1)
+        .animation(Motion.animation(.pestoQuick), value: isDimmed)
     }
 }

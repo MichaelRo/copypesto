@@ -102,9 +102,7 @@ struct PinboardChipView: View {
             .onDrop(
                 of: [
                     UTType(exportedAs: DragTypes.collectionIDType),
-                    UTType(exportedAs: DragTypes.clipIDType),
-                    UTType.text,
-                    UTType.data
+                    UTType(exportedAs: DragTypes.clipIDType)
                 ],
                 delegate: ChipDropDelegate(
                     appState: appState,
@@ -276,7 +274,7 @@ private struct ChipDropDelegate: DropDelegate {
         }
         guard appState.draggingItemID != nil, acceptsClips else { return false }
         onClipDrop()
-        appState.draggingItemID = nil
+        appState.draggingItemIDs = []
         return true
     }
 }

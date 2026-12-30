@@ -262,12 +262,12 @@ public enum SettingsIndex {
             "privacy"
         ),
         entry(
-            "Hide contents during screen sharing",
-            "Privacy",
-            "Hide contents during screen sharing",
-            "zoom",
-            "presenting",
-            "mirror"
+            "Hide contents during screen sharing", "Privacy", "Hide contents during screen sharing",
+            "zoom", "presenting", "mirror"
+        ),
+        entry(
+            "Strip photo metadata when dragging out", "Privacy", "Strip photo metadata when dragging out",
+            "exif", "gps", "location", "metadata", "drag", "photo"
         ),
         entry(
             "Ask again after",

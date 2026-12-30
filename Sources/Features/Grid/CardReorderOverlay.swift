@@ -29,13 +29,14 @@ final class CardInsertionModel {
     }
 }
 
-/// Dims only the single card currently being dragged, keeping `GridView.body` free of per-card drag subscriptions.
+/// Dims every card currently part of an active single or multi-select drag, keeping `GridView.body` free of
+/// per-card drag subscriptions.
 struct CardDragSourceDimmer: ViewModifier {
     let itemID: UUID
     @Environment(AppState.self) private var appState
 
     private var isDraggingThisCard: Bool {
-        appState.draggingItemID == itemID
+        appState.draggingItemIDs.contains(itemID)
     }
 
     func body(content: Content) -> some View {
@@ -91,10 +92,7 @@ struct ConditionalCardDropModifier: ViewModifier {
     @Environment(\.layoutDirection) private var direction
 
     private static let dropTypes: [UTType] = [
-        UTType(exportedAs: DragTypes.clipIDType),
-        .utf8PlainText, .plainText,
-        .png, .tiff, .fileURL,
-        .data
+        UTType(exportedAs: DragTypes.clipIDType)
     ]
 
     func body(content: Content) -> some View {
@@ -134,11 +132,12 @@ struct ConditionalCardDropModifier: ViewModifier {
         }
 
         func validateDrop(info _: DropInfo) -> Bool {
-            canReorder && appState.draggingItemID != nil && appState.draggingItemID != targetID
+            canReorder && appState.draggingItemIDs.count == 1 && appState.draggingItemID != targetID
         }
 
         func dropUpdated(info: DropInfo) -> DropProposal? {
-            guard canReorder, let sourceID = appState.draggingItemID, sourceID != targetID else { return nil }
+            guard canReorder, appState.draggingItemIDs.count == 1,
+                  let sourceID = appState.draggingItemID, sourceID != targetID else { return nil }
             insertion.update(CollectionReorder.InsertionBar(target: targetID, side: side(for: info.location)))
             return DropProposal(operation: .move)
         }
@@ -150,10 +149,11 @@ struct ConditionalCardDropModifier: ViewModifier {
         func performDrop(info: DropInfo) -> Bool {
             defer {
                 insertion.clear()
-                appState.draggingItemID = nil
+                appState.draggingItemIDs = []
                 appState.isDragging = false
             }
-            guard canReorder, let sourceID = appState.draggingItemID, sourceID != targetID else { return false }
+            guard canReorder, appState.draggingItemIDs.count == 1,
+                  let sourceID = appState.draggingItemID, sourceID != targetID else { return false }
             onReorder(sourceID, side(for: info.location))
             return true
         }

@@ -92,6 +92,14 @@ extension ClipboardCard {
         return flattened.isEmpty ? item.type.presentation.label : flattened
     }
 
+    func buildNativeDragSession(origin: NSPoint) -> CardDragSession? {
+        let preview = compactDragPreview
+        let accent = accent
+        return actions.buildDragSession?(item, origin) { count in
+            CardDragPayloadBuilder.renderPlatter(preview: preview, count: count, accent: accent, scale: 2)
+        }
+    }
+
     func makeItemProvider() -> NSItemProvider {
         let provider = NSItemProvider()
         let lockedCollections = LockedCollections.current()
@@ -230,13 +238,15 @@ extension ClipboardCard {
 
     private func registerImage(on provider: NSItemProvider) {
         guard let storedMime = item.blob?.mimeType ?? item.mimeType else { return }
+        let stripMetadata = AppDefaults.store.value(for: Setting.stripMetadataOnDragOut)
+        let exportMime = ImageDownsampler.dragExportFileUTI(storedUTI: storedMime, stripMetadata: stripMetadata)
         let loader = makeLazyLoader()
         let itemID = item.id
-        let identifiers = DragTypes.imageIdentifiers(storedUTI: storedMime)
-        let canonicalStored = switch storedMime {
+        let identifiers = DragTypes.imageIdentifiers(storedUTI: exportMime)
+        let canonicalStored = switch exportMime {
         case "public.gif": UTType.gif.identifier
         case "public.webp": "org.webmproject.webp"
-        default: storedMime
+        default: exportMime
         }
         let offersFile = Self.offersFileRepresentation(for: item)
         if offersFile {
@@ -250,16 +260,22 @@ extension ClipboardCard {
             if isStoredForm, offersFile {
                 let name = DragFile.fileName(
                     title: item.customTitle, date: item.timestamp,
-                    fileExtension: ImageExport.fileExtension(forUTI: storedMime)
+                    fileExtension: ImageExport.fileExtension(forUTI: exportMime)
                 )
-                registerFile(on: provider, type: identifier, name: name, itemID: itemID, loader: loader)
+                let request = FileRegistration(
+                    type: identifier, name: name, itemID: itemID, storedUTI: storedMime, stripMetadata: stripMetadata
+                )
+                registerFile(on: provider, request: request, loader: loader)
             } else {
                 provider.registerDataRepresentation(forTypeIdentifier: identifier, visibility: .all) { completion in
                     Task.detached(priority: .userInitiated) {
-                        guard let imageData = await loader(), !imageData.isEmpty else {
+                        guard let rawData = await loader(), !rawData.isEmpty else {
                             completion(nil, CocoaError(.fileReadNoPermission))
                             return
                         }
+                        let imageData = ImageDownsampler.dragExportPicture(
+                            from: rawData, storedUTI: storedMime, stripMetadata: stripMetadata
+                        ).data
                         if isRenderedSVG {
                             let png = await MediaDecoding.current.svgThumbnailPNG(from: imageData, maxPixel: 1024)
                             completion(png, png == nil ? CocoaError(.fileReadCorruptFile) : nil)
@@ -278,22 +294,33 @@ extension ClipboardCard {
         }
     }
 
+    private struct FileRegistration {
+        let type: String
+        let name: String
+        let itemID: UUID
+        let storedUTI: String
+        let stripMetadata: Bool
+    }
+
     private func registerFile(
         on provider: NSItemProvider,
-        type: String,
-        name: String,
-        itemID: UUID,
+        request: FileRegistration,
         loader: @escaping @Sendable () async -> Data?
     ) {
-        provider.registerFileRepresentation(forTypeIdentifier: type, fileOptions: [], visibility: .all) { completion in
+        provider.registerFileRepresentation(
+            forTypeIdentifier: request.type, fileOptions: [], visibility: .all
+        ) { completion in
             Task.detached(priority: .userInitiated) {
-                guard let data = await loader(), !data.isEmpty else {
+                guard let rawData = await loader(), !rawData.isEmpty else {
                     completion(nil, false, CocoaError(.fileReadNoPermission))
                     return
                 }
-                let file = DragFile.write(data, named: name, forItemID: itemID)
+                let data = ImageDownsampler.dragExportPicture(
+                    from: rawData, storedUTI: request.storedUTI, stripMetadata: request.stripMetadata
+                ).data
+                let file = DragFile.write(data, named: request.name, forItemID: request.itemID)
                 if let file {
-                    DragFile.scheduleCleanup(of: file, forItemID: itemID)
+                    DragFile.scheduleCleanup(of: file, forItemID: request.itemID)
                 }
                 completion(file, false, file == nil ? CocoaError(.fileWriteUnknown) : nil)
             }
@@ -352,12 +379,20 @@ extension ClipboardCard {
 }
 
 extension View {
-    func gatedDrag<Preview: View>(
+    func gatedDrag(
         allowed: Bool,
-        _ data: @escaping () -> NSItemProvider,
-        @ViewBuilder preview: () -> Preview
+        itemID: UUID,
+        coordinator: CardDragCoordinator?,
+        makeSession: @escaping (NSPoint) -> CardDragSession?
     )
     -> some View {
-        onDrag({ allowed ? data() : NSItemProvider() }, preview: preview)
+        background {
+            CardDragAnchor(
+                itemID: itemID,
+                coordinator: coordinator,
+                isAllowed: { allowed },
+                makeSession: makeSession
+            )
+        }
     }
 }

@@ -189,15 +189,27 @@ final class AppState {
     /// `true` while the user is dragging a card out of the overlay.
     /// Guards the click-outside handler so an in-progress drag does not dismiss the panel.
     var isDragging = false
-    /// UUID of the clipboard item currently being dragged within the overlay.
-    /// Set on drag-start, cleared on drag-end. Used by collection chip drop handlers
-    /// to identify the item without relying on custom UTType registration.
-    var draggingItemID: UUID? {
-        didSet { if draggingItemID != nil { onClipDragStarted?() } }
+    /// UUIDs of the clipboard item(s) currently being dragged (single card or multi-select batch).
+    var draggingItemIDs: [UUID] = [] {
+        didSet {
+            if !draggingItemIDs.isEmpty, oldValue.isEmpty, draggingHost != .pinnedWindow {
+                onClipDragStarted?()
+            }
+        }
     }
 
-    /// Set by the shelf's window controller: a clip drag began, so the shelf gets out of its way.
+    /// Lead UUID of the current clip drag; setting a single UUID updates `draggingItemIDs`.
+    var draggingItemID: UUID? {
+        get { draggingItemIDs.first }
+        set { draggingItemIDs = newValue.map { [$0] } ?? [] }
+    }
+
+    /// Which window started the active clip drag so Floating Window drags never clear the bottom shelf.
+    @ObservationIgnored var draggingHost: GridHost?
+    /// Set by the shelf's window controller: a clip drag began, moved, or ended via `NSDraggingSource`.
     @ObservationIgnored var onClipDragStarted: (() -> Void)?
+    @ObservationIgnored var onShelfDragMoved: ((NSPoint) -> Void)?
+    @ObservationIgnored var onShelfDragEnded: (() -> Void)?
     @ObservationIgnored var onDragEnded: (() -> Void)?
     @ObservationIgnored var onPinnedDragEnded: (() -> Void)?
     /// UUID of the pinboard collection chip currently being dragged horizontally to reorder.
@@ -217,58 +229,9 @@ final class AppState {
         didSet { if !isCreatingCollection { pendingNewCollectionClipIDs = [] } }
     }
 
-    /// The clips a New Collection from a card's menu, or a clip dropped on the + button, will move into the new
+    /// The clips a New Collection from a card's menu, or clips dropped on the + button, will move into the new
     /// collection when its name is confirmed. Emptied when the creator closes.
     var pendingNewCollectionClipIDs: [UUID] = []
-
-    /// A clip dropped on the + button opens the creator holding it; any drop ends the drag, or the shelf would keep
-    /// treating a click outside as part of one.
-    func takeDroppedClipForNewCollection() -> Bool {
-        guard draggingPinboardID == nil else { return false }
-        defer {
-            draggingItemID = nil
-            isDragging = false
-        }
-        guard let itemID = draggingItemID, !isHistoryLockedNow() else { return false }
-        if let container = historyContainer {
-            var descriptor = FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.id == itemID })
-            descriptor.fetchLimit = 1
-            if let item = try? container.mainContext.fetch(descriptor).first,
-               !collectionLock.admits(collectionID: item.collectionID, in: nil)
-            {
-                return false
-            }
-        }
-        pendingNewCollectionClipIDs = [itemID]
-        isCreatingCollection = true
-        return true
-    }
-
-    /// A clip dropped on the Pinned chip pins and uncollects it (with Undo) so it appears under Pinned, while honoring
-    /// history and collection locks and refusing snippet templates.
-    @discardableResult
-    func pinDroppedClip(in context: ModelContext) -> Bool {
-        guard draggingPinboardID == nil else { return false }
-        defer {
-            draggingItemID = nil
-            isDragging = false
-        }
-        guard let itemID = draggingItemID, !isHistoryLockedNow() else { return false }
-        var descriptor = FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.id == itemID })
-        descriptor.fetchLimit = 1
-        guard let item = try? context.fetch(descriptor).first else { return false }
-        guard !item.isTemplate else { return false }
-        // Never allow dragging a clip out of a locked collection into public Pinned (ADR 0003).
-        guard collectionLock.admits(collectionID: item.collectionID, in: nil) else { return false }
-        if !item.isPinned || item.collectionID != nil {
-            clipEditor(context: context).edit(item) {
-                $0.isPinned = true
-                $0.collectionID = nil
-                $0.collectionOrder = nil
-            }
-        }
-        return true
-    }
 
     /// Mirrors `PasteboardWatcher.isPaused`. Toggled via the menu bar; the menu bar reads
     /// this to show the current state without crossing an actor boundary on every render.

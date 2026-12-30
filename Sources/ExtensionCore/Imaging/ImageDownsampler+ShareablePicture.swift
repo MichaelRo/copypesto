@@ -4,6 +4,47 @@ import ImageIO
 import UniformTypeIdentifiers
 
 extension ImageDownsampler {
+    /// Predicts the exported UTI for `dragExportPicture` so file-promise types and filenames match the written bytes.
+    public static func dragExportFileUTI(storedUTI: String, stripMetadata: Bool) -> String {
+        guard stripMetadata else { return storedUTI }
+        switch storedUTI {
+        case UTType.jpeg.identifier, UTType.png.identifier,
+             UTType.svg.identifier, UTType.pdf.identifier,
+             UTType.gif.identifier, "public.gif":
+            return storedUTI
+        default:
+            return UTType.png.identifier
+        }
+    }
+
+    /// Prepares a picture for dragging out to another app. When `stripMetadata` is false, returns the original bytes
+    /// and UTI untouched. When true, strips camera, date, author, and GPS metadata from static bitmap photos (keeping
+    /// JPEG and PNG pixels lossless whenever possible, and re-encoding HEIC/TIFF/WebP without metadata) while leaving
+    /// animated GIFs, SVGs, and PDFs intact.
+    public static func dragExportPicture(
+        from data: Data, storedUTI: String, stripMetadata: Bool
+    )
+    -> (data: Data, uti: String) {
+        guard stripMetadata else { return (data, storedUTI) }
+        if storedUTI == UTType.svg.identifier || storedUTI == UTType.pdf.identifier
+            || storedUTI == UTType.gif.identifier || storedUTI == "public.gif"
+        {
+            return (data, storedUTI)
+        }
+        guard let source = imageSource(data), CGImageSourceGetCount(source) == 1 else {
+            return (data, storedUTI)
+        }
+        let keepsTransparency = storedUTI != UTType.jpeg.identifier
+        let cap = max(data.count * 2, 50_000_000)
+        guard let clean = shareablePicture(from: data, maxBytes: cap, keepsTransparency: keepsTransparency),
+              let cleanSource = imageSource(clean),
+              let cleanUTI = CGImageSourceGetType(cleanSource) as String? else
+        {
+            return (data, storedUTI)
+        }
+        return (clean, cleanUTI)
+    }
+
     /// A picture any app takes, at most `maxBytes` and with no metadata (a photo's says where it was taken): a JPEG or
     /// PNG keeps its own pixels when it fits, anything else is encoded again, smaller only as far as it has to be.
     public static func shareablePicture(from data: Data, maxBytes: Int, keepsTransparency: Bool) -> Data? {

@@ -3,6 +3,30 @@ import PestoCore
 import SwiftUI
 
 extension GridView {
+    private var selectedAppFilterName: String? {
+        guard !appState.appChipFilter.isEmpty else { return nil }
+        if appState.appChipFilter.count == 1, let bundleID = appState.appChipFilter.first {
+            return SourceIconCache.shared.displayName(forBundleID: bundleID) ?? bundleID
+        }
+        return String(localized: "selected apps")
+    }
+
+    var emptyState: ShelfEmptyState? {
+        ShelfEmptyState.evaluate(.init(
+            hasStorage: appState.historyContainer != nil,
+            visibleCount: displayedItems.count,
+            isSearching: !appState.searchText.trimmingCharacters(in: .whitespaces).isEmpty,
+            inCollection: appState.selectedCollectionID != nil || appState.showPinnedOnly,
+            selectedAppName: selectedAppFilterName,
+            isPaused: appState.isCapturingPaused,
+            captureBlocked: PasteboardCaptureAccess.current() == .blocked,
+            collectionIsLocked: appState.selectedCollectionID.map {
+                LockedCollections.ids(from: lockedCollectionsStored).contains($0)
+                    && !appState.openedLockedCollections.contains($0)
+            } ?? false
+        ))
+    }
+
     /// The floating window hosts this grid with `copyOnly` or `pasteImmediately` (Settings → General); the shelf with
     /// neither. Which window's visibility, keys and Escape apply follows the host, not the paste behaviour.
     var isPinnedHost: Bool {

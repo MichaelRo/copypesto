@@ -45,7 +45,7 @@ For transparency, the database keeps these non-content metadata columns unencryp
 Other local exceptions:
 - While History Lock is off and clips are not hidden, a small owner-only file keeps the preview of your latest clip that holds no secret, which only your user account can read, for the `pesto` CLI and AppleScript. Locking or choosing **Hide Clip Contents** deletes it.
 - Crash diagnostics write a short owner-only note to `last-exception.txt` (never sent, deleted by *Clear Everything*), keeping the first line of the error (at most 160 characters), which can quote a stored value.
-- Quick Look and dragging an ordinary clip out of Pesto create temporary files removed after use (dragging a secret transfers in memory with no file).
+- Quick Look creates temporary files removed after use. Dragging an image to Finder writes straight to the destination via a file promise (zero temporary copies); unrevealed secrets, credentials, covered clips and locked-collection clips cannot be dragged out to other apps, and revealed secrets transfer in memory with no file. Enable *Strip photo metadata when dragging out* in *Settings → Privacy* (off by default) to remove GPS, camera and date metadata from photos dragged to other apps.
 - Pesto never indexes clips in Spotlight (and cleans up legacy indexes from earlier builds).
 
 ### Mac desktop widget and iOS extensions

@@ -49,7 +49,7 @@ A live shelf preview at the top updates with every setting below.
 
 [See the Mac content filter with Strict selected.](../images/settings-strict-content.png)
 
-- **Screen sharing & Link previews:** *Hide contents during screen sharing* detects mirrored displays, common sharing/recording apps and browser sharing bars in Chrome, Firefox, Edge, Brave and Arc (for Safari or single-tab shares, use *Hide Clip Contents* manually or via Shortcuts/Focus; browser-share covers stay on until the browser quits or you click *Show Clip Contents*). *Load link previews* (on for new installs) toggles page title/image and browser GIF fetches.
+- **Screen sharing, Drag metadata & Link previews:** *Hide contents during screen sharing* detects mirrored displays, common sharing/recording apps and browser sharing bars in Chrome, Firefox, Edge, Brave and Arc (for Safari or single-tab shares, use *Hide Clip Contents* manually or via Shortcuts/Focus; browser-share covers stay on until the browser quits or you click *Show Clip Contents*). *Strip photo metadata when dragging out* (off by default, available on Mac, iPhone and iPad) removes GPS, camera, date and author metadata when dragging a photo into another app. *Load link previews* (on for new installs) toggles page title/image and browser GIF fetches.
 
 ## Shortcuts
 ![The Shortcuts pane: a recorder for each global shortcut, with the keys of the shelf listed below.](../images/settings-shortcuts.png)

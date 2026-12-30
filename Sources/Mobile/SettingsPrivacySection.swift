@@ -13,6 +13,7 @@ struct SettingsPrivacySection: View {
     @AppStorage(Setting.biometricLockEnabled) private var lockEnabled: Bool
     @AppStorage(Setting.linkPreviews) private var linkPreviews: Bool
     @AppStorage(Setting.screenSharingPrivacy) private var coversWhileCaptured: Bool
+    @AppStorage(Setting.stripMetadataOnDragOut) private var stripMetadataOnDragOut: Bool
     @State private var biometry = DeviceAuthenticationWords.biometry()
 
     var body: some View {
@@ -69,6 +70,8 @@ struct SettingsPrivacySection: View {
                 .onChange(of: coversWhileCaptured) { _, on in appState.secretReveal.coversWhileCaptured = on }
             Toggle("Hide clip contents now", isOn: hiddenByHand)
                 .accessibilityIdentifier(MobileAccessibilityID.hideContentsToggle)
+            Toggle("Strip photo metadata when dragging out", isOn: $stripMetadataOnDragOut)
+                .accessibilityIdentifier(MobileAccessibilityID.stripDragMetadataToggle)
             NavigationLink("Learned from Your Choices", value: LibraryModel.SettingsDestination.learnedRules)
                 .accessibilityIdentifier(MobileAccessibilityID.learnedRulesButton)
         } header: {

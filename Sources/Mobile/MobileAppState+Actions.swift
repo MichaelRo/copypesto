@@ -199,7 +199,7 @@ extension MobileAppState {
         if let refusal = error as? ClipSizePolicy.TooLarge {
             tell(refusal.message, isProblem: true)
         } else if error != nil, reportEmpty {
-            tell(String(localized: "Some dropped items couldn\u{2019}t be saved."), isProblem: true)
+            tell(String(localized: "Some dropped clips couldn\u{2019}t be saved."), isProblem: true)
         }
     }
 

@@ -202,7 +202,8 @@ struct CommandBarView: View {
                     },
                     onDelete: { deletePinboard(pinboard) },
                     onDrop: {
-                        if let id = appState.draggingItemID { moveItem(id: id, toCollectionID: pinboard.id) }
+                        let ids = appState.draggingItemIDs
+                        if !ids.isEmpty { moveItems(ids: ids, toCollectionID: pinboard.id) }
                     },
                     onMove: { movePinboard(pinboard.id, by: $0) },
                     canMoveLeft: pinboards.first?.id != pinboard.id,
@@ -298,7 +299,7 @@ struct CommandBarView: View {
             .scaleEffect(newCollectionHighlighted && !Motion.reduceMotion ? DragVisualTokens.targetScale : 1)
             .animation(Motion.animation(.pestoQuick), value: newCollectionHighlighted)
             .onDrop(
-                of: [UTType(exportedAs: DragTypes.clipIDType), UTType.data],
+                of: [UTType(exportedAs: DragTypes.clipIDType)],
                 delegate: ClipOnlyDropDelegate(
                     appState: appState,
                     isTargeted: $isNewCollectionDropTarget,
@@ -586,14 +587,6 @@ struct CommandBarView: View {
         .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(AccessibilityID.searchFieldFrame)
-    }
-}
-
-// MARK: - Search button style
-
-struct SearchButtonStyle: ViewModifier {
-    func body(content: Content) -> some View {
-        content.buttonStyle(ShelfBarButtonStyle())
     }
 }
 

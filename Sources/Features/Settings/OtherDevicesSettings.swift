@@ -6,6 +6,7 @@ import SwiftUI
 struct OtherDevicesSettings: View {
     @AppStorage(Setting.keepsRemoteCopies) private var keepsRemoteCopies: Bool
     @AppStorage(Setting.screenSharingPrivacy) private var screenSharingPrivacy: Bool
+    @AppStorage(Setting.stripMetadataOnDragOut) private var stripMetadataOnDragOut: Bool
     @AppStorage(Setting.linkPreviews) private var linkPreviews: Bool
 
     var body: some View {
@@ -43,6 +44,21 @@ struct OtherDevicesSettings: View {
                 )
             }
             .settingsRow("Hide contents during screen sharing")
+
+            HStack(spacing: 6) {
+                Toggle("Strip photo metadata when dragging out", isOn: $stripMetadataOnDragOut)
+                    .accessibilityIdentifier(AccessibilityID.settingsChoice("stripMetadataOnDragOut", "toggle"))
+                Spacer()
+                InfoPopoverButton(
+                    "Photo metadata",
+                    message: """
+                    Removes GPS location, camera model, date and author metadata when you drag a photo out of Pesto \
+                    into another app. JPEG and PNG photos keep their original pixels; HEIC, TIFF and WebP photos \
+                    convert to clean PNG. Off by default so originals stay untouched.
+                    """
+                )
+            }
+            .settingsRow("Strip photo metadata when dragging out")
 
             HStack(spacing: 6) {
                 Toggle("Load link previews", isOn: $linkPreviews)

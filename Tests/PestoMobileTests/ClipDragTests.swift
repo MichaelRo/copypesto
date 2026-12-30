@@ -176,4 +176,42 @@ struct ClipDragTests {
         #expect(gamma.sortOrder < alpha.sortOrder)
         #expect(alpha.sortOrder < beta.sortOrder)
     }
+
+    @Test("multi-select drop reads all clip IDs and files/pins them in one step while respecting locked collections")
+    func whenMultipleClipsDroppedOnChip_thenAllEligibleMoveTogether() async throws {
+        let library = try await MobileTestLibrary()
+        let work = try #require(library.state.addCollection(named: "Work", existing: []))
+        let vault = try #require(library.state.addCollection(named: "Vault", existing: [work]))
+        let first = try await library.add("First clip")
+        let second = try await library.add("Second clip")
+        let lockedClip = try await library.add("Vault clip")
+        library.state.moveToCollection(lockedClip, collectionID: vault.id)
+
+        let previousLocked = AppDefaults.store.value(for: Setting.lockedCollections)
+        AppDefaults.store.set(LockedCollections.encode([vault.id]), for: Setting.lockedCollections)
+        defer { AppDefaults.store.set(previousLocked, for: Setting.lockedCollections) }
+
+        let providers = [
+            ClipDrag.provider(for: nil, clipID: first.id),
+            ClipDrag.provider(for: nil, clipID: second.id),
+            ClipDrag.provider(for: nil, clipID: lockedClip.id)
+        ]
+        #expect(await ClipDrag.clipIDs(in: providers) == [first.id, second.id, lockedClip.id])
+
+        #expect(library.state.fileDraggedClip(from: providers, into: work.id))
+        for _ in 0..<40 where first.collectionID != work.id || second.collectionID != work.id {
+            try? await Task.sleep(for: .milliseconds(25))
+        }
+        #expect(first.collectionID == work.id)
+        #expect(second.collectionID == work.id)
+        #expect(lockedClip.collectionID == vault.id)
+
+        // Ordering puts the lead clip first while preserving visible grid order for the rest.
+        let ordered = MultiSelectDragOverlay.Coordinator.orderedDragIDs(
+            lead: second.id,
+            selected: [first.id, second.id, lockedClip.id],
+            visibleOrder: [lockedClip.id, first.id, second.id]
+        )
+        #expect(ordered == [second.id, lockedClip.id, first.id])
+    }
 }

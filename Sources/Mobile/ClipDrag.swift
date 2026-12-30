@@ -164,17 +164,26 @@ enum ClipDrag {
         for item: ClipboardItem, on provider: NSItemProvider, loader: @escaping @Sendable () async -> Data?
     ) {
         let storedMime = item.blob?.mimeType ?? item.mimeType ?? UTType.png.identifier
-        let identifiers = DragTypes.imageIdentifiers(storedUTI: storedMime)
-        let canonicalStored = canonicalUTI(for: storedMime)
+        let stripMetadata = AppDefaults.store.value(for: Setting.stripMetadataOnDragOut)
+        let exportMime = ImageDownsampler.dragExportFileUTI(storedUTI: storedMime, stripMetadata: stripMetadata)
+        let identifiers = DragTypes.imageIdentifiers(storedUTI: exportMime)
+        let canonicalStored = canonicalUTI(for: exportMime)
         for identifier in identifiers {
             let isStoredForm = identifier != UTType.png.identifier || canonicalStored == UTType.png.identifier
             let isRenderedSVG = identifier == UTType.png.identifier && storedMime == DragTypes.svg
             provider.registerDataRepresentation(forTypeIdentifier: identifier, visibility: .all) { completion in
                 Task.detached(priority: .userInitiated) {
-                    guard let imageData = await loader(), !imageData.isEmpty else {
+                    guard let rawData = await loader(), !rawData.isEmpty else {
                         completion(nil, CocoaError(.fileReadNoPermission))
                         return
                     }
+                    guard let exported = ImageDownsampler.dragExportPicture(
+                        from: rawData, storedUTI: storedMime, stripMetadata: stripMetadata
+                    ) else {
+                        completion(nil, CocoaError(.fileReadCorruptFile))
+                        return
+                    }
+                    let imageData = exported.data
                     if isStoredForm {
                         completion(imageData, nil)
                     } else {
@@ -212,6 +221,37 @@ enum ClipDrag {
                 continuation.resume(returning: nil)
             }
         }
+    }
+
+    static func clipIDs(in providers: [NSItemProvider]) async -> [UUID] {
+        let identifier = clipIDType.identifier
+        let matching = providers.filter { $0.hasItemConformingToTypeIdentifier(identifier) }
+        guard !matching.isEmpty else { return [] }
+        var result: [UUID] = []
+        result.reserveCapacity(matching.count)
+        for provider in matching {
+            let id: UUID? = await withCheckedContinuation { continuation in
+                provider.loadDataRepresentation(forTypeIdentifier: identifier) { data, _ in
+                    let parsed = data.flatMap { String(data: $0, encoding: .utf8) }.flatMap(UUID.init(uuidString:))
+                    continuation.resume(returning: parsed)
+                }
+            }
+            if let id, !result.contains(id) { result.append(id) }
+        }
+        return result
+    }
+
+    static func loadClipIDs(
+        from providers: [NSItemProvider], then completion: @escaping @MainActor @Sendable ([UUID]) -> Void
+    )
+    -> Bool {
+        let identifier = clipIDType.identifier
+        guard providers.contains(where: { $0.hasItemConformingToTypeIdentifier(identifier) }) else { return false }
+        Task { @MainActor in
+            let ids = await clipIDs(in: providers)
+            completion(ids)
+        }
+        return true
     }
 
     static func loadClipID(

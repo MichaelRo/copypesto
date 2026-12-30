@@ -19,17 +19,18 @@ struct CollectionClipDropTarget: ViewModifier {
             content
                 .overlay { insertionBarOverlay }
                 .onDrop(of: [ClipDrag.clipIDType], delegate: CollectionClipDropDelegate(
-                    isSelf: { library.draggingClipID == itemID },
+                    isBlocked: { library.draggingClipID == itemID || library.draggingClipIDs.count > 1 },
                     sideAt: { location in
                         let x = direction == .rightToLeft ? width - location.x : location.x
                         return CollectionReorder.Side.at(x: x, width: width)
                     },
                     track: { dropSide = $0 },
                     reorder: { providers, side in
-                        library.draggingClipID = nil
+                        library.clearDrag()
                         guard ClipDrag.isOwnDrag(providers) else { return false }
                         Task {
-                            guard let source = await ClipDrag.clipID(in: providers),
+                            let sources = await ClipDrag.clipIDs(in: providers)
+                            guard sources.count == 1, let source = sources.first,
                                   source != itemID,
                                   library.collectionIDForReordering == collectionID else { return }
                             appState.reorderCollectionClip(source, relativeTo: itemID, side: side, in: library)
@@ -63,7 +64,7 @@ struct CollectionClipDropTarget: ViewModifier {
 
     private var insertionBarOverlay: some View {
         ZStack {
-            if let dropSide, library.draggingClipID != itemID {
+            if let dropSide, library.draggingClipID != itemID, library.draggingClipIDs.count <= 1 {
                 HStack(spacing: 0) {
                     if dropSide == .after { Spacer(minLength: 0) }
                     Capsule()
@@ -89,17 +90,17 @@ struct CollectionClipDropTarget: ViewModifier {
 }
 
 private struct CollectionClipDropDelegate: DropDelegate {
-    let isSelf: () -> Bool
+    let isBlocked: () -> Bool
     let sideAt: (CGPoint) -> CollectionReorder.Side
     let track: (CollectionReorder.Side?) -> Void
     let reorder: ([NSItemProvider], CollectionReorder.Side) -> Bool
 
     func validateDrop(info: DropInfo) -> Bool {
-        !isSelf() && info.hasItemsConforming(to: [ClipDrag.clipIDType])
+        !isBlocked() && info.hasItemsConforming(to: [ClipDrag.clipIDType])
     }
 
     func dropUpdated(info: DropInfo) -> DropProposal? {
-        guard !isSelf() else {
+        guard !isBlocked() else {
             track(nil)
             return DropProposal(operation: .cancel)
         }
@@ -113,7 +114,7 @@ private struct CollectionClipDropDelegate: DropDelegate {
 
     func performDrop(info: DropInfo) -> Bool {
         defer { track(nil) }
-        guard !isSelf() else { return false }
+        guard !isBlocked() else { return false }
         return reorder(info.itemProviders(for: [ClipDrag.clipIDType]), sideAt(info.location))
     }
 }

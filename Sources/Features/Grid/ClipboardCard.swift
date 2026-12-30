@@ -15,6 +15,7 @@ struct ClipboardCard: View {
     @Environment(\.accessibilityDifferentiateWithoutColor) var systemDifferentiateWithoutColor
     @Environment(\.differentiateWithoutColorOverride) var differentiateWithoutColorOverride
     @Environment(\.cardActions) var actions
+    @Environment(\.cardDragCoordinator) var dragCoordinator
     let item: ClipboardItem
     var isFocused: Bool = false
     var focusAnchor: CardMenuAnchor?
@@ -213,12 +214,13 @@ struct ClipboardCard: View {
                 missingFileCount = await FileClip.missing(inText: item.displayPreviewText).count
             }
             .onDisappear { focusAnchor?.unregisterProvider(for: item.id, token: menuToken) }
-            .gatedDrag(allowed: concealment.allowsDrag) {
+            .gatedDrag(
+                allowed: concealment.allowsDrag && !isRenamingTitle,
+                itemID: item.id,
+                coordinator: dragCoordinator
+            ) { origin, scale in
                 closeDetailForGood()
-                actions.dragStarted?(item)
-                return makeItemProvider()
-            } preview: {
-                compactDragPreview
+                return buildNativeDragSession(origin: origin, scale: scale)
             }
             // One element per card: without this the icon and badge each surfaced as a duplicate button.
             // While renaming inline, expose children so VoiceOver and automation can reach the text field.

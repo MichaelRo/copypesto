@@ -4,6 +4,64 @@ import ImageIO
 import UniformTypeIdentifiers
 
 extension ImageDownsampler {
+    private static func canonicalDragUTI(_ raw: String) -> String {
+        switch raw.lowercased() {
+        case "public.gif": UTType.gif.identifier
+        case "public.webp": "org.webmproject.webp"
+        case "public.jpg": UTType.jpeg.identifier
+        default: raw.lowercased()
+        }
+    }
+
+    /// Predicts the exported UTI for `dragExportPicture` so file-promise types and filenames match the written bytes.
+    public static func dragExportFileUTI(storedUTI: String, stripMetadata: Bool) -> String {
+        let canonical = canonicalDragUTI(storedUTI)
+        guard stripMetadata else { return canonical }
+        switch canonical {
+        case UTType.jpeg.identifier, UTType.png.identifier,
+             UTType.svg.identifier, UTType.pdf.identifier,
+             UTType.gif.identifier:
+            return canonical
+        default:
+            return UTType.png.identifier
+        }
+    }
+
+    /// Prepares a picture for dragging out to another app. When `stripMetadata` is false, returns the original bytes
+    /// and canonical UTI untouched. When true, strips camera, date, author, and GPS metadata from static bitmap photos
+    /// (keeping JPEG and PNG pixels lossless whenever possible, and re-encoding HEIC/TIFF/static WebP as clean PNG)
+    /// while leaving SVG, PDF, and GIF untouched. Fails closed (`nil`) if stripping cannot be guaranteed.
+    public static func dragExportPicture(
+        from data: Data, storedUTI: String, stripMetadata: Bool
+    )
+    -> (data: Data, uti: String)? {
+        let canonical = canonicalDragUTI(storedUTI)
+        guard stripMetadata else { return (data, canonical) }
+        if canonical == UTType.svg.identifier || canonical == UTType.pdf.identifier
+            || canonical == UTType.gif.identifier
+        {
+            return (data, canonical)
+        }
+        guard let source = imageSource(data) else { return nil }
+        let frameCount = CGImageSourceGetCount(source)
+        // Refuse animated WebP / APNG under strict metadata stripping rather than silently passing unstripped bytes or
+        // corrupting the promised UTI. Static HEIC/TIFF may include auxiliary depth/gain frames and export frame 0.
+        if frameCount > 1, canonical == UTType.png.identifier || canonical == "org.webmproject.webp" {
+            return nil
+        }
+        let keepsTransparency = canonical != UTType.jpeg.identifier
+        let cap = max(data.count * 2, 50_000_000)
+        guard let clean = shareablePicture(from: data, maxBytes: cap, keepsTransparency: keepsTransparency),
+              let cleanSource = imageSource(clean),
+              let cleanUTI = CGImageSourceGetType(cleanSource) as String? else
+        {
+            return nil
+        }
+        let expectedUTI = dragExportFileUTI(storedUTI: canonical, stripMetadata: true)
+        guard canonicalDragUTI(cleanUTI) == expectedUTI else { return nil }
+        return (clean, expectedUTI)
+    }
+
     /// A picture any app takes, at most `maxBytes` and with no metadata (a photo's says where it was taken): a JPEG or
     /// PNG keeps its own pixels when it fits, anything else is encoded again, smaller only as far as it has to be.
     public static func shareablePicture(from data: Data, maxBytes: Int, keepsTransparency: Bool) -> Data? {

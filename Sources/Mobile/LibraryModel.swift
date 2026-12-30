@@ -89,6 +89,7 @@ final class LibraryModel {
     var editingCollection: Pinboard?
     var pendingDelete: UUID?
     var draggingClipID: UUID?
+    var draggingClipIDs: Set<UUID> = []
     var sharing: ClipShare?
     var flashedClipID: UUID?
     var copyCount = 0
@@ -132,8 +133,13 @@ final class LibraryModel {
         }
     }
 
-    func open(_ id: UUID) {
+    func clearDrag() {
         draggingClipID = nil
+        draggingClipIDs = []
+    }
+
+    func open(_ id: UUID) {
+        clearDrag()
         previewClipID = nil
         openClipID = id
     }
@@ -331,6 +337,7 @@ final class LibraryModel {
     func endSelection() {
         isSelecting = false
         selectedClipIDs = []
+        clearDrag()
     }
 
     var collectionIDForReordering: UUID? {
@@ -381,7 +388,7 @@ final class LibraryModel {
         isImportingCollection = false
         editingCollection = nil
         pendingDelete = nil
-        draggingClipID = nil
+        clearDrag()
         sharing = nil
         cancelAsk()
         endSelection()
@@ -389,7 +396,7 @@ final class LibraryModel {
     }
 
     func didCopy(_ id: UUID) {
-        draggingClipID = nil
+        clearDrag()
         copyCount += 1
         flashedClipID = id
         let count = copyCount

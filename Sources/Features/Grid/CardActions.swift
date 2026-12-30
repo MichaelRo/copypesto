@@ -57,8 +57,8 @@ struct CardActions: Equatable {
     var structuredTransforms: (@MainActor (ClipboardItem) -> [TextTransform])?
     /// An entity quick action (Call, Compose Email, Open in Maps).
     var entityAction: (@MainActor (EntityDetector.Entity) -> Void)?
-    /// A drag gesture began on this card.
-    var dragStarted: (@MainActor (ClipboardItem) -> Void)?
+    /// Builds an AppKit `CardDragSession` (supporting single or multi-select drag) when dragging starts on this card.
+    var buildDragSession: (@MainActor (ClipboardItem, NSPoint, (Int) -> NSImage?) -> CardDragSession?)?
     /// Picks a pinned hotkey slot (1 to 9), or `nil` to clear it.
     var assignHotkey: (@MainActor (ClipboardItem, Int?) -> Void)?
     var togglePin: (@MainActor (ClipboardItem) -> Void)?

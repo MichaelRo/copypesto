@@ -19,7 +19,8 @@ struct UntrustedImageDecodeScanTests {
 
     private static let patterns = [
         "CGImageSourceCreateWithData(",
-        "NSBitmapImageRep(data:"
+        "NSBitmapImageRep(data:",
+        "NSBitmapImageRep.init(data:"
     ]
 
     @Test("no unexpected file outside Core/Imaging, ImageDecoder, and iOS decodes raw image bytes directly")

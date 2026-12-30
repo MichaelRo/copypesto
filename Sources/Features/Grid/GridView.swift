@@ -38,6 +38,7 @@ struct GridView: View {
     @Environment(\.modelContext) var modelContext
     @Environment(\.pestoAccent) var accent
     @State var cardInsertion = CardInsertionModel()
+    @State var dragCoordinator = CardDragCoordinator()
     @State var focusedIndex = 0
     @State var focusAnchor = CardMenuAnchor()
     @State var focusedID: UUID?
@@ -157,30 +158,6 @@ struct GridView: View {
 
     var contentFilter: NSFWMode.Selection {
         NSFWMode.Selection(displayModeRaw: nsfwModeRaw, strict: skipSensitiveMedia)
-    }
-
-    private var selectedAppFilterName: String? {
-        guard !appState.appChipFilter.isEmpty else { return nil }
-        if appState.appChipFilter.count == 1, let bundleID = appState.appChipFilter.first {
-            return SourceIconCache.shared.displayName(forBundleID: bundleID) ?? bundleID
-        }
-        return String(localized: "selected apps")
-    }
-
-    var emptyState: ShelfEmptyState? {
-        ShelfEmptyState.evaluate(.init(
-            hasStorage: appState.historyContainer != nil,
-            visibleCount: displayedItems.count,
-            isSearching: !appState.searchText.trimmingCharacters(in: .whitespaces).isEmpty,
-            inCollection: appState.selectedCollectionID != nil || appState.showPinnedOnly,
-            selectedAppName: selectedAppFilterName,
-            isPaused: appState.isCapturingPaused,
-            captureBlocked: PasteboardCaptureAccess.current() == .blocked,
-            collectionIsLocked: appState.selectedCollectionID.map {
-                LockedCollections.ids(from: lockedCollectionsStored).contains($0)
-                    && !appState.openedLockedCollections.contains($0)
-            } ?? false
-        ))
     }
 
     var body: some View {
@@ -422,6 +399,13 @@ struct GridView: View {
             }
         }
         // Filter cache: compute once on appear, then only when inputs change.
+        .modifier(GridDragLifecycleModifier(
+            coordinator: dragCoordinator,
+            host: isPinnedHost ? .pinnedWindow : .shelf,
+            isVisible: isHostVisible,
+            isBlocked: { isConfirmingAction || appState.isCreatingCollection || appState.shelfAuthentication != nil },
+            appState: appState
+        ))
         .onAppear {
             quickLookController.onStateChanged = { isOpen in
                 appState.isQuickLookOpen = isOpen

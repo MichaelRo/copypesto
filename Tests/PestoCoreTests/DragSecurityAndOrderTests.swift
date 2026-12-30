@@ -144,5 +144,6 @@ struct DragSecurityAndOrderTests {
             .load(itemID: concealedAPIKey.id, container: container, policy: revealedPolicy) == nil)
         #expect(await SealedClipLoader.load(itemID: nsfw.id, container: container, policy: policy) == nil)
         #expect(await SealedClipLoader.load(itemID: expired.id, container: container, policy: policy) == nil)
+        #expect(Setting.stripMetadataOnDragOut.defaultValue == false)
     }
 }

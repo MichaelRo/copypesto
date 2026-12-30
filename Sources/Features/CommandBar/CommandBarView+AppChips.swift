@@ -36,15 +36,16 @@ extension CommandBarView {
         }
         .id(Self.allChipID)
         .onDrop(
-            of: [UTType(exportedAs: DragTypes.clipIDType), UTType.data],
+            of: [UTType(exportedAs: DragTypes.clipIDType)],
             delegate: ClipOnlyDropDelegate(appState: appState, isTargeted: $isAllDropTarget) {
-                guard let itemID = appState.draggingItemID else { return false }
+                let ids = appState.draggingItemIDs
+                guard !ids.isEmpty else { return false }
                 defer {
-                    appState.draggingItemID = nil
+                    appState.draggingItemIDs = []
                     if appState.draggingPinboardID == nil { appState.isDragging = false }
                 }
                 guard !appState.isHistoryLockedNow() else { return false }
-                moveItem(id: itemID, toCollectionID: nil)
+                moveItems(ids: ids, toCollectionID: nil)
                 return true
             }
         )
@@ -75,7 +76,7 @@ extension CommandBarView {
         }
         .id(Self.pinnedChipID)
         .onDrop(
-            of: [UTType(exportedAs: DragTypes.clipIDType), UTType.data],
+            of: [UTType(exportedAs: DragTypes.clipIDType)],
             delegate: ClipOnlyDropDelegate(appState: appState, isTargeted: $isPinnedDropTarget) {
                 appState.pinDroppedClip(in: modelContext)
             }
@@ -157,33 +158,48 @@ extension CommandBarView {
         }
     }
 
-    func moveItem(id: UUID, toCollectionID collectionID: UUID?) {
-        guard !appState.isHistoryLockedNow() else { return }
+    func moveItems(ids: [UUID], toCollectionID collectionID: UUID?) {
+        guard !ids.isEmpty, !appState.isHistoryLockedNow() else { return }
         if let collectionID, pinboards.first(where: { $0.id == collectionID }).map(CollectionTargets.accepts) != true {
             return
         }
-        var descriptor = FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.id == id })
-        descriptor.fetchLimit = 1
-        guard let item = try? modelContext.fetch(descriptor).first else { return }
-        guard item.collectionID != collectionID else { return }
+        let fetched = (try? modelContext.fetch(FetchDescriptor<ClipboardItem>(
+            predicate: #Predicate { ids.contains($0.id) }
+        ))) ?? []
+        let byID = Dictionary(fetched.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let targetIsLocked = collectionID.map { LockedCollections.current().contains($0) } ?? false
         let admitScope: UUID? = targetIsLocked ? appState.selectedCollectionID : nil
-        guard appState.collectionLock.admits(collectionID: item.collectionID, in: admitScope) else {
-            return
+        let moving = ids.compactMap { byID[$0] }.filter { item in
+            item.collectionID != collectionID
+                && appState.collectionLock.admits(collectionID: item.collectionID, in: admitScope)
         }
-        let nextOrder: Int? = if let collectionID {
-            CollectionOrder.ordersForNewlyAdded(
-                count: 1, into: collectionID, in: modelContext, excluding: [item.id]
-            ).first.flatMap(\.self)
+        guard !moving.isEmpty else { return }
+        let orderByID: [UUID: Int?] = if let collectionID {
+            Dictionary(
+                uniqueKeysWithValues: zip(
+                    moving.map(\.id),
+                    CollectionOrder.ordersForNewlyAdded(
+                        count: moving.count, into: collectionID, in: modelContext, excluding: Set(moving.map(\.id))
+                    )
+                )
+            )
         } else {
-            nil
+            [:]
         }
-        appState.clipEditor(context: modelContext).edit(item) {
-            $0.collectionID = collectionID
-            $0.collectionOrder = nextOrder
+        appState.clipEditor(context: modelContext).edit(moving) { clip in
+            clip.collectionID = collectionID
+            clip.collectionOrder = orderByID[clip.id].flatMap(\.self)
         }
-        if let collectionID, LockedCollections.current().contains(collectionID) {
-            ThumbnailService.invalidate(id: item.id)
+        if targetIsLocked {
+            for item in moving {
+                ThumbnailService.invalidate(id: item.id)
+            }
         }
+    }
+}
+
+struct SearchButtonStyle: ViewModifier {
+    func body(content: Content) -> some View {
+        content.buttonStyle(ShelfBarButtonStyle())
     }
 }

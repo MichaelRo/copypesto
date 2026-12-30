@@ -56,6 +56,17 @@ public enum SealedClipLoader {
         policy: Policy
     ) async
     -> LoadedClip? {
+        loadSynchronously(itemID: itemID, container: container, policy: policy)
+    }
+
+    /// Synchronous counterpart for AppKit `NSPasteboardItemDataProvider` callbacks, sharing the exact same
+    /// `StoreMutationGate` read lock, detached external-blob copy, and live `Policy` enforcement.
+    public nonisolated static func loadSynchronously(
+        itemID: UUID,
+        container: ModelContainer,
+        policy: Policy
+    )
+    -> LoadedClip? {
         guard let dto = fetchDTO(itemID, in: container, policy: policy) else { return nil }
         if let ciphertext = dto.ciphertext, let nonce = dto.nonce {
             guard let payload = try? BlobEncryption().decrypt(
@@ -76,6 +87,15 @@ public enum SealedClipLoader {
         container: ModelContainer,
         policy: Policy
     ) async
+    -> [URL]? {
+        verifiedLocalFileURLsSynchronously(itemID: itemID, container: container, policy: policy)
+    }
+
+    public nonisolated static func verifiedLocalFileURLsSynchronously(
+        itemID: UUID,
+        container: ModelContainer,
+        policy: Policy
+    )
     -> [URL]? {
         StoreMutationGate.withReadLock(for: container) {
             autoreleasepool {

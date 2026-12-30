@@ -107,6 +107,7 @@ public enum Setting {
     public static let deviceID = SettingKey("deviceID", default: "")
     public static let opensQuickMenuAtCursor = SettingKey("opensQuickMenuAtCursor", default: false)
     public static let screenSharingPrivacy = SettingKey("screenSharingPrivacy", default: false)
+    public static let stripMetadataOnDragOut = SettingKey("stripMetadataOnDragOut", default: false)
     public static let biometricLockEnabled = SettingKey("biometricLockEnabled", default: false)
     public static let biometricLockTimeoutMinutes = SettingKey(
         "biometricLockTimeoutMinutes", default: 5
@@ -253,6 +254,7 @@ public enum Setting {
         deviceID.name,
         opensQuickMenuAtCursor.name,
         screenSharingPrivacy.name,
+        stripMetadataOnDragOut.name,
         biometricLockEnabled.name,
         biometricLockTimeoutMinutes.name, historyLockSwitchedOnAt.name, lastManualBackup.name,
         autoBackupEnabled.name, autoBackupFolder.name, autoBackupHeader.name, autoBackupLastDate.name,

@@ -235,28 +235,8 @@ extension GridView {
                 EntityActionRunner.run(entity)
                 appState.close()
             },
-            dragStarted: { item in
-                appState.draggingPinboardID = nil
-                appState.isDragging = true
-                appState.draggingItemID = item.id
-                Task { @MainActor in
-                    while !Task.isCancelled {
-                        do { try await Task.sleep(for: .seconds(3)) } catch { return }
-                        switch DragStateFallback.decide(
-                            stillThisDrag: appState.draggingItemID == item.id,
-                            buttonDown: NSEvent.pressedMouseButtons & 1 == 1
-                        ) {
-                        case .checkAgain:
-                            continue
-                        case .clear:
-                            appState.draggingItemID = nil
-                            if appState.draggingPinboardID == nil { appState.isDragging = false }
-                            return
-                        case .stop:
-                            return
-                        }
-                    }
-                }
+            buildDragSession: { leadItem, origin, renderPlatter in
+                makeNativeDragSession(for: leadItem, origin: origin, renderPlatter: renderPlatter)
             },
             assignHotkey: { assignShortcut($1, toClip: $0.id) },
             togglePin: { togglePin(ofCard: $0.id) },
@@ -401,6 +381,56 @@ extension GridView {
         .accessibilityLabel("Clipboard cards")
         .environment(\.cardActions, actions)
         .environment(\.clipEditor, editor)
+        .environment(\.cardDragCoordinator, dragCoordinator)
+    }
+
+    func makeNativeDragSession(
+        for leadItem: ClipboardItem,
+        origin: NSPoint,
+        renderPlatter: (Int) -> NSImage?
+    )
+    -> CardDragSession? {
+        guard !appState.isHistoryLockedNow() else { return nil }
+        let lockedCollections = LockedCollections.current()
+        let isPrivacyCovered = isPrivacyBlurred
+        let mode = nsfwMode
+        let targetIDs = targets(ofCard: leadItem.id)
+        let targetClips = clips(targetIDs)
+        let candidates = targetClips.isEmpty ? [leadItem] : targetClips
+        let entries: [CardDragPayloadBuilder.Entry] = candidates.compactMap { clip in
+            guard !clip.isDeleted,
+                  appState.collectionLock.admits(
+                      collectionID: clip.collectionID,
+                      in: appState.selectedCollectionID
+                  ) else { return nil }
+            let isShown = revealedIDs.contains(clip.id)
+            let concealment = CardConcealment(
+                item: clip,
+                nsfwMode: mode,
+                screenShare: isPrivacyCovered && !isShown,
+                nsfwShown: isShown,
+                secretShown: appState.revealedSecretIDs.contains(clip.id)
+            )
+            guard concealment.allowsDrag else { return nil }
+            let isInLockedCollection = clip.collectionID.map { lockedCollections.contains($0) } ?? false
+            let allowsExternal = concealment.allowsExternalDrag
+                && !isInLockedCollection
+                && clip.timedExpiry.map { $0 > .now } != false
+            return CardDragPayloadBuilder.Entry(
+                item: clip,
+                allowsExternal: allowsExternal,
+                offersFile: ClipboardCard.offersFileRepresentation(for: clip),
+                resolvePolicy: dragPolicyResolver(for: clip.id)
+            )
+        }
+        guard !entries.isEmpty else { return nil }
+        return CardDragPayloadBuilder.makeSession(
+            entries: entries,
+            previewImage: renderPlatter(entries.count),
+            originInView: origin,
+            host: isPinnedHost ? .pinnedWindow : .shelf,
+            appState: appState
+        )
     }
 
     func dragPolicyResolver(for itemID: UUID) -> @MainActor @Sendable () -> SealedClipLoader.Policy? {
@@ -409,12 +439,15 @@ extension GridView {
                   !appState.isContentCovered(
                       screenSharingPrivacy: AppDefaults.store.value(for: Setting.screenSharingPrivacy)
                   ) else { return nil }
-            let mode = NSFWMode(rawValue: AppDefaults.store.value(for: Setting.nsfwMode)) ?? .blur
+            let selection = NSFWMode.Selection(
+                displayModeRaw: AppDefaults.store.value(for: Setting.nsfwMode),
+                strict: AppDefaults.store.value(for: Setting.skipSensitiveMedia)
+            )
             return SealedClipLoader.Policy(
                 lockedCollectionIDs: LockedCollections.current(),
                 requiresNonSecret: !appState.revealedSecretIDs.contains(itemID),
-                nsfwMode: mode,
-                isNSFWRevealed: revealedIDs.contains(itemID),
+                nsfwMode: selection.displayMode,
+                isNSFWRevealed: appState.revealedCoverIDs.contains(itemID),
                 rejectsCredentials: true
             )
         }

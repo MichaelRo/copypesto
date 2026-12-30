@@ -7,36 +7,40 @@ import UIKit
 extension MobileAppState {
     func unfileDraggedClip(from providers: [NSItemProvider]) -> Bool {
         guard !isHistoryLockedNow() else { return false }
-        return ClipDrag.loadClipID(from: providers) { [weak self] sourceID in
-            if let sourceID { self?.unfileDraggedClip(sourceID) }
+        return ClipDrag.loadClipIDs(from: providers) { [weak self] sourceIDs in
+            if !sourceIDs.isEmpty { self?.unfileDraggedClips(sourceIDs) }
         }
     }
 
     func fileDraggedClip(from providers: [NSItemProvider], into collectionID: UUID) -> Bool {
         guard !isHistoryLockedNow() else { return false }
-        return ClipDrag.loadClipID(from: providers) { [weak self] sourceID in
-            if let sourceID { self?.fileDraggedClip(sourceID, into: collectionID) }
+        return ClipDrag.loadClipIDs(from: providers) { [weak self] sourceIDs in
+            if !sourceIDs.isEmpty { self?.fileDraggedClips(sourceIDs, into: collectionID) }
         }
     }
 
-    /// A clip dropped on the + chip: the collection editor opens, and the clip goes into what it creates.
+    /// Clips dropped on the + chip: the collection editor opens, and eligible clips go into what it creates.
     func beginCollection(fromDraggedClip providers: [NSItemProvider], in library: LibraryModel) -> Bool {
         guard !isHistoryLockedNow() else { return false }
-        return ClipDrag.loadClipID(from: providers) { [weak self] sourceID in
-            guard let self, let sourceID, !isHistoryLockedNow() else { return }
+        return ClipDrag.loadClipIDs(from: providers) { [weak self] sourceIDs in
+            guard let self, !sourceIDs.isEmpty, !isHistoryLockedNow() else { return }
             let lock = secretReveal.collectionLock(locked: AppDefaults.store.value(for: Setting.lockedCollections))
-            if let item = historyStore?.item(for: sourceID), !lock.admits(collectionID: item.collectionID, in: nil) {
-                return
+            let eligible = sourceIDs.filter { id in
+                guard let item = historyStore?.item(for: id),
+                      !item.isDeleted,
+                      secretReveal.concealment(for: item).allowsDrag else { return false }
+                return lock.admits(collectionID: item.collectionID, in: nil)
             }
-            library.beginNewCollection(with: [sourceID])
+            guard !eligible.isEmpty else { return }
+            library.beginNewCollection(with: eligible)
         }
     }
 
     func pinDraggedClip(from providers: [NSItemProvider]) -> Bool {
         guard !isHistoryLockedNow() else { return false }
-        return ClipDrag.loadClipID(from: providers) { [weak self] sourceID in
-            guard let self, let sourceID else { return }
-            Task { await self.pinDraggedClip(sourceID) }
+        return ClipDrag.loadClipIDs(from: providers) { [weak self] sourceIDs in
+            guard let self, !sourceIDs.isEmpty else { return }
+            Task { await self.pinDraggedClips(sourceIDs) }
         }
     }
 
@@ -72,20 +76,27 @@ extension MobileAppState {
     }
 
     func pinDraggedClip(_ sourceID: UUID) async {
-        guard !isHistoryLockedNow(), let context = historyContainer?.mainContext else { return }
-        var itemToPin: UUID?
+        await pinDraggedClips([sourceID])
+    }
+
+    func pinDraggedClips(_ sourceIDs: [UUID]) async {
+        guard !isHistoryLockedNow(), !sourceIDs.isEmpty, let context = historyContainer?.mainContext else { return }
+        var itemsToPin: [UUID] = []
         report("Couldn\u{2019}t pin the clip.") {
-            var descriptor = FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.id == sourceID })
-            descriptor.fetchLimit = 1
-            guard let item = try context.fetch(descriptor).first,
-                  !item.isPinned,
-                  secretReveal.concealment(for: item).allowsDrag else { return }
+            let fetched = try context.fetch(FetchDescriptor<ClipboardItem>(predicate: #Predicate {
+                sourceIDs.contains($0.id)
+            }))
+            let byID = Dictionary(fetched.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
             let lock = secretReveal.collectionLock(locked: AppDefaults.store.value(for: Setting.lockedCollections))
-            guard lock.admits(collectionID: item.collectionID, in: nil) else { return }
-            itemToPin = item.id
+            itemsToPin = sourceIDs.compactMap { byID[$0] }.compactMap { item in
+                guard !item.isPinned,
+                      secretReveal.concealment(for: item).allowsDrag,
+                      lock.admits(collectionID: item.collectionID, in: nil) else { return nil }
+                return item.id
+            }
         }
-        guard let itemToPin else { return }
-        await setPinned([itemToPin], pinned: true)
+        guard !itemsToPin.isEmpty else { return }
+        await setPinned(itemsToPin, pinned: true)
     }
 
     func moveCollection(_ board: Pinboard, direction: Int, among collections: [Pinboard]) {
@@ -135,37 +146,46 @@ extension MobileAppState {
         }
     }
 
-    private func unfileDraggedClip(_ sourceID: UUID) {
-        guard !isHistoryLockedNow(), let context = historyContainer?.mainContext else { return }
+    private func unfileDraggedClips(_ sourceIDs: [UUID]) {
+        guard !isHistoryLockedNow(), !sourceIDs.isEmpty, let context = historyContainer?.mainContext else { return }
         report("Couldn\u{2019}t move the clip.") {
-            guard let item = try context.fetch(FetchDescriptor<ClipboardItem>(predicate: #Predicate {
-                $0.id == sourceID
-            })).first, item.collectionID != nil, secretReveal.concealment(for: item).allowsDrag else { return }
+            let fetched = try context.fetch(FetchDescriptor<ClipboardItem>(predicate: #Predicate {
+                sourceIDs.contains($0.id)
+            }))
+            let byID = Dictionary(fetched.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
             let lock = secretReveal.collectionLock(locked: AppDefaults.store.value(for: Setting.lockedCollections))
-            guard lock.admits(collectionID: item.collectionID, in: nil) else { return }
+            let items = sourceIDs.compactMap { byID[$0] }.filter { item in
+                item.collectionID != nil
+                    && secretReveal.concealment(for: item).allowsDrag
+                    && lock.admits(collectionID: item.collectionID, in: nil)
+            }
+            guard !items.isEmpty else { return }
             let mark = undoHistory?.recordedCount ?? 0
-            moveToCollection(item, collectionID: nil)
+            moveToCollection(items, collectionID: nil)
             offerUndo(since: mark)
         }
     }
 
-    private func fileDraggedClip(_ sourceID: UUID, into collectionID: UUID) {
-        guard !isHistoryLockedNow(), let context = historyContainer?.mainContext else { return }
+    private func fileDraggedClips(_ sourceIDs: [UUID], into collectionID: UUID) {
+        guard !isHistoryLockedNow(), !sourceIDs.isEmpty, let context = historyContainer?.mainContext else { return }
         report("Couldn\u{2019}t move the clip.") {
             let board = try context.fetch(FetchDescriptor<Pinboard>(predicate: #Predicate { $0.id == collectionID }))
                 .first
             guard let board, !board.isSmart else { return }
-            guard let item = try context.fetch(FetchDescriptor<ClipboardItem>(predicate: #Predicate {
-                $0.id == sourceID
-            })).first, item.collectionID != collectionID, secretReveal.concealment(for: item).allowsDrag else { return }
-
+            let fetched = try context.fetch(FetchDescriptor<ClipboardItem>(predicate: #Predicate {
+                sourceIDs.contains($0.id)
+            }))
+            let byID = Dictionary(fetched.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
             let lock = secretReveal.collectionLock(locked: AppDefaults.store.value(for: Setting.lockedCollections))
             let targetIsLocked = lock.isLocked(collectionID)
-            guard lock.admits(collectionID: item.collectionID, in: targetIsLocked ? item.collectionID : nil) else {
-                return
+            let items = sourceIDs.compactMap { byID[$0] }.filter { item in
+                item.collectionID != collectionID
+                    && secretReveal.concealment(for: item).allowsDrag
+                    && lock.admits(collectionID: item.collectionID, in: targetIsLocked ? item.collectionID : nil)
             }
+            guard !items.isEmpty else { return }
             let mark = undoHistory?.recordedCount ?? 0
-            moveToCollection(item, collectionID: collectionID)
+            moveToCollection(items, collectionID: collectionID)
             offerUndo(since: mark)
         }
     }

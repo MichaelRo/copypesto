@@ -54,6 +54,7 @@ extension QuickInsertSelection {
                         sortBy: [SortDescriptor(\.timestamp, order: .reverse)]
                     )
                     newest.fetchLimit = QuickInsertPolicy.smartScanLimit
+                    newest.relationshipKeyPathsForPrefetching = [\.blob]
                     smartWindow = try context.fetch(newest)
                 }
                 items = WidgetSnapshotSelection.smartMatches(
@@ -86,6 +87,7 @@ extension QuickInsertSelection {
             sortBy: [SortDescriptor(\.timestamp, order: .reverse)]
         )
         descriptor.fetchLimit = windowLimit
+        descriptor.relationshipKeyPathsForPrefetching = [\.blob]
         let fetched = try context.fetch(descriptor)
 
         var buckets: [UUID: [ClipboardItem]] = [:]
@@ -119,6 +121,7 @@ extension QuickInsertSelection {
             sortBy: [SortDescriptor(\.timestamp, order: .reverse)]
         )
         newest.fetchLimit = limit
+        newest.relationshipKeyPathsForPrefetching = [\.blob]
         return try context.fetch(newest)
     }
 }

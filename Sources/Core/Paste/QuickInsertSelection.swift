@@ -281,7 +281,7 @@ public enum QuickInsertSelection {
         let (extra, carried) = collectCollections(
             collections, chosen: &chosen, makeEntry: { state.makeEntry($0, section: .collection) }
         )
-        cleanTextCache?.retain(only: chosen)
+        cleanTextCache?.retain(only: chosen, keepingImages: state.inspectedImageIDs)
         return (state.pins + state.snippets + state.latest + extra, carried)
     }
 
@@ -293,6 +293,7 @@ public enum QuickInsertSelection {
         let reader: Reader
         let cleanTextCache: CleanTextCache?
         var pins: [QuickInsertEntry] = []
+        var inspectedImageIDs: Set<UUID> = []
         var snippets: [QuickInsertEntry] = []
         var latest: [QuickInsertEntry] = []
         var chosen: Set<UUID> = []
@@ -318,6 +319,7 @@ public enum QuickInsertSelection {
                 guard !QuickInsertSelection.isFullSection(
                     section, pins: pins.count, snippets: snippets.count, latest: latest.count
                 ), extras.pictures < QuickInsertPolicy.maxPictures else { return nil }
+                inspectedImageIDs.insert(item.id)
                 return QuickInsertSelection.makeImageEntry(
                     item, section: section, reader: reader, budgets: &extras, cleanTextCache: cleanTextCache
                 )

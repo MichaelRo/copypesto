@@ -5,8 +5,10 @@ import SwiftData
 /// have no sealed content and stay.
 public enum UnreadableHistory {
     public static func discard(in context: ModelContext) throws {
-        try context.delete(model: ClipboardItem.self)
-        try context.delete(model: ClipboardBlob.self)
-        try context.saveOrRollback()
+        try StoreMutationGate.withWriteLock(for: context.container) {
+            try context.delete(model: ClipboardItem.self)
+            try context.delete(model: ClipboardBlob.self)
+            try context.saveOrRollback()
+        }
     }
 }

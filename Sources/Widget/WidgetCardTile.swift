@@ -191,6 +191,27 @@ struct WidgetCardBody: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.65)
             }
+        case let .slackLink(workspace, channelID, detail, timestamp):
+            VStack(alignment: .leading, spacing: 2) {
+                Label("Slack \u{00B7} \(workspace)", systemImage: "number")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(Color.primary.opacity(quietOpacity))
+                    .lineLimit(1)
+                Text(detail ?? channelID ?? workspace)
+                    .font((isRoomy ? Font.title3 : .headline).weight(.semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                let sub = [
+                    channelID,
+                    timestamp.map { Date(timeIntervalSince1970: $0).formatted(date: .abbreviated, time: .shortened) }
+                ].compactMap(\.self).joined(separator: " \u{00B7} ")
+                if !sub.isEmpty {
+                    Text(sub)
+                        .font(.caption2.monospaced())
+                        .foregroundStyle(Color.primary.opacity(quietOpacity))
+                        .lineLimit(1)
+                }
+            }
         default:
             VStack(alignment: .leading, spacing: 2) {
                 Text(host)
@@ -363,6 +384,8 @@ struct WidgetCardBody: View {
             }
         } else if let entity = clip.entityHint ?? EntityCardSpecimen.parseInstant(words) {
             entityBody(entity)
+        } else if let technical = ShortTextSpecimen.parse(words), isTechnicalShortText(technical) {
+            technicalShortTextBody(technical)
         } else {
             let shown = CardPreviewText.withBreakOpportunities(words)
             if isShort {
@@ -421,6 +444,90 @@ struct WidgetCardBody: View {
         }
     }
 
+    private func isTechnicalShortText(_ specimen: ShortTextSpecimen) -> Bool {
+        switch specimen {
+        case .appLink, .hostname, .filePath, .isoTimestamp, .cron, .checksum, .ipAddress:
+            true
+        default:
+            false
+        }
+    }
+
+    @ViewBuilder
+    private func technicalShortTextBody(_ specimen: ShortTextSpecimen) -> some View {
+        switch specimen {
+        case let .appLink(appName, scheme, target, symbolName):
+            VStack(alignment: .leading, spacing: 2) {
+                Label(appName, systemImage: symbolName)
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(Color.primary.opacity(quietOpacity))
+                    .lineLimit(1)
+                Text(target ?? "\(scheme)://")
+                    .font(.footnote.weight(.semibold))
+                    .lineLimit(3)
+            }
+        case let .hostname(subdomain, domain):
+            VStack(alignment: .leading, spacing: 2) {
+                Text(subdomain ?? domain)
+                    .font(.subheadline.monospaced().weight(.semibold))
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.75)
+                if subdomain != nil {
+                    Text(domain).font(.caption2.monospaced()).foregroundStyle(Color.primary.opacity(quietOpacity))
+                        .lineLimit(1)
+                }
+            }
+            .environment(\.layoutDirection, .leftToRight)
+        case let .filePath(basename, parent, isDirectory):
+            VStack(alignment: .leading, spacing: 2) {
+                Label(isDirectory ? "Folder" : "Path", systemImage: isDirectory ? "folder" : "doc.text")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(Color.primary.opacity(quietOpacity))
+                Text(basename).font(.subheadline.monospaced().weight(.semibold)).lineLimit(2)
+                if !parent.isEmpty {
+                    Text(parent).font(.caption2.monospaced()).foregroundStyle(Color.primary.opacity(quietOpacity))
+                        .truncationMode(.head).lineLimit(1)
+                }
+            }
+            .environment(\.layoutDirection, .leftToRight)
+        case let .isoTimestamp(timestamp, original):
+            widgetTitledMono(
+                title: Date(timeIntervalSince1970: timestamp).formatted(date: .abbreviated, time: .shortened),
+                subtitle: original
+            )
+        case let .cron(expression, summary):
+            widgetTitledMono(title: summary, subtitle: expression)
+        case let .checksum(algorithm, prefix, suffix):
+            VStack(alignment: .leading, spacing: 2) {
+                Text(algorithm).font(.caption2.weight(.semibold)).foregroundStyle(Color.primary.opacity(quietOpacity))
+                Text("\(prefix)\u{2026}\(suffix)")
+                    .font(.subheadline.monospaced().weight(.semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .truncationMode(.middle)
+            }
+            .environment(\.layoutDirection, .leftToRight)
+        case let .ipAddress(address, suffix):
+            Text(address + (suffix ?? ""))
+                .font(.subheadline.monospaced().weight(.semibold)).monospacedDigit()
+                .lineLimit(2).minimumScaleFactor(0.75)
+                .environment(\.layoutDirection, .leftToRight)
+        default:
+            EmptyView()
+        }
+    }
+
+    private func widgetTitledMono(title: String, subtitle: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title).font(.footnote.weight(.semibold)).lineLimit(2)
+            Text(subtitle)
+                .font(.caption2.monospaced())
+                .foregroundStyle(Color.primary.opacity(quietOpacity))
+                .lineLimit(1)
+                .environment(\.layoutDirection, .leftToRight)
+        }
+    }
+
     private var words: String {
         clip.shownText
     }
@@ -428,5 +535,6 @@ struct WidgetCardBody: View {
     private var isShort: Bool {
         words.count <= CardTreatment.shortTextLimit && !words.contains(where: \.isNewline)
             && !ShortTextSpecimen.isLikelyOTPCode(words)
+            && !words.hasPrefix("{{")
     }
 }

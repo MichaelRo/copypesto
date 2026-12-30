@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: MIT
+#if os(macOS)
+import AppKit
+#endif
 import Foundation
 
 /// Card pictures already made, kept in memory. A card that scrolls out of the row and back in is built again, and
@@ -51,15 +54,25 @@ public final class ThumbnailCache {
     }
 
     public func store(_ entry: Entry, for id: UUID) {
-        let cost = max(1, Self.byteCost(of: entry.image) + (entry.backdrop.map(Self.byteCost(of:)) ?? 0))
+        let rawCost = max(1, Self.byteCost(of: entry.image) + (entry.backdrop.map(Self.byteCost(of:)) ?? 0))
+        // Clamp to totalCostLimit so a single large image is not silently rejected on insert by NSCache.
+        let cost = storage.totalCostLimit > 0 ? min(rawCost, storage.totalCostLimit) : rawCost
         storage.setObject(Box(entry), forKey: id as NSUUID, cost: cost)
     }
 
-    /// True backing bitmap byte cost: `cgImage.bytesPerRow * cgImage.height` accounts for `@2x`/`@3x` pixel scale
-    /// and wide-gamut (`RGBAh` / Display-P3) pixel formats instead of undercounting points by 4–9×.
+    /// True backing bitmap byte cost: `bytesPerRow * height` accounts for `@2x`/`@3x` pixel scale and wide-gamut
+    /// (`RGBAh` / Display-P3) pixel formats instead of undercounting points by 4–9×, without forcing synchronous
+    /// rasterization of closure-backed `NSImage`s.
     public static func byteCost(of image: PlatformImage) -> Int {
         #if os(macOS)
-        if let cgImage = image.cgImage(forProposedRect: nil, context: nil, hints: nil) {
+        if let bitmap = image.representations.lazy.compactMap({ $0 as? NSBitmapImageRep }).first,
+           bitmap.pixelsHigh > 0, bitmap.bytesPerRow > 0
+        {
+            return max(1, bitmap.bytesPerRow * bitmap.pixelsHigh)
+        }
+        if let rep = image.representations.first, rep.pixelsWide > 0, rep.pixelsHigh > 0,
+           let cgImage = image.cgImage(forProposedRect: nil, context: nil, hints: nil)
+        {
             return max(1, cgImage.bytesPerRow * cgImage.height)
         }
         return max(1, Int(image.size.width * image.size.height * 4))

@@ -147,8 +147,8 @@ public enum SensitiveContentDetector {
         guard text.utf8.count <= maxLineScanBytes else { return nil }
         let trimmedWhole = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedWhole.isEmpty else { return nil }
-        let skippedStructuredRules = trimmedWhole.utf8.count <= maxWindowBytes
-            && isStructuredDocumentOrMarkdown(trimmedWhole)
+        let skippedStructuredRules = trimmedWhole.utf8.count > maxWindowBytes
+            || isStructuredDocumentOrMarkdown(trimmedWhole)
         for line in text.split(whereSeparator: \.isNewline) where lineMayMatchSecret(
             line, checkStructured: skippedStructuredRules
         ) {

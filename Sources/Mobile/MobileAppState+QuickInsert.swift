@@ -151,6 +151,7 @@ extension MobileAppState {
         guard canCommitQuickInsert(expectedGeneration: context.expectedGeneration) != nil else {
             return
         }
+        let storeGeneration = StoreMutationGate.generation(for: context.container)
         do {
             let set = try await Self.buildQuickInsertSet(
                 container: context.container, now: context.now, options: context.options,
@@ -159,6 +160,10 @@ extension MobileAppState {
             .withExpiresAt(context.expiresAt)
             .attachingAppIcons(appIcon)
             guard let stillTarget = canCommitQuickInsert(expectedGeneration: context.expectedGeneration) else { return }
+            if StoreMutationGate.generation(for: context.container) != storeGeneration {
+                quickInsertHistoryChanged()
+                return
+            }
             let key = try stillTarget.keys.loadOrCreate()
             // Write the sealed clip list FIRST so switching apps immediately or cancelling mid-thumbnail work never
             // leaves the keyboard blank or stale (Cook #4). Sidecar thumbnails, GIFs, and pictures follow after.
@@ -270,7 +275,7 @@ extension MobileAppState {
         -> QuickInsertSet
     {
         try QuickInsertSelection.set(
-            in: ModelContext(container), now: now, options: options,
+            in: container, now: now, options: options,
             source: {
                 CardFootLine.source(
                     CardFootLine.origin(of: $0, peerDeviceNames: origin.peerDeviceNames), device: origin.device
@@ -322,6 +327,7 @@ extension MobileAppState {
         in context: ModelContext
     )
     -> [QuickInsertGIFStore.Wanted] {
+        let container = context.container
         var seen = Set<UUID>()
         var descriptors: [(id: UUID, revision: String)] = []
         for entry in set.entries where entry.isAnimated {
@@ -330,15 +336,39 @@ extension MobileAppState {
             descriptors.append((id: entry.id, revision: revision))
             if descriptors.count >= QuickInsertGIFStore.maxGIFCount { break }
         }
+        struct SealedGIFDTO {
+            let ciphertext: Data
+            let nonce: Data
+            let aad: Data?
+        }
         return descriptors.map { descriptor in
             let clipID = descriptor.id
             return QuickInsertGIFStore.Wanted(id: clipID, revision: descriptor.revision) {
-                var fetch = FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.id == clipID })
-                fetch.fetchLimit = 1
-                guard let item = try? context.fetch(fetch).first,
-                      let blob = item.blob,
-                      blob.mimeType == "com.compuserve.gif" || blob.mimeType == "public.gif",
-                      let data = blob.decryptedData(),
+                let sealed: SealedGIFDTO? = StoreMutationGate.withReadLock(for: container) {
+                    autoreleasepool {
+                        let fresh = ModelContext(container)
+                        var fetch = FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.id == clipID })
+                        fetch.fetchLimit = 1
+                        fetch.relationshipKeyPathsForPrefetching = [\.blob]
+                        guard let item = try? fresh.fetch(fetch).first,
+                              let blob = item.blob,
+                              !blob.aadBound || blob.item != nil,
+                              blob.mimeType == "com.compuserve.gif" || blob.mimeType == "public.gif" else
+                        {
+                            return nil
+                        }
+                        return SealedGIFDTO(
+                            ciphertext: StoreMutationGate.copyDetached(blob.encryptedData),
+                            nonce: StoreMutationGate.copyDetached(blob.nonceData),
+                            aad: blob.associatedData
+                        )
+                    }
+                }
+                guard let sealed,
+                      let data = try? BlobEncryption().decrypt(
+                          .init(ciphertext: sealed.ciphertext, nonce: sealed.nonce),
+                          associatedData: sealed.aad
+                      ),
                       data.isGIF else { return nil }
                 return data
             }

@@ -299,7 +299,7 @@ public struct QuickInsertMenu: Equatable, Sendable {
     -> [Group] {
         guard !sensitiveOnly else { return [] }
         let filter = Filter(
-            kinds: Set(types.filter { $0 != .image && $0 != .file }),
+            kinds: Set(types),
             dateFilter: range,
             otherDevicesOnly: remoteOnly
         )

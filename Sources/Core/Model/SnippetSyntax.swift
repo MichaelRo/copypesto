@@ -44,15 +44,20 @@ public enum SnippetSyntax {
             let label = String(body.dropFirst("optional:".count)).trimmingCharacters(in: .whitespaces)
             return isValidLabel(label)
         }
+        var candidate = body
+        for prefix in ["input:", "choice:"] where candidate.lowercased().hasPrefix(prefix) {
+            candidate = String(candidate.dropFirst(prefix.count)).trimmingCharacters(in: .whitespaces)
+            break
+        }
         let label: String = if let attrRegex = attributeStartRegex,
                                let attrMatch = attrRegex.firstMatch(
-                                   in: body, range: NSRange(location: 0, length: (body as NSString).length)
+                                   in: candidate, range: NSRange(location: 0, length: (candidate as NSString).length)
                                ),
-                               let range = Range(attrMatch.range, in: body)
+                               let range = Range(attrMatch.range, in: candidate)
         {
-            String(body[..<range.lowerBound]).trimmingCharacters(in: .whitespaces)
+            String(candidate[..<range.lowerBound]).trimmingCharacters(in: .whitespaces)
         } else {
-            body
+            candidate
         }
         return isValidLabel(label)
     }

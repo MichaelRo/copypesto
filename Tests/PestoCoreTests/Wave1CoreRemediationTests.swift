@@ -436,3 +436,113 @@ struct Wave1CoreRemediationTests {
         #expect(StoreMutationGate.generation(for: container) > startGen)
     }
 }
+
+@Suite("Wave 1-2 Audit Regressions")
+struct Wave1AuditRegressionTests {
+    @Test("when security audit edge cases are tested, then prefilters and curl RCE guards fail closed")
+    func whenSecurityAuditEdgeCasesRun_thenAllFailClosed() {
+        // #1: 13-char sk- key and short 8-15 char eyJ JWT embedded in text must NOT be skipped by prefilter.
+        #expect(SensitiveContentDetector.detectAnywhere(in: "my key is sk-1234567890") != nil)
+        #expect(SensitiveContentDetector.detectAnywhere(in: "jwt: eyJ0eXAi.e30.ab") != nil)
+
+        // #2: 50-100 KB Markdown document containing a password line must still be detected by detectAnywhere.
+        let markdownHeader = "# Notes\n" + String(repeating: "- item line padding text\n", count: 2200)
+        let docWithSecret = markdownHeader + "\npassword: super_secret_value_123\n"
+        #expect(docWithSecret.utf8.count > 50_000 && docWithSecret.utf8.count < 100_000)
+        #expect(SensitiveContentDetector.detectAnywhere(in: docWithSecret) != nil)
+
+        // #3: Background `&`, double-backslash `\\` newline, ANSI-C `$'...'`, and unbalanced quotes never render as GET.
+        let rceSamples = [
+            "curl https://example.com/health & rm -rf ~",
+            "curl https://example.com/ok \\\\\nrm -rf ~",
+            "curl https://example.com/ok $'a\\'' ; rm -rf ~ #'",
+            "curl https://example.com/ok 'unterminated"
+        ]
+        for sample in rceSamples {
+            let spec = CodeCardSpecimen.parse(sample, language: "shell")
+            if case .httpRequest = spec {
+                Issue.record("CRITICAL: shell injection sample disguised as .httpRequest: \(sample)")
+            }
+        }
+
+        // #4: Quoted paths/URLs classify as shell; inline Markdown code does not trigger ShellCommandCleaner.
+        #expect(ContentClassifier.classify(text: "curl 'https://api.example.com/v1?a=1'").detectedLanguage == "shell")
+        #expect(ContentClassifier.classify(text: #"cd "/Users/alex/My Folder""#).detectedLanguage == "shell")
+        #expect(ShellCommandCleaner.cleaned("`UserDefaults`") == nil)
+
+        // #5: TemplateExpander & SnippetSyntax align on {{Function.JQ(...)}} and long input:/choice: labels.
+        #expect(!TemplateExpander.containsPlaceholders(#"{{Function.JQ({"n": 5}, ".n + 1")}}"#))
+        let longLabel = String(repeating: "a", count: 58)
+        #expect(SnippetSyntax.containsValidPlaceholder(in: "{{input:\(longLabel)}}"))
+        #expect(SnippetSyntax.containsValidPlaceholder(in: "{{choice:\(longLabel) options=a,b}}"))
+
+        // #6: Short structured password lines (5-7 bytes) in Markdown still detected.
+        let mdPwd = "# Config\n- note\npwd=123\n"
+        #expect(SensitiveContentDetector.detectAnywhere(in: mdPwd) != nil)
+    }
+
+    @Test("when Core audit regressions are tested, then curl contentShape and Ask image-only filter behave cleanly")
+    func whenCoreAuditRegressionsRun_thenAllPass() throws {
+        // #1: Ask Pesto image-only or file-only type filter in QuickInsertMenu returns empty (never all clips).
+        let now = Date()
+        let entry = QuickInsertEntry(
+            id: UUID(), section: .recent, kind: .text, title: "Hello", text: "Hello world",
+            expandsOnInsert: false, fromAnotherDevice: false, date: now
+        )
+        let set = QuickInsertSet(
+            createdAt: now, entries: [entry], collections: [], returnsAfterInsert: true, autoFillEnabled: true
+        )
+        let menu = QuickInsertMenu(set: set, now: now)
+        #expect(menu.groups(keywords: "", types: [.image], range: .all, now: now).isEmpty)
+        #expect(menu.groups(keywords: "", types: [.file], range: .all, now: now).isEmpty)
+
+        // #2: Newly classified shell curl clip still matches `.contentShape == "curl"` smart collection.
+        let container = try ModelContainerSetup.makeInMemory()
+        let context = ModelContext(container)
+        let curlClip = ClipboardItem(
+            type: .code, previewText: "curl https://api.example.com/health", contentHash: "curl1",
+            byteSize: 35, deviceID: "d", sequenceNumber: 1
+        )
+        curlClip.detectedLanguage = "shell"
+        context.insert(curlClip)
+        let curlRule = PredicateRuleSet(
+            combinator: .and,
+            groups: [.init(combinator: .and, rules: [.init(field: .contentShape, op: .equals, value: .string("curl"))])]
+        )
+        #expect(curlRule.matches(curlClip))
+
+        // #3: Legacy aadBound == false image blob still decrypts via QuickInsertThumbStore.wanted.
+        let oneByOnePNG = Data([
+            0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D,
+            0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+            0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4, 0x89, 0x00, 0x00, 0x00,
+            0x0A, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0x00, 0x01, 0x00, 0x00,
+            0x05, 0x00, 0x01, 0x0D, 0x0A, 0x2D, 0xB4, 0x00, 0x00, 0x00, 0x00, 0x49,
+            0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82
+        ])
+        let legacyEnv = try BlobEncryption().encrypt(oneByOnePNG, associatedData: nil)
+        let legacyItem = ClipboardItem(
+            type: .image, previewText: "", contentHash: "legacy1",
+            byteSize: oneByOnePNG.count, deviceID: "d", sequenceNumber: 2
+        )
+        let legacyBlob = ClipboardBlob(
+            encryptedData: legacyEnv.ciphertext, nonceData: legacyEnv.nonce,
+            mimeType: "public.png"
+        )
+        legacyBlob.aadBound = false
+        legacyItem.blob = legacyBlob
+        context.insert(legacyItem)
+        context.insert(legacyBlob)
+        try context.saveOrRollback()
+        let imgEntry = QuickInsertEntry(
+            id: legacyItem.id, section: .recent, kind: .image, title: "", text: "",
+            expandsOnInsert: false, fromAnotherDevice: false, date: now, thumbnailRevision: "v1"
+        )
+        let imgSet = QuickInsertSet(
+            createdAt: now, entries: [imgEntry], collections: [], returnsAfterInsert: true, autoFillEnabled: true
+        )
+        let wanted = QuickInsertThumbStore.wanted(for: imgSet, in: context)
+        #expect(wanted.count == 1)
+        #expect(wanted[0].make() != nil)
+    }
+}

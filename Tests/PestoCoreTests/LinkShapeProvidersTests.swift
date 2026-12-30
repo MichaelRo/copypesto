@@ -219,4 +219,82 @@ struct LinkShapeProvidersTests {
         #expect(index.matching(HistoryCriteria(query: "claude")) == [claude.id])
         #expect(index.matching(HistoryCriteria(query: "obsidian")) == [obsidian.id])
     }
+
+    @Test("GHE and self-hosted GitLab PR, MR, issue, commit, and release links preserve repository anatomy and host")
+    func whenParsingGHEAndSelfHostedForgeLinks_thenRepositoryAnatomyAndPRNumbersShow() {
+        #expect(
+            LinkShape.parse(host: "github.corp.example.com", path: "/team/service/pull/42")
+                == .repository(host: "github.corp.example.com", owner: "team", repo: "service", detail: "PR #42")
+        )
+        #expect(
+            LinkShape.parse(host: "code.example.org", path: "/org/repo/pull/991/files?w=1")
+                == .repository(host: "code.example.org", owner: "org", repo: "repo", detail: "PR #991")
+        )
+        #expect(
+            LinkShape.parse(host: "acme.ghe.com", path: "/platform/api/issues/7")
+                == .repository(host: "acme.ghe.com", owner: "platform", repo: "api", detail: "Issue #7")
+        )
+        #expect(
+            LinkShape.parse(host: "acme.ghe.com", path: "/platform/api/issues/7").searchableProvider == "GitHub"
+        )
+        let gitlabMR = LinkShape.parse(host: "git.example.com", path: "/group/sub/repo/-/merge_requests/12")
+        #expect(
+            gitlabMR == .repository(host: "git.example.com", owner: "group/sub", repo: "repo", detail: "MR !12")
+        )
+        #expect(gitlabMR.searchableProvider == nil)
+        #expect(
+            LinkShape.parse(host: "code.example.org", path: "/org/repo/commit/a1b2c3d4e5f6")
+                == .repository(host: "code.example.org", owner: "org", repo: "repo", detail: "Commit a1b2c3d")
+        )
+        #expect(
+            LinkShape.parse(host: "code.example.org", path: "/org/repo/releases/tag/v2.4.0")
+                == .repository(host: "code.example.org", owner: "org", repo: "repo", detail: "Release v2.4.0")
+        )
+        #expect(
+            LinkShape.parse(host: "user:pass@github.corp.example.com", path: "/org/repo/pull/5?token=secret")
+                == .repository(host: "github.corp.example.com", owner: "org", repo: "repo", detail: "PR #5")
+        )
+        #expect(
+            LinkShape.parse(host: "github.corp.example.com", path: "/team/svc/PULL/42")
+                == .repository(host: "github.corp.example.com", owner: "team", repo: "svc", detail: "PR #42")
+        )
+        #expect(
+            LinkShape.parse(host: "github.com", path: "/org/repo/releases/tag/ios/v2.4.0")
+                == .repository(host: "github.com", owner: "org", repo: "repo", detail: "Release ios/v2.4.0")
+        )
+    }
+
+    @Test("GHE parsing never hijacks known providers or spoofed phishing subdomains")
+    func whenSpoofedOrKnownProviderUsesForgeLabel_thenNeverMisclassifiedAsRepository() {
+        #expect(
+            LinkShape.parse(host: "github.zoom.us", path: "/j/1234567890")
+                == .meeting(provider: "Zoom", host: "github.zoom.us", roomCode: "123 456 7890")
+        )
+        #expect(
+            LinkShape.parse(host: "github.slack.com", path: "/archives/C04N82K1L/p1735300000123456")
+                == .slackLink(
+                    workspace: "github", channelID: "C04N82K1L", detail: "Message", messageTimestamp: 1_735_300_000
+                )
+        )
+        #expect(
+            LinkShape.parse(host: "gitlab.atlassian.net", path: "/browse/ENG-42")
+                == .workspaceDoc(provider: "Jira", title: "ENG-42", breadcrumb: "gitlab.atlassian.net")
+        )
+        for (host, path) in [
+            ("blog.example.com", "/2026/12/pull/something"),
+            ("github.com.evil.com", "/apple/swift/pull/1"),
+            ("api.github.com.evil.com", "/apple/swift/pull/1"),
+            ("login.gitlab.com.evil.com", "/org/repo/-/merge_requests/1"),
+            ("org.ghe.com.evil.com", "/apple/swift/pull/1"),
+            ("github.evil.com", "/apple/swift"),
+            ("news.example.com", "/press/2026/releases/tag/earnings"),
+            ("github.blog", "/changelog/2026-12-01")
+        ] {
+            if case .breadcrumb = LinkShape.parse(host: host, path: path) {
+                // Expected
+            } else {
+                Issue.record("Expected plain .breadcrumb for \(host)\(path)")
+            }
+        }
+    }
 }

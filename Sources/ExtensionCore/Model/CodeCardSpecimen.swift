@@ -258,6 +258,7 @@ public enum CodeCardSpecimen: Equatable, Sendable {
                 sawPrompt = true
                 break
             }
+            body = collapseHorizontalWhitespace(body)
             guard !body.isEmpty else { continue }
             let parts = body.split(separator: " ", maxSplits: 1, omittingEmptySubsequences: true)
             guard let first = parts.first else { continue }

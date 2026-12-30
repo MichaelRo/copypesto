@@ -58,6 +58,38 @@ extension HostedGlobals {
             #expect(state.isHistoryLockedNow())
         }
 
+        @Test("locking on launch, timeout, or explicit lock removes plaintext last-item.json from disk (M1)")
+        func whenHistoryLocksOnLaunchOrTimeout_thenLastItemFileIsRemoved() {
+            let tempURL = FileManager.default.temporaryDirectory
+                .appendingPathComponent("pesto-m1-lock-\(UUID().uuidString).json")
+            defer { try? FileManager.default.removeItem(at: tempURL) }
+            AppDefaults.store.set(true, forKey: key)
+            defer { AppDefaults.store.removeObject(forKey: key) }
+
+            LastItemStore.$taskFileURL.withValue(tempURL) {
+                LastItemStore.write(preview: "IMPATIENT_CLIP_777", type: "text", timestamp: .now, sourceApp: "TextEdit")
+                #expect(FileManager.default.fileExists(atPath: tempURL.path))
+
+                let launchedState = AppState()
+                launchedState.checkAndApplyBiometricLock()
+                #expect(launchedState.isHistoryLocked)
+                #expect(!FileManager.default.fileExists(atPath: tempURL.path))
+
+                launchedState.completeUnlock(at: Date().addingTimeInterval(-3600))
+                LastItemStore.write(preview: "AFTER_UNLOCK_CLIP", type: "text", timestamp: .now, sourceApp: "TextEdit")
+                #expect(FileManager.default.fileExists(atPath: tempURL.path))
+
+                launchedState.relockIfIdle()
+                #expect(launchedState.isHistoryLocked)
+                #expect(!FileManager.default.fileExists(atPath: tempURL.path))
+
+                launchedState.completeUnlock(at: .now)
+                LastItemStore.write(preview: "EXPLICIT_LOCK_CLIP", type: "text", timestamp: .now, sourceApp: "TextEdit")
+                launchedState.lockHistory()
+                #expect(!FileManager.default.fileExists(atPath: tempURL.path))
+            }
+        }
+
         @Test(
             "turning the lock off and on again locks at once, even right after an unlock",
             .enabled(if: !RunEnvironment.isCI, "a hosted runner has no password or Touch ID to lock behind")

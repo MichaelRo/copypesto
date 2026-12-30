@@ -55,8 +55,10 @@ public enum LinkShape: Equatable, Sendable {
                 "GitLab"
             } else if host == "swiftpackageindex.com" {
                 "Swift Package Index"
-            } else {
+            } else if host == "github.com" || Self.hasSubdomainSuffix(host, ".ghe.com") {
                 "GitHub"
+            } else {
+                nil
             }
         case .localhost:
             nil
@@ -89,9 +91,9 @@ public enum LinkShape: Equatable, Sendable {
             return .localhost(host: bareHost, port: port, path: cleanPath)
         }
 
-        // 2. GitHub / GitLab repositories, PRs, issues, commits, releases.
-        if bareHost == "github.com" || bareHost == "www.github.com" || bareHost == "gitlab.com" {
-            if let repoShape = parseRepository(host: bareHost, segments: segments) {
+        // 2. Canonical GitHub / GitHub Enterprise Cloud (*.ghe.com) / GitLab repositories.
+        if isCanonicalForgeHost(bareHost) {
+            if let repoShape = parseRepository(host: bareHost, segments: segments, allowLooseDetails: true) {
                 return repoShape
             }
         }
@@ -124,6 +126,11 @@ public enum LinkShape: Equatable, Sendable {
             return extended
         }
 
+        // 6b. Self-hosted GitHub Enterprise / GitLab / Forgejo URLs on custom domains by strict path anatomy.
+        if let customRepo = parseRepository(host: bareHost, segments: segments, allowLooseDetails: false) {
+            return customRepo
+        }
+
         // 7. Default clean breadcrumb (drop `www.` prefix, keep up to 3 readable segments).
         let displayHost = lowerHost.hasPrefix("www.") ? String(lowerHost.dropFirst(4)) : lowerHost
         return .breadcrumb(host: displayHost, segments: Array(segments.prefix(3)))
@@ -143,37 +150,6 @@ public enum LinkShape: Equatable, Sendable {
         let hostPart = String(lowerHost[..<colon])
         let portPart = String(lowerHost[lowerHost.index(after: colon)...])
         return (hostPart, portPart.isEmpty ? nil : portPart)
-    }
-
-    private static func parseRepository(host: String, segments: [String]) -> LinkShape? {
-        let reserved: Set = [
-            "settings", "notifications", "explore", "marketplace", "sponsors", "login", "signup", "features", "pricing"
-        ]
-        guard segments.count >= 2, !reserved.contains(segments[0].lowercased()) else { return nil }
-        let owner = segments[0]
-        let repo = segments[1]
-        var detail: String?
-        if segments.count >= 4 {
-            switch segments[2] {
-            case "pull": detail = "PR #\(segments[3])"
-            case "issues": detail = "Issue #\(segments[3])"
-            case "commit": detail = "Commit \(segments[3].prefix(7))"
-            case "releases" where segments[3] == "tag" && segments.count >= 5:
-                detail = "Release \(segments[4])"
-            case "tree", "blob":
-                detail = segments.dropFirst(3).prefix(2).joined(separator: "/")
-            default:
-                detail = segments.dropFirst(2).prefix(2).joined(separator: "/")
-            }
-        } else if segments.count == 3 {
-            detail = segments[2]
-        }
-        return .repository(
-            host: host.replacingOccurrences(of: "www.", with: ""),
-            owner: owner,
-            repo: repo,
-            detail: detail
-        )
     }
 
     static func hasSubdomainSuffix(_ host: String, _ suffix: String) -> Bool {

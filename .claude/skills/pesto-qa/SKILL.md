@@ -9,7 +9,7 @@ Behave like a person who has never seen the code. Judge what is on screen. Read 
 
 At a release, run three things in this order: `/fact-check-docs`, this skill, then the pictures and films ([docs/remaking-media.md](../../../docs/remaking-media.md)).
 
-Ask for a smaller run by naming it: "only the last report's bugs", "only macOS 26", "only the switcher", or "adversarial" (personas 1 + 11–14). A full run takes about four hours.
+Ask for a smaller run by naming it: "only the last report's bugs", "only macOS 26", "only the switcher", or "adversarial" (personas 1 + 11–15). A full run takes about four hours.
 
 ## The walls
 
@@ -40,7 +40,7 @@ If something can't be tested inside the walls, list it as not covered.
 | **Simulators you create**, named `Pesto QA iPhone` and `Pesto QA iPad` | iPhone and iPad. Someone must allow them in the app's Simulator panel, so ask at the start and not halfway |
 
 - Work in a git worktree of your own, from `origin/main`.
-- On the Mac test the newest public release, because that is what people download. Build the iPhone and iPad app from `origin/main`. Name the version in every finding, and check whether `origin/main` already fixes it.
+- On the Mac test the newest public release, because that is what people download. Build the iPhone and iPad app from `origin/main`. When asked to test unreleased `main`, build a Release QA DMG from `origin/main` (and audit the website's `main` branch against it). Name the version in every finding, and check whether `origin/main` already fixes it.
 - **Test the oldest macOS Pesto supports, the newest, and the one between.** A window can work on one and fail on another, and the repository's tests run on the newest only.
 - Before heavy work run `pgrep -fl 'xcodebuild|filmrender'` and wait while either runs. One build and one virtual Mac at a time.
 
@@ -81,7 +81,7 @@ The beginner goes first, before you read the guide, because you can only be new 
 | 9 | **Literal editor** | Does exactly what the guide and the website say, line by line. Can the reader know this? Is it true today? Do two pages agree? | guide, website |
 | 10 | **Designer** | Last, on the pictures of the others: spacing, cut text, measured contrast, icons, light and dark, the three devices side by side | all three |
 
-### Adversarial & chaos personas (optional — ask for "adversarial" or run personas 1 + 11–14)
+### Adversarial, chaos & speed-run personas (optional — ask for "adversarial" or run personas 1 + 11–15)
 
 Keep all attacks strictly inside the throwaway VM, `-UITestMode` temp folder, and QA Simulators, using only local `.test` / `localhost` / synthetic files. Never write exploits or open bugs into the public `copypesto` repository.
 
@@ -91,6 +91,7 @@ Keep all attacks strictly inside the throwaway VM, `-UITestMode` temp folder, an
 | 12 | **Hostile input & parser breaker** | Fuzzes card faces (`LinkShape`, JSON, CSV/TSV, CLI/HTTP, diffs, stack traces, entities, glyphs), media decoders (GIF, SVG, huge images), and `.pesto` / third-party importers with spoofed URLs (`user@host`, punycode, 100 KB URLs), 500-level JSON, 10k-column tables, NUL bytes, Unicode bidi overrides (`U+202E`), malformed/polyglot media, and path-traversal filenames | all three |
 | 13 | **Local attacker & lock-bypass snooper** | Tries to extract plaintext secrets, locked collections, or covered clips without Touch ID / Face ID / password via SQLite/blobs on disk, `last-item.json`, `learned-sensitivity.sealed`, `widget-snapshot.pestowidget`, `quick-insert*`, `share-collections.pestoshare`, `pesto://` URLs, CLI/AppleScript, drag-and-drop, Quick Look, Copy As, Export, Unified Logs, app-switcher snapshots, and tampered/replayed sync or backup files (or rolled-back clock) | all three |
 | 14 | **UI-spoofing tester** | Copies deceptive content (bidi overrides, hidden whitespace in CLI/`curl` cards, fake `{{placeholders}}` in ordinary clips, lookalike "Hidden" / "Locked" / "On another device" text) to check whether a card face can mislead a user about what will actually paste | all three |
+| 15 | **Impatient speed-runner** | Uses Pesto as fast as possible with zero pauses: `⌘C` → `⇧⌘V` → `⌘F` → types within ~150 ms → `Return`, `⌘A` in an empty search field, double-toggles `⇧⌘V`, hits `Skip`/`Esc` on every prompt, and switches apps mid-action to expose focus, animation, and keystroke-drop races | Mac, iPad |
 
 After the beginner, read the guide and the list of known bugs. Do not report those again.
 

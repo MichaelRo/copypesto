@@ -13,42 +13,6 @@ enum ClipDrag {
     static let externalDropTypes = ItemProviderCapture.acceptedTypes + [clipIDType, collectionIDType]
     private static let maxFallbackPNGPixel = 4096
 
-    static func provider(for content: ClipContent?, clipID: UUID) -> NSItemProvider {
-        let provider: NSItemProvider
-        switch content {
-        case nil:
-            provider = NSItemProvider()
-        case let .text(text):
-            provider = NSItemProvider(object: text as NSString)
-        case let .link(url, text):
-            provider = NSItemProvider(object: url as NSURL)
-            provider.registerObject(text as NSString, visibility: .all)
-        case let .picture(data, typeIdentifier):
-            provider = NSItemProvider()
-            let identifiers = DragTypes.imageIdentifiers(storedUTI: typeIdentifier)
-            let canonicalStored = canonicalUTI(for: typeIdentifier)
-            for identifier in identifiers {
-                let isStoredForm = identifier != UTType.png.identifier || canonicalStored == UTType.png.identifier
-                let isRenderedSVG = identifier == UTType.png.identifier && typeIdentifier == DragTypes.svg
-                provider.registerDataRepresentation(forTypeIdentifier: identifier, visibility: .all) { completion in
-                    if isStoredForm {
-                        completion(data, nil)
-                    } else {
-                        Task.detached(priority: .userInitiated) {
-                            let png = isRenderedSVG
-                                ? await MediaDecoding.current.svgThumbnailPNG(from: data, maxPixel: 1024)
-                                : await MediaDecoding.current.boundedPNG(from: data, maxPixel: Self.maxFallbackPNGPixel)
-                            completion(png, png == nil ? CocoaError(.fileReadCorruptFile) : nil)
-                        }
-                    }
-                    return nil
-                }
-            }
-        }
-        register(clipID, for: clipIDType, on: provider)
-        return provider
-    }
-
     /// Lazy drag provider: decrypts zero bytes on drag start and re-checks History Lock, Collection Lock, expiry, and
     /// live concealment policy at fulfillment time when an external app requests the clip.
     static func lazyProvider(
@@ -215,14 +179,6 @@ enum ClipDrag {
         }
     }
 
-    static func clipID(in providers: [NSItemProvider]) async -> UUID? {
-        await withCheckedContinuation { continuation in
-            if !loadClipID(from: providers, then: { continuation.resume(returning: $0) }) {
-                continuation.resume(returning: nil)
-            }
-        }
-    }
-
     static func clipIDs(in providers: [NSItemProvider]) async -> [UUID] {
         let identifier = clipIDType.identifier
         let matching = providers.filter { $0.hasItemConformingToTypeIdentifier(identifier) }
@@ -252,13 +208,6 @@ enum ClipDrag {
             completion(ids)
         }
         return true
-    }
-
-    static func loadClipID(
-        from providers: [NSItemProvider], then completion: @escaping @MainActor @Sendable (UUID?) -> Void
-    )
-    -> Bool {
-        loadUUID(for: clipIDType, from: providers, then: completion)
     }
 
     static func loadCollectionID(

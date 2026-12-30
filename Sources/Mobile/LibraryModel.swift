@@ -36,7 +36,7 @@ final class LibraryModel {
     @ObservationIgnored private var leaving: Task<Void, Never>?
     /// A field losing focus reports before the next one gains it, sometimes a run-loop turn apart.
     static let focusSettling = Duration.milliseconds(150)
-    /// The first card showing in the grid, restored when the grid is drawn again by the other layout.
+    /// Test seam (`LibraryGridScrollTests`): when set, `LibraryGrid` restores scroll to this card when recreated.
     @ObservationIgnored var scrollAnchor: CardIdentity?
     /// Updated on quantized scroll threshold crossings (never observed in `LibraryGrid.body`) so D7 knows whether the
     /// user is scrolled down when returning from a brief app switch.

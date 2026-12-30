@@ -53,10 +53,6 @@ struct CardDetailPopover: View {
         return DisplayTextSanitizer.stripBidiOverrides(raw)
     }
 
-    private var bodyKind: DetailPopoverContent.Body {
-        DetailPopoverContent.body(type: clip.type, isSensitive: isSensitive, text: shownText.text)
-    }
-
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             titleRow

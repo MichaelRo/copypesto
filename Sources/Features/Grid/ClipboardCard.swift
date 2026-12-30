@@ -40,9 +40,6 @@ struct ClipboardCard: View {
     /// False while the history is locked: a locked shelf must not go out and fetch pages.
     var previewsAllowed = true
     var mayFetchPreview: @MainActor @Sendable () -> Bool = { true }
-    /// Live fulfillment-time policy evaluated when an external app requests a dragged clip's bytes (returns `nil` if
-    /// History Lock or screen-share cover engaged mid-drag).
-    var resolveDragPolicy: (@MainActor @Sendable () -> SealedClipLoader.Policy?)?
     /// Bumped by the shelf when a shown secret must hide: it closed, the history locked or the contents were covered.
     var hideSecretsGeneration = 0
     /// False on a Mac that cannot authenticate: a hidden clip cannot be shown there, so Show is not offered. Pasting it

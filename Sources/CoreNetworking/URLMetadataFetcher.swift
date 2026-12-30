@@ -38,7 +38,7 @@ public final class URLMetadataFetcher {
     }
 
     public static let shared: URLMetadataFetcher = {
-        #if os(macOS)
+        #if os(macOS) && (DEBUG || PESTO_TEST_HOOKS)
         guard let millis = RuntimeConfiguration.current.linkPreviewStubMillis,
               RuntimeConfiguration.current.mode == .uiTest else { return URLMetadataFetcher() }
         return URLMetadataFetcher(loader: { try await LinkPreviewStub.load($0, delayMillis: millis) })

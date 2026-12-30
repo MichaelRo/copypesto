@@ -415,8 +415,8 @@ extension AppState {
     }
 
     /// Starts a collection-chip drag and watches for mouse-up cancellation: dropping a chip back onto itself or outside
-    /// a valid drop target inside the shelf never triggers `performDrop` or the global mouse-up monitor, so without a
-    /// watchdog the chip stays dimmed (`0.35` opacity) and `isDragging` stays set until the shelf closes.
+    /// a valid drop target never triggers `performDrop`, so without a watchdog the chip stays dimmed (`0.35` opacity)
+    /// and `isDragging` stays set until the shelf closes.
     func beginPinboardDrag(
         _ id: UUID,
         isButtonDown: @escaping @MainActor () -> Bool = { NSEvent.pressedMouseButtons & 1 == 1 },

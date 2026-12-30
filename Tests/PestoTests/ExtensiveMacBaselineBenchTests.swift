@@ -14,7 +14,7 @@ import XCTest
 /// Covers the high-signal non-scroll user hotspots identified in the v1.14.0 smoothness audit:
 /// 1. Native right-click `buildNativeContextMenu` + `menuWillOpen` with real encrypted blobs and production actions
 /// 2. Quick Look `prepareFile` scrubbing across mixed large encrypted clips
-/// 3. Drag-and-drop `makeItemProvider` lift on large encrypted image & text clips
+/// 3. Drag-and-drop `CardDragPayloadBuilder.makeSession` lift on large encrypted image & text clips
 /// 4. 5,000-clip live search typing (`@code release checklist`) & rapid backspace tail latency
 /// 5. 1,200-clip `RealisticSeed` History Lock → Unlock cold index rebuild & footprint
 /// 6. Cross-surface QuickInsert + Widget snapshot write-amplification & extension decode headroom (AutoFill / Widget)
@@ -203,7 +203,7 @@ final class ExtensiveMacBaselineBenchTests: XCTestCase {
         )
     }
 
-    // MARK: 3. Drag-and-Drop Lift (`makeItemProvider` synchronous decrypt stall)
+    // MARK: 3. Drag-and-Drop Lift (`CardDragPayloadBuilder.makeSession` zero-decrypt lift)
 
     func test_03_whenLiftingDragProvidersOnLargeEncryptedClips_thenDragStartStallIsMeasured() throws {
         let container = try ModelContainerSetup.makeInMemory()
@@ -231,14 +231,20 @@ final class ExtensiveMacBaselineBenchTests: XCTestCase {
         var txtSamples: [Double] = []
         for _ in 0..<8 {
             let t0 = clock.now
-            let imgProvider = ClipboardCard(item: imageItem).makeItemProvider()
+            let imgSession = CardDragPayloadBuilder.makeSession(
+                entries: [.init(item: imageItem, allowsExternal: true, offersFile: true, resolvePolicy: { nil })],
+                previewImage: nil, originInView: .zero, host: .shelf, appState: nil
+            )
             imgSamples.append(Self.ms(clock.now - t0))
-            XCTAssertFalse(imgProvider.registeredTypeIdentifiers.isEmpty)
+            XCTAssertNotNil(imgSession)
 
             let t1 = clock.now
-            let txtProvider = ClipboardCard(item: textItem).makeItemProvider()
+            let txtSession = CardDragPayloadBuilder.makeSession(
+                entries: [.init(item: textItem, allowsExternal: true, offersFile: false, resolvePolicy: { nil })],
+                previewImage: nil, originInView: .zero, host: .shelf, appState: nil
+            )
             txtSamples.append(Self.ms(clock.now - t1))
-            XCTAssertFalse(txtProvider.registeredTypeIdentifiers.isEmpty)
+            XCTAssertNotNil(txtSession)
         }
         let imgStats = Self.stats(imgSamples)
         let txtStats = Self.stats(txtSamples)

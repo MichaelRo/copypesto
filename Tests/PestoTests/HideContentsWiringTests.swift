@@ -11,7 +11,7 @@ extension HostedGlobals {
     @MainActor
     final class HideContentsWiringTests {
         @Test("toggling Hide Clip Contents clears revealed secrets generation and activates CardConcealment")
-        func whenHideContentsToggled_thenRevealedSecretClearsAndCardConcealmentActivates() {
+        func whenHideContentsToggled_thenRevealedSecretClearsAndCardConcealmentActivates() throws {
             let delegate = AppDelegate()
             let state = delegate.appState
 
@@ -44,10 +44,23 @@ extension HostedGlobals {
             #expect(!card.concealment.allowsQuickLook)
             #expect(!card.concealment.allowsAIActions)
             #expect(!card.concealment.allowsDrag)
+            #expect(!card.concealment.allowsExternalDrag)
             #expect(card.revealedSecret == nil)
-            let coveredProvider = card.makeItemProvider()
-            #expect(coveredProvider.registeredTypeIdentifiers == ["\(AppIdentity.bundleID).clip-id"])
-            #expect(!coveredProvider.hasItemConformingToTypeIdentifier("public.utf8-plain-text"))
+            let coveredSession = CardDragPayloadBuilder.makeSession(
+                entries: [.init(
+                    item: card.item,
+                    allowsExternal: card.concealment.allowsExternalDrag,
+                    offersFile: false,
+                    resolvePolicy: { nil }
+                )],
+                previewImage: nil,
+                originInView: .zero,
+                host: .shelf,
+                appState: nil
+            )
+            let coveredWriter = try #require(coveredSession?.items.first?.item as? NSPasteboardItem)
+            #expect(coveredWriter.types == [NSPasteboard.PasteboardType(DragTypes.clipIDType)])
+            #expect(!coveredWriter.types.contains(.string))
 
             delegate.statusToggleContentHidden()
             #expect(!state.isContentHiddenManually)
@@ -145,12 +158,41 @@ extension HostedGlobals {
             )
             let card = ClipboardCard(item: item, isPrivacyBlurred: false)
             #expect(card.concealment.allowsDrag)
+            #expect(!card.concealment.allowsExternalDrag)
             #expect(!ClipboardCard.offersFileRepresentation(for: item))
-            let provider = card.makeItemProvider()
-            #expect(!provider.hasItemConformingToTypeIdentifier("\(AppIdentity.bundleID).clip-id"))
-            #expect(!provider.hasItemConformingToTypeIdentifier("public.file-url"))
-            #expect(provider.hasItemConformingToTypeIdentifier("public.utf8-plain-text"))
-            #expect(provider.registeredTypeIdentifiers == ["public.utf8-plain-text"])
+            let unrevealedSession = try #require(CardDragPayloadBuilder.makeSession(
+                entries: [.init(
+                    item: item,
+                    allowsExternal: card.concealment.allowsExternalDrag,
+                    offersFile: ClipboardCard.offersFileRepresentation(for: item),
+                    resolvePolicy: { nil }
+                )],
+                previewImage: nil,
+                originInView: .zero,
+                host: .shelf,
+                appState: nil
+            ))
+            #expect(!unrevealedSession.allowsExternal)
+            let unrevealedWriter = try #require(unrevealedSession.items.first?.item as? NSPasteboardItem)
+            #expect(unrevealedWriter.types == [NSPasteboard.PasteboardType(DragTypes.clipIDType)])
+
+            let revealedCard = ClipboardCard(item: item, isPrivacyBlurred: false, secretRevealedFromOutside: true)
+            #expect(revealedCard.concealment.allowsExternalDrag)
+            let revealedSession = try #require(CardDragPayloadBuilder.makeSession(
+                entries: [.init(
+                    item: item,
+                    allowsExternal: revealedCard.concealment.allowsExternalDrag,
+                    offersFile: ClipboardCard.offersFileRepresentation(for: item),
+                    resolvePolicy: { SealedClipLoader.Policy(lockedCollectionIDs: [], requiresNonSecret: false) }
+                )],
+                previewImage: nil,
+                originInView: .zero,
+                host: .shelf,
+                appState: nil
+            ))
+            let revealedWriter = try #require(revealedSession.items.first?.item as? NSPasteboardItem)
+            #expect(revealedWriter.types.contains(.string))
+            #expect(!revealedWriter.types.contains(.fileURL))
         }
 
         @Test("Secret shown on the shelf opens Clip Details unlocked and editable, and lockHistory clears it")
@@ -256,8 +298,18 @@ extension HostedGlobals {
             #expect(!ClipboardCard.offersFileRepresentation(for: imageItem))
 
             let lockedCard = ClipboardCard(item: imageItem, isPrivacyBlurred: false, previewsAllowed: false)
-            let provider = lockedCard.makeItemProvider()
-            #expect(provider.registeredTypeIdentifiers == ["\(AppIdentity.bundleID).clip-id"])
+            #expect(lockedCard.isDragPreviewConcealed)
+            let lockedSession = try #require(CardDragPayloadBuilder.makeSession(
+                entries: [.init(item: imageItem, allowsExternal: true, offersFile: false, resolvePolicy: { nil })],
+                previewImage: nil, originInView: .zero, host: .shelf, appState: nil
+            ))
+            let lockedWriter = try #require(lockedSession.items.first?.item as? NSPasteboardItem)
+            let pb = NSPasteboard.withUniqueName()
+            defer { pb.releaseGlobally() }
+            pb.clearContents()
+            pb.writeObjects([lockedWriter])
+            #expect(pb.data(forType: .png) == nil)
+            #expect(pb.data(forType: NSPasteboard.PasteboardType(DragTypes.clipIDType)) == Data([1]))
         }
 
         @Test("Rendering a locked ClipboardCard never decrypts or repopulates PreviewTextCache (B37)")

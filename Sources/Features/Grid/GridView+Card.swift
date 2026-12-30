@@ -107,7 +107,6 @@ extension GridView {
             secretRevealedFromOutside: appState.revealedSecretIDs.contains(item.id),
             previewsAllowed: !appState.isHistoryLocked,
             mayFetchPreview: { [weak appState] in appState?.isHistoryLockedNow() == false },
-            resolveDragPolicy: dragPolicyResolver(for: item.id),
             hideSecretsGeneration: hideSecretsGeneration,
             canRevealHidden: appState.authenticationAvailability == .available,
             isSuggested: isSuggested,

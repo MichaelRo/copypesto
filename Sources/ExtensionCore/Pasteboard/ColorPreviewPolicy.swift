@@ -14,10 +14,4 @@ public enum ColorPreviewPolicy {
         }
         return ContentClassifier.classify(text: trimmed).type == .color
     }
-
-    /// Every non-empty preview is stored as ciphertext in `previewCiphertext`, leaving zero plaintext previews in
-    /// SQLite.
-    public static func sealsPreview(of _: ClipboardType, preview: String) -> Bool {
-        !preview.isEmpty
-    }
 }

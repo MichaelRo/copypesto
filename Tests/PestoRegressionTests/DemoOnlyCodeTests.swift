@@ -8,6 +8,7 @@ struct DemoOnlyCodeTests {
         "Sources/Core/Seeding/LunchRushSeed.swift",
         "Sources/Core/Seeding/LunchRushMedia.swift",
         "Sources/Core/Runtime/SampleClipFile.swift",
+        "Sources/Core/Runtime/ShowcaseArt.swift",
         "Sources/Core/Runtime/ShowcaseArt+Basil.swift",
         "Sources/Core/Runtime/ShowcaseArt+BoardingPass.swift",
         "Sources/Core/Runtime/ShowcaseArt+Jar.swift",
@@ -45,6 +46,7 @@ struct DemoOnlyCodeTests {
     /// Files also needed by `-configuration Profile` physical-device benchmarks (`PESTO_TEST_HOOKS` is unset in
     /// Release).
     private let profileBenchFiles: Set<String> = [
+        "Sources/Core/Runtime/ShowcaseArt.swift",
         "Sources/Mobile/MobileSeed.swift",
         "Sources/Mobile/MobileSeedArt.swift",
         "Sources/ExtensionCore/Crypto/QuickInsert/KeyboardBenchSandbox.swift",

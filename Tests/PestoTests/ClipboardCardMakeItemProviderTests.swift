@@ -2,15 +2,17 @@
 import AppKit
 import Foundation
 import PestoCore
+import SwiftData
 import Testing
 import UniformTypeIdentifiers
 @testable import Pesto
 
 extension HostedGlobals {
-    @Suite("ClipboardCard.makeItemProvider", .serialized)
+    @Suite("CardDragPayloadBuilder & ClipboardCard drag policy", .serialized)
     @MainActor
     final class ClipboardCardMakeItemProviderTests {
         private func makeEncryptedItem(
+            in container: ModelContainer,
             type: ClipboardType,
             text: String,
             data: Data? = nil,
@@ -37,200 +39,173 @@ extension HostedGlobals {
             )
             blob.aadBound = true
             item.blob = blob
+            container.mainContext.insert(item)
+            try container.mainContext.save()
             return item
         }
 
-        private func loadData(from provider: NSItemProvider, typeIdentifier: String) async throws -> Data {
-            try await withCheckedThrowingContinuation { continuation in
-                provider.loadDataRepresentation(forTypeIdentifier: typeIdentifier) { data, error in
-                    if let error {
-                        continuation.resume(throwing: error)
-                    } else if let data {
-                        continuation.resume(returning: data)
-                    } else {
-                        continuation.resume(throwing: CocoaError(.fileReadUnknown))
-                    }
-                }
+        private func openPolicy() -> @MainActor @Sendable () -> SealedClipLoader.Policy? {
+            { SealedClipLoader.Policy(lockedCollectionIDs: []) }
+        }
+
+        private func writeToTempPasteboard(_ writer: any NSPasteboardWriting) -> NSPasteboard {
+            let pb = NSPasteboard.withUniqueName()
+            pb.clearContents()
+            pb.writeObjects([writer])
+            return pb
+        }
+
+        @Test("text, code, and color clips fulfill UTF-8 text and sentinel clip-id without file-url")
+        func whenTextCodeOrColorClip_thenFulfillsPlainText() throws {
+            let container = try ModelContainerSetup.makeInMemory()
+            let clipIDType = NSPasteboard.PasteboardType(DragTypes.clipIDType)
+            for (kind, body) in [
+                (ClipboardType.text, "hello drag"),
+                (ClipboardType.code, "let x = 1"),
+                (ClipboardType.color, "#2F7A49")
+            ] {
+                let item = try makeEncryptedItem(in: container, type: kind, text: body)
+                let session = try #require(CardDragPayloadBuilder.makeSession(
+                    entries: [.init(item: item, allowsExternal: true, offersFile: false, resolvePolicy: openPolicy())],
+                    previewImage: nil, originInView: .zero, host: .shelf, appState: nil
+                ))
+                let writer = try #require(session.items.first?.item as? NSPasteboardItem)
+                #expect(writer.types.contains(.string))
+                #expect(writer.types.contains(clipIDType))
+                #expect(!writer.types.contains(.fileURL))
+                let pb = writeToTempPasteboard(writer)
+                defer { pb.releaseGlobally() }
+                #expect(pb.string(forType: .string) == body)
+                #expect(pb.data(forType: clipIDType) == Data([1]))
             }
         }
 
-        private func loadFile(from provider: NSItemProvider, typeIdentifier: String) async throws -> URL {
-            try await withCheckedThrowingContinuation { continuation in
-                provider.loadFileRepresentation(forTypeIdentifier: typeIdentifier) { url, error in
-                    if let error {
-                        continuation.resume(throwing: error)
-                    } else if let url {
-                        continuation.resume(returning: url)
-                    } else {
-                        continuation.resume(throwing: CocoaError(.fileReadUnknown))
-                    }
-                }
-            }
+        @Test("url clip registers public.url and plain text and fulfills both")
+        func whenURLClip_thenRegistersAndFulfillsURL() throws {
+            let container = try ModelContainerSetup.makeInMemory()
+            let item = try makeEncryptedItem(in: container, type: .url, text: "https://copypesto.net")
+            let session = try #require(CardDragPayloadBuilder.makeSession(
+                entries: [.init(item: item, allowsExternal: true, offersFile: false, resolvePolicy: openPolicy())],
+                previewImage: nil, originInView: .zero, host: .shelf, appState: nil
+            ))
+            let writer = try #require(session.items.first?.item as? NSPasteboardItem)
+            #expect(writer.types.contains(.URL))
+            #expect(writer.types.contains(.string))
+            let pb = writeToTempPasteboard(writer)
+            defer { pb.releaseGlobally() }
+            #expect(pb.string(forType: .URL) == "https://copypesto.net")
+            #expect(pb.string(forType: .string) == "https://copypesto.net")
         }
 
-        private func loadInPlaceFile(
-            from provider: NSItemProvider, typeIdentifier: String
-        ) async throws
-        -> (URL, Bool) {
-            try await withCheckedThrowingContinuation { continuation in
-                provider.loadInPlaceFileRepresentation(forTypeIdentifier: typeIdentifier) { url, inPlace, error in
-                    if let error {
-                        continuation.resume(throwing: error)
-                    } else if let url {
-                        continuation.resume(returning: (url, inPlace))
-                    } else {
-                        continuation.resume(throwing: CocoaError(.fileReadUnknown))
-                    }
-                }
-            }
-        }
+        @Test("image and GIF clips use NSFilePromiseProvider and fail closed if locked mid-drag")
+        func whenImageOrGIFClip_thenUsesFilePromiseProvider() async throws {
+            let previousStrip = AppDefaults.store.value(for: Setting.stripMetadataOnDragOut)
+            AppDefaults.store.set(false, for: Setting.stripMetadataOnDragOut)
+            defer { AppDefaults.store.set(previousStrip, for: Setting.stripMetadataOnDragOut) }
 
-        @Test("text clip registers NSString plain text with no clip-id file promise and no fileURL")
-        func whenTextClip_thenRegistersTextUTIsAndLoadsText() async throws {
-            let item = try makeEncryptedItem(type: .text, text: "hello drag", customTitle: "Greeting")
-            let provider = ClipboardCard(item: item).makeItemProvider()
-            let clipIDType = "\(AppIdentity.bundleID).clip-id"
-
-            #expect(provider.registeredTypeIdentifiers == [UTType.utf8PlainText.identifier])
-            #expect(!provider.hasItemConformingToTypeIdentifier(clipIDType))
-            #expect(!provider.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier))
-            for identifier in DragTypes.textIdentifiers {
-                #expect(provider.hasItemConformingToTypeIdentifier(identifier))
-            }
-            #expect(provider.hasItemConformingToTypeIdentifier(UTType.data.identifier))
-            let data = try await loadData(from: provider, typeIdentifier: UTType.utf8PlainText.identifier)
-            #expect(String(data: data, encoding: .utf8) == "hello drag")
-        }
-
-        @Test("code and color clips register plain text only and never attach clip-id file promise")
-        func whenCodeOrColorClip_thenTextUTIsLeadProvider() async throws {
-            let clipIDType = "\(AppIdentity.bundleID).clip-id"
-            for (kind, body) in [(ClipboardType.code, "let x = 1"), (ClipboardType.color, "#2F7A49")] {
-                let item = try makeEncryptedItem(type: kind, text: body)
-                let provider = ClipboardCard(item: item).makeItemProvider()
-                #expect(provider.registeredTypeIdentifiers == [UTType.utf8PlainText.identifier])
-                #expect(!provider.hasItemConformingToTypeIdentifier(clipIDType))
-                #expect(!provider.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier))
-                let data = try await loadData(from: provider, typeIdentifier: UTType.utf8PlainText.identifier)
-                #expect(String(data: data, encoding: .utf8) == body)
-            }
-        }
-
-        @Test("url clip registers public.url first, then plain text, with no clip-id file promise")
-        func whenURLClip_thenRegistersURL() {
-            let item = ClipboardItem(
-                type: .url,
-                previewText: "https://copypesto.net",
-                contentHash: UUID().uuidString,
-                byteSize: 21,
-                deviceID: "test",
-                sequenceNumber: 1
-            )
-            let provider = ClipboardCard(item: item).makeItemProvider()
-            let clipIDType = "\(AppIdentity.bundleID).clip-id"
-            #expect(provider.registeredTypeIdentifiers.first == UTType.url.identifier)
-            #expect(!provider.hasItemConformingToTypeIdentifier(clipIDType))
-            #expect(provider.hasItemConformingToTypeIdentifier(UTType.url.identifier))
-            #expect(provider.hasItemConformingToTypeIdentifier(UTType.utf8PlainText.identifier))
-        }
-
-        @Test("image clip registers real image UTI (never file-url or clip-id) and loads data and file cleanly")
-        func whenImageClip_thenRegistersImageUTIs() async throws {
+            let container = try ModelContainerSetup.makeInMemory()
             let png = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
-            let item = try makeEncryptedItem(
-                type: .image,
-                text: "Image",
-                data: png,
-                mimeType: UTType.png.identifier,
-                customTitle: "Diagram"
-            )
-            let provider = ClipboardCard(item: item).makeItemProvider()
-            let clipIDType = "\(AppIdentity.bundleID).clip-id"
-
-            #expect(provider.registeredTypeIdentifiers == [UTType.png.identifier])
-            #expect(!provider.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier))
-            #expect(!provider.hasItemConformingToTypeIdentifier(clipIDType))
-            for identifier in DragTypes.imageIdentifiers(storedUTI: UTType.png.identifier) {
-                #expect(provider.hasItemConformingToTypeIdentifier(identifier))
-            }
-            let loaded = try await loadData(from: provider, typeIdentifier: UTType.png.identifier)
-            #expect(loaded == png)
-            let fileURL = try await loadFile(from: provider, typeIdentifier: UTType.png.identifier)
-            #expect(fileURL.pathExtension.lowercased() == "png")
-            let (inPlaceURL, _) = try await loadInPlaceFile(from: provider, typeIdentifier: UTType.png.identifier)
-            #expect(inPlaceURL.pathExtension.lowercased() == "png")
-        }
-
-        @Test("GIF clip registers com.compuserve.gif before public.png, never file-url, and loads GIF file cleanly")
-        func whenGIFClip_thenRegistersGIFAndPNGWithoutFileURL() async throws {
             let gif = Data("GIF89a\u{01}\u{00}\u{01}\u{00}\u{00}\u{00}\u{00};".utf8)
-            for storedUTI in [UTType.gif.identifier, "public.gif"] {
-                let item = try makeEncryptedItem(
-                    type: .image,
-                    text: "GIF",
-                    data: gif,
-                    mimeType: storedUTI,
-                    customTitle: "Wave"
-                )
-                let provider = ClipboardCard(item: item).makeItemProvider()
-                let clipIDType = "\(AppIdentity.bundleID).clip-id"
+            let clipIDType = NSPasteboard.PasteboardType(DragTypes.clipIDType)
+            let tempDir = FileManager.default.temporaryDirectory
+                .appendingPathComponent("pesto-promise-\(UUID().uuidString)")
+            try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+            defer { try? FileManager.default.removeItem(at: tempDir) }
 
-                #expect(provider.registeredTypeIdentifiers == [UTType.gif.identifier, UTType.png.identifier])
-                #expect(!provider.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier))
-                #expect(!provider.hasItemConformingToTypeIdentifier(clipIDType))
-                let loaded = try await loadData(from: provider, typeIdentifier: UTType.gif.identifier)
-                #expect(loaded == gif)
-                let (inPlaceURL, _) = try await loadInPlaceFile(from: provider, typeIdentifier: UTType.gif.identifier)
-                #expect(inPlaceURL.pathExtension.lowercased() == "gif")
+            for (bytes, uti, expectedFileType, expectedExt) in [
+                (png, UTType.png.identifier, UTType.png.identifier, "png"),
+                (gif, UTType.gif.identifier, UTType.gif.identifier, "gif"),
+                (gif, "public.gif", UTType.gif.identifier, "gif")
+            ] {
+                let item = try makeEncryptedItem(
+                    in: container, type: .image, text: "Media", data: bytes, mimeType: uti, customTitle: "Diagram"
+                )
+                let lock = DragProviderLockFlag()
+                let session = try #require(CardDragPayloadBuilder.makeSession(
+                    entries: [.init(item: item, allowsExternal: true, offersFile: true, resolvePolicy: {
+                        lock.isUnlocked ? SealedClipLoader.Policy(lockedCollectionIDs: []) : nil
+                    })],
+                    previewImage: nil, originInView: .zero, host: .shelf, appState: nil
+                ))
+                let promise = try #require(session.items.first?.item as? NSFilePromiseProvider)
+                #expect(promise.fileType == expectedFileType)
+                let pb = NSPasteboard.withUniqueName()
+                defer { pb.releaseGlobally() }
+                #expect(promise.writableTypes(for: pb).contains(clipIDType))
+
+                let delegate = try #require(promise.delegate)
+                let name = delegate.filePromiseProvider(promise, fileNameForType: expectedFileType)
+                #expect((name as NSString).pathExtension.lowercased() == expectedExt)
+                let dest = tempDir.appendingPathComponent("\(UUID().uuidString)-\(name)")
+                let writeError: (any Error)? = await withCheckedContinuation { cont in
+                    delegate.filePromiseProvider(promise, writePromiseTo: dest) { error in
+                        cont.resume(returning: error)
+                    }
+                }
+                #expect(writeError == nil)
+                #expect(try Data(contentsOf: dest) == bytes)
+
+                // Mid-drag History Lock on the SAME promise refuses delivery:
+                lock.isUnlocked = false
+                let blockedDest = tempDir.appendingPathComponent("blocked-\(UUID().uuidString)-\(name)")
+                let blockedError: (any Error)? = await withCheckedContinuation { cont in
+                    delegate.filePromiseProvider(promise, writePromiseTo: blockedDest) { error in
+                        cont.resume(returning: error)
+                    }
+                }
+                #expect(blockedError != nil)
+                #expect(!FileManager.default.fileExists(atPath: blockedDest.path))
             }
         }
 
-        @Test("3-file clip registers NSFilenamesPboardType plist with all three paths and no clip-id")
-        func whenThreeFileClip_thenRegistersFilenamesPlist() async throws {
-            let urls = [
-                URL(fileURLWithPath: "/tmp/one.txt"),
-                URL(fileURLWithPath: "/tmp/two.png"),
-                URL(fileURLWithPath: "/tmp/three.pdf")
-            ]
+        @Test("3-file clip registers fileURL and filenames plist and skips remote files")
+        func whenThreeFileClip_thenFulfillsLocalFilesAndBlocksRemote() throws {
+            let container = try ModelContainerSetup.makeInMemory()
+            let tempDir = FileManager.default.temporaryDirectory
+                .appendingPathComponent("pesto-test-\(UUID().uuidString)")
+            try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+            defer { try? FileManager.default.removeItem(at: tempDir) }
+            let urls = ["one.txt", "two.png", "three.pdf"].map { tempDir.appendingPathComponent($0) }
+            for url in urls {
+                try Data("ok".utf8).write(to: url)
+            }
+
             let encoded = FileClip.encode(urls)
-            let item = ClipboardItem(
-                type: .file,
-                previewText: encoded,
-                contentHash: UUID().uuidString,
-                byteSize: encoded.utf8.count,
-                deviceID: "test",
-                sequenceNumber: 1
-            )
-            let provider = ClipboardCard(item: item).makeItemProvider()
-            let clipIDType = "\(AppIdentity.bundleID).clip-id"
+            let item = try makeEncryptedItem(in: container, type: .file, text: encoded)
+            let session = try #require(CardDragPayloadBuilder.makeSession(
+                entries: [.init(item: item, allowsExternal: true, offersFile: false, resolvePolicy: openPolicy())],
+                previewImage: nil, originInView: .zero, host: .shelf, appState: nil
+            ))
+            let writer = try #require(session.items.first?.item as? NSPasteboardItem)
+            let filenamesType = NSPasteboard.PasteboardType(DragTypes.filenamesPboardType)
+            #expect(writer.types.contains(.fileURL))
+            #expect(writer.types.contains(filenamesType))
 
-            #expect(provider.registeredTypeIdentifiers.first == UTType.fileURL.identifier)
-            #expect(!provider.hasItemConformingToTypeIdentifier(clipIDType))
-            #expect(provider.hasItemConformingToTypeIdentifier(DragTypes.filenamesPboardType))
-            let plistData = try await loadData(from: provider, typeIdentifier: DragTypes.filenamesPboardType)
+            let pb = writeToTempPasteboard(writer)
+            defer { pb.releaseGlobally() }
+            let plistData = try #require(pb.data(forType: filenamesType))
             let paths = try PropertyListSerialization.propertyList(from: plistData, format: nil) as? [String]
-            #expect(paths == urls.map(\.path))
+            #expect(paths == urls.map { $0.standardizedFileURL.resolvingSymlinksInPath().path })
+
+            let remote = ClipboardItem(
+                type: .file, previewText: encoded, contentHash: UUID().uuidString,
+                byteSize: encoded.utf8.count, deviceID: "other-mac", sequenceNumber: 2
+            )
+            remote.isRemote = true
+            let remoteSession = try #require(CardDragPayloadBuilder.makeSession(
+                entries: [.init(item: remote, allowsExternal: true, offersFile: false, resolvePolicy: openPolicy())],
+                previewImage: nil, originInView: .zero, host: .shelf, appState: nil
+            ))
+            let remoteWriter = try #require(remoteSession.items.first?.item as? NSPasteboardItem)
+            #expect(remoteWriter.types == [NSPasteboard.PasteboardType(DragTypes.clipIDType)])
         }
 
-        @Test("expired or locked card falls back to internal clip-id only so collection drops still work safely")
-        func whenLockedOrExpiredClip_thenFallsBackToClipIDOnly() throws {
-            let item = try makeEncryptedItem(type: .text, text: "private note")
-            let provider = ClipboardCard(item: item, previewsAllowed: false).makeItemProvider()
-            let clipIDType = "\(AppIdentity.bundleID).clip-id"
-
-            #expect(provider.registeredTypeIdentifiers == [clipIDType])
-            #expect(provider.hasItemConformingToTypeIdentifier(UTType.data.identifier))
-            #expect(!provider.hasItemConformingToTypeIdentifier(UTType.utf8PlainText.identifier))
-
-            let liveLockedProvider = ClipboardCard(item: item, mayFetchPreview: { false }).makeItemProvider()
-            #expect(liveLockedProvider.registeredTypeIdentifiers == [clipIDType])
-            #expect(!liveLockedProvider.hasItemConformingToTypeIdentifier(UTType.utf8PlainText.identifier))
-        }
-
-        @Test("NSFW image clip stays in-memory only and never offers a temp file representation")
+        @Test("NSFW image clip stays in-memory only and never offers a file promise")
         func whenNSFWImageClip_thenDoesNotOfferFileRepresentation() throws {
+            let container = try ModelContainerSetup.makeInMemory()
             let png = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
             let item = try makeEncryptedItem(
+                in: container,
                 type: .image,
                 text: "Image",
                 data: png,
@@ -238,79 +213,101 @@ extension HostedGlobals {
             )
             item.isNSFW = true
             #expect(!ClipboardCard.offersFileRepresentation(for: item))
+
+            let session = try #require(CardDragPayloadBuilder.makeSession(
+                entries: [.init(
+                    item: item,
+                    allowsExternal: true,
+                    offersFile: ClipboardCard.offersFileRepresentation(for: item),
+                    resolvePolicy: openPolicy()
+                )],
+                previewImage: nil, originInView: .zero, host: .shelf, appState: nil
+            ))
+            #expect(session.items.first?.item is NSPasteboardItem)
+            #expect(!(session.items.first?.item is NSFilePromiseProvider))
         }
 
-        @Test("unrevealed secret, credential, locked collection, and remote file fall back to internal clip-id only")
-        func whenProtectedOrLockedOrRemoteFile_thenExternalDragIsBlocked() throws {
-            let clipIDType = DragTypes.clipIDType
+        @Test(
+            "LazyDataProvider refuses mid-drag lock, locked collection, expired clip, unrevealed secret, and credential"
+        )
+        func whenProtectedExpiredOrLockedMidDrag_thenLazyDataProviderDeliversNothing() throws {
+            let container = try ModelContainerSetup.makeInMemory()
+            let lock = DragProviderLockFlag()
 
-            let secret = try makeEncryptedItem(type: .text, text: "sk_live_secret")
-            secret.sensitivityRaw = SensitivityCategory.apiKey.rawValue
-            let secretProvider = ClipboardCard(item: secret).makeItemProvider()
-            #expect(secretProvider.registeredTypeIdentifiers == [clipIDType])
-
-            let credential = try makeEncryptedItem(type: .text, text: "pw_12345")
-            credential.sensitivityRaw = SensitivityCategory.credential.rawValue
-            let credProvider = ClipboardCard(item: credential, secretRevealedFromOutside: true).makeItemProvider()
-            #expect(credProvider.registeredTypeIdentifiers == [clipIDType])
-
-            let lockedBoard = UUID()
-            let previousLocked = AppDefaults.store.value(for: Setting.lockedCollections)
-            AppDefaults.store.set(LockedCollections.encode([lockedBoard]), for: Setting.lockedCollections)
-            defer { AppDefaults.store.set(previousLocked, for: Setting.lockedCollections) }
-            let lockedItem = try makeEncryptedItem(type: .text, text: "inside vault")
-            lockedItem.collectionID = lockedBoard
-            let lockedProvider = ClipboardCard(item: lockedItem).makeItemProvider()
-            #expect(lockedProvider.registeredTypeIdentifiers == [clipIDType])
-
-            let remoteFile = ClipboardItem(
-                type: .file,
-                previewText: FileClip.encode([URL(fileURLWithPath: "/Users/other/secret.txt")]),
-                contentHash: UUID().uuidString,
-                byteSize: 28,
-                deviceID: "other-mac",
-                sequenceNumber: 1
-            )
-            remoteFile.isRemote = true
-            let remoteProvider = ClipboardCard(item: remoteFile).makeItemProvider()
-            #expect(remoteProvider.registeredTypeIdentifiers == [clipIDType])
-        }
-
-        @Test("lazy provider refuses delivery if History Lock activates mid-drag")
-        func whenHistoryLocksMidDrag_thenLazyProviderDeliversNothing() async throws {
-            let item = try makeEncryptedItem(type: .text, text: "mid-drag lock")
-            let lock = LockFlag()
-            let provider = ClipboardCard(item: item, mayFetchPreview: { lock.isUnlocked }).makeItemProvider()
-            #expect(provider.registeredTypeIdentifiers == [UTType.utf8PlainText.identifier])
-
+            // 1. Mid-drag History Lock on the SAME already-created session:
+            let liveItem = try makeEncryptedItem(in: container, type: .text, text: "mid-drag lock")
+            let liveSession = try #require(CardDragPayloadBuilder.makeSession(
+                entries: [.init(item: liveItem, allowsExternal: true, offersFile: false, resolvePolicy: {
+                    lock.isUnlocked ? SealedClipLoader.Policy(lockedCollectionIDs: []) : nil
+                })],
+                previewImage: nil, originInView: .zero, host: .shelf, appState: nil
+            ))
+            let liveWriter = try #require(liveSession.items.first?.item as? NSPasteboardItem)
             lock.isUnlocked = false
-            do {
-                _ = try await loadData(from: provider, typeIdentifier: UTType.utf8PlainText.identifier)
-                Issue.record("Expected lazy provider to refuse delivery after History Lock")
-            } catch {
-                // Expected refusal
+            let pb = writeToTempPasteboard(liveWriter)
+            defer { pb.releaseGlobally() }
+            #expect(pb.string(forType: .string) == nil)
+
+            // 2. Locked collection, expired clip, unrevealed secret, and credential:
+            let lockedBoard = UUID()
+            let lockedClip = try makeEncryptedItem(in: container, type: .text, text: "vault text")
+            lockedClip.collectionID = lockedBoard
+            let expiredClip = try makeEncryptedItem(in: container, type: .text, text: "expired text")
+            expiredClip.expiresAt = .now.addingTimeInterval(-60)
+            let secret = try makeEncryptedItem(in: container, type: .text, text: "sk_live_secret")
+            secret.sensitivityRaw = SensitivityCategory.apiKey.rawValue
+            let credential = try makeEncryptedItem(in: container, type: .text, text: "pw_12345")
+            credential.sensitivityRaw = SensitivityCategory.credential.rawValue
+            try container.mainContext.save()
+
+            #expect(!ClipboardCard(item: secret).concealment.allowsExternalDrag)
+            #expect(!ClipboardCard(item: credential, secretRevealedFromOutside: true).concealment.allowsExternalDrag)
+
+            let strictPolicy: @MainActor @Sendable () -> SealedClipLoader.Policy? = {
+                SealedClipLoader.Policy(lockedCollectionIDs: [lockedBoard], requiresNonSecret: true)
+            }
+            for blocked in [lockedClip, expiredClip, secret, credential] {
+                let blockedSession = try #require(CardDragPayloadBuilder.makeSession(
+                    entries: [.init(
+                        item: blocked,
+                        allowsExternal: true,
+                        offersFile: false,
+                        resolvePolicy: strictPolicy
+                    )],
+                    previewImage: nil, originInView: .zero, host: .shelf, appState: nil
+                ))
+                let blockedWriter = try #require(blockedSession.items.first?.item as? NSPasteboardItem)
+                pb.clearContents()
+                pb.writeObjects([blockedWriter])
+                #expect(pb.string(forType: .string) == nil)
             }
         }
 
-        @Test("PDF clip registers com.adobe.pdf and loads PDF bytes cleanly")
-        func whenPDFClip_thenRegistersPDFUTI() async throws {
+        @Test("PDF clip fulfills PDF bytes cleanly")
+        func whenPDFClip_thenFulfillsPDF() throws {
+            let previousStrip = AppDefaults.store.value(for: Setting.stripMetadataOnDragOut)
+            AppDefaults.store.set(false, for: Setting.stripMetadataOnDragOut)
+            defer { AppDefaults.store.set(previousStrip, for: Setting.stripMetadataOnDragOut) }
+
+            let container = try ModelContainerSetup.makeInMemory()
             let pdf = Data("%PDF-1.4\n%%EOF".utf8)
             let item = try makeEncryptedItem(
-                type: .image,
-                text: "Document",
-                data: pdf,
-                mimeType: UTType.pdf.identifier,
-                customTitle: "Invoice"
+                in: container, type: .image, text: "Document", data: pdf,
+                mimeType: UTType.pdf.identifier, customTitle: "Invoice"
             )
-            let provider = ClipboardCard(item: item).makeItemProvider()
-            #expect(provider.registeredTypeIdentifiers == [UTType.pdf.identifier])
-            let loaded = try await loadData(from: provider, typeIdentifier: UTType.pdf.identifier)
-            #expect(loaded == pdf)
+            let session = try #require(CardDragPayloadBuilder.makeSession(
+                entries: [.init(item: item, allowsExternal: true, offersFile: false, resolvePolicy: openPolicy())],
+                previewImage: nil, originInView: .zero, host: .shelf, appState: nil
+            ))
+            let writer = try #require(session.items.first?.item as? NSPasteboardItem)
+            let pb = writeToTempPasteboard(writer)
+            defer { pb.releaseGlobally() }
+            #expect(pb.data(forType: .pdf) == pdf)
         }
     }
 }
 
 @MainActor
-private final class LockFlag {
+private final class DragProviderLockFlag {
     var isUnlocked = true
 }

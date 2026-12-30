@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+#if DEBUG || PESTO_TEST_HOOKS
 import CoreGraphics
 import CoreText
 import Foundation
@@ -160,3 +161,4 @@ enum ShowcaseArt {
         return context.makeImage()
     }
 }
+#endif

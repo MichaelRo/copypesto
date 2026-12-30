@@ -1,25 +1,29 @@
 // SPDX-License-Identifier: MIT
+#if canImport(PestoExtensionCore)
+import PestoExtensionCore
+#else
 import PestoCore
+#endif
 import SwiftUI
 
 /// Calm, WCAG-verified 3-tone syntax and semantic diff palette shared across iOS/iPadOS, Keyboard, and AutoFill cards.
-enum MobileCardSpecimenPalette {
-    static func stringHex(dark: Bool) -> String {
+public enum MobileCardSpecimenPalette {
+    public static func stringHex(dark: Bool) -> String {
         dark ? "E8B87D" : "8B4513"
     }
 
-    static func commentHex(dark: Bool, increaseContrast: Bool) -> String {
+    public static func commentHex(dark: Bool, increaseContrast: Bool) -> String {
         if increaseContrast {
             return dark ? "C6CFCB" : "494E4B"
         }
         return dark ? "9AA39E" : "5C635F"
     }
 
-    static func diffAddedHex(dark: Bool) -> String {
+    public static func diffAddedHex(dark: Bool) -> String {
         dark ? "6DD08C" : "1B7A40"
     }
 
-    static func diffRemovedHex(dark: Bool) -> String {
+    public static func diffRemovedHex(dark: Bool) -> String {
         dark ? "FF857C" : "B8322E"
     }
 
@@ -34,7 +38,7 @@ enum MobileCardSpecimenPalette {
     private static let diffRemovedLight = Color(hex: "B8322E") ?? Color.red
     private static let diffRemovedDark = Color(hex: "FF857C") ?? Color.red
 
-    static func syntaxColor(
+    public static func syntaxColor(
         for tone: CodeCardSpecimen.SyntaxTone,
         accent: Color,
         dark: Bool,
@@ -53,15 +57,15 @@ enum MobileCardSpecimenPalette {
         }
     }
 
-    static func diffAdded(dark: Bool) -> Color {
+    public static func diffAdded(dark: Bool) -> Color {
         dark ? diffAddedDark : diffAddedLight
     }
 
-    static func diffRemoved(dark: Bool) -> Color {
+    public static func diffRemoved(dark: Bool) -> Color {
         dark ? diffRemovedDark : diffRemovedLight
     }
 
-    static func httpMethodColor(for method: String, accent: Color, dark: Bool) -> Color {
+    public static func httpMethodColor(for method: String, accent: Color, dark: Bool) -> Color {
         switch method.uppercased() {
         case "GET", "HEAD", "OPTIONS": diffAdded(dark: dark)
         case "PUT", "PATCH": dark ? stringDark : stringLight
@@ -79,7 +83,12 @@ enum MobileCardSpecimenPalette {
 
     /// Scales a point size for `AttributedString` runs in line with SwiftUI's `DynamicTypeSize`, capped so card bodies
     /// stay larger than their footer without overflowing fixed-height tiles at AX5.
-    static func dynamicPoints(_ base: CGFloat, for typeSize: DynamicTypeSize, maxScale: CGFloat = 1.35) -> CGFloat {
+    public static func dynamicPoints(
+        _ base: CGFloat,
+        for typeSize: DynamicTypeSize,
+        maxScale: CGFloat = 1.35
+    )
+    -> CGFloat {
         base * min(dynamicScales[typeSize] ?? 1.0, maxScale)
     }
 
@@ -94,7 +103,7 @@ enum MobileCardSpecimenPalette {
         "graphql": "GraphQL", "dockerfile": "Dockerfile"
     ]
 
-    static func languageLabel(_ raw: String) -> String {
+    public static func languageLabel(_ raw: String) -> String {
         languageLabels[raw.lowercased()] ?? raw.capitalized
     }
 }

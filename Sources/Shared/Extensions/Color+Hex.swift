@@ -6,7 +6,7 @@ import UIKit
 #endif
 import SwiftUI
 
-extension Color {
+public extension Color {
     init?(hex: String) {
         let h = hex.trimmingCharacters(in: .init(charactersIn: "#"))
         switch h.count {
@@ -58,18 +58,18 @@ extension Color {
     }
 }
 
-struct HSBColor: Equatable {
-    var hue: Double
-    var saturation: Double
-    var brightness: Double
+public struct HSBColor: Equatable {
+    public var hue: Double
+    public var saturation: Double
+    public var brightness: Double
 
-    init(hue: Double, saturation: Double, brightness: Double) {
+    public init(hue: Double, saturation: Double, brightness: Double) {
         self.hue = min(max(hue, 0), 1)
         self.saturation = min(max(saturation, 0), 1)
         self.brightness = min(max(brightness, 0), 1)
     }
 
-    init?(hex: String) {
+    public init?(hex: String) {
         let cleaned = hex.trimmingCharacters(in: .whitespacesAndNewlines)
             .trimmingCharacters(in: CharacterSet(charactersIn: "#"))
         guard cleaned.count == 6, let rgb = UInt64(cleaned, radix: 16) else { return nil }
@@ -97,7 +97,7 @@ struct HSBColor: Equatable {
         self.init(hue: h, saturation: s, brightness: maxC)
     }
 
-    var color: Color {
+    public var color: Color {
         Color(hue: hue, saturation: saturation, brightness: brightness)
     }
 
@@ -107,7 +107,7 @@ struct HSBColor: Equatable {
         let blue: Double
     }
 
-    var hexString: String {
+    public var hexString: String {
         let chroma = brightness * saturation
         let hPrime = (hue * 6.0).truncatingRemainder(dividingBy: 6.0)
         let second = chroma * (1.0 - abs(hPrime.truncatingRemainder(dividingBy: 2.0) - 1.0))

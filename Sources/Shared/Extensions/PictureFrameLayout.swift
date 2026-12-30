@@ -3,14 +3,18 @@ import SwiftUI
 
 /// Places its one subview at the rect `frame` gives for the size offered, so a fitted picture sits where Core's
 /// `PictureFrame` says on every card size without a `GeometryReader` (ADR 0015).
-struct PictureFrameLayout: Layout {
-    let frame: @Sendable (CGSize) -> CGRect
+public struct PictureFrameLayout: Layout {
+    public let frame: @Sendable (CGSize) -> CGRect
 
-    func sizeThatFits(proposal: ProposedViewSize, subviews _: Subviews, cache _: inout ()) -> CGSize {
+    public init(frame: @escaping @Sendable (CGSize) -> CGRect) {
+        self.frame = frame
+    }
+
+    public func sizeThatFits(proposal: ProposedViewSize, subviews _: Subviews, cache _: inout ()) -> CGSize {
         proposal.replacingUnspecifiedDimensions()
     }
 
-    func placeSubviews(in bounds: CGRect, proposal _: ProposedViewSize, subviews: Subviews, cache _: inout ()) {
+    public func placeSubviews(in bounds: CGRect, proposal _: ProposedViewSize, subviews: Subviews, cache _: inout ()) {
         let rect = frame(bounds.size)
         for subview in subviews {
             subview.place(

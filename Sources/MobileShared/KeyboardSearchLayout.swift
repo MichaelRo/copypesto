@@ -1,37 +1,57 @@
 // SPDX-License-Identifier: MIT
 import CoreGraphics
+#if canImport(PestoExtensionCore)
+import PestoExtensionCore
+#else
 import PestoCore
+#endif
 
 /// How the search page fills the keyboard's own height (ADR 0022): the field, the matches, three letter rows and the
 /// bottom row. The keys take what the field and the matches leave, up to the system keyboard's key height; the matches
 /// are Pesto cards where they fit beside keys that size, a strip of pills where a strip does, and otherwise share the
 /// field's row, as the system's suggestions share the predictive bar.
-struct KeyboardSearchLayout: Equatable {
-    enum Matches: Equatable {
+public struct KeyboardSearchLayout: Equatable {
+    public enum Matches: Equatable {
         case cards
         case strip
         case inline
     }
 
-    let matches: Matches
-    let fieldHeight: CGFloat
+    public let matches: Matches
+    public let fieldHeight: CGFloat
     /// The cards' or the strip's row; zero when the matches share the field's row.
-    let trayHeight: CGFloat
-    let keyHeight: CGFloat
-    let rowGap: CGFloat
-    let sectionGap: CGFloat
+    public let trayHeight: CGFloat
+    public let keyHeight: CGFloat
+    public let rowGap: CGFloat
+    public let sectionGap: CGFloat
 
-    var letterAreaHeight: CGFloat {
+    public init(
+        matches: Matches,
+        fieldHeight: CGFloat,
+        trayHeight: CGFloat,
+        keyHeight: CGFloat,
+        rowGap: CGFloat,
+        sectionGap: CGFloat
+    ) {
+        self.matches = matches
+        self.fieldHeight = fieldHeight
+        self.trayHeight = trayHeight
+        self.keyHeight = keyHeight
+        self.rowGap = rowGap
+        self.sectionGap = sectionGap
+    }
+
+    public var letterAreaHeight: CGFloat {
         keyHeight * 3 + rowGap * 2
     }
 
     /// The least height the page draws in; what the keyboard has beyond it goes to the matches' row.
-    var contentHeight: CGFloat {
+    public var contentHeight: CGFloat {
         let tray = matches == .inline ? 0 : trayHeight + sectionGap
         return fieldHeight + tray + sectionGap + letterAreaHeight + rowGap + keyHeight
     }
 
-    static func fitting(
+    public static func fitting(
         size: KeyboardSize, isRegular: Bool, isLandscape: Bool, extraTopHeight: CGFloat = 0
     )
     -> KeyboardSearchLayout {

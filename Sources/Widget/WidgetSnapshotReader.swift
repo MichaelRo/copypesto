@@ -2,7 +2,11 @@
 import CryptoKit
 import Foundation
 import os
+#if canImport(PestoExtensionCore)
+import PestoExtensionCore
+#else
 import PestoCore
+#endif
 import Synchronization
 
 /// Opens the snapshot the app wrote (ADR 0023) with the key of the Keychain group only the app and the widget hold,

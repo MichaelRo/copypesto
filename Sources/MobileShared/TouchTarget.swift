@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 import CoreGraphics
 
-enum TouchTarget {
-    static let minimum: CGFloat = 44
+public enum TouchTarget {
+    public static let minimum: CGFloat = 44
 }

@@ -1,22 +1,64 @@
 // SPDX-License-Identifier: MIT
+#if canImport(PestoExtensionCore)
+import PestoExtensionCore
+#else
 import PestoCore
+#endif
 import SwiftUI
 import UIKit
 
 /// A clip of the quick-insert set drawn as Pesto's card (ADR 0022): the card's white (white at 10 percent in dark) with
 /// its hairline, the face `CardFace` decides, the foot glow in the app's color (ADR 0013) and one foot line led by the
 /// app's icon. The keyboard, the AutoFill picker and the keyboard's size preview all draw this one card.
-struct QuickInsertCardFace: View {
-    let entry: QuickInsertEntry
-    let size: CGSize
-    let theme: WidgetSnapshot.Theme
-    var appIcon: Data?
+public struct QuickInsertCardFace: View, Equatable {
+    public let entry: QuickInsertEntry
+    public let size: CGSize
+    public let theme: WidgetSnapshot.Theme
+    public var appIcon: Data?
     /// A title is shown on the face as it is in a collection; the AutoFill picker's All list leaves it to the foot.
-    var inCollection = true
-    var picture: UIImage?
-    var backdrop: UIImage?
-    var animatedGIF: Data?
-    var hasShadow = false
+    public var inCollection = true
+    public var picture: UIImage?
+    public var backdrop: UIImage?
+    public var animatedGIF: Data?
+    public var hasShadow = false
+
+    public init(
+        entry: QuickInsertEntry,
+        size: CGSize,
+        theme: WidgetSnapshot.Theme,
+        appIcon: Data? = nil,
+        inCollection: Bool = true,
+        picture: UIImage? = nil,
+        backdrop: UIImage? = nil,
+        animatedGIF: Data? = nil,
+        hasShadow: Bool = false
+    ) {
+        self.entry = entry
+        self.size = size
+        self.theme = theme
+        self.appIcon = appIcon
+        self.inCollection = inCollection
+        self.picture = picture
+        self.backdrop = backdrop
+        self.animatedGIF = animatedGIF
+        self.hasShadow = hasShadow
+    }
+
+    public nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.entry == rhs.entry
+            && lhs.size == rhs.size
+            && lhs.theme == rhs.theme
+            && lhs.inCollection == rhs.inCollection
+            && lhs.hasShadow == rhs.hasShadow
+            && lhs.picture === rhs.picture
+            && lhs.backdrop === rhs.backdrop
+            && lhs.appIcon?.count == rhs.appIcon?.count
+            && lhs.appIcon.map(AppIconImages.fastFingerprint(of:)) == rhs.appIcon
+            .map(AppIconImages.fastFingerprint(of:))
+            && lhs.animatedGIF?.count == rhs.animatedGIF?.count
+            && lhs.animatedGIF.map(AppIconImages.fastFingerprint(of:))
+            == rhs.animatedGIF.map(AppIconImages.fastFingerprint(of:))
+    }
 
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var contrast
@@ -25,9 +67,9 @@ struct QuickInsertCardFace: View {
     @Environment(\.pestoAccent) private var accent
     @Environment(\.pestoCardFill) private var themeCardFill
 
-    static let shape = RoundedRectangle(cornerRadius: CardGridLayout.cornerRadius, style: .continuous)
+    public static let shape = RoundedRectangle(cornerRadius: CardGridLayout.cornerRadius, style: .continuous)
 
-    var body: some View {
+    public var body: some View {
         let metrics = CardMetrics(width: size.width, height: size.height, typeSize: typeSize)
         let displayBody = Self.displayBody(of: entry)
         let aspect = picture.map { Double($0.size.width / max($0.size.height, 1)) }
@@ -65,14 +107,7 @@ struct QuickInsertCardFace: View {
         )
         .frame(width: size.width, height: size.height)
         .background {
-            ZStack {
-                themeCardFill ?? (colorScheme == .dark ? Color.white.opacity(0.10) : .white)
-                if CardGlowLayer.shows(on: face) { CardGlowLayer(glow: glow, reach: glowReach) }
-            }
-            .clipShape(Self.shape)
-            .shadow(
-                color: hasShadow ? .black.opacity(colorScheme == .dark ? 0.22 : 0.07) : .clear, radius: 3, y: 1
-            )
+            cardBackground(for: face)
         }
         .clipShape(Self.shape)
         .overlay {
@@ -82,24 +117,30 @@ struct QuickInsertCardFace: View {
 
     /// A snippet that needs nothing from the person shows what it will insert; one that asks shows the names of what it
     /// asks.
-    static func displayBody(of entry: QuickInsertEntry) -> String {
+    public static func displayBody(of entry: QuickInsertEntry) -> String {
         guard entry.expandsOnInsert else { return entry.text }
         return TemplateExpander.fillsWithoutAsking(entry.text)
             ? entry.insertionText() : SnippetCardText.plain(entry.text)
     }
 
-    private var bodyText: AttributedString {
-        let asks = entry.expandsOnInsert && !TemplateExpander.fillsWithoutAsking(entry.text)
-        return CardBodyText.make(
-            asks ? entry.text : Self.displayBody(of: entry), isSnippet: asks, accent: accent
-        )
+    @ViewBuilder
+    private func cardBackground(for face: CardFace) -> some View {
+        let fill = themeCardFill ?? (colorScheme == .dark ? Color(uiColor: .secondarySystemGroupedBackground) : .white)
+        let clipped = ZStack {
+            fill
+            if CardGlowLayer.shows(on: face) { CardGlowLayer(glow: glow, reach: glowReach) }
+        }
+        .clipShape(Self.shape)
+        if hasShadow {
+            clipped.shadow(color: .black.opacity(colorScheme == .dark ? 0.22 : 0.07), radius: 3, y: 1)
+        } else {
+            clipped
+        }
     }
 
-    private var bodyParagraphs: [AttributedString] {
+    private func plainBodySource() -> (raw: String, isSnippet: Bool) {
         let asks = entry.expandsOnInsert && !TemplateExpander.fillsWithoutAsking(entry.text)
-        return CardBodyText.paragraphs(
-            asks ? entry.text : Self.displayBody(of: entry), isSnippet: asks, accent: accent
-        )
+        return (asks ? entry.text : Self.displayBody(of: entry), asks)
     }
 
     /// The glow's stops are set for a card of the app's shape; on the keyboard's short card 40 percent of the height
@@ -186,9 +227,17 @@ struct QuickInsertCardFace: View {
         if entry.expandsOnInsert, !TemplateExpander.fillsWithoutAsking(entry.text) {
             MobileSnippetSpecimenView(rawText: entry.text, metrics: metrics, hasTitle: title != nil)
         } else {
+            let source = plainBodySource()
+            let hasNewline = source.raw.contains(where: \.isNewline)
+            let paragraphs = hasNewline
+                ? CardBodyText.paragraphs(source.raw, isSnippet: source.isSnippet, accent: accent)
+                : []
+            let singleText = paragraphs.count > 1
+                ? AttributedString()
+                : (paragraphs.first ?? CardBodyText.make(source.raw, isSnippet: source.isSnippet, accent: accent))
             PlainTextBody(
-                text: bodyText,
-                paragraphs: bodyParagraphs,
+                text: singleText,
+                paragraphs: paragraphs,
                 isCode: false,
                 metrics: metrics,
                 hasTitle: title != nil,
@@ -219,7 +268,7 @@ struct QuickInsertCardFace: View {
         .frame(maxWidth: .infinity, alignment: .topLeading)
     }
 
-    static func specimenIconKind(from visual: FileVisualKind) -> FileSpecimenIcon.Kind {
+    public static func specimenIconKind(from visual: FileVisualKind) -> FileSpecimenIcon.Kind {
         switch visual {
         case .folder:
             return .folder
@@ -353,7 +402,7 @@ struct QuickInsertCardFace: View {
 
     /// The direction a card's text reads in: its first strong letter decides, so a Hebrew clip reads right to left on
     /// an English keyboard and an English clip reads left to right on a Hebrew keyboard.
-    static func layoutDirection(for text: String) -> LayoutDirection? {
+    public static func layoutDirection(for text: String) -> LayoutDirection? {
         switch TextDirection.natural(of: text) {
         case .leftToRight: .leftToRight
         case .rightToLeft: .rightToLeft

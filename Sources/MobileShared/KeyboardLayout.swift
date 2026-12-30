@@ -1,19 +1,23 @@
 // SPDX-License-Identifier: MIT
 import CoreGraphics
+#if canImport(PestoExtensionCore)
+import PestoExtensionCore
+#else
 import PestoCore
+#endif
 
 /// Card sizes, row counts and total keyboard height for the chosen `KeyboardSize` and device geometry.
 /// `.system` matches Apple's native keyboard height (with the predictive bar on iPhone portrait) so switching between
 /// the system keyboard and Pesto with the globe key does not shift the host app's layout.
-enum KeyboardLayout {
-    static let rootVerticalPadding: CGFloat = 6
+public enum KeyboardLayout {
+    public static let rootVerticalPadding: CGFloat = 6
 
-    static func rows(size: KeyboardSize, isRegular: Bool, isLandscape: Bool) -> Int {
+    public static func rows(size: KeyboardSize, isRegular: Bool, isLandscape: Bool) -> Int {
         if isRegular || isLandscape { return 1 }
         return size == .small ? 1 : 2
     }
 
-    static func cardSize(size: KeyboardSize, isRegular: Bool) -> CGSize {
+    public static func cardSize(size: KeyboardSize, isRegular: Bool) -> CGSize {
         if isRegular {
             let width: CGFloat = switch size {
             case .small: 180
@@ -29,12 +33,12 @@ enum KeyboardLayout {
         }
     }
 
-    static func nativeHeight(isRegular: Bool, isLandscape: Bool) -> CGFloat {
+    public static func nativeHeight(isRegular: Bool, isLandscape: Bool) -> CGFloat {
         if isRegular { return 312 }
         return isLandscape ? 175 : 260
     }
 
-    static func shelfHeight(size: KeyboardSize, isRegular: Bool, isLandscape: Bool) -> CGFloat {
+    public static func shelfHeight(size: KeyboardSize, isRegular: Bool, isLandscape: Bool) -> CGFloat {
         let count = rows(size: size, isRegular: isRegular, isLandscape: isLandscape)
         let card = cardSize(size: size, isRegular: isRegular)
         return CGFloat(count) * card.height + CGFloat(max(count - 1, 0)) * 6
@@ -42,7 +46,7 @@ enum KeyboardLayout {
 
     /// The search page keeps this height (ADR 0022); only the snippet fill page, with its own field and letters,
     /// is taller.
-    static func totalHeight(
+    public static func totalHeight(
         size: KeyboardSize, isRegular: Bool, isLandscape: Bool, isFillingSnippet: Bool
     )
     -> CGFloat {

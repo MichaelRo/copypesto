@@ -29,7 +29,8 @@ struct UntrustedImageDecodeScanTests {
 
         for file in files {
             let path = file.path
-            if path.contains("/Core/Imaging/") || path.contains("/ImageDecoder/")
+            if path.contains("/Core/Imaging/") || path.contains("/ExtensionCore/Imaging/")
+                || path.contains("/ImageDecoder/")
                 || path.contains("/Mobile/") || path.contains("/MobileKeyboard/")
                 || path.contains("/MobileShared/")
             {

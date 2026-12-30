@@ -4,6 +4,7 @@ import Foundation
 import SwiftData
 import Testing
 @testable import PestoCore
+@testable import PestoExtensionCore
 
 private struct EchoEmbedder: TextEmbedding {
     func embed(text: String) async -> Data? {

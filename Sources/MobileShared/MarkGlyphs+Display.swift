@@ -1,14 +1,23 @@
 // SPDX-License-Identifier: MIT
+#if canImport(PestoExtensionCore)
+import PestoExtensionCore
+#else
 import PestoCore
+#endif
 import SwiftUI
 
 /// A card's mark dot on iOS (ADR 0015), in the colors of the appearance it is drawn in, ringed in the ground under it.
-struct CardMarkDot: View {
+public struct CardMarkDot: View {
     @Environment(\.colorScheme) private var colorScheme
-    let display: CardMarkDisplay
-    let ring: Color
+    public let display: CardMarkDisplay
+    public let ring: Color
 
-    var body: some View {
+    public init(display: CardMarkDisplay, ring: Color) {
+        self.display = display
+        self.ring = ring
+    }
+
+    public var body: some View {
         let dark = colorScheme == .dark
         MarkGlyph(
             fill: Self.fill(display, dark: dark), stroke: Self.stroke(display, dark: dark), ring: ring,
@@ -16,27 +25,32 @@ struct CardMarkDot: View {
         )
     }
 
-    static func fill(_ display: CardMarkDisplay, dark: Bool) -> Color {
+    public static func fill(_ display: CardMarkDisplay, dark: Bool) -> Color {
         ClipMarkStyle.hex(display.mark, dark: dark).flatMap { Color(hex: $0) } ?? .clear
     }
 
-    static func stroke(_ display: CardMarkDisplay, dark: Bool) -> Color? {
+    public static func stroke(_ display: CardMarkDisplay, dark: Bool) -> Color? {
         ClipMarkStyle.needsStroke(display.mark, dark: dark) ? Color(hex: ClipMarkStyle.strokeHex) : nil
     }
 
-    static func figure(_ display: CardMarkDisplay) -> MarkFigure.Kind {
+    public static func figure(_ display: CardMarkDisplay) -> MarkFigure.Kind {
         guard display.usesShape, let shape = ClipMarkStyle.shape(display.mark) else { return .circle }
         return MarkFigure.Kind(rawValue: shape.rawValue) ?? .circle
     }
 }
 
 /// A card's mark tab on iOS, flush with its top edge and in from its leading corner.
-struct CardMarkTab: View {
+public struct CardMarkTab: View {
     @Environment(\.colorScheme) private var colorScheme
-    let display: CardMarkDisplay
-    let separator: Color?
+    public let display: CardMarkDisplay
+    public let separator: Color?
 
-    var body: some View {
+    public init(display: CardMarkDisplay, separator: Color?) {
+        self.display = display
+        self.separator = separator
+    }
+
+    public var body: some View {
         let dark = colorScheme == .dark
         MarkTab(
             fill: CardMarkDot.fill(display, dark: dark), stroke: CardMarkDot.stroke(display, dark: dark),

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
-import PestoCore
+import PestoExtensionCore
+import PestoMobileUI
 import SwiftUI
 
 /// What a keyboard card does, on the shelf and on the search page alike: a tap inserts (or copies a picture); long

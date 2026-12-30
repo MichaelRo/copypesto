@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: MIT
 import Foundation
+#if canImport(PestoExtensionCore)
+import PestoExtensionCore
+#else
 import PestoCore
+#endif
 import WidgetKit
 
 struct RecentClipsEntry: TimelineEntry {

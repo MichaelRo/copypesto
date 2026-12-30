@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
-import PestoCore
+import PestoExtensionCore
+import PestoMobileUI
 import SwiftUI
 import UIKit
 
@@ -28,6 +29,7 @@ struct KeyboardRootView: View {
     @State private var showsSettings = false
     @State private var chip: KeyboardMenu.Chip?
     @State private var feedback: (id: UUID, kind: KeyboardClipKey.Feedback)?
+    @State private var feedbackTask: Task<Void, Never>?
     @State var isScreenCaptured = false
     @State private var loadingStage: LoadingStage = .quiet
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -144,6 +146,8 @@ struct KeyboardRootView: View {
         .tint(resolvedAccent)
         .sensoryFeedback(.impact(weight: .light), trigger: feedback?.id)
         .onDisappear {
+            feedbackTask?.cancel()
+            feedbackTask = nil
             closeSnippetFill()
             loadingStage = .quiet
         }
@@ -389,8 +393,10 @@ struct KeyboardRootView: View {
         case .copiedSmallImage: String(localized: "Small copy. Open Pesto for the original.")
         }
         UIAccessibility.post(notification: .announcement, argument: announcement)
-        Task { @MainActor in
+        feedbackTask?.cancel()
+        feedbackTask = Task { @MainActor in
             try? await Task.sleep(for: duration)
+            guard !Task.isCancelled else { return }
             if feedback?.id == id, feedback?.kind == kind { feedback = nil }
         }
     }
@@ -423,9 +429,15 @@ private extension KeyboardRootView {
     func cardView(entry: QuickInsertEntry, cardSize: CGSize) -> some View {
         let entryFeedback = feedback?.id == entry.id ? feedback?.kind : nil
         KeyboardClipKey(
-            entry: entry, cardSize: cardSize, feedback: entryFeedback, theme: model.menu.accent,
-            appIcon: model.menu.appIcon(for: entry), mediaRevision: model.mediaReloadRevision
+            entry: entry,
+            cardSize: cardSize,
+            feedback: entryFeedback,
+            theme: model.menu.accent,
+            appIcon: model.menu.appIcon(for: entry),
+            mediaRevision: model.mediaReloadRevision,
+            thumbnailRevision: entry.kind == .image ? model.thumbnailPredecodeRevision : 0
         )
+        .equatable()
         .modifier(KeyboardCardActions(
             entry: entry,
             returnsAfterInsert: model.menu.returnsAfterInsert,

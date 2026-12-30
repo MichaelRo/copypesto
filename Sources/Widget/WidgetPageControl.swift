@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: MIT
+#if canImport(PestoExtensionCore)
+import PestoExtensionCore
+#else
 import PestoCore
+#endif
 import SwiftUI
 import WidgetKit
 

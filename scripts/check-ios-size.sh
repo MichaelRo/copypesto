@@ -109,15 +109,37 @@ check_networkless() {
     fi
 }
 
-# A Swift module's symbols start with $s<length><name>: 9PestoCore. Global defined (T/D/S) ones mean a static copy
-# (local t/d/s symbols in a dSYM are Swift's per-module value-witness and outlined copy helpers).
+# A Swift module's symbols start with $s<length><name>: 9PestoCore, 18PestoExtensionCore, or 13PestoMobileUI.
+# Global defined (T/D/S) ones mean a static copy (local t/d/s symbols in a dSYM are Swift's per-module
+# value-witness and outlined copy helpers).
 core_copies() {
     local target="$1"
     local dsym_bin="${2:-}"
     if [ -n "$dsym_bin" ] && [ -f "$dsym_bin" ]; then
         target="$dsym_bin"
     fi
-    nm -U "$target" 2>/dev/null | awk '$2 ~ /^[TDS]$/ && $3 ~ /^_\$s9PestoCore[0-9A-Za-z]/ {n++} END {print n + 0}'
+    nm -U "$target" 2>/dev/null | awk '$2 ~ /^[TDS]$/ && $3 ~ /^_\$s(9PestoCore|18PestoExtensionCore|13PestoMobileUI)[0-9A-Za-z]/ {n++} END {print n + 0}'
+}
+
+HEAVY_EXTENSION_FRAMEWORKS='PestoCore\.framework|SwiftData\.framework|CoreData\.framework|Vision\.framework|NaturalLanguage\.framework|LocalAuthentication\.framework|CoreSpotlight\.framework|PDFKit\.framework'
+
+check_extension_lean() {
+    local label="$1"
+    local bin="$2"
+    local libs
+    if ! libs=$(otool -L "$bin" 2>&1); then
+        echo "error: otool -L failed on $label: $libs" >&2
+        failed=1
+        return
+    fi
+    if grep -Eq "$HEAVY_EXTENSION_FRAMEWORKS" <<<"$libs"; then
+        echo "error: $label links PestoCore or a heavy framework; extensions must link PestoExtensionCore alone" >&2
+        failed=1
+    fi
+    if [ "$label" != "PestoShare.appex" ] && grep -Eq 'AVFoundation\.framework' <<<"$libs"; then
+        echo "error: $label links AVFoundation.framework (only PestoShare may)" >&2
+        failed=1
+    fi
 }
 
 copies=0
@@ -128,21 +150,24 @@ for appex in "$APP"/PlugIns/*.appex; do
     dsym_bin=$(dsym_dwarf_for "$bundle_name" "$exec_name")
     n=$(core_copies "$appex/$exec_name" "$dsym_bin")
     if [ "$n" -gt 0 ]; then
-        echo "error: $bundle_name carries $n PestoCore symbols of its own; it must link the shared framework" >&2
+        echo "error: $bundle_name carries $n PestoCore/PestoExtensionCore symbols of its own; it must link the shared framework" >&2
         copies=$((copies + 1))
     fi
     check_networkless "$bundle_name" "$appex/$exec_name" "$dsym_bin"
+    check_extension_lean "$bundle_name" "$appex/$exec_name"
 done
 [ "$copies" -eq 0 ] || failed=1
 
-frameworks=$(find "$APP" -name 'PestoCore.framework' -type d | wc -l | tr -d ' ')
-if [ "$frameworks" -ne 1 ]; then
-    echo "error: expected PestoCore.framework once in the bundle, found $frameworks" >&2
-    failed=1
-elif [ ! -d "$APP/Frameworks/PestoCore.framework" ]; then
-    echo "error: PestoCore.framework must sit in the app's Frameworks folder, not inside an extension" >&2
-    failed=1
-fi
+for fw_name in PestoCore PestoExtensionCore PestoMobileUI; do
+    frameworks=$(find "$APP" -name "${fw_name}.framework" -type d | wc -l | tr -d ' ')
+    if [ "$frameworks" -ne 1 ]; then
+        echo "error: expected ${fw_name}.framework once in the bundle, found $frameworks" >&2
+        failed=1
+    elif [ ! -d "$APP/Frameworks/${fw_name}.framework" ]; then
+        echo "error: ${fw_name}.framework must sit in the app's Frameworks folder, not inside an extension" >&2
+        failed=1
+    fi
+done
 
 # App Store Connect asks every bundle whose binary calls a required-reason API for its own privacy manifest.
 for bundle in "$APP" "$APP"/PlugIns/*.appex "$APP"/Frameworks/*.framework; do
@@ -155,6 +180,12 @@ done
 
 check_networkless "PestoCore.framework" "$APP/Frameworks/PestoCore.framework/PestoCore" \
     "$(dsym_dwarf_for PestoCore.framework PestoCore)"
+check_networkless "PestoExtensionCore.framework" "$APP/Frameworks/PestoExtensionCore.framework/PestoExtensionCore" \
+    "$(dsym_dwarf_for PestoExtensionCore.framework PestoExtensionCore)"
+check_extension_lean "PestoExtensionCore.framework" "$APP/Frameworks/PestoExtensionCore.framework/PestoExtensionCore"
+check_networkless "PestoMobileUI.framework" "$APP/Frameworks/PestoMobileUI.framework/PestoMobileUI" \
+    "$(dsym_dwarf_for PestoMobileUI.framework PestoMobileUI)"
+check_extension_lean "PestoMobileUI.framework" "$APP/Frameworks/PestoMobileUI.framework/PestoMobileUI"
 
 limit=$((BUDGET_MB * 1048576))
 if [ "$total" -gt "$limit" ]; then
@@ -162,5 +193,5 @@ if [ "$total" -gt "$limit" ]; then
     failed=1
 fi
 
-[ "$failed" -eq 0 ] && echo "ok: one PestoCore framework, no extension copies, networkless framework & extensions, within $BUDGET_MB MB"
+[ "$failed" -eq 0 ] && echo "ok: shared PestoCore & lean PestoExtensionCore frameworks, no extension copies, networkless, within $BUDGET_MB MB"
 exit "$failed"

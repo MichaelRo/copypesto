@@ -4,6 +4,7 @@ import ImageIO
 import Testing
 import UniformTypeIdentifiers
 @testable import PestoCore
+@testable import PestoExtensionCore
 
 @Suite("The picture the keyboard copies")
 struct ShareablePictureTests {

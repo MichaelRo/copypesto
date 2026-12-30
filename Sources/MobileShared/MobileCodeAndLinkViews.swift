@@ -1,18 +1,28 @@
 // SPDX-License-Identifier: MIT
+#if canImport(PestoExtensionCore)
+import PestoExtensionCore
+#else
 import PestoCore
+#endif
 import SwiftUI
 
 /// C4: Semantic Lenses (JSON, HTTP/curl, CLI, Diff, Error Trace, 3-Tone Syntax) for iOS/iPadOS/Keyboard/AutoFill.
-struct MobileCodeSpecimenView: View {
+public struct MobileCodeSpecimenView: View {
     @Environment(\.pestoAccent) private var accent
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.dynamicTypeSize) private var typeSize
-    let specimen: CodeCardSpecimen
-    let metrics: CardMetrics
-    var hasTitle = false
+    public let specimen: CodeCardSpecimen
+    public let metrics: CardMetrics
+    public var hasTitle = false
 
-    var body: some View {
+    public init(specimen: CodeCardSpecimen, metrics: CardMetrics, hasTitle: Bool = false) {
+        self.specimen = specimen
+        self.metrics = metrics
+        self.hasTitle = hasTitle
+    }
+
+    public var body: some View {
         Group {
             switch specimen {
             case let .jsonObject(pairs, totalKeys):
@@ -337,16 +347,30 @@ struct MobileCodeSpecimenView: View {
 }
 
 /// C5: Zero-network deterministic smart link anatomy on iOS/iPadOS/Keyboard/AutoFill (always keeps destination host).
-struct MobileSmartLinkView: View {
+public struct MobileSmartLinkView: View {
     @Environment(\.pestoAccent) private var accent
     @Environment(\.colorSchemeContrast) private var contrast
-    let display: LinkDisplay
-    let shape: LinkShape
-    let metrics: CardMetrics
-    var hasTitle = false
-    var pageTitle: String?
+    public let display: LinkDisplay
+    public let shape: LinkShape
+    public let metrics: CardMetrics
+    public var hasTitle = false
+    public var pageTitle: String?
 
-    var body: some View {
+    public init(
+        display: LinkDisplay,
+        shape: LinkShape,
+        metrics: CardMetrics,
+        hasTitle: Bool = false,
+        pageTitle: String? = nil
+    ) {
+        self.display = display
+        self.shape = shape
+        self.metrics = metrics
+        self.hasTitle = hasTitle
+        self.pageTitle = pageTitle
+    }
+
+    public var body: some View {
         VStack(alignment: .leading, spacing: metrics.isShortCard ? 2 : 3) {
             if let pageTitle {
                 Text(pageTitle)

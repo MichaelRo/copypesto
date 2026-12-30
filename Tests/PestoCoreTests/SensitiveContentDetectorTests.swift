@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 import Testing
 @testable import PestoCore
+@testable import PestoExtensionCore
 
 @Suite("SensitiveContentDetector")
 struct SensitiveContentDetectorTests {

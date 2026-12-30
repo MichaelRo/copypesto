@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import SwiftUI
 
-extension EnvironmentValues {
+public extension EnvironmentValues {
     /// The user's chosen accent (Pesto green by default). `Color.accentColor` ignores `.tint`, so custom-drawn chrome
     /// (focus rings, chips, selections) reads this instead. Each window's root view sets it.
     @Entry var pestoAccent: Color = .accentColor

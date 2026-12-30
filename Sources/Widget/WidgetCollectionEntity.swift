@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: MIT
 import AppIntents
 import Foundation
+#if canImport(PestoExtensionCore)
+import PestoExtensionCore
+#else
 import PestoCore
+#endif
 
 /// A collection the widget may be set to show (ADR 0023). The picker lists only what the sealed snapshot carries: the
 /// extension never opens the store.

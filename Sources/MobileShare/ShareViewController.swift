@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-import PestoCore
+import PestoExtensionCore
 import SwiftUI
 import UIKit
 

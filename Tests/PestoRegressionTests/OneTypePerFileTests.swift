@@ -13,8 +13,8 @@ struct OneTypePerFileTests {
         "Sources/Features/Settings/BackupSheets.swift", "Sources/Features/Overlay/Announcements.swift",
         "Sources/Features/AI/AIResultPanelController.swift", "Sources/Core/Storage/Undo/UndoChanges.swift",
         "Sources/Core/Storage/RetentionPolicy.swift", "Sources/Core/Storage/CommandBarSuggestions.swift",
-        "Sources/Core/Runtime/RuntimeConfiguration.swift", "Sources/Core/Runtime/PerfSignposts.swift",
-        "Sources/Core/Runtime/BrandPalette.swift"
+        "Sources/ExtensionCore/Runtime/RuntimeConfiguration.swift", "Sources/ExtensionCore/Runtime/PerfSignposts.swift",
+        "Sources/ExtensionCore/Runtime/BrandPalette.swift"
     ]
     private static let limit = 4
 

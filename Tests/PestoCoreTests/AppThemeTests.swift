@@ -2,6 +2,7 @@
 import Foundation
 import Testing
 @testable import PestoCore
+@testable import PestoExtensionCore
 
 @Suite("App themes")
 struct AppThemeTests {

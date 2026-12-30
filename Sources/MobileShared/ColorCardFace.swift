@@ -1,26 +1,46 @@
 // SPDX-License-Identifier: MIT
+#if canImport(PestoExtensionCore)
+import PestoExtensionCore
+#else
 import PestoCore
+#endif
 import SwiftUI
 
 /// C7: Pantone Specimen & Horizontal Split-Alpha Swatch for iOS/iPadOS/Keyboard/AutoFill.
 /// Translucent clips place the alpha preview over a calm micro-dot grid in the top 44% and the 100% opaque hue in the
 /// bottom 56%, guaranteeing ≥ 4.5:1 WCAG contrast for bottom labels and foot lines.
-struct ColorCardFace<Foot: View>: View {
-    let text: String
-    let fill: HexColorComponents
-    let ink: CardInk
-    let metrics: CardMetrics
-    var title: String?
-    @ViewBuilder let foot: () -> Foot
+public struct ColorCardFace<Foot: View>: View {
+    public let text: String
+    public let fill: HexColorComponents
+    public let ink: CardInk
+    public let metrics: CardMetrics
+    public var title: String?
+    @ViewBuilder public let foot: () -> Foot
     @Environment(\.colorScheme) private var colorScheme
 
-    static func resolvedInk(for fill: HexColorComponents, fallback: CardInk, isDark: Bool) -> CardInk {
+    public init(
+        text: String,
+        fill: HexColorComponents,
+        ink: CardInk,
+        metrics: CardMetrics,
+        title: String? = nil,
+        @ViewBuilder foot: @escaping () -> Foot
+    ) {
+        self.text = text
+        self.fill = fill
+        self.ink = ink
+        self.metrics = metrics
+        self.title = title
+        self.foot = foot
+    }
+
+    public static func resolvedInk(for fill: HexColorComponents, fallback: CardInk, isDark: Bool) -> CardInk {
         guard fill.hasTranslucentAlpha else { return fallback }
         let opaque = HexColorComponents(red: fill.red, green: fill.green, blue: fill.blue, alpha: 1)
         return CardInk.forFill(opaque, backdropIsDark: isDark)
     }
 
-    var body: some View {
+    public var body: some View {
         let effectiveInk = Self.resolvedInk(for: fill, fallback: ink, isDark: colorScheme == .dark)
         let inkColor: Color = effectiveInk == .white ? .white : .black
         let label = CardPreviewText.display(text)
@@ -90,10 +110,15 @@ struct ColorCardFace<Foot: View>: View {
 /// Subtle 6pt neutral micro-dot grid drawn behind translucent color swatches (C7) and transparent studio mattes (C6).
 /// Uses a statically cached 6x6 pt tileable `UIImage` (1 GPU textured quad, ~576 bytes process-wide) instead of a
 /// per-card SwiftUI `Canvas` backing store.
-struct MobileMicroDotGrid: View {
+public struct MobileMicroDotGrid: View {
     @Environment(\.colorScheme) private var colorScheme
-    var customBase: Color?
-    var darkDots: Bool?
+    public var customBase: Color?
+    public var darkDots: Bool?
+
+    public init(customBase: Color? = nil, darkDots: Bool? = nil) {
+        self.customBase = customBase
+        self.darkDots = darkDots
+    }
 
     private static let darkDotTile: UIImage = makeTile(dark: true)
     private static let lightDotTile: UIImage = makeTile(dark: false)
@@ -108,7 +133,7 @@ struct MobileMicroDotGrid: View {
         }
     }
 
-    var body: some View {
+    public var body: some View {
         let bg = customBase ?? (colorScheme == .dark ? Color(white: 0.16) : Color(white: 0.94))
         let usesDarkDots = darkDots ?? (colorScheme != .dark)
         ZStack {

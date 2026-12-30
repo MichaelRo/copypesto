@@ -29,7 +29,7 @@ struct SettingsRegistryTests {
 
     @Test("every key declared in Setting is in Setting.allNames, so the uniqueness check covers it")
     func everyKeyIsListed() throws {
-        let file = SourceTree.sources.appendingPathComponent("Core/Runtime/Setting.swift")
+        let file = SourceTree.sources.appendingPathComponent("ExtensionCore/Runtime/Setting.swift")
         let text = try String(contentsOf: file, encoding: .utf8)
         let lines = text.components(separatedBy: "\n")
         let declared = lines.count(where: { $0.contains("public static let ") && $0.contains("= SettingKey(") })

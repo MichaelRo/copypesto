@@ -9,14 +9,19 @@ import SwiftUI
 /// so text inside them uses `maxScale` to cap growth rather than let the largest accessibility
 /// sizes overflow a fixed-height card; everywhere else (banners, toasts, popovers, Settings,
 /// onboarding, the lock screen, the AI panel) scales without a cap.
-struct ScaledFont: ViewModifier {
+public struct ScaledFont: ViewModifier {
     @ScaledMetric private var scaledSize: CGFloat
     private let baseSize: CGFloat
     private let maxScale: CGFloat?
     private let weight: Font.Weight
     private let design: Font.Design
 
-    init(size: CGFloat, weight: Font.Weight = .regular, design: Font.Design = .default, maxScale: CGFloat? = nil) {
+    public init(
+        size: CGFloat,
+        weight: Font.Weight = .regular,
+        design: Font.Design = .default,
+        maxScale: CGFloat? = nil
+    ) {
         _scaledSize = ScaledMetric(wrappedValue: size)
         baseSize = size
         self.maxScale = maxScale
@@ -24,7 +29,7 @@ struct ScaledFont: ViewModifier {
         self.design = design
     }
 
-    func body(content: Content) -> some View {
+    public func body(content: Content) -> some View {
         content.font(.system(
             size: ScaledFont.resolvedSize(scaled: scaledSize, base: baseSize, maxScale: maxScale),
             weight: weight,
@@ -34,13 +39,13 @@ struct ScaledFont: ViewModifier {
 
     /// The cap decision, pulled out of the view body so it is testable without rendering
     /// (`@ScaledMetric` itself needs a live environment to read the system text size from).
-    static func resolvedSize(scaled: CGFloat, base: CGFloat, maxScale: CGFloat?) -> CGFloat {
+    public static func resolvedSize(scaled: CGFloat, base: CGFloat, maxScale: CGFloat?) -> CGFloat {
         guard let maxScale else { return scaled }
         return min(scaled, base * maxScale)
     }
 }
 
-extension View {
+public extension View {
     /// `.font(.system(size:weight:design:))`, scaled with the system text size.
     func scaledFont(size: CGFloat, weight: Font.Weight = .regular, design: Font.Design = .default) -> some View {
         modifier(ScaledFont(size: size, weight: weight, design: design))

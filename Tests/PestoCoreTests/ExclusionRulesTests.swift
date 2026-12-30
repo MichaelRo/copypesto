@@ -3,6 +3,7 @@ import AppKit
 import Synchronization
 import Testing
 @testable import PestoCore
+@testable import PestoExtensionCore
 
 @Suite("ExclusionRules")
 struct ExclusionRulesTests {

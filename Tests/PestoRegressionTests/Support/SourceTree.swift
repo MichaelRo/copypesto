@@ -89,7 +89,7 @@ enum SourceTree {
     }
 
     static let minimumFileCounts: [String: Int] = [
-        "App": 30, "CLI": 1, "Controls": 1, "Core": 120, "CoreNetworking": 2, "Features": 60,
+        "App": 30, "CLI": 1, "Controls": 1, "Core": 120, "CoreNetworking": 2, "ExtensionCore": 100, "Features": 60,
         "ImageDecoder": 1, "MediaHelper": 1, "Mobile": 3, "MobileAutoFill": 2, "MobileKeyboard": 4,
         "MobileShare": 3, "MobileShared": 1, "MobileWidget": 2, "Shared": 15, "Widget": 10
     ]
@@ -97,6 +97,8 @@ enum SourceTree {
     /// Direct subdirectories of `Sources/` intentionally holding no Swift source files.
     static let excludedFolders: [String: String] = [
         "MobileCoreFramework": "Xcode framework wrapper with no Swift sources",
+        "MobileExtensionCoreFramework": "Xcode framework wrapper with no Swift sources",
+        "MobileUIFramework": "Xcode framework wrapper with no Swift sources",
         "Resources": "Asset catalogs, Info.plists, entitlements, and String Catalogs"
     ]
 }

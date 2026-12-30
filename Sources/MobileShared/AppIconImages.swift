@@ -2,16 +2,19 @@
 import Foundation
 import UIKit
 
-/// The apps' icons a sealed set carries, decoded once per app for every card that shows them. A new icon for the same
-/// app (the set was written again) replaces the old one.
+/// The apps' icons a sealed set carries, decoded and display-prepared once per app for every card that shows them.
+/// Keyed by `(bundleID, byteCount, fingerprint)` for O(1) lookups without byte-for-byte buffer comparison on every
+/// card render (K3).
 @MainActor
-enum AppIconImages {
+public enum AppIconImages {
     private final class Decoded {
-        let data: Data
+        let count: Int
+        let fingerprint: UInt64
         let image: UIImage
 
-        init(data: Data, image: UIImage) {
-            self.data = data
+        init(count: Int, fingerprint: UInt64, image: UIImage) {
+            self.count = count
+            self.fingerprint = fingerprint
             self.image = image
         }
     }
@@ -22,16 +25,46 @@ enum AppIconImages {
         return cache
     }()
 
-    static func image(for bundleID: String?, data: Data) -> UIImage? {
+    public static func image(for bundleID: String?, data: Data) -> UIImage? {
         guard let bundleID else { return nil }
         let key = bundleID as NSString
-        if let cached = cache.object(forKey: key), cached.data == data { return cached.image }
-        guard let image = UIImage(data: data) else { return nil }
-        cache.setObject(Decoded(data: data, image: image), forKey: key)
+        let count = data.count
+        let fingerprint = Self.fastFingerprint(of: data)
+        if let cached = cache.object(forKey: key),
+           cached.count == count,
+           cached.fingerprint == fingerprint
+        {
+            return cached.image
+        }
+        guard let raw = UIImage(data: data) else { return nil }
+        let image = raw.preparingForDisplay() ?? raw
+        cache.setObject(Decoded(count: count, fingerprint: fingerprint, image: image), forKey: key)
         return image
     }
 
-    static func removeAll() {
+    public static func removeAll() {
         cache.removeAllObjects()
+    }
+
+    /// Samples up to 32 evenly spaced bytes plus length into a 64-bit FNV-1a digest in O(1) time.
+    public nonisolated static func fastFingerprint(of data: Data) -> UInt64 {
+        var hash: UInt64 = 14_695_981_039_346_656_037
+        let count = data.count
+        hash ^= UInt64(bitPattern: Int64(count))
+        hash &*= 1_099_511_628_211
+        guard count > 0 else { return hash }
+        let step = max(1, count / 32)
+        data.withUnsafeBytes { raw in
+            guard let bytes = raw.bindMemory(to: UInt8.self).baseAddress else { return }
+            var index = 0
+            while index < count {
+                hash ^= UInt64(bytes[index])
+                hash &*= 1_099_511_628_211
+                index += step
+            }
+            hash ^= UInt64(bytes[count - 1])
+            hash &*= 1_099_511_628_211
+        }
+        return hash
     }
 }

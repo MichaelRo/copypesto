@@ -2,7 +2,7 @@
 import AppIntents
 import Foundation
 import os
-import PestoCore
+import PestoExtensionCore
 import UIKit
 import UniformTypeIdentifiers
 

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 import CoreGraphics
 import Observation
-import PestoCore
+import PestoExtensionCore
+import PestoMobileUI
 import UIKit
 
 /// What the keyboard's view draws: the menu, the text selected in the app (ADR 0022), the search page's own query
@@ -21,6 +22,9 @@ final class KeyboardModel {
     var appearanceIsDark: Bool?
     /// Bumped whenever the app notifies the keyboard that quick-insert media sidecars updated.
     var mediaReloadRevision: UInt64 = 0
+    /// Bumped once when off-main thumbnail predecoding completes so image cards display cached frames without
+    /// cancelling GIF decodes or invalidating text/code/link cards (K2).
+    var thumbnailPredecodeRevision: UInt64 = 0
 
     var showsGlobeKey = true
     /// What became of the last save, shown in the chip row for a moment.
@@ -55,11 +59,12 @@ final class KeyboardModel {
     }
 
     /// Leaves the page and anything it left on the shelf: a clip picked from the page, or the keyboard hiding.
+    /// Keeps the lazily warmed `KeyboardSearchIndex` alive across search toggles until memory warning, lock, or
+    /// keyboard dismiss (K3).
     func closeSearch() {
         cancelAsk()
         searchQuery = nil
         shelfFilter = nil
-        menu.clearSearchIndex()
     }
 
     /// Done: a query keeps its results on the shelf, an empty one leaves the shelf as it was before.
@@ -80,6 +85,7 @@ final class KeyboardModel {
             menu = KeyboardMenu(hasFullAccess: true, now: now) { lockedSet }
         }
         closeSearch()
+        menu.clearSearchIndex()
         isFillingSnippet = false
         return true
     }
@@ -138,6 +144,13 @@ final class KeyboardModel {
     func clearSearch() {
         cancelAsk()
         searchQuery?.clear()
+    }
+
+    func applySearchAutocomplete(_ hint: SearchTokenHint) {
+        cancelAsk()
+        let current = searchQuery?.text ?? ""
+        let updated = KeyboardTokenAutocomplete.replacingTrailingToken(in: current, with: hint)
+        searchQuery = KeyboardQuery(starting: updated, limit: KeyboardQuery.maxLength)
     }
 
     /// True from the Ask control's tap until its answer applies or something drops it.

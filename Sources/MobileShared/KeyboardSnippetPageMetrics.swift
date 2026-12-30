@@ -1,22 +1,26 @@
 // SPDX-License-Identifier: MIT
 import CoreGraphics
+#if canImport(PestoExtensionCore)
+import PestoExtensionCore
+#else
 import PestoCore
+#endif
 
 /// The snippet fill page's height. It has its own field, answers and letters, so unlike the search page it is taller
 /// than the keyboard's chosen size (ADR 0022).
-enum KeyboardSnippetPageMetrics {
-    static func trayHeight(size: KeyboardSize, isRegular: Bool, isLandscape: Bool) -> CGFloat {
+public enum KeyboardSnippetPageMetrics {
+    public static func trayHeight(size: KeyboardSize, isRegular: Bool, isLandscape: Bool) -> CGFloat {
         let card = landscapeAdjusted(
             KeyboardSearchMetrics.resultCard(size: size, isRegular: isRegular), isLandscape: isLandscape
         )
         return card.height + 8
     }
 
-    static func landscapeAdjusted(_ card: CGSize, isLandscape: Bool) -> CGSize {
+    public static func landscapeAdjusted(_ card: CGSize, isLandscape: Bool) -> CGSize {
         isLandscape ? CGSize(width: 140, height: 64) : card
     }
 
-    static func height(size: KeyboardSize, isRegular: Bool, isLandscape: Bool) -> CGFloat {
+    public static func height(size: KeyboardSize, isRegular: Bool, isLandscape: Bool) -> CGFloat {
         let spacing: CGFloat = isRegular ? 9 : 5
         let padding: CGFloat = isRegular ? 9 : 4
         let edges = 2 * (padding + KeyboardLayout.rootVerticalPadding)

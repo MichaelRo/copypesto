@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
-import PestoCore
+import PestoExtensionCore
+import PestoMobileUI
 import SwiftUI
 
 /// The list AutoFill shows when the person asks Pesto for text: Pinned, Snippets and Recent, with a search.
@@ -12,7 +13,10 @@ struct InsertPickerView: View {
     var clock: () -> Date = { .now }
     @State private var query = ""
     @State private var activeChip: QuickInsertMenu.Chip = .all
-    @State private var pendingFill: PendingSnippetFill?
+    @State private var filter = QuickInsertMenu.Filter()
+    @State private var askedQuery: AskPestoQuery?
+    @State private var asker = KeyboardAsk()
+    @State private var pendingFill: PendingAutoFillSnippet?
     @State private var rowWidth: CGFloat = 360
     @State private var isExpiredLock = false
     @Environment(\.colorScheme) private var colorScheme
@@ -72,6 +76,13 @@ struct InsertPickerView: View {
             guard !Task.isCancelled else { return }
             _ = checkExpiredLock()
         }
+        .onChange(of: query) { _, _ in
+            asker.cancel()
+            askedQuery = nil
+        }
+        .onDisappear {
+            asker.cancel()
+        }
     }
 
     private var effectiveState: QuickInsertMenu.State {
@@ -84,6 +95,9 @@ struct InsertPickerView: View {
         guard menu.isLockedAt(clock()) else { return false }
         isExpiredLock = true
         pendingFill = nil
+        asker.cancel()
+        askedQuery = nil
+        filter = QuickInsertMenu.Filter()
         return true
     }
 
@@ -124,8 +138,34 @@ struct InsertPickerView: View {
         }
     }
 
+    private var displayedGroups: [QuickInsertMenu.Group] {
+        let now = clock()
+        if let asked = askedQuery {
+            return menu.groups(
+                keywords: asked.keywords,
+                types: asked.types,
+                range: asked.range,
+                remoteOnly: asked.remoteOnly,
+                sensitiveOnly: asked.sensitiveOnly,
+                chip: activeChip,
+                now: now
+            )
+        }
+        return menu.groups(matching: query, chip: activeChip, filter: filter, now: now)
+    }
+
+    private var offersAsk: Bool {
+        menu.asksWithModel
+            && askedQuery == nil
+            && AskHeuristic.offersAsk(text: query, lastAppliedKeywords: nil)
+    }
+
+    private var hasFilterOptions: Bool {
+        menu.availableKinds.count > 1 || !menu.availableSources.isEmpty || menu.hasRemoteEntries
+    }
+
     private var grid: some View {
-        let groups = menu.groups(matching: query, chip: activeChip)
+        let groups = displayedGroups
         let columnsCount = CardGridLayout.columnCount(
             width: rowWidth, isAccessibilitySize: typeSize.isAccessibilitySize
         )
@@ -136,6 +176,10 @@ struct InsertPickerView: View {
         )
         return ScrollView {
             LazyVStack(alignment: .leading, spacing: 18) {
+                if offersAsk || askedQuery != nil {
+                    askBanner
+                        .padding(.horizontal, CardGridLayout.margin)
+                }
                 ForEach(groups) { group in
                     VStack(alignment: .leading, spacing: 10) {
                         LazyVGrid(columns: columns, spacing: CardGridLayout.spacing) {
@@ -154,7 +198,7 @@ struct InsertPickerView: View {
             rowWidth = $0
         }
         .safeAreaInset(edge: .top, spacing: 0) {
-            if menu.chips.count > 1 {
+            if menu.chips.count > 1 || hasFilterOptions {
                 chipBar
             }
         }
@@ -168,12 +212,82 @@ struct InsertPickerView: View {
         }
         .background(ground.ignoresSafeArea())
         .overlay {
-            if groups.isEmpty { ContentUnavailableView.search(text: query) }
+            if groups.isEmpty {
+                if filter.isActive || askedQuery != nil {
+                    ContentUnavailableView {
+                        Label("No Matching Clips", systemImage: "line.3.horizontal.decrease.circle")
+                    } description: {
+                        Text("Try clearing a filter or changing your search.")
+                    } actions: {
+                        Button("Clear Filters") {
+                            filter = QuickInsertMenu.Filter()
+                            askedQuery = nil
+                        }
+                        .buttonStyle(.pestoProminent)
+                    }
+                } else {
+                    ContentUnavailableView.search(text: query)
+                }
+            }
         }
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always))
     }
+}
 
-    private var chipBar: some View {
+private extension InsertPickerView {
+    @ViewBuilder
+    var askBanner: some View {
+        if let asked = askedQuery {
+            HStack(spacing: 8) {
+                Label(asked.summary, systemImage: "sparkles")
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(resolvedAccent)
+                    .lineLimit(1)
+                Spacer(minLength: 4)
+                Button("Clear") {
+                    askedQuery = nil
+                }
+                .font(.caption.weight(.semibold))
+                .frame(minHeight: 36)
+                .contentShape(.rect)
+                .accessibilityLabel(Text("Clear Ask Pesto filter"))
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 2)
+            .background(resolvedAccent.opacity(0.12), in: Capsule())
+        } else {
+            Button {
+                asker.ask(query, asksWithModel: menu.asksWithModel) { result in
+                    guard !checkExpiredLock() else { return }
+                    if result.hasFilters || !result.keywords.isEmpty {
+                        filter = QuickInsertMenu.Filter()
+                        askedQuery = result
+                    }
+                }
+            } label: {
+                HStack(spacing: 6) {
+                    if asker.isAsking {
+                        ProgressView().controlSize(.mini)
+                    } else {
+                        Image(systemName: "sparkles")
+                            .font(.caption.weight(.semibold))
+                            .accessibilityHidden(true)
+                    }
+                    Text(asker.isAsking ? "Asking Pesto…" : "Ask Pesto")
+                        .font(.caption.weight(.semibold))
+                }
+                .foregroundStyle(resolvedAccentLabel)
+                .padding(.horizontal, 12)
+                .frame(minHeight: 36)
+                .background(resolvedAccent, in: Capsule())
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .disabled(asker.isAsking)
+        }
+    }
+
+    var chipBar: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 ForEach(menu.chips, id: \.chip) { label in
@@ -196,6 +310,12 @@ struct InsertPickerView: View {
                     ))
                     .accessibilityAddTraits(isActive ? .isSelected : [])
                 }
+                if hasFilterOptions {
+                    filterMenuChip
+                }
+                if filter.isActive {
+                    activeFilterChips
+                }
             }
             .padding(.horizontal, CardGridLayout.margin)
             .padding(.vertical, 8)
@@ -203,7 +323,150 @@ struct InsertPickerView: View {
         .background(ground.opacity(0.95))
     }
 
-    private func cardButton(_ entry: QuickInsertEntry, width: CGFloat) -> some View {
+    var filterMenuChip: some View {
+        Menu {
+            if menu.availableKinds.count > 1 {
+                Menu("Kind") {
+                    ForEach(menu.availableKinds, id: \.self) { kind in
+                        let selected = filter.kinds.contains(kind)
+                        Button {
+                            askedQuery = nil
+                            if selected { filter.kinds.remove(kind) } else { filter.kinds.insert(kind) }
+                        } label: {
+                            if selected {
+                                Label(kind.presentation.label, systemImage: "checkmark")
+                            } else {
+                                Text(kind.presentation.label)
+                            }
+                        }
+                    }
+                }
+            }
+            Menu("When") {
+                ForEach(
+                    [
+                        (SearchDateFilter.all, "Any Time"),
+                        (.today, "Today"),
+                        (.yesterday, "Yesterday"),
+                        (.week, "This Week"),
+                        (.month, "This Month")
+                    ],
+                    id: \.0
+                ) { option, title in
+                    Button {
+                        askedQuery = nil
+                        filter.dateFilter = option
+                    } label: {
+                        if filter.dateFilter == option {
+                            Label(title, systemImage: "checkmark")
+                        } else {
+                            Text(title)
+                        }
+                    }
+                }
+            }
+            if !menu.availableSources.isEmpty {
+                Menu("From App") {
+                    Button {
+                        askedQuery = nil
+                        filter.sourceBundleID = nil
+                    } label: {
+                        if filter.sourceBundleID == nil {
+                            Label("Any App", systemImage: "checkmark")
+                        } else {
+                            Text("Any App")
+                        }
+                    }
+                    ForEach(menu.availableSources) { source in
+                        Button {
+                            askedQuery = nil
+                            filter.sourceBundleID = source.bundleID
+                        } label: {
+                            if filter.sourceBundleID == source.bundleID {
+                                Label(source.name, systemImage: "checkmark")
+                            } else {
+                                Text(source.name)
+                            }
+                        }
+                    }
+                }
+            }
+            if menu.hasRemoteEntries {
+                Button {
+                    askedQuery = nil
+                    filter.otherDevicesOnly.toggle()
+                } label: {
+                    if filter.otherDevicesOnly {
+                        Label("From Other Devices", systemImage: "checkmark")
+                    } else {
+                        Text("From Other Devices")
+                    }
+                }
+            }
+            if filter.isActive {
+                Divider()
+                Button("Clear Filters", role: .destructive) {
+                    askedQuery = nil
+                    filter = QuickInsertMenu.Filter()
+                }
+            }
+        } label: {
+            HStack(spacing: 4) {
+                Image(
+                    systemName: filter.isActive
+                        ? "line.3.horizontal.decrease.circle.fill"
+                        : "line.3.horizontal.decrease.circle"
+                )
+                .font(.caption)
+                Text("Filter")
+                    .lineLimit(1)
+            }
+        }
+        .buttonStyle(MobileChipStyle(isActive: filter.isActive, tint: resolvedAccent, chipHeight: 30, touchMinimum: 36))
+    }
+
+    @ViewBuilder
+    var activeFilterChips: some View {
+        ForEach(menu.availableKinds.filter { filter.kinds.contains($0) }, id: \.self) { kind in
+            removableFilterChip(kind.presentation.label) { filter.kinds.remove(kind) }
+        }
+        if filter.dateFilter != .all {
+            removableFilterChip(dateFilterLabel(filter.dateFilter)) { filter.dateFilter = .all }
+        }
+        if let bundleID = filter.sourceBundleID,
+           let source = menu.availableSources.first(where: { $0.bundleID == bundleID })
+        {
+            removableFilterChip(source.name) { filter.sourceBundleID = nil }
+        }
+        if filter.otherDevicesOnly {
+            removableFilterChip("Other Devices") { filter.otherDevicesOnly = false }
+        }
+    }
+
+    func removableFilterChip(_ title: String, remove: @escaping () -> Void) -> some View {
+        Button(action: remove) {
+            HStack(spacing: 4) {
+                Text(title).lineLimit(1)
+                Image(systemName: "xmark")
+                    .font(.caption2.weight(.semibold))
+                    .accessibilityHidden(true)
+            }
+        }
+        .buttonStyle(MobileChipStyle(isActive: true, tint: resolvedAccent, chipHeight: 30, touchMinimum: 36))
+        .accessibilityLabel(Text("Remove \(title) filter"))
+    }
+
+    func dateFilterLabel(_ dateFilter: SearchDateFilter) -> String {
+        switch dateFilter {
+        case .today: "Today"
+        case .yesterday: "Yesterday"
+        case .week: "This Week"
+        case .month: "This Month"
+        case .all, .last, .custom: "Date"
+        }
+    }
+
+    func cardButton(_ entry: QuickInsertEntry, width: CGFloat) -> some View {
         let isFillIn = needsFillIn(entry)
         return Button { choose(entry) } label: {
             QuickInsertCardFace(
@@ -221,136 +484,27 @@ struct InsertPickerView: View {
         .accessibilityHint(isFillIn ? "Opens snippet fill-in" : "Inserts this clip")
     }
 
-    private func needsFillIn(_ entry: QuickInsertEntry) -> Bool {
+    func needsFillIn(_ entry: QuickInsertEntry) -> Bool {
         insertText != nil
             && entry.expandsOnInsert
             && !TemplateExpander.fillsWithoutAsking(entry.text)
     }
 
-    private static func detail(of entry: QuickInsertEntry) -> String? {
+    static func detail(of entry: QuickInsertEntry) -> String? {
         let line = entry.text.split(whereSeparator: \.isNewline).lazy
             .map { $0.trimmingCharacters(in: .whitespaces) }.first { !$0.isEmpty && $0 != entry.title }
         return line.map { String($0.prefix(QuickInsertPolicy.maxTitleCharacters)) }
     }
 
-    private func choose(_ entry: QuickInsertEntry) {
+    func choose(_ entry: QuickInsertEntry) {
         guard !checkExpiredLock() else { return }
         if insertText != nil,
            let plan = SnippetCopyPlan.plan(for: entry.text, isSnippet: entry.expandsOnInsert),
            plan.needsSheet
         {
-            pendingFill = PendingSnippetFill(entry: entry, plan: plan)
+            pendingFill = PendingAutoFillSnippet(entry: entry, plan: plan)
             return
         }
         insert(entry)
-    }
-}
-
-private struct PendingSnippetFill: Identifiable {
-    let entry: QuickInsertEntry
-    let plan: SnippetCopyPlan
-    var id: UUID {
-        entry.id
-    }
-}
-
-private struct AutoFillSnippetSheet: View {
-    let fill: PendingSnippetFill
-    let onInsert: (String) -> Void
-    @Environment(\.dismiss) private var dismiss
-    @State private var fills: SnippetFills
-    @FocusState private var focusedFieldID: String?
-
-    init(fill: PendingSnippetFill, onInsert: @escaping (String) -> Void) {
-        self.fill = fill
-        self.onInsert = onInsert
-        _fills = State(initialValue: SnippetFills.initial(
-            for: fill.plan.fields,
-            remembered: fill.entry.fieldMemory ?? [:]
-        ))
-    }
-
-    private var textFieldIDs: [String] {
-        fill.plan.fields.compactMap {
-            if case .text = $0.kind { return $0.id }
-            return nil
-        }
-    }
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    ForEach(fill.plan.fields) { field in
-                        switch field.kind {
-                        case let .text(multiline):
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(field.label)
-                                    .font(.caption)
-                                    .pestoQuiet()
-                                    .accessibilityHidden(true)
-                                TextField(
-                                    field.defaultValue ?? field.label,
-                                    text: Binding(
-                                        get: { fills.values[field.id] ?? "" },
-                                        set: { fills.values[field.id] = $0 }
-                                    ),
-                                    axis: multiline ? .vertical : .horizontal
-                                )
-                                .lineLimit(multiline ? 1...6 : 1...1)
-                                .accessibilityLabel(field.label)
-                                .focused($focusedFieldID, equals: field.id)
-                                .submitLabel(multiline ? .return : .done)
-                                .onSubmit {
-                                    guard !multiline else { return }
-                                    insertExpanded()
-                                }
-                            }
-                        case let .choice(choices):
-                            Picker(field.label, selection: Binding(
-                                get: { fills.values[field.id] ?? choices.first ?? "" },
-                                set: { fills.values[field.id] = $0 }
-                            )) {
-                                ForEach(choices, id: \.self) { choice in
-                                    Text(choice).tag(choice)
-                                }
-                            }
-                        case .optional:
-                            Toggle(field.label, isOn: Binding(
-                                get: { fills.included.contains(field.id) },
-                                set: { included in
-                                    if included {
-                                        fills.included.insert(field.id)
-                                    } else {
-                                        fills.included.remove(field.id)
-                                    }
-                                }
-                            ))
-                        }
-                    }
-                }
-            }
-            .onAppear {
-                focusedFieldID = textFieldIDs.first
-            }
-            .navigationTitle(fill.entry.label())
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Insert", action: insertExpanded)
-                        .keyboardShortcut(.return, modifiers: .command)
-                }
-            }
-        }
-    }
-
-    private func insertExpanded() {
-        let expanded = fill.plan.expanded(
-            fill.entry.text, fills: fills, pastedClipboard: "", at: .now
-        )
-        onInsert(expanded)
     }
 }

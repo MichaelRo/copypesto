@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 import Foundation
+import PestoMobileUI
 import SwiftUI
 import Testing
 @testable import PestoCore

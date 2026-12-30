@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: MIT
+#if canImport(PestoExtensionCore)
+import PestoExtensionCore
+#else
 import PestoCore
+#endif
 import SwiftUI
 
 /// The foot glow behind a widget card's content (ADR 0013): Core's `CardGlow` rising from the foot, as the app's card

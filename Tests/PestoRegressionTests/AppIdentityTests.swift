@@ -25,9 +25,9 @@ struct AppIdentityTests {
     func legacyIdentifierIsNotUsedForCurrentData() throws {
         let sources = root.appendingPathComponent("Sources")
         let allowed: Set = [
-            "Core/Runtime/AppIdentity.swift", "Core/AI/LegacyAIKeyCleanup.swift",
-            "Core/Runtime/AppDefaults.swift", "Core/Runtime/AppPaths.swift",
-            "Core/Runtime/RuntimeConfiguration.swift", "Core/Storage/BlobEncryption.swift",
+            "ExtensionCore/Runtime/AppIdentity.swift", "Core/AI/LegacyAIKeyCleanup.swift",
+            "ExtensionCore/Runtime/AppDefaults.swift", "ExtensionCore/Runtime/AppPaths.swift",
+            "ExtensionCore/Runtime/RuntimeConfiguration.swift", "Core/Storage/BlobEncryption.swift",
             "Core/Storage/ContentHash.swift"
         ]
         var offenders: [String] = []

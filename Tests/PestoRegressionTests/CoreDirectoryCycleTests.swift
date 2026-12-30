@@ -45,17 +45,19 @@ struct CoreDirectoryCycleTests {
     ]
 
     private func sources() throws -> [CoreDependencyScan.Source] {
-        let root = SourceTree.sources.appendingPathComponent("Core")
-        let folders = try FileManager.default.contentsOfDirectory(atPath: root.path)
-            .filter { var isDirectory: ObjCBool = false
-                return FileManager.default.fileExists(
-                    atPath: root.appendingPathComponent($0).path, isDirectory: &isDirectory
-                ) && isDirectory.boolValue
-            }
         var found: [CoreDependencyScan.Source] = []
-        for folder in folders {
-            for file in try SourceTree.files(in: folder, minimum: 1, under: root) {
-                try found.append(.init(folder: folder, text: String(contentsOf: file, encoding: .utf8)))
+        for rootName in ["Core", "ExtensionCore"] {
+            let root = SourceTree.sources.appendingPathComponent(rootName)
+            let folders = try FileManager.default.contentsOfDirectory(atPath: root.path)
+                .filter { var isDirectory: ObjCBool = false
+                    return FileManager.default.fileExists(
+                        atPath: root.appendingPathComponent($0).path, isDirectory: &isDirectory
+                    ) && isDirectory.boolValue
+                }
+            for folder in folders {
+                for file in try SourceTree.files(in: folder, minimum: 1, under: root) {
+                    try found.append(.init(folder: folder, text: String(contentsOf: file, encoding: .utf8)))
+                }
             }
         }
         return found

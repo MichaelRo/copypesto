@@ -2,7 +2,7 @@
 import Foundation
 import Observation
 import os
-import PestoCore
+import PestoExtensionCore
 import UIKit
 
 /// The share sheet's one job: read what was shared, show a Pesto-styled preview card, and on Save seal it into the

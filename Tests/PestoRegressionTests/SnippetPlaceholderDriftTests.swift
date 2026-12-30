@@ -33,7 +33,7 @@ struct SnippetPlaceholderDriftTests {
     @Test("the editor offers the placeholders the expander documents")
     func expanderListsTheSameTokens() throws {
         let source = try String(
-            contentsOf: SourceTree.sources.appendingPathComponent("Core/Paste/TemplateExpander.swift"),
+            contentsOf: SourceTree.sources.appendingPathComponent("ExtensionCore/Paste/TemplateExpander.swift"),
             encoding: .utf8
         )
         let missing = Self.documented.filter { !source.contains($0) }

@@ -1,14 +1,23 @@
 // SPDX-License-Identifier: MIT
+#if canImport(PestoExtensionCore)
+import PestoExtensionCore
+#else
 import PestoCore
+#endif
 import SwiftUI
 
 /// C1: Hero Emoji, Emoji Cluster (2–3), and Typographic Symbol Specimen for iOS, iPadOS, Keyboard, and AutoFill.
-struct MobileGlyphSpecimenView: View {
+public struct MobileGlyphSpecimenView: View {
     @Environment(\.colorSchemeContrast) private var contrast
-    let specimen: GlyphSpecimen
-    let metrics: CardMetrics
+    public let specimen: GlyphSpecimen
+    public let metrics: CardMetrics
 
-    var body: some View {
+    public init(specimen: GlyphSpecimen, metrics: CardMetrics) {
+        self.specimen = specimen
+        self.metrics = metrics
+    }
+
+    public var body: some View {
         switch specimen {
         case let .emoji(text, count):
             let base: Double = if count == 1 {
@@ -50,16 +59,22 @@ struct MobileGlyphSpecimenView: View {
 }
 
 /// C2: Editorial Headline Rhythm, monospaced technical tokens, IPv4/CIDR, UUID, and 2-line micro-notes on iOS.
-struct MobileShortTextSpecimenView: View {
+public struct MobileShortTextSpecimenView: View {
     @Environment(\.pestoAccent) private var accent
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.layoutDirection) private var layoutDirection
     @Environment(\.dynamicTypeSize) private var typeSize
-    let specimen: ShortTextSpecimen
-    let metrics: CardMetrics
-    var hasTitle = false
+    public let specimen: ShortTextSpecimen
+    public let metrics: CardMetrics
+    public var hasTitle = false
 
-    var body: some View {
+    public init(specimen: ShortTextSpecimen, metrics: CardMetrics, hasTitle: Bool = false) {
+        self.specimen = specimen
+        self.metrics = metrics
+        self.hasTitle = hasTitle
+    }
+
+    public var body: some View {
         switch specimen {
         case let .headline(text, points, tracking, isMonospaced):
             let resolved = CardBodyText.direction(for: .text, text: text)
@@ -272,17 +287,24 @@ struct MobileShortTextSpecimenView: View {
 }
 
 /// C3: Quiet Editorial Structure for Markdown headings, checklists, bullets, and quotes on iOS.
-struct MobileStructuredTextView: View {
+public struct MobileStructuredTextView: View {
     @Environment(\.pestoAccent) private var accent
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.layoutDirection) private var layoutDirection
     @Environment(\.dynamicTypeSize) private var typeSize
-    let preview: StructuredTextPreview
-    let rawText: String
-    let metrics: CardMetrics
-    var hasTitle = false
+    public let preview: StructuredTextPreview
+    public let rawText: String
+    public let metrics: CardMetrics
+    public var hasTitle = false
 
-    var body: some View {
+    public init(preview: StructuredTextPreview, rawText: String, metrics: CardMetrics, hasTitle: Bool = false) {
+        self.preview = preview
+        self.rawText = rawText
+        self.metrics = metrics
+        self.hasTitle = hasTitle
+    }
+
+    public var body: some View {
         let direction = CardBodyText.direction(for: .text, text: rawText)
         let spacing: CGFloat = metrics.isShortCard ? 2 : 3.5
         let estRow = MobileCardSpecimenPalette.dynamicPoints(
@@ -378,13 +400,18 @@ struct MobileStructuredTextView: View {
 }
 
 /// Pass 2: Quiet Swiss editorial mini-table for TSV/CSV/pipe spreadsheet copies on iOS.
-struct MobileTabularView: View {
+public struct MobileTabularView: View {
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.dynamicTypeSize) private var typeSize
-    let table: TabularSpecimen
-    let metrics: CardMetrics
+    public let table: TabularSpecimen
+    public let metrics: CardMetrics
 
-    var body: some View {
+    public init(table: TabularSpecimen, metrics: CardMetrics) {
+        self.table = table
+        self.metrics = metrics
+    }
+
+    public var body: some View {
         let rowFont = max(10, metrics.points(11.5))
         let headerFont = max(10, metrics.points(10.5))
         let spacing: CGFloat = metrics.isShortCard ? 2 : 3

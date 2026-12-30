@@ -1,38 +1,38 @@
 // SPDX-License-Identifier: MIT
 import CoreGraphics
 
-enum CardGridLayout {
-    static let minimumCardWidth: CGFloat = 190
-    static let spacing: CGFloat = 12
-    static let margin: CGFloat = 16
-    static let cornerRadius: CGFloat = 12
-    static let aspectRatio: CGFloat = 10.0 / 9.0
-    static let autoScrollEdgeZone: CGFloat = 72
-    static let autoScrollMaxSpeed: CGFloat = 620
+public enum CardGridLayout {
+    public static let minimumCardWidth: CGFloat = 190
+    public static let spacing: CGFloat = 12
+    public static let margin: CGFloat = 16
+    public static let cornerRadius: CGFloat = 12
+    public static let aspectRatio: CGFloat = 10.0 / 9.0
+    public static let autoScrollEdgeZone: CGFloat = 72
+    public static let autoScrollMaxSpeed: CGFloat = 620
 
-    static func columnCount(width: CGFloat, isAccessibilitySize: Bool, isNarrowExtraLarge: Bool = false) -> Int {
+    public static func columnCount(width: CGFloat, isAccessibilitySize: Bool, isNarrowExtraLarge: Bool = false) -> Int {
         guard !isAccessibilitySize else { return 1 }
         guard width.isFinite, width > 0 else { return 2 }
         if isNarrowExtraLarge, width < 400 { return 1 }
         return max(2, Int((width + spacing) / (minimumCardWidth + spacing)))
     }
 
-    static func cardWidth(rowWidth: CGFloat, columns: Int) -> CGFloat {
+    public static func cardWidth(rowWidth: CGFloat, columns: Int) -> CGFloat {
         let count = CGFloat(max(columns, 1))
         return max(0, (rowWidth - spacing * (count - 1)) / count)
     }
 
-    static func cardHeight(forWidth width: CGFloat) -> CGFloat {
+    public static func cardHeight(forWidth width: CGFloat) -> CGFloat {
         width / aspectRatio
     }
 
-    static func lineLimit(height: CGFloat, lineHeight: CGFloat) -> Int {
+    public static func lineLimit(height: CGFloat, lineHeight: CGFloat) -> Int {
         guard lineHeight > 0, height.isFinite else { return 1 }
         return max(1, Int(height / lineHeight))
     }
 
     /// Maps a point inside the padded `LazyVGrid` coordinate space to its card index in `O(1)` time.
-    static func cardIndex(
+    public static func cardIndex(
         at point: CGPoint,
         itemCount: Int,
         columns: Int,
@@ -67,7 +67,7 @@ enum CardGridLayout {
     }
 
     /// Points-per-second vertical auto-scroll velocity while dragging near the top or bottom viewport edge.
-    static func edgeAutoScrollVelocity(
+    public static func edgeAutoScrollVelocity(
         touchY: CGFloat,
         visibleMinY: CGFloat,
         visibleMaxY: CGFloat,

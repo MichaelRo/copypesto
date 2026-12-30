@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
-import PestoCore
+import PestoExtensionCore
+import PestoMobileUI
 import SwiftUI
 
 /// A compact Pesto clip card for the search page's `.strip` and `.inline` rows (ADR 0022): a continuous rounded card

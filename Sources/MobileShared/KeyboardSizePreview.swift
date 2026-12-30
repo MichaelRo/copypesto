@@ -1,24 +1,52 @@
 // SPDX-License-Identifier: MIT
+#if canImport(PestoExtensionCore)
+import PestoExtensionCore
+#else
 import PestoCore
+#endif
 import SwiftUI
 import UIKit
 
 /// The keyboard's shelf at one size, drawn at its true point size: as many rows of cards as the keyboard shows (two at
 /// System and Large on an iPhone held upright, one otherwise), cut off at the edge as the real row is. With
 /// `showsKeys` it is framed as the keyboard, with its chips above and its keys below, for Pesto's own settings.
-struct KeyboardSizePreview: View {
-    let size: KeyboardSize
-    let entries: [QuickInsertEntry]
-    var chipTitles: [String] = [
+public struct KeyboardSizePreview: View {
+    public let size: KeyboardSize
+    public let entries: [QuickInsertEntry]
+    public var chipTitles: [String] = [
         String(localized: "All"),
         String(localized: "Pinned"),
         String(localized: "Snippets")
     ]
-    let theme: WidgetSnapshot.Theme
-    var appIcons: [String: Data] = [:]
-    var showsKeys = false
-    var allowsHorizontalScroll = false
-    var picture: (QuickInsertEntry) -> (image: UIImage, backdrop: UIImage?)? = { _ in nil }
+    public let theme: WidgetSnapshot.Theme
+    public var appIcons: [String: Data] = [:]
+    public var showsKeys = false
+    public var allowsHorizontalScroll = false
+    public var picture: (QuickInsertEntry) -> (image: UIImage, backdrop: UIImage?)? = { _ in nil }
+
+    public init(
+        size: KeyboardSize,
+        entries: [QuickInsertEntry],
+        chipTitles: [String] = [
+            String(localized: "All"),
+            String(localized: "Pinned"),
+            String(localized: "Snippets")
+        ],
+        theme: WidgetSnapshot.Theme,
+        appIcons: [String: Data] = [:],
+        showsKeys: Bool = false,
+        allowsHorizontalScroll: Bool = false,
+        picture: @escaping (QuickInsertEntry) -> (image: UIImage, backdrop: UIImage?)? = { _ in nil }
+    ) {
+        self.size = size
+        self.entries = entries
+        self.chipTitles = chipTitles
+        self.theme = theme
+        self.appIcons = appIcons
+        self.showsKeys = showsKeys
+        self.allowsHorizontalScroll = allowsHorizontalScroll
+        self.picture = picture
+    }
 
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.verticalSizeClass) private var verticalSizeClass
@@ -40,7 +68,7 @@ struct KeyboardSizePreview: View {
             ?? Color(uiColor: .secondarySystemGroupedBackground)
     }
 
-    var body: some View {
+    public var body: some View {
         let isRegular = sizeClass == .regular
         let isLandscape = verticalSizeClass == .compact
         let rows = KeyboardLayout.rows(size: size, isRegular: isRegular, isLandscape: isLandscape)

@@ -2,6 +2,7 @@
 import Foundation
 import Testing
 @testable import PestoCore
+@testable import PestoExtensionCore
 
 @Suite("Saving an image clip to a file")
 struct ImageExportTests {

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+import PestoMobileUI
 import SwiftUI
 
 /// The search field's caret. It blinks like the system's (half a second on, half off) and stays solid while the person

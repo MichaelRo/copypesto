@@ -3,10 +3,12 @@ import SwiftUI
 
 /// A filled button in the person's accent. The system prominent style prints white on it, which is about 2:1 on the
 /// light green of dark mode; the label colour comes from `pestoAccentLabel`.
-struct PestoProminentButtonStyle: ButtonStyle {
+public struct PestoProminentButtonStyle: ButtonStyle {
     @Environment(\.controlSize) private var controlSize
 
-    func makeBody(configuration: Configuration) -> some View {
+    public init() {}
+
+    public func makeBody(configuration: Configuration) -> some View {
         Fill(configuration: configuration, controlSize: controlSize)
     }
 
@@ -47,7 +49,7 @@ private struct Metrics {
     let radius: CGFloat
 }
 
-extension ButtonStyle where Self == PestoProminentButtonStyle {
+public extension ButtonStyle where Self == PestoProminentButtonStyle {
     static var pestoProminent: PestoProminentButtonStyle {
         PestoProminentButtonStyle()
     }

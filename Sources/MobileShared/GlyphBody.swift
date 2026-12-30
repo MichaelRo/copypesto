@@ -2,11 +2,16 @@
 import SwiftUI
 
 /// One emoji or symbol, drawn as large as the card allows.
-struct GlyphBody: View {
-    let text: String
-    let metrics: CardMetrics
+public struct GlyphBody: View {
+    public let text: String
+    public let metrics: CardMetrics
 
-    var body: some View {
+    public init(text: String, metrics: CardMetrics) {
+        self.text = text
+        self.metrics = metrics
+    }
+
+    public var body: some View {
         Text(text)
             .scaledFont(size: metrics.points(64), weight: .regular, maxScale: CardMetrics.maxTextScale)
             .lineLimit(1)

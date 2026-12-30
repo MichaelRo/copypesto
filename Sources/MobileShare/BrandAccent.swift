@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
-import PestoCore
+import PestoExtensionCore
 import SwiftUI
 import UIKit
 
 /// The brand green for an extension, which cannot read the person's theme (ADR 0021): the share extension and the
 /// AutoFill extension both draw with it.
-enum BrandAccent {
-    static let color = Color(uiColor: UIColor { traits in
+public enum BrandAccent {
+    public static let color = Color(uiColor: UIColor { traits in
         let hex = traits.userInterfaceStyle == .dark ? BrandPalette.accentDark : BrandPalette.accentLight
         let value = UInt32(hex, radix: 16) ?? 0
         return UIColor(

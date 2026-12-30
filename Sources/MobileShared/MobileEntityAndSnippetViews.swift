@@ -1,18 +1,27 @@
 // SPDX-License-Identifier: MIT
+#if canImport(PestoExtensionCore)
+import PestoExtensionCore
+#else
 import PestoCore
+#endif
 import SwiftUI
 
 /// C10: Calm deterministic entity specimens (Email, Tracking, Phone, Coordinates, Calendar Tile, Address) on iOS.
-struct MobileEntitySpecimenView: View {
+public struct MobileEntitySpecimenView: View {
     @Environment(\.pestoAccent) private var accent
     @Environment(\.pestoAccentLabel) private var accentLabel
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.layoutDirection) private var layoutDirection
     @Environment(\.dynamicTypeSize) private var typeSize
-    let specimen: EntityCardSpecimen
-    let metrics: CardMetrics
+    public let specimen: EntityCardSpecimen
+    public let metrics: CardMetrics
 
-    var body: some View {
+    public init(specimen: EntityCardSpecimen, metrics: CardMetrics) {
+        self.specimen = specimen
+        self.metrics = metrics
+    }
+
+    public var body: some View {
         Group {
             switch specimen {
             case let .email(local, domain):
@@ -209,16 +218,22 @@ struct MobileEntitySpecimenView: View {
 }
 
 /// C9: Tactile inline token chips for Snippet templates on iOS/iPadOS/Keyboard/AutoFill.
-struct MobileSnippetSpecimenView: View {
+public struct MobileSnippetSpecimenView: View {
     @Environment(\.pestoAccent) private var accent
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.layoutDirection) private var layoutDirection
     @Environment(\.dynamicTypeSize) private var typeSize
-    let rawText: String
-    let metrics: CardMetrics
-    var hasTitle = false
+    public let rawText: String
+    public let metrics: CardMetrics
+    public var hasTitle = false
 
-    var body: some View {
+    public init(rawText: String, metrics: CardMetrics, hasTitle: Bool = false) {
+        self.rawText = rawText
+        self.metrics = metrics
+        self.hasTitle = hasTitle
+    }
+
+    public var body: some View {
         let segments = SnippetCardText.segments(SnippetCardText.withoutCutToken(rawText))
         let plainDirection = segments.map(\.text).joined()
         let resolved = CardBodyText.direction(for: .text, text: plainDirection)

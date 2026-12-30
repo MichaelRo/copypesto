@@ -21,6 +21,7 @@ struct IOSSizeScriptTests {
         var dsymPrintsNetworkSymbol = false
         var omitDSYM = false
         var otoolLinksNetworkFramework = false
+        var otoolLinksHeavyFramework = false
         var dyldImportsNetworkSymbol = false
         var includeExtensionWithNetworkSymbol = false
     }
@@ -34,18 +35,26 @@ struct IOSSizeScriptTests {
         let dsymRoot = archive?.appendingPathComponent("dSYMs")
 
         let framework = app.appendingPathComponent("Frameworks/PestoCore.framework")
+        let extFramework = app.appendingPathComponent("Frameworks/PestoExtensionCore.framework")
+        let uiFramework = app.appendingPathComponent("Frameworks/PestoMobileUI.framework")
         let binDir = root.appendingPathComponent("bin")
         try fileManager.createDirectory(at: framework, withIntermediateDirectories: true)
+        try fileManager.createDirectory(at: extFramework, withIntermediateDirectories: true)
+        try fileManager.createDirectory(at: uiFramework, withIntermediateDirectories: true)
         try fileManager.createDirectory(at: binDir, withIntermediateDirectories: true)
-        for bundle in [app, framework] {
+        for bundle in [app, framework, extFramework, uiFramework] {
             try Data("<plist/>".utf8).write(to: bundle.appendingPathComponent("PrivacyInfo.xcprivacy"))
         }
         try Data("binary".utf8).write(to: framework.appendingPathComponent("PestoCore"))
+        try Data("binary".utf8).write(to: extFramework.appendingPathComponent("PestoExtensionCore"))
+        try Data("binary".utf8).write(to: uiFramework.appendingPathComponent("PestoMobileUI"))
 
         if let dsymRoot {
             try fileManager.createDirectory(at: dsymRoot, withIntermediateDirectories: true)
             if !options.omitDSYM {
                 try writeDSYM(bundle: "PestoCore.framework", executable: "PestoCore", in: dsymRoot)
+                try writeDSYM(bundle: "PestoExtensionCore.framework", executable: "PestoExtensionCore", in: dsymRoot)
+                try writeDSYM(bundle: "PestoMobileUI.framework", executable: "PestoMobileUI", in: dsymRoot)
             }
         }
         if options.includeExtensionWithNetworkSymbol {
@@ -94,9 +103,13 @@ struct IOSSizeScriptTests {
         """
         try writeExecutable(nmStub, to: binDir.appendingPathComponent("nm"))
 
-        let otoolLine = options.otoolLinksNetworkFramework
-            ? "\t/System/Library/Frameworks/CFNetwork.framework/CFNetwork"
-            : "\t/System/Library/Frameworks/Foundation.framework/Foundation"
+        let otoolLine = if options.otoolLinksNetworkFramework {
+            "\t/System/Library/Frameworks/CFNetwork.framework/CFNetwork"
+        } else if options.otoolLinksHeavyFramework {
+            "\t/System/Library/Frameworks/SwiftData.framework/SwiftData"
+        } else {
+            "\t/System/Library/Frameworks/Foundation.framework/Foundation"
+        }
         try writeExecutable("#!/bin/sh\nprintf '%s\\n' '\(otoolLine)'\n", to: binDir.appendingPathComponent("otool"))
 
         let dyldLine = options.dyldImportsNetworkSymbol
@@ -187,5 +200,14 @@ struct IOSSizeScriptTests {
         let result = try run(on: fixture)
         #expect(result.status == 0, "\(result.output)")
         #expect(result.output.contains("ok:"))
+    }
+
+    @Test("PestoExtensionCore or an extension linking SwiftData fails the check (K1)")
+    func whenExtensionLinksHeavyFramework_thenTheCheckFails() throws {
+        let fixture = try makeFixture(Options(archiveLayout: true, otoolLinksHeavyFramework: true))
+        defer { try? FileManager.default.removeItem(at: fixture.root) }
+        let result = try run(on: fixture)
+        #expect(result.status == 1)
+        #expect(result.output.contains("heavy framework"))
     }
 }

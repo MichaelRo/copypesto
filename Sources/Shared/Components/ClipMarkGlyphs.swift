@@ -4,16 +4,32 @@ import SwiftUI
 /// A mark's dot in a card's line of facts (ADR 0015), or its shape under Differentiate Without Color, ringed in the
 /// ground it sits on. Plain values in, so the Mac and iOS cards draw it alike; Core decides them (`CardMarkDisplay`,
 /// `ClipMarkStyle`).
-struct MarkGlyph: View {
-    let fill: Color
+public struct MarkGlyph: View {
+    public let fill: Color
     /// Light Yellow's dark edge: no yellow reads on a light ground without it.
-    let stroke: Color?
-    let ring: Color
-    let diameter: CGFloat
-    let ringWidth: CGFloat
-    let figure: MarkFigure.Kind
+    public let stroke: Color?
+    public let ring: Color
+    public let diameter: CGFloat
+    public let ringWidth: CGFloat
+    public let figure: MarkFigure.Kind
 
-    var body: some View {
+    public init(
+        fill: Color,
+        stroke: Color?,
+        ring: Color,
+        diameter: CGFloat,
+        ringWidth: CGFloat,
+        figure: MarkFigure.Kind
+    ) {
+        self.fill = fill
+        self.stroke = stroke
+        self.ring = ring
+        self.diameter = diameter
+        self.ringWidth = ringWidth
+        self.figure = figure
+    }
+
+    public var body: some View {
         let shape = MarkFigure(kind: figure)
         ZStack {
             shape.fill(ring)
@@ -30,16 +46,32 @@ struct MarkGlyph: View {
 }
 
 /// The short tab a marked card carries flush with its top edge, so marked clips can be found along a row.
-struct MarkTab: View {
-    let fill: Color
-    let stroke: Color?
+public struct MarkTab: View {
+    public let fill: Color
+    public let stroke: Color?
     /// The card's own ground around the tab, on a picture or a color that could match it.
-    let separator: Color?
-    let separatorWidth: CGFloat
-    let width: CGFloat
-    let height: CGFloat
+    public let separator: Color?
+    public let separatorWidth: CGFloat
+    public let width: CGFloat
+    public let height: CGFloat
 
-    var body: some View {
+    public init(
+        fill: Color,
+        stroke: Color?,
+        separator: Color?,
+        separatorWidth: CGFloat,
+        width: CGFloat,
+        height: CGFloat
+    ) {
+        self.fill = fill
+        self.stroke = stroke
+        self.separator = separator
+        self.separatorWidth = separatorWidth
+        self.width = width
+        self.height = height
+    }
+
+    public var body: some View {
         let shape = UnevenRoundedRectangle(bottomLeadingRadius: 1.5, bottomTrailingRadius: 1.5)
         shape.fill(fill)
             .overlay {
@@ -57,14 +89,18 @@ struct MarkTab: View {
 }
 
 /// The ten figures a mark takes under Differentiate Without Color, each filling a square (ADR 0015).
-struct MarkFigure: Shape {
-    enum Kind: String {
+public struct MarkFigure: Shape {
+    public enum Kind: String, Sendable {
         case circle, triangle, square, diamond, hexagon, star, heart, drop, cross, crescent
     }
 
-    let kind: Kind
+    public let kind: Kind
 
-    func path(in rect: CGRect) -> Path {
+    public init(kind: Kind) {
+        self.kind = kind
+    }
+
+    public func path(in rect: CGRect) -> Path {
         func point(_ across: CGFloat, _ down: CGFloat) -> CGPoint {
             CGPoint(x: rect.minX + across * rect.width, y: rect.minY + down * rect.height)
         }

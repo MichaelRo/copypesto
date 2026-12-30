@@ -15,7 +15,13 @@ final class AppChipHoverModel {
     @ObservationIgnored private var hoveredIDs: [String] = []
     @ObservationIgnored private var chipsByID: [String: SourceApp] = [:]
     @ObservationIgnored private var activeFilter: Set<String> = []
+    @ObservationIgnored private var focusedBundleID: String?
     @ObservationIgnored private var pendingTask: Task<Void, Never>?
+    @ObservationIgnored private let schedulesTasks: Bool
+
+    init(schedulesTasks: Bool = true) {
+        self.schedulesTasks = schedulesTasks
+    }
 
     func hoverChanged(
         bundleID: String,
@@ -37,16 +43,23 @@ final class AppChipHoverModel {
         } else {
             hoveredIDs.removeAll { $0 == bundleID }
         }
-        let target = hoveredIDs.last.flatMap { activeFilter.contains($0) ? nil : $0 }
+        let target = hoveredIDs.last.flatMap { isInlineVisible($0) ? nil : $0 }
         intent.pointerMoved(over: target, at: now)
         syncRevealed()
         scheduleNextTick(now: now)
     }
 
+    func setFocused(bundleID: String?) {
+        focusedBundleID = bundleID
+        if let bundleID, revealed?.bundleID == bundleID || intent.expanded == bundleID {
+            clear()
+        }
+    }
+
     func syncChips(_ chips: [SourceApp], activeFilter: Set<String>) {
         updateCatalog(chips)
         self.activeFilter = activeFilter
-        let validIDs = Set(chips.map(\.bundleID))
+        let validIDs = Set(chips.map(\.bundleID)).subtracting(activeFilter)
         hoveredIDs.removeAll { !validIDs.contains($0) }
         intent.prune(keeping: validIDs)
         syncRevealed()
@@ -58,11 +71,7 @@ final class AppChipHoverModel {
 
     func updateActiveFilter(_ filter: Set<String>) {
         activeFilter = filter
-        if let current = revealed, filter.contains(current.bundleID) {
-            clear()
-        } else if let expanded = intent.expanded, filter.contains(expanded) {
-            clear()
-        }
+        clear()
     }
 
     func clear() {
@@ -81,13 +90,17 @@ final class AppChipHoverModel {
         syncRevealed()
     }
 
+    private func isInlineVisible(_ bundleID: String) -> Bool {
+        activeFilter.contains(bundleID) || focusedBundleID == bundleID
+    }
+
     private func updateCatalog(_ chips: [SourceApp]) {
-        chipsByID = Dictionary(uniqueKeysWithValues: chips.map { ($0.bundleID, $0) })
+        chipsByID = Dictionary(chips.map { ($0.bundleID, $0) }, uniquingKeysWith: { first, _ in first })
     }
 
     private func syncRevealed() {
         let next = intent.expanded.flatMap { id -> SourceApp? in
-            guard !activeFilter.contains(id) else { return nil }
+            guard !isInlineVisible(id) else { return nil }
             return chipsByID[id]
         }
         if next != revealed {
@@ -98,13 +111,12 @@ final class AppChipHoverModel {
     private func scheduleNextTick(now: Double) {
         pendingTask?.cancel()
         pendingTask = nil
-        guard let delay = intent.nextDelay(at: now) else { return }
+        guard schedulesTasks, let deadline = intent.nextDeadline, let delay = intent.nextDelay(at: now) else { return }
+        let sleepSeconds = max(delay, 0.001)
         pendingTask = Task { [weak self] in
-            if delay > 0 {
-                try? await Task.sleep(for: .seconds(delay))
-            }
+            try? await Task.sleep(for: .seconds(sleepSeconds))
             guard !Task.isCancelled, let self else { return }
-            let wakeNow = ProcessInfo.processInfo.systemUptime
+            let wakeNow = max(ProcessInfo.processInfo.systemUptime, deadline)
             intent.tick(at: wakeNow)
             syncRevealed()
             scheduleNextTick(now: wakeNow)
@@ -124,10 +136,11 @@ struct AppChipAnchorKey: PreferenceKey {
 /// shifts neighboring chips or gets clipped by `searchScopeStrip`'s `ScrollView`.
 struct AppChipHoverPillOverlay: View {
     @Environment(AppState.self) private var appState
+    @Environment(\.layoutDirection) private var layoutDirection
     let model: AppChipHoverModel
     let anchors: [String: Anchor<CGRect>]
     var visibleBoundsAnchor: Anchor<CGRect>?
-    @State private var pillWidth: CGFloat = 0
+    var isContentCovered = false
 
     static let verticalGap: CGFloat = 4
     static let edgeMargin: CGFloat = 4
@@ -147,39 +160,70 @@ struct AppChipHoverPillOverlay: View {
     }
 
     var body: some View {
-        if let app = model.revealed,
-           !appState.isHistoryLocked,
-           !appState.isDragging,
-           !appState.appChipFilter.contains(app.bundleID),
-           let anchor = anchors[app.bundleID]
-        {
-            GeometryReader { proxy in
-                let rect = proxy[anchor]
-                let visibleRect = visibleBoundsAnchor.map { proxy[$0] }
-                    ?? CGRect(origin: .zero, size: proxy.size)
-                if rect.maxX > visibleRect.minX + 2, rect.minX < visibleRect.maxX - 2 {
-                    let estimatedWidth = CGFloat(min(app.name.count, 24)) * 7 + 34
-                    let effectiveWidth = pillWidth > 0 ? pillWidth : estimatedWidth
-                    let centerX = Self.clampedCenterX(
-                        anchorMidX: rect.midX,
-                        pillWidth: effectiveWidth,
-                        containerWidth: proxy.size.width
-                    )
-                    AppChipHoverPill(
-                        name: app.name,
-                        iconImage: SourceIconCache.shared.image(forBundleID: app.bundleID)
-                    )
-                    .onGeometryChange(for: CGFloat.self, of: \.size.width) { pillWidth = $0 }
-                    .position(x: centerX, y: rect.maxY + Self.verticalGap + AppChipHoverPill.height / 2)
-                    .transition(
-                        Motion.reduceMotion
-                            ? .opacity
-                            : .opacity.combined(with: .scale(scale: 0.96, anchor: .top))
-                    )
+        let activeTarget: (app: SourceApp, anchor: Anchor<CGRect>)? = {
+            guard let app = model.revealed,
+                  !isContentCovered,
+                  !appState.isHistoryLocked,
+                  !appState.isDragging,
+                  !appState.appChipFilter.contains(app.bundleID),
+                  let anchor = anchors[app.bundleID] else { return nil }
+            return (app, anchor)
+        }()
+
+        ZStack {
+            if let target = activeTarget {
+                GeometryReader { proxy in
+                    let rect = proxy[target.anchor]
+                    let visibleRect = visibleBoundsAnchor.map { proxy[$0] }
+                        ?? CGRect(origin: .zero, size: proxy.size)
+                    if visibleRect.contains(CGPoint(x: rect.midX, y: rect.midY)) {
+                        // Single-pass placement in physical LTR coordinates so width clamping and RTL positioning
+                        // are exact on frame 0 with zero jump and Dynamic Type height grows cleanly.
+                        PillPlacementLayout(anchorRect: rect, verticalGap: Self.verticalGap, margin: Self.edgeMargin) {
+                            AppChipHoverPill(
+                                name: target.app.name,
+                                iconImage: SourceIconCache.shared.image(forBundleID: target.app.bundleID)
+                            )
+                            .environment(\.layoutDirection, layoutDirection)
+                        }
+                        .environment(\.layoutDirection, .leftToRight)
+                    }
                 }
+                .transition(
+                    Motion.reduceMotion
+                        ? .opacity
+                        : .opacity.combined(with: .scale(scale: 0.96, anchor: .top))
+                )
             }
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private struct PillPlacementLayout: Layout {
+        let anchorRect: CGRect
+        let verticalGap: CGFloat
+        let margin: CGFloat
+
+        func sizeThatFits(proposal: ProposedViewSize, subviews _: Subviews, cache _: inout ()) -> CGSize {
+            CGSize(width: proposal.width ?? 0, height: proposal.height ?? 0)
+        }
+
+        func placeSubviews(in bounds: CGRect, proposal _: ProposedViewSize, subviews: Subviews, cache _: inout ()) {
+            guard let subview = subviews.first else { return }
+            let pillSize = subview.sizeThatFits(.unspecified)
+            let centerX = AppChipHoverPillOverlay.clampedCenterX(
+                anchorMidX: anchorRect.midX,
+                pillWidth: pillSize.width,
+                containerWidth: bounds.width,
+                margin: margin
+            )
+            let topY = bounds.minY + anchorRect.maxY + verticalGap
+            subview.place(
+                at: CGPoint(x: bounds.minX + centerX, y: topY),
+                anchor: .top,
+                proposal: ProposedViewSize(pillSize)
+            )
         }
     }
 }
@@ -190,7 +234,7 @@ struct AppChipHoverPill: View {
     let name: String
     var iconImage: NSImage?
 
-    static let height: CGFloat = 24
+    static let minHeight: CGFloat = 24
 
     var body: some View {
         HStack(spacing: 5) {
@@ -208,7 +252,8 @@ struct AppChipHoverPill: View {
         }
         .foregroundStyle(Color.primary)
         .padding(.horizontal, 9)
-        .frame(height: Self.height)
+        .padding(.vertical, 3)
+        .frame(minHeight: Self.minHeight)
         .fixedSize(horizontal: true, vertical: false)
         .background {
             ZStack {

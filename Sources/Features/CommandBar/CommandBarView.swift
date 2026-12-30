@@ -71,8 +71,8 @@ struct CommandBarView: View {
                 HStack(spacing: 14) {
                     searchScopeStrip
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .anchorPreference(key: AppChipAnchorKey.self, value: .bounds) {
-                            [Self.scopeViewportAnchorKey: $0]
+                        .transformAnchorPreference(key: AppChipAnchorKey.self, value: .bounds) { value, anchor in
+                            value[Self.scopeViewportAnchorKey] = anchor
                         }
                     HStack(spacing: 8) {
                         searchInput
@@ -98,7 +98,8 @@ struct CommandBarView: View {
             AppChipHoverPillOverlay(
                 model: appChipHover,
                 anchors: anchors,
-                visibleBoundsAnchor: appState.isSearchActive ? anchors[Self.scopeViewportAnchorKey] : nil
+                visibleBoundsAnchor: appState.isSearchActive ? anchors[Self.scopeViewportAnchorKey] : nil,
+                isContentCovered: appState.isContentCovered(screenSharingPrivacy: screenSharingPrivacy)
             )
         }
         .animation(Motion.animation(.pestoMove), value: appState.isSearchActive)
@@ -131,7 +132,10 @@ struct CommandBarView: View {
         }
         .onChange(of: appState.isPinnedWindowVisible) { _, visible in if visible { suggestionsModel.refresh() } }
         .onChange(of: appState.isContentCovered(screenSharingPrivacy: screenSharingPrivacy)) { _, covered in
-            if covered { showsRecentSearches = false }
+            if covered {
+                showsRecentSearches = false
+                appChipHover.clear()
+            }
         }
         .onChange(of: appState.isHistoryLocked) { _, locked in
             if locked {

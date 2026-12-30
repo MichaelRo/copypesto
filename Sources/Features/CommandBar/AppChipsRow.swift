@@ -70,9 +70,14 @@ struct AppChipsRow: View {
         .onChange(of: appState.isPinnedWindowVisible) { hoverModel?.clear() }
         .onChange(of: appState.isSearchActive) { hoverModel?.clear() }
         .onChange(of: appState.isHistoryLocked) { hoverModel?.clear() }
+        .onChange(of: appState.isDragging) { _, dragging in if dragging { hoverModel?.clear() } }
+        .onChange(of: collapsesLabels) { _, collapses in if !collapses { hoverModel?.clear() } }
         .onChange(of: appState.appChipFilter) { _, filter in hoverModel?.updateActiveFilter(filter) }
         .onChange(of: currentChips.map(\.bundleID)) {
             hoverModel?.syncChips(currentChips, activeFilter: appState.appChipFilter)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSMenu.didBeginTrackingNotification)) { _ in
+            hoverModel?.clear()
         }
         .onDisappear { hoverModel?.clear() }
     }
@@ -89,7 +94,7 @@ struct AppChipsRow: View {
                 ? String(localized: "Showing clips from \(app.name), click to remove")
                 : String(localized: "Show clips from \(app.name)"),
             onFocusChange: { focused in
-                if focused { hoverModel?.clear() }
+                hoverModel?.setFocused(bundleID: focused ? app.bundleID : nil)
             },
             action: {
                 hoverModel?.clear()

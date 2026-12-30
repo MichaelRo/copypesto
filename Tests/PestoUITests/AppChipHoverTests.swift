@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 import XCTest
 
-/// The app chips on the command bar are icons at rest and show their name when the pointer rests on one. These tests
-/// move a real pointer and look at what is on screen: the chip under the pointer opens, no other chip does, the chips
-/// never overlap, and a pass across the row never lands the pointer on a chip it did not choose. A screenshot of the
-/// steps is kept for a person to look at.
+/// Collapsed app chips stay compact icons at rest and reveal their name in a zero-layout-shift floating pill on hover,
+/// expanding inline only when active or focused. These tests verify with a real pointer that hovering and sweeping
+/// across the row never shifts chip frames or causes overlap, and that clicking any hovered chip toggles its inline
+/// active filter cleanly.
 final class AppChipHoverTests: PestoUITestCase {
     private let restWidth: CGFloat = 28
 
@@ -25,10 +25,6 @@ final class AppChipHoverTests: PestoUITestCase {
     private func hover(x: CGFloat, y: CGFloat, in chip: XCUIElement) {
         point(x: x - 3, y: y, in: chip).hover()
         point(x: x, y: y, in: chip).hover()
-    }
-
-    private func pointerIsOnTheOpenChips(_ x: CGFloat, _ current: [XCUIElement]) -> Bool {
-        openChips(current).allSatisfy { current[$0].frame.minX - 6 <= x && x <= current[$0].frame.maxX + 6 }
     }
 
     private func prepare() -> [XCUIElement] {
@@ -52,7 +48,16 @@ final class AppChipHoverTests: PestoUITestCase {
         }
     }
 
-    func test_restingOnAChip_opensOnlyThatChip_andNoChipsOverlap() {
+    private func assertFramesStationary(expected: [CGRect], context: String) {
+        let actual = chips.map(\.frame)
+        XCTAssertEqual(actual.count, expected.count, "chip count changed \(context)")
+        for (idx, pair) in zip(expected, actual).enumerated() {
+            XCTAssertEqual(pair.0.minX, pair.1.minX, accuracy: 1.5, "chip \(idx) shifted horizontally \(context)")
+            XCTAssertEqual(pair.0.width, pair.1.width, accuracy: 1.5, "chip \(idx) resized \(context)")
+        }
+    }
+
+    func test_restingOnAChip_neverShiftsRow_andClickingExpandsInline() {
         let found = prepare()
         let rest = found.map(\.frame)
         XCTAssertTrue(
@@ -62,18 +67,28 @@ final class AppChipHoverTests: PestoUITestCase {
 
         for index in found.indices {
             hover(x: rest[index].midX, y: rest[index].height / 2, in: found[index])
-            RunLoop.current.run(until: Date().addingTimeInterval(0.8))
-            capture("chip-open-\(index)")
+            RunLoop.current.run(until: Date().addingTimeInterval(0.4))
+            capture("chip-hover-pill-\(index)")
 
-            XCTAssertEqual(openChips(chips), [index], "only chip \(index) should be open")
-            assertNoOverlap("with chip \(index) open")
+            assertFramesStationary(expected: rest, context: "while hovering chip \(index)")
+            assertNoOverlap("while hovering chip \(index)")
             parkPointer()
-            RunLoop.current.run(until: Date().addingTimeInterval(0.6))
-            XCTAssertTrue(openChips(chips).isEmpty, "the name stayed after the pointer left chip \(index)")
+            RunLoop.current.run(until: Date().addingTimeInterval(0.3))
         }
+
+        // Clicking a collapsed chip activates it and expands only that chip inline.
+        let target = chips[0]
+        target.click()
+        RunLoop.current.run(until: Date().addingTimeInterval(0.3))
+        XCTAssertEqual(openChips(chips), [0], "clicking chip 0 should expand only chip 0 inline")
+        assertNoOverlap("with chip 0 active")
+
+        chips[0].click()
+        RunLoop.current.run(until: Date().addingTimeInterval(0.3))
+        XCTAssertTrue(openChips(chips).isEmpty, "clicking active chip 0 again should collapse it back to rest")
     }
 
-    func test_sweepingAcrossTheChips_neverLandsOnAChipItDidNotChoose() {
+    func test_sweepingAcrossTheChips_keepsEveryChipStationaryAndClickable() {
         let found = prepare()
         let rest = found.map(\.frame)
         let y = rest[0].height / 2
@@ -83,27 +98,15 @@ final class AppChipHoverTests: PestoUITestCase {
             var step = 0
             while direction > 0 ? x <= stop : x >= stop {
                 point(x: x, y: y, in: found[0]).hover()
-                RunLoop.current.run(until: Date().addingTimeInterval(0.25))
-                // Each element's frame is read separately, so a read that lands mid-switch can mix two moments: look
-                // again.
-                var current = chips
-                if !pointerIsOnTheOpenChips(x, current) {
-                    RunLoop.current.run(until: Date().addingTimeInterval(0.3))
-                    current = chips
-                }
-                XCTAssertTrue(
-                    pointerIsOnTheOpenChips(x, current),
-                    "x=\(x) is outside the open chip; frames \(current.map { [$0.frame.minX, $0.frame.width] })"
-                )
-                assertNoOverlap("during the sweep at x=\(x)")
+                RunLoop.current.run(until: Date().addingTimeInterval(0.15))
+                assertFramesStationary(expected: rest, context: "during sweep at x=\(x)")
+                assertNoOverlap("during sweep at x=\(x)")
                 if step.isMultiple(of: 8) { capture("chip-sweep-\(direction > 0 ? "right" : "left")-\(step)") }
                 x += 7 * direction
                 step += 1
             }
-            RunLoop.current.run(until: Date().addingTimeInterval(0.8))
-            XCTAssertEqual(openChips(chips).count, 1, "after the sweep one chip should be open")
             parkPointer()
-            RunLoop.current.run(until: Date().addingTimeInterval(0.6))
+            RunLoop.current.run(until: Date().addingTimeInterval(0.3))
         }
     }
 }

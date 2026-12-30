@@ -73,11 +73,11 @@ public struct ChipHoverIntent<ID: Hashable & Sendable>: Equatable, Sendable {
     }
 
     public mutating func tick(at now: Double) {
-        if let candidate, now - candidateSince >= Self.dwell {
+        if let candidate, now >= candidateSince + Self.dwell {
             expanded = candidate
             self.candidate = nil
         }
-        if let leftAt, now - leftAt >= Self.grace {
+        if let leftAt, now >= leftAt + Self.grace {
             expanded = nil
             closedAt = now
             self.leftAt = nil

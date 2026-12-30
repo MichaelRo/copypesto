@@ -69,6 +69,7 @@ struct PestoChip: View {
             .onChange(of: isKeyboardFocused) { _, focused in onFocusChange?(focused) }
             .help(suppressesHelp ? "" : (helpText ?? label))
             .accessibilityLabel(label)
+            .accessibilityHint(suppressesHelp ? (helpText ?? "") : "")
             .accessibilityValue(collapsesLabel && isActive ? "selected" : "")
             .accessibilityAddTraits(isActive ? .isSelected : [])
             .animation(Motion.animation(.pestoQuick), value: isLabelVisible)

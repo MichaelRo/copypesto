@@ -101,7 +101,7 @@ struct PestoChipSizeTests {
 
     @Test("overlapping chip hover events switch to the newly entered chip without dropping hover")
     func whenEnteringNextChipBeforeLeavingPrevious_thenModelKeepsNextChip() {
-        let model = AppChipHoverModel()
+        let model = AppChipHoverModel(schedulesTasks: false)
         let safari = SourceApp(bundleID: "com.apple.Safari", name: "Safari")
         let notes = SourceApp(bundleID: "com.apple.Notes", name: "Notes")
         let chips = [safari, notes]
@@ -124,12 +124,25 @@ struct PestoChipSizeTests {
         )
         #expect(model.revealed == notes)
 
-        // Activating the filter mid-hover immediately clears the floating pill (inline name takes over):
-        model.updateActiveFilter([notes.bundleID])
+        // Keyboard focus on the hovered chip suppresses the floating pill (inline name takes over):
+        model.setFocused(bundleID: notes.bundleID)
         #expect(model.revealed == nil)
+        model.hoverChanged(
+            bundleID: notes.bundleID, isHovering: true, collapsesLabels: true,
+            chips: chips, activeFilter: [], now: 0.30
+        )
+        model.tickForTesting(at: 1.0)
+        #expect(model.revealed == nil)
+        model.setFocused(bundleID: nil)
 
-        // Clearing collapses state cleanly:
-        model.clear()
+        // Activating the filter mid-hover immediately clears the floating pill (inline name takes over):
+        model.hoverChanged(
+            bundleID: safari.bundleID, isHovering: true, collapsesLabels: true,
+            chips: chips, activeFilter: [], now: 2.0
+        )
+        model.tickForTesting(at: 2.3)
+        #expect(model.revealed == safari)
+        model.updateActiveFilter([safari.bundleID])
         #expect(model.revealed == nil)
     }
 
@@ -137,7 +150,7 @@ struct PestoChipSizeTests {
     func whenCollapsedAppChipIsHovered_thenRowWidthDoesNotShift() {
         let safari = SourceApp(bundleID: "com.apple.Safari", name: "Safari")
         let notes = SourceApp(bundleID: "com.apple.Notes", name: "Notes")
-        let model = AppChipHoverModel()
+        let model = AppChipHoverModel(schedulesTasks: false)
         let appState = AppState()
 
         let row = AppChipsRow(
@@ -149,6 +162,7 @@ struct PestoChipSizeTests {
             bundleID: safari.bundleID, isHovering: true, collapsesLabels: true,
             chips: [safari, notes], activeFilter: [], now: 0
         )
+        model.tickForTesting(at: 0.3)
         let after = NSHostingController(rootView: row).sizeThatFits(in: CGSize(width: 600, height: 100)).width
 
         #expect(abs(before - after) < 0.5, "hovering an inactive app chip must not shift layout")

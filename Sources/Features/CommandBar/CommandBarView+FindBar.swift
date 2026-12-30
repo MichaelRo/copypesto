@@ -20,9 +20,12 @@ extension CommandBarView {
             .padding(.vertical, -3)
             .onChange(of: appState.selectedCollectionID) { scrollToSelection(proxy) }
             .onChange(of: appState.showPinnedOnly) { scrollToSelection(proxy) }
-            .onChange(of: appState.appChipFilter) { _, filter in
-                if let activeID = appChips.first(where: { filter.contains($0.bundleID) })?.bundleID {
-                    scroll(to: AppChipsRow.scrollID(activeID), in: proxy, anchor: .center)
+            .onChange(of: appState.appChipFilter, initial: true) { oldFilter, filter in
+                let added = filter.subtracting(oldFilter)
+                let targetID = appChips.first(where: { added.contains($0.bundleID) })?.bundleID
+                    ?? appChips.first(where: { filter.contains($0.bundleID) })?.bundleID
+                if let targetID {
+                    scroll(to: AppChipsRow.scrollID(targetID), in: proxy, anchor: .center)
                 }
             }
         }

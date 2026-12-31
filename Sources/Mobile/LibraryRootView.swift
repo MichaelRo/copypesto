@@ -35,39 +35,42 @@ struct LibraryRootView: View {
     }
 
     var body: some View {
-        content
-            .background {
-                Color.clear
-                    .ignoresSafeArea(.all)
-                    .onGeometryChange(for: NavigationSplitViewVisibility?.self) { proxy in
-                        proxy.size.width > 0
-                            ? LibraryChrome.initialColumns(width: proxy.size.width, height: proxy.size.height)
-                            : nil
-                    } action: { wanted in
-                        wantedColumns = wanted
-                        decideColumns()
-                    }
-            }
-            .onChange(of: layoutSizeClass) { _, _ in
-                automaticColumns = nil
-                decideColumns()
-            }
+        ZStack {
+            // Sibling behind `content` with `.onGeometryChange` inside `.ignoresSafeArea(.all)` so opening the
+            // software keyboard on iPad landscape never shrinks `proxy.size.height` below `sidebarMinimumHeight` and
+            // collapses the NavigationSplitView sidebar (M3 / B59).
+            Color.clear
+                .onGeometryChange(for: NavigationSplitViewVisibility?.self) { proxy in
+                    proxy.size.width > 0
+                        ? LibraryChrome.initialColumns(width: proxy.size.width, height: proxy.size.height)
+                        : nil
+                } action: { wanted in
+                    wantedColumns = wanted
+                    decideColumns()
+                }
+                .ignoresSafeArea(.all)
+            content
+        }
+        .onChange(of: layoutSizeClass) { _, _ in
+            automaticColumns = nil
+            decideColumns()
+        }
         #if DEBUG
-            .overlay(alignment: .bottomLeading) { UITestLayout.swapControl(library: library, actual: sizeClass) }
+        .overlay(alignment: .bottomLeading) { UITestLayout.swapControl(library: library, actual: sizeClass) }
         #endif
-            .background(SceneCaptureReader { appState.secretReveal.isScreenCaptured = $0 || Self.forcesSceneCapture })
-            .background(PrivacyCoverHost())
-            .modifier(WelcomePresentation(onDismiss: handleWelcomeDismissed))
-            .onAppear { appState.connectTextEdits(to: library) }
-            .onChange(of: appState.hasBooted, initial: true) { _, booted in
-                if booted, appState.keyRecoveryState == nil { appState.presentWelcomeOnFirstLaunch() }
-            }
-            .animation(Motion.animation(.pestoWash), value: appState.isHistoryLocked)
-            .onChange(of: appState.isHistoryLocked) { _, locked in if locked { library.closeEverything() } }
-            .task(id: scenePhase == .active ? appState.historyStore?.revision : nil) {
-                guard scenePhase == .active, appState.historyStore != nil else { return }
-                await appState.waitForTimedExpirations()
-            }
+        .background(SceneCaptureReader { appState.secretReveal.isScreenCaptured = $0 || Self.forcesSceneCapture })
+        .background(PrivacyCoverHost())
+        .modifier(WelcomePresentation(onDismiss: handleWelcomeDismissed))
+        .onAppear { appState.connectTextEdits(to: library) }
+        .onChange(of: appState.hasBooted, initial: true) { _, booted in
+            if booted, appState.keyRecoveryState == nil { appState.presentWelcomeOnFirstLaunch() }
+        }
+        .animation(Motion.animation(.pestoWash), value: appState.isHistoryLocked)
+        .onChange(of: appState.isHistoryLocked) { _, locked in if locked { library.closeEverything() } }
+        .task(id: scenePhase == .active ? appState.historyStore?.revision : nil) {
+            guard scenePhase == .active, appState.historyStore != nil else { return }
+            await appState.waitForTimedExpirations()
+        }
     }
 
     @ViewBuilder
@@ -129,8 +132,10 @@ struct LibraryRootView: View {
                 systemImage: "exclamationmark.triangle",
                 description: Text("Pesto could not open its history. Restart Pesto to try again.")
             )
-        } else {
+        } else if !appState.showsWelcome, !appState.willPresentWelcomeOnFirstLaunch() {
             ProgressView()
+        } else {
+            Color.clear
         }
     }
 }

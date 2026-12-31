@@ -24,17 +24,20 @@ enum CardMedia {
         }
     }
 
+    static let animationCacheByteLimit = 10 * 1024 * 1024
+    static let linkStillCacheByteLimit = 6 * 1024 * 1024
+
     @MainActor private static let animationCache: NSCache<NSString, BoxedAnimation> = {
         let cache = NSCache<NSString, BoxedAnimation>()
-        cache.countLimit = 12
-        cache.totalCostLimit = 48 * 1024 * 1024
+        cache.countLimit = 8
+        cache.totalCostLimit = animationCacheByteLimit
         return cache
     }()
 
     @MainActor private static let linkStillCache: NSCache<NSString, BoxedLinkStill> = {
         let cache = NSCache<NSString, BoxedLinkStill>()
-        cache.countLimit = 48
-        cache.totalCostLimit = 24 * 1024 * 1024
+        cache.countLimit = 32
+        cache.totalCostLimit = linkStillCacheByteLimit
         return cache
     }()
 
@@ -54,11 +57,12 @@ enum CardMedia {
     @MainActor
     static func cacheLinkMedia(_ image: UIImage, isAnimated: Bool, for itemID: UUID, contentHash: String) {
         let key = "\(itemID.uuidString):\(contentHash)" as NSString
-        let cost = Int(image.size.width * image.scale * image.size.height * image.scale * 4)
+        let rawCost = ThumbnailCache.byteCost(of: image, isAnimated: isAnimated)
+        let cost = min(max(1, rawCost), linkStillCacheByteLimit)
         linkStillCache.setObject(
             BoxedLinkStill(image: image, isAnimated: isAnimated),
             forKey: key,
-            cost: max(1, cost)
+            cost: cost
         )
     }
 
@@ -97,8 +101,11 @@ enum CardMedia {
         guard let container else { return nil }
         guard await ScrollDecodeLimiter.shared.acquire() else { return nil }
         defer { ScrollDecodeLimiter.shared.releaseSoon() }
+        guard !Task.isCancelled else { return nil }
         let service = await ThumbnailServices.shared.service(for: container)
-        guard let thumbnail = await service.thumbnail(for: itemID, maxPixel: maxPixel),
+        guard !Task.isCancelled,
+              let thumbnail = await service.thumbnail(for: itemID, maxPixel: maxPixel),
+              !Task.isCancelled,
               let decoded = await decode(
                   thumbnail.data,
                   maxPixel: maxPixel,
@@ -111,7 +118,8 @@ enum CardMedia {
                     image: decoded.image,
                     isAnimated: thumbnail.isAnimated,
                     byteSize: byteSize,
-                    backdrop: decoded.backdrop
+                    backdrop: decoded.backdrop,
+                    encodedCostBytes: thumbnail.data.count
                 ),
                 for: itemID
             )
@@ -215,27 +223,111 @@ enum CardMedia {
 /// smooth without blocking cache hits or leaking permits on cancellation (I1).
 actor ScrollDecodeLimiter {
     static let shared = ScrollDecodeLimiter()
+    static let highVelocityThreshold: CGFloat = 3000
+    static let settleVelocityThreshold: CGFloat = 1800
 
+    private let settleDelay: Duration
     private var isScrolling = false
+    private var isHighVelocity = false
+    private var settleGeneration: UInt64 = 0
+    private var settleTask: Task<Void, Never>?
     private var inFlight = 0
     private var nextWaiterID: UInt64 = 0
     private var waiters: [(id: UInt64, continuation: CheckedContinuation<Bool, Never>)] = []
 
+    init(settleDelay: Duration = .milliseconds(120)) {
+        self.settleDelay = settleDelay
+    }
+
+    var currentLimit: Int {
+        limit
+    }
+
     private var limit: Int {
-        isScrolling ? 2 : 6
+        if isHighVelocity { return 0 }
+        return isScrolling ? 2 : 6
     }
 
     nonisolated func setScrolling(_ scrolling: Bool) {
         Task { await updateScrolling(scrolling) }
     }
 
+    nonisolated func setScrollVelocity(_ pointsPerSecond: CGFloat) {
+        Task { await updateScrollVelocity(pointsPerSecond) }
+    }
+
     nonisolated func releaseSoon() {
         Task { await release() }
     }
 
-    private func updateScrolling(_ scrolling: Bool) {
+    func updateScrolling(_ scrolling: Bool) {
         isScrolling = scrolling
+        if !scrolling {
+            isHighVelocity = false
+            settleGeneration &+= 1
+            settleTask?.cancel()
+            settleTask = nil
+        }
         drainWaiters()
+    }
+
+    func updateScrollVelocity(_ pointsPerSecond: CGFloat) {
+        guard isScrolling else { return }
+        let speed = abs(pointsPerSecond)
+        guard speed.isFinite else { return }
+        if speed > Self.highVelocityThreshold {
+            isHighVelocity = true
+            settleGeneration &+= 1
+            let generation = settleGeneration
+            settleTask?.cancel()
+            let delay = settleDelay
+            settleTask = Task { [weak self] in
+                try? await Task.sleep(for: delay)
+                guard !Task.isCancelled else { return }
+                await self?.settleHighVelocity(generation: generation)
+            }
+        } else if speed <= Self.settleVelocityThreshold, isHighVelocity {
+            isHighVelocity = false
+            settleGeneration &+= 1
+            settleTask?.cancel()
+            settleTask = nil
+            drainWaiters()
+        }
+    }
+
+    private func settleHighVelocity(generation: UInt64) {
+        guard settleGeneration == generation else { return }
+        isHighVelocity = false
+        settleTask = nil
+        drainWaiters()
+    }
+
+    /// Plain non-observable velocity estimator driven from `onScrollGeometryChange` without triggering SwiftUI
+    /// view invalidations.
+    @MainActor
+    final class VelocityTracker {
+        private var lastOffset: CGFloat?
+        private var lastInstant: ContinuousClock.Instant?
+        var isActivelyScrolling = false
+
+        func sample(offset: CGFloat, now: ContinuousClock.Instant = .now) -> CGFloat? {
+            guard isActivelyScrolling else { return nil }
+            defer {
+                lastOffset = offset
+                lastInstant = now
+            }
+            guard let previousOffset = lastOffset, let previousInstant = lastInstant else { return 0 }
+            let elapsed = previousInstant.duration(to: now)
+            let dt = Double(elapsed.components.seconds) + Double(elapsed.components.attoseconds) * 1e-18
+            guard dt > 0.001 else { return 0 }
+            return abs(offset - previousOffset) / CGFloat(dt)
+        }
+
+        func reset() {
+            isActivelyScrolling = false
+            lastOffset = nil
+            lastInstant = nil
+        }
     }
 
     func acquire() async -> Bool {

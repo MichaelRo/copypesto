@@ -25,9 +25,18 @@ public extension KeyStartupDecision {
         }
     }
 
-    /// The smallest clips are tried, not the first five stored: this runs at launch on the main thread, and five
-    /// pictures of 100 MB would be read and decrypted before the shelf could open.
+    /// Prefers recent clips under 256 KB whose pages overlap the initial fetch rather than faulting cold old blobs;
+    /// falls back to smallest-by-`byteSize` only when no clip fits under the 256 KB threshold (P1-5).
     static func sample(in context: ModelContext) -> HistoryKeySample {
+        let maxFastBytes = 262_144
+        var fast = FetchDescriptor<ClipboardItem>(
+            predicate: #Predicate { $0.blob != nil && $0.byteSize <= maxFastBytes },
+            sortBy: [SortDescriptor(\.timestamp, order: .reverse)]
+        )
+        fast.fetchLimit = 5
+        if let recent = try? context.fetch(fast), !recent.isEmpty {
+            return HistoryKeySample(rows: recent.compactMap(\.blob).map(\.keySampleRow))
+        }
         var descriptor = FetchDescriptor<ClipboardItem>(
             predicate: #Predicate { $0.blob != nil },
             sortBy: [SortDescriptor(\.byteSize)]

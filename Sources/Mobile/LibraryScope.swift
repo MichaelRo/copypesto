@@ -39,13 +39,13 @@ enum LibraryScope: Hashable {
     /// The clips this scope shows for `query`, newest first (a plain collection keeps its own order), narrowed to one
     /// kind while a search offers kinds. A smart collection's rule reads the clip, so it arrives as `smartRule`;
     /// everything else is decided on the index.
-    func ids(
-        in index: HistoryIndex, query: String, kind: ClipboardType? = nil, kinds: Set<ClipboardType> = [],
-        smartRule: ((UUID) -> Bool)? = nil, hidesSensitive: Bool = false, dateCutoff: Date? = nil,
+    func criteria(
+        query: String, kind: ClipboardType? = nil, kinds: Set<ClipboardType> = [],
+        hasSmartRule: Bool = false, hidesSensitive: Bool = false, dateCutoff: Date? = nil,
         dateBefore: Date? = nil, sourceBundleID: String? = nil, sensitiveOnly: Bool = false,
         otherDevicesOnly: Bool = false, now: Date = .now, collectionLock: CollectionLock = .none
     )
-    -> [UUID] {
+    -> HistoryCriteria {
         var criteria = HistoryCriteria(
             hidesSensitive: hidesSensitive, query: query.trimmingCharacters(in: .whitespaces), now: now,
             collectionLock: collectionLock
@@ -69,8 +69,24 @@ enum LibraryScope: Hashable {
         case .pinned:
             criteria.pinnedOnly = true
         case let .collection(id):
-            if smartRule == nil { criteria.collectionID = id }
+            if !hasSmartRule { criteria.collectionID = id }
         }
-        return index.matching(criteria, smartCollection: smartRule)
+        return criteria
+    }
+
+    func ids(
+        in index: HistoryIndex, query: String, kind: ClipboardType? = nil, kinds: Set<ClipboardType> = [],
+        smartRule: ((UUID) -> Bool)? = nil, hidesSensitive: Bool = false, dateCutoff: Date? = nil,
+        dateBefore: Date? = nil, sourceBundleID: String? = nil, sensitiveOnly: Bool = false,
+        otherDevicesOnly: Bool = false, now: Date = .now, collectionLock: CollectionLock = .none
+    )
+    -> [UUID] {
+        let built = criteria(
+            query: query, kind: kind, kinds: kinds, hasSmartRule: smartRule != nil,
+            hidesSensitive: hidesSensitive, dateCutoff: dateCutoff, dateBefore: dateBefore,
+            sourceBundleID: sourceBundleID, sensitiveOnly: sensitiveOnly, otherDevicesOnly: otherDevicesOnly,
+            now: now, collectionLock: collectionLock
+        )
+        return index.matching(built, smartCollection: smartRule)
     }
 }

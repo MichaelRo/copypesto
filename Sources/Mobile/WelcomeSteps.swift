@@ -45,7 +45,7 @@ struct WelcomeKeepStep: View {
                 WelcomeRow(
                     symbol: "doc.on.clipboard",
                     title: "Paste",
-                    text: "Press Paste in Pesto to add what you just copied."
+                    text: "Use Paste in Pesto to save what you just copied."
                 )
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
@@ -314,7 +314,7 @@ struct WelcomeSetupStep: View {
             HStack(spacing: 12) {
                 WelcomeChoiceText(
                     title: String(localized: "More Options\u{2026}"),
-                    caption: String(localized: "Universal Clipboard, how long to keep clips")
+                    caption: String(localized: "Copies from your Mac, how long to keep clips")
                 )
                 Spacer(minLength: 8)
                 Image(systemName: "chevron.right")

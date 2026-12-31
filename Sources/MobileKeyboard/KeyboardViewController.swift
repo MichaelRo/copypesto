@@ -376,7 +376,7 @@ final class KeyboardViewController: UIInputViewController {
                 }
             } else {
                 await pendingWrite?.value
-                let detached = Task.detached(priority: .userInitiated) {
+                let detached = Task.detached(priority: .high) {
                     file.flatMap { Self.open($0, benchRoot: benchRoot) }
                 }
                 opened = await withTaskCancellationHandler {

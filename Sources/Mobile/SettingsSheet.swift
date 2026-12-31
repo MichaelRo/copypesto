@@ -70,6 +70,7 @@ struct SettingsSheet: View {
             List(SettingsPage.allCases, selection: pageSelection) { page in
                 Label {
                     Text(page.title)
+                        .allowsTightening(true)
                         .fixedSize(horizontal: false, vertical: true)
                 } icon: {
                     Image(systemName: page.symbol)

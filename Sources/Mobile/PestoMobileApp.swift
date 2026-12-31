@@ -53,6 +53,9 @@ struct PestoMobileApp: App {
                         .publisher(for: UIApplication.didReceiveMemoryWarningNotification)
                 ) { _ in
                     appState.stopSimilarityWork()
+                    CardMedia.clearAnimationCache()
+                    ThumbnailCache.shared.clear()
+                    ThumbnailService.trimEncodedPreviews()
                 }
         }
         .onChange(of: scenePhase) { _, phase in

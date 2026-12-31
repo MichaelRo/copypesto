@@ -7,6 +7,7 @@ struct LibrarySidebar: View {
     @Environment(MobileAppState.self) private var appState
     @Environment(LibraryModel.self) private var library
     @Environment(\.pestoAccent) private var accent
+    @Environment(\.dynamicTypeSize) private var typeSize
     @AppStorage(Setting.lockedCollections) private var lockedStored: String
     @ScaledMetric(relativeTo: .title3) private var wordmarkHeight: CGFloat = WordmarkMetrics.baseHeight
     @Query(sort: \Pinboard.sortOrder) private var collections: [Pinboard]
@@ -79,7 +80,11 @@ struct LibrarySidebar: View {
 
     private func sidebarLabel(_ title: String, systemImage: String) -> some View {
         Label {
-            Text(title).fixedSize(horizontal: false, vertical: true)
+            Text(title)
+                .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                .minimumScaleFactor(typeSize.isAccessibilitySize ? 0.9 : 0.85)
+                .allowsTightening(true)
+                .fixedSize(horizontal: false, vertical: true)
         } icon: {
             Image(systemName: systemImage)
         }

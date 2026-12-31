@@ -311,16 +311,27 @@ public struct MobileCodeSpecimenView: View {
         .clipped()
     }
 
+    /// Soft-wraps 1–2 line code clips across `maxLines` so single-line SQL queries and Swift functions fill the card
+    /// cleanly without horizontal truncation while multi-line blocks preserve 1-line-per-row scanning (M9).
+    public static func perLineLimit(lineCount: Int, maxLines: Int) -> Int {
+        switch lineCount {
+        case ...1: max(1, maxLines)
+        case 2: max(1, maxLines / 2)
+        default: 1
+        }
+    }
+
     private func highlightedBody(lines: [[CodeCardSpecimen.SyntaxSpan]]) -> some View {
         let size = max(10, metrics.points(11.5))
         let isDark = colorScheme == .dark
         let inc = contrast == .increased
         let rowHeight = MobileCardSpecimenPalette.dynamicPoints(size, for: typeSize, maxScale: 1.4) * 1.35 + 2
         let maxLines = min(10, metrics.rowBudget(rowHeight: rowHeight))
+        let lineLimit = Self.perLineLimit(lineCount: lines.count, maxLines: maxLines)
         return VStack(alignment: .leading, spacing: 2) {
             ForEach(Array(lines.prefix(maxLines).enumerated()), id: \.offset) { _, line in
                 Text(codeLine(line, size: size, dark: isDark, increaseContrast: inc))
-                    .lineLimit(1)
+                    .lineLimit(lineLimit)
                     .truncationMode(.tail)
             }
         }

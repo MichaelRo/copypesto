@@ -5,11 +5,26 @@ import PestoCore
 /// The first-run welcome (ADR 0012): shown once over the library, again only when Settings asks, and never in a test
 /// or UI-test launch unless it is asked for.
 extension MobileAppState {
+    /// True when the one-time first-run welcome is about to present on launch, so `LibraryRootView` and `LibraryGrid`
+    /// suppress the brief empty-bar loading spinner behind it (UX-6).
+    func willPresentWelcomeOnFirstLaunch(
+        defaults: UserDefaults = AppDefaults.store, isLive: Bool = LaunchMode.current == .normal
+    )
+    -> Bool {
+        guard isLive || defaults.value(for: Setting.uitestShowsWelcome) else { return false }
+        return !showsWelcome && !isHistoryLocked && keyRecoveryState == nil && !defaults
+            .value(for: Setting.welcomeShown)
+    }
+
     func presentWelcomeOnFirstLaunch(
         defaults: UserDefaults = AppDefaults.store, isLive: Bool = LaunchMode.current == .normal
     ) {
         guard isLive || defaults.value(for: Setting.uitestShowsWelcome) else { return }
-        guard !showsWelcome, !isHistoryLocked, !defaults.value(for: Setting.welcomeShown) else { return }
+        guard !showsWelcome, !isHistoryLocked, keyRecoveryState == nil,
+              !defaults.value(for: Setting.welcomeShown) else
+        {
+            return
+        }
         defaults.set(true, for: Setting.welcomeShown)
         welcomeIsFirstRun = true
         showsWelcome = true

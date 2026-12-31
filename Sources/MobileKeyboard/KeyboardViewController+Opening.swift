@@ -127,7 +127,7 @@ extension KeyboardViewController {
         guard hasFullAccess, let file = candidate else { return }
         let stamp = file.modificationDate
         preloadStamp = .some(stamp)
-        preloadTask = Task.detached(priority: .userInitiated) {
+        preloadTask = Task.detached(priority: .high) {
             Self.open(file, benchRoot: benchRoot)
         }
         preloadWatchdog?.cancel()

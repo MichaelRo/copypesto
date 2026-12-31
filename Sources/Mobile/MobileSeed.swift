@@ -184,7 +184,6 @@ enum MobileSeed {
             }
         } else {
             state.dismissAutoFillTip()
-            state.historyStore?.refresh()
         }
         if ProcessInfo.processInfo.environment["PESTO_UITEST_BENCH_KEYBOARD"] == "1" {
             state.keyboardBenchReport = await KeyboardBenchHarness.run(state: state)

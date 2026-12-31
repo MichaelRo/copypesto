@@ -44,7 +44,7 @@ public final class HistoryStore {
     public private(set) var syncRevision = 0
 
     @ObservationIgnored private let container: ModelContainer
-    @ObservationIgnored private let context: ModelContext
+    @ObservationIgnored let context: ModelContext
     @ObservationIgnored private var observer: (any NSObjectProtocol)?
     @ObservationIgnored private var isStale = true
     @ObservationIgnored private var isVisible = false
@@ -59,7 +59,7 @@ public final class HistoryStore {
     @ObservationIgnored private var hasCompletedFullFetch = false
     @ObservationIgnored private let quietRefreshDelay: Duration
     @ObservationIgnored private let postTrimRefreshDelay: Duration
-    @ObservationIgnored private let isHistoryLocked: () -> Bool
+    @ObservationIgnored let isHistoryLocked: () -> Bool
     @ObservationIgnored private var wasTrimmed = false
     @ObservationIgnored private var searchTextDropped = false
     /// Saves of this history posted but not yet handled on the main actor (`waitForRefresh`).
@@ -218,7 +218,7 @@ public final class HistoryStore {
 
     func handleMemoryPressure() {
         if isVisible {
-            dropSearchText()
+            dropSearchText(cancelsHydration: false)
         } else {
             trim()
         }
@@ -258,25 +258,10 @@ public final class HistoryStore {
         index?.hasSearchText ?? false
     }
 
-    /// Whether Pinned has anything to show, without forcing a synchronous index build.
-    public func hasPinned(hidesSensitive: Bool, collectionLock: CollectionLock) -> Bool {
-        if let index {
-            return index.hasPinned(hidesSensitive: hidesSensitive, collectionLock: collectionLock)
-        }
-        let descriptor = if hidesSensitive {
-            FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.isPinned && $0.isNSFW == false })
-        } else {
-            FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.isPinned })
-        }
-        guard let pinned = try? context.fetch(descriptor) else { return false }
-        return pinned.contains { clip in
-            !clip.isTemplate && collectionLock.admits(collectionID: clip.collectionID, in: nil)
-        }
-    }
-
     /// The history as rows, for filtering without touching a clip. Finishes a build still under way, and rebuilds the
     /// text after `dropSearchText()`. Nil only before the first fetch.
     public func searchIndex() -> HistoryIndex? {
+        guard !isHistoryLocked() else { return nil }
         if build != nil { finishBuild() }
         if index == nil || index?.hasSearchText == false {
             guard fetchCount > 0 else { return nil }
@@ -286,14 +271,16 @@ public final class HistoryStore {
     }
 
     /// The history locked or was cleared: the decrypted text goes with `PreviewTextCache`.
-    public func dropSearchText() {
+    public func dropSearchText(cancelsHydration: Bool = true) {
         cancelHiddenRefresh()
-        if initialHydrationTask != nil, !hasCompletedFullFetch {
-            isStale = true
+        if cancelsHydration {
+            if initialHydrationTask != nil, !hasCompletedFullFetch {
+                isStale = true
+            }
+            hydrationGeneration &+= 1
+            initialHydrationTask?.cancel()
+            initialHydrationTask = nil
         }
-        hydrationGeneration &+= 1
-        initialHydrationTask?.cancel()
-        initialHydrationTask = nil
         searchTextDropped = true
         buildTask?.cancel()
         build = nil
@@ -318,6 +305,10 @@ public final class HistoryStore {
 
     /// Loads at most `initialFetchLimit` newest clips on the first visible unlocked paint, then hydrates the tail (I2).
     public func refresh() {
+        performRefresh(buildsIndex: true)
+    }
+
+    private func performRefresh(buildsIndex: Bool) {
         pendingRefresh?.cancel()
         pendingRefresh = nil
         cancelHiddenRefresh()
@@ -325,7 +316,7 @@ public final class HistoryStore {
         initialHydrationTask?.cancel()
         initialHydrationTask = nil
         wasTrimmed = false
-        searchTextDropped = false
+        searchTextDropped = !buildsIndex
         clearPendingQueue()
         // Security guardrail (I2): never fetch or publish clips while locked.
         guard !isHistoryLocked() else {
@@ -351,14 +342,14 @@ public final class HistoryStore {
         if let activeLimit { descriptor.fetchLimit = activeLimit }
         do {
             let fetched = try context.fetch(descriptor)
-            applyFetched(fetched, activeLimit: activeLimit)
+            applyFetched(fetched, activeLimit: activeLimit, buildsIndex: buildsIndex)
         } catch {
             isStale = true
             Self.logger.error("History fetch failed: \(error.localizedDescription, privacy: .public)")
         }
     }
 
-    private func applyFetched(_ fetched: [ClipboardItem], activeLimit: Int?) {
+    private func applyFetched(_ fetched: [ClipboardItem], activeLimit: Int?, buildsIndex: Bool) {
         let previousMediaStates = mediaStatesByID
         items = fetched
         itemsByID = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
@@ -374,23 +365,32 @@ public final class HistoryStore {
         if let activeLimit, fetched.count >= activeLimit {
             buildTask?.cancel()
             build = nil
-            index = HistoryIndex(items: fetched)
+            index = buildsIndex ? HistoryIndex(items: fetched) : nil
             hydrationGeneration &+= 1
             let generation = hydrationGeneration
             initialHydrationTask = Task { @MainActor [weak self] in
-                await Task.yield()
+                // Defer full tail hydration past first paint so cold launch stays responsive before reading 5,000 rows
+                // (P1-5).
+                try? await Task.sleep(for: .milliseconds(250))
                 guard !Task.isCancelled, let self, self.hydrationGeneration == generation else { return }
                 self.initialHydrationTask = nil
                 guard self.isVisible, !self.isHistoryLocked(), self.syncBatchDepth == 0 else {
                     self.isStale = true
                     return
                 }
+                let keepDropped = self.searchTextDropped
                 self.hasCompletedFullFetch = true
-                self.refresh()
+                self.performRefresh(buildsIndex: !keepDropped)
             }
         } else {
             hasCompletedFullFetch = true
-            startIndexBuild()
+            if buildsIndex {
+                startIndexBuild()
+            } else {
+                buildTask?.cancel()
+                build = nil
+                index = nil
+            }
         }
     }
 

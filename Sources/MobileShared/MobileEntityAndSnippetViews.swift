@@ -144,22 +144,26 @@ public struct MobileEntitySpecimenView: View {
             }
             .environment(\.layoutDirection, direction)
         } else {
-            HStack(alignment: .top, spacing: 8) {
+            let isAccessibility = typeSize.isAccessibilitySize
+            let tileWidth: CGFloat = isAccessibility ? 56 : 40
+            HStack(alignment: .top, spacing: isAccessibility ? 12 : 8) {
                 VStack(spacing: 0) {
                     Text(monthShort)
-                        .scaledFont(size: 10, weight: .bold, maxScale: 1.05)
+                        .scaledFont(size: 10, weight: .bold, maxScale: isAccessibility ? 1.4 : 1.05)
                         .foregroundStyle(accentLabel)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 2)
                         .background(accent)
                     Text(dayNumber)
-                        .scaledFont(size: 17, weight: .bold, design: .rounded, maxScale: 1.05)
+                        .scaledFont(
+                            size: 17, weight: .bold, design: .rounded, maxScale: isAccessibility ? 1.4 : 1.05
+                        )
                         .monospacedDigit()
                         .foregroundStyle(.primary.opacity(0.94))
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 2.5)
                 }
-                .frame(width: 40)
+                .frame(width: tileWidth)
                 .background(Color.primary.opacity(0.06))
                 .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
                 .overlay(
@@ -169,16 +173,16 @@ public struct MobileEntitySpecimenView: View {
                             lineWidth: contrast == .increased ? 1 : 0.5
                         )
                 )
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: isAccessibility ? 4 : 2) {
                     Text(title)
-                        .scaledFont(size: metrics.points(13), weight: .semibold, maxScale: 1.4)
+                        .scaledFont(size: metrics.points(13), weight: .semibold, maxScale: CardMetrics.maxTextScale)
                         .foregroundStyle(.primary.opacity(0.94))
-                        .lineLimit(2)
+                        .lineLimit(isAccessibility ? 3 : 2)
                     if !subtitle.isEmpty {
                         Text(subtitle)
-                            .scaledFont(size: 11, weight: .medium, maxScale: 1.15)
+                            .scaledFont(size: 11, weight: .medium, maxScale: isAccessibility ? 1.45 : 1.15)
                             .foregroundStyle(AdaptiveContrast.quiet(contrast))
-                            .lineLimit(1)
+                            .lineLimit(isAccessibility ? 2 : 1)
                     }
                 }
                 Spacer(minLength: 0)

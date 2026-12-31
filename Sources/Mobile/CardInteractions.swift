@@ -119,7 +119,35 @@ struct CardAccessibility: ViewModifier {
             ) { card.share() })
             .modifier(OptionalAction(name: "Show", isOffered: canShow(item, concealment: concealment)) { card.show() })
             .modifier(OptionalAction(name: "Hide", isOffered: canHide(item)) { card.hide() })
+            .modifier(OptionalAction(name: "Move Earlier", isOffered: canMoveEarlier) { moveEarlier() })
+            .modifier(OptionalAction(name: "Move Later", isOffered: canMoveLater) { moveLater() })
             .accessibilityAction(named: Text("Delete")) { card.delete() }
+    }
+
+    private var canMoveEarlier: Bool {
+        !card.appState.isHistoryLocked
+            && !card.appState.secretReveal.isContentCovered
+            && card.reorder?.earlierID != nil
+    }
+
+    private var canMoveLater: Bool {
+        !card.appState.isHistoryLocked
+            && !card.appState.secretReveal.isContentCovered
+            && card.reorder?.laterID != nil
+    }
+
+    private func moveEarlier() {
+        guard let reorder = card.reorder, let earlier = reorder.earlierID else { return }
+        if card.moveInCollection(relativeTo: earlier, side: .before, collectionID: reorder.collectionID) {
+            Announcer.announce(String(localized: "Moved earlier"))
+        }
+    }
+
+    private func moveLater() {
+        guard let reorder = card.reorder, let later = reorder.laterID else { return }
+        if card.moveInCollection(relativeTo: later, side: .after, collectionID: reorder.collectionID) {
+            Announcer.announce(String(localized: "Moved later"))
+        }
     }
 
     private func canShow(_ item: ClipboardItem, concealment: CardConcealment) -> Bool {
@@ -164,6 +192,8 @@ struct SelectionAwareCard: View {
     let isFocused: Bool
     let collectionBadge: CardCollectionBadge?
     let nsfwMode: NSFWMode
+    let appearance: ClipCard.Appearance
+    let reorder: ClipCard.ReorderContext?
     let revision: ClipCard.Revision
     @Environment(LibraryModel.self) private var library
 
@@ -176,7 +206,7 @@ struct SelectionAwareCard: View {
             item: item, width: width, height: height, collections: collections, isFocused: isFocused,
             collectionBadge: collectionBadge,
             isSelected: library.isSelecting && library.selectedClipIDs.contains(item.id),
-            nsfwMode: nsfwMode, revision: revision
+            nsfwMode: nsfwMode, appearance: appearance, reorder: reorder, revision: revision
         )
         .equatable()
         .opacity(isDimmed ? DragVisualTokens.sourceDimmedOpacity : 1)

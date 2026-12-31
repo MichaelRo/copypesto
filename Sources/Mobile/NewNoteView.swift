@@ -8,6 +8,7 @@ struct NewNoteView: View {
     @Environment(MobileAppState.self) private var appState
     @Environment(LibraryModel.self) private var library
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Query(sort: \Pinboard.sortOrder) private var collections: [Pinboard]
     @State private var text = ""
     @State private var isConfirmingDiscard = false
@@ -16,14 +17,25 @@ struct NewNoteView: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                ClipTextView(
-                    text: $text,
-                    disablesSmartTypography: true,
-                    scrolls: true,
-                    identifier: "new-note-editor",
-                    accessibilityLabel: String(localized: "Note"),
-                    handle: textHandle
-                )
+                ZStack(alignment: .topLeading) {
+                    ClipTextView(
+                        text: $text,
+                        disablesSmartTypography: true,
+                        scrolls: true,
+                        identifier: "new-note-editor",
+                        accessibilityLabel: String(localized: "Note"),
+                        handle: textHandle
+                    )
+                    if text.isEmpty {
+                        Text("Write a note\u{2026}")
+                            .font(.body)
+                            .foregroundStyle(.tertiary)
+                            .padding(.top, 8)
+                            .padding(.leading, 8)
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+                    }
+                }
                 .padding(.horizontal, 12)
                 if MobileSnippetPlaceholders.suggestsSnippet(for: text) {
                     ViewThatFits(in: .horizontal) {
@@ -53,9 +65,13 @@ struct NewNoteView: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel", action: cancel)
                 }
-                ToolbarItem(placement: .secondaryAction) {
-                    Button("New Snippet\u{2026}", systemImage: "curlybraces") {
-                        library.switchFromComposeToSnippet()
+                ToolbarItem(placement: horizontalSizeClass == .compact ? .bottomBar : .topBarTrailing) {
+                    Button {
+                        library.switchFromComposeToSnippet(initialText: text)
+                    } label: {
+                        Label("New Snippet", systemImage: "curlybraces")
+                            .labelStyle(.titleAndIcon)
+                            .font(.subheadline)
                     }
                     .accessibilityIdentifier(MobileAccessibilityID.newSnippetButton)
                 }

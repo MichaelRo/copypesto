@@ -326,7 +326,9 @@ struct MobileWelcomeTests {
         #expect(touch.hasPrefix("Touch ID before your clips show."))
         #expect(none.hasPrefix("Your passcode before your clips show."))
         #expect([face, touch, none]
-            .allSatisfy { $0.hasSuffix("Widgets and AutoFill stay empty while it\u{2019}s on.") })
+            .allSatisfy {
+                $0.hasSuffix("Widgets, AutoFill, and the Pesto keyboard stay empty while it\u{2019}s on.")
+            })
     }
 
     @Test("the lock caption makes no promise about widgets once Settings shows clips there")

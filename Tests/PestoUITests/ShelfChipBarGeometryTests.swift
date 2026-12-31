@@ -26,9 +26,7 @@ final class ShelfChipBarGeometryTests: PestoUITestCase {
 
     private func addCollection(named name: String) {
         element(AccessibilityID.newCollectionButton).click()
-        let field = element(AccessibilityID.collectionNameField)
-        XCTAssertTrue(field.waitUntilExists(timeout: 5), "no name field for \(name)")
-        field.typeText("\(name)\r")
+        nameNewCollection(name)
         XCTAssertTrue(
             element(AccessibilityID.collectionChip(name)).waitUntilExists(timeout: 5), "\(name) was not added"
         )

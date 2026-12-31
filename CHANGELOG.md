@@ -27,6 +27,7 @@ The shelf slides better, and the lid closes tighter.
 - **Sync on a new device**: an iPhone, iPad or Mac set up from an iCloud backup, a transfer or Migration Assistant now joins Sync as a device of its own, instead of getting stuck or sharing the old device’s identity in the sync folder.
 - **Privacy and locks**: the History Lock removes `last-item.json` when it locks and at a locked launch. On iPhone and iPad, a cover going up hides every clip you had shown, and a secret that you edit or a sync changes is hidden again, even with its card scrolled out of view. A secret's note in Details waits until you show the clip, as on the Mac. Commands padded with long runs of spaces show all of their text on the card.
 - **Mac shelf**: the first letters typed after **⌘F** are kept, search in the shelf no longer affects the floating window, **Keep This Clip** no longer overlaps an empty search, and titles over link pictures are easier to read.
+- **Fast typing on iPhone and iPad**: in a snippet, a note, or a clip’s text, the cursor no longer slips back a letter and scrambles the word.
 - **iPhone and iPad**: copying a snippet with questions from its preview now asks them, Preview confirms every copy, opening the keyboard in landscape no longer closes the iPad sidebar, the library keeps its place when an iPad window changes size, and cards and the sidebar fit the largest text sizes.
 - **Memory after a very large copy**: refusing a 50 MB copy no longer leaves that memory in use on Mac.
 

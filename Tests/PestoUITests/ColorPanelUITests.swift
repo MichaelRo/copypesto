@@ -7,9 +7,7 @@ final class ColorPanelUITests: PestoUITestCase {
         showOverlay()
 
         element(AccessibilityID.newCollectionButton).click()
-        let field = element(AccessibilityID.collectionNameField)
-        XCTAssertTrue(field.waitUntilExists(timeout: 5), "collection name field missing")
-        field.typeText("Colors\r")
+        nameNewCollection("Colors")
 
         let colorsChip = element(AccessibilityID.collectionChip("Colors"))
         XCTAssertTrue(colorsChip.waitUntilExists(timeout: 5), "created Colors chip missing")

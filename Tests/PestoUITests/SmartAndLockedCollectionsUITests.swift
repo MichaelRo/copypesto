@@ -45,9 +45,7 @@ final class SmartAndLockedCollectionsUITests: PestoUITestCase {
         showOverlay()
 
         element(AccessibilityID.newCollectionButton).click()
-        let nameField = element(AccessibilityID.collectionNameField)
-        XCTAssertTrue(nameField.waitUntilExists(timeout: 5))
-        nameField.typeText("PrivateBox\r")
+        nameNewCollection("PrivateBox")
 
         let chip = element(AccessibilityID.collectionChip("PrivateBox"))
         XCTAssertTrue(chip.waitUntilExists(timeout: 5))
@@ -72,9 +70,7 @@ final class SmartAndLockedCollectionsUITests: PestoUITestCase {
         launch(defaults: ["hasOnboarded": "true", "uitestAuthenticationGranted": "true"])
         showOverlay()
         element(AccessibilityID.newCollectionButton).click()
-        let nameField = element(AccessibilityID.collectionNameField)
-        XCTAssertTrue(nameField.waitUntilExists(timeout: 5))
-        nameField.typeText("PrivateBox\r")
+        nameNewCollection("PrivateBox")
 
         let grantedChip = element(AccessibilityID.collectionChip("PrivateBox"))
         XCTAssertTrue(grantedChip.waitUntilExists(timeout: 5))

@@ -82,6 +82,7 @@ final class SearchKeyboardTests: PestoUITestCase {
         element(AccessibilityID.searchButton).click()
         let field = element(AccessibilityID.searchField)
         XCTAssertTrue(field.waitUntilExists(timeout: 5))
+        waitForAutoFillToSettle()
         app.typeText("Quarterly")
         XCTAssertTrue(card(containing: "Quarterly report draft").waitUntilExists(timeout: 5))
 
@@ -100,6 +101,7 @@ final class SearchKeyboardTests: PestoUITestCase {
         showOverlay()
         element(AccessibilityID.searchButton).click()
         XCTAssertTrue(element(AccessibilityID.searchField).waitUntilExists(timeout: 5))
+        waitForAutoFillToSettle()
         app.typeText("pesto")
         XCTAssertTrue(card(containing: "Pesto keeps your clipboard history").waitUntilExists(timeout: 5))
 
@@ -120,6 +122,7 @@ final class SearchKeyboardTests: PestoUITestCase {
         element(AccessibilityID.searchButton).click()
         let field = element(AccessibilityID.searchField)
         XCTAssertTrue(field.waitUntilExists(timeout: 5))
+        waitForAutoFillToSettle()
         app.typeText("pesto")
         XCTAssertEqual(field.value as? String, "pesto")
 

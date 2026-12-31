@@ -538,6 +538,11 @@ Backup by hand (ADR 0010) is unit-tested in `MobileBackupTests` (a backup made o
 - **The audit's panel list is explicit.** The floating window and the quick menu are panels that `app.windows` does not list, so "inside Pesto" comes from the windows plus the three panel identifiers. `KnownAuditFinding` matches type, description, element type, identifier and label with a ceiling on how many may appear; lowering a ceiling by one makes the run fail, which proves the check.
 - **A hand-run UI test with signing off fails with "PestoUITests-Runner is damaged".** Use the flags in `scripts/verify-rerun-failed.sh` (`-derivedDataPath .build/xcode CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=YES CODE_SIGNING_REQUIRED=YES CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=`).
 - **Check the executed-test count of a narrow run.** A wrong `-only-testing` name runs zero tests and reports success. Swift Testing takes the suite name (`PestoTests/AutoBackupServiceTests`); a suite nested in `HostedGlobals` needs the function, `PestoTests/HostedGlobals/<Suite>/<test>()`. A new test file is invisible to `xcodebuild` until `make generate`.
+- **The first text field a launched Pesto focuses can lose a key to macOS** (2026-12-31): AutoFill's helper starts for
+  it and, about 170 ms later, holds the keyboard for up to 70 ms. Two gates lost the Return after a collection's name;
+  the sign is a typing step that takes 5 s. Name a collection with `nameNewCollection`, and call
+  `waitForAutoFillToSettle` before `app.typeText` right after a field opens. `log show` for those seconds names the
+  process that got the key (`destinations for Keyboard event`).
 - **State set in `.task` is not on the first frame**, so a screenshot taken straight away misses it; set it in `init`.
 - **Look at the screenshots after a layout change**, not only at the assertions: a pane header with `.fixedSize` shifted the whole Settings window 48 pt up and nothing failed. Four visible defects once passed every test and showed only in the gate's pictures.
 - **A test that lists a shared directory races every parallel test.** Give it a private directory (`PasteLibraryReader` takes a `FileManager` for this).

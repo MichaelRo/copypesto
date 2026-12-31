@@ -37,6 +37,8 @@ Pesto could not find its Keychain key (for instance after a Keychain reset) or t
 - **Start With Empty History:** removes the unreadable store and generates a fresh key.
 - **Restore from Backup…:** pick a `.pestobackup` file, enter its passphrase or recovery key, preview its contents, and replace the unreadable store only when you click *Restore*. Canceling or entering a wrong passphrase changes nothing.
 
+Starting empty or restoring also turns *Sync* off on this Mac. Turn it on again to join as a new device.
+
 Pesto never deletes history or creates a replacement key silently.
 
 ## Two Pesto icons in the menu bar

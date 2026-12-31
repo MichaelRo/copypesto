@@ -4,10 +4,7 @@ import SwiftUI
 
 extension ClipCard {
     var tapRoute: CardTap {
-        CardTap.route(
-            appearance.tapAction, isSelecting: library.isSelecting, type: item.type,
-            isSecret: item.sensitivityRaw != nil, isConcealed: concealment.isConcealed
-        )
+        CardTap.route(appearance.tapAction, isSelecting: library.isSelecting)
     }
 
     var showsCopyButton: Bool {
@@ -15,15 +12,14 @@ extension ClipCard {
     }
 
     func tap() {
-        let route = tapRoute
-        switch route {
+        switch tapRoute {
         case .toggleSelection:
             library.toggleSelection(item.id)
         case .copy:
             copy()
-        case .preview, .details:
+        case .details:
             guard appState.canCopy(item) else { return }
-            if route == .preview { library.previewFromCard(item.id) } else { library.open(item.id) }
+            library.open(item.id)
         }
     }
 }

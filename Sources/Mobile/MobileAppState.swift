@@ -29,8 +29,11 @@ final class MobileAppState: ClipboardShortcutHandling {
     /// brief spinner instead of flashing "No Clips Yet".
     private(set) var isBootstrapping = false
     /// Non-nil when the encryption key is missing, wrong, or unreachable while encrypted rows exist (ADR 0002).
-    private(set) var keyRecoveryState: KeyStartupDecision?
-    @ObservationIgnored private var pendingBootEnvironment: (() -> StorageEnvironment)?
+    var keyRecoveryState: KeyStartupDecision?
+    /// A backup took the place of the unreadable clips; the recovery screen goes once its sheet is closed.
+    @ObservationIgnored var unreadableWasReplaced = false
+    @ObservationIgnored var syncMarksURL = SealedHighWaterStore.standardURL
+    @ObservationIgnored var pendingBootEnvironment: (() -> StorageEnvironment)?
     /// The last thing done or refused, shown as a banner for a few seconds.
     var notice: Notice?
     /// The newest action Undo can take back, offered in a banner after a delete (ADR 0008).
@@ -140,6 +143,8 @@ final class MobileAppState: ClipboardShortcutHandling {
     var offersAutoFillTip = false
     /// The one-time "Add copies when Pesto opens" banner, with how many copies were added by hand.
     var addCopiesTipCount: Int?
+    /// How many clips have neither sync nor a recent backup, while that reminder is up (`ClipsAtRiskBanner`).
+    var clipsAtRiskCount: Int?
     @ObservationIgnored var quickInsertStatus = QuickInsertStatus()
     /// Asks iOS to turn AutoFill on and says whether the person agreed; a test answers itself.
     @ObservationIgnored var asksForAutoFill: @MainActor () async -> Bool = {
@@ -269,69 +274,11 @@ final class MobileAppState: ClipboardShortcutHandling {
             pendingBootEnvironment = environment
             return
         }
+        startSyncFreshIfCarriedOver(after: decision)
         finishBoot(container: container, environment: environment)
     }
 
-    @discardableResult
-    func retryKeyRecovery(
-        keyStartupCheck: ((ModelContext) -> KeyStartupDecision)? = nil,
-        relaunchActivate: Bool = true
-    )
-    -> Bool {
-        guard let container = historyContainer, keyRecoveryState != nil else { return false }
-        let decision = evaluateKeyStartup(in: ModelContext(container), override: keyStartupCheck)
-        guard decision == .ready || decision == .freshInstall else {
-            keyRecoveryState = decision
-            return false
-        }
-        BlobEncryption.setMintingLocked(false)
-        keyRecoveryState = nil
-        let env = pendingBootEnvironment
-        pendingBootEnvironment = nil
-        finishBoot(container: container, environment: env)
-        isActivated = false
-        if relaunchActivate, LaunchMode.current.usesSystemIntegrations {
-            Task { await activate() }
-        }
-        return true
-    }
-
-    func startEmptyAfterKeyLoss() throws {
-        guard let container = historyContainer,
-              keyRecoveryState == .keyMissingWithExistingData || keyRecoveryState == .keyDoesNotOpenHistory else
-        {
-            return
-        }
-        try UnreadableHistory.discard(in: ModelContext(container))
-        CardMedia.clearAnimationCache()
-        ItemFootLineView.clearIconCache()
-        LockCachePurge.clearAll()
-        LinkPreviewImageStore().deleteAll()
-        RecognizedTextStore().deleteAll()
-        emptyQuickInsert()
-        performWidgetEmpty()
-        removeShareCollections()
-        BlobEncryption.setMintingLocked(false)
-        keyRecoveryState = nil
-        let env = pendingBootEnvironment
-        pendingBootEnvironment = nil
-        finishBoot(container: container, environment: env)
-        isActivated = false
-        if LaunchMode.current.usesSystemIntegrations {
-            Task { await activate() }
-        }
-    }
-
-    private func evaluateKeyStartup(
-        in context: ModelContext, override: ((ModelContext) -> KeyStartupDecision)?
-    )
-    -> KeyStartupDecision {
-        if let override { return override(context) }
-        guard LaunchMode.current.usesSystemIntegrations else { return .ready }
-        return KeyStartupDecision.current(in: context)
-    }
-
-    private func finishBoot(container: ModelContainer, environment: (() -> StorageEnvironment)?) {
+    func finishBoot(container: ModelContainer, environment: (() -> StorageEnvironment)?) {
         let initialLimit = LaunchMode.current == .hostedTests ? nil : 60
         let store = HistoryStore(
             container: container,

@@ -17,24 +17,15 @@ public enum CardTapAction: String, CaseIterable, Sendable {
     }
 }
 
-/// What a tap on a card does. Preview refuses a secret, even a shown one, and anything covered (ADR 0003), so those
-/// open in Clip Details, which has the cover and its Show.
+/// What a tap on a card does. Clip Details also takes a secret or covered clip: it has the cover and its Show
+/// (ADR 0003).
 public enum CardTap: Equatable, Sendable {
     case toggleSelection
     case copy
-    case preview
     case details
 
-    public static func route(
-        _ action: CardTapAction, isSelecting: Bool, type: ClipboardType, isSecret: Bool, isConcealed: Bool
-    )
-    -> CardTap {
+    public static func route(_ action: CardTapAction, isSelecting: Bool) -> CardTap {
         if isSelecting { return .toggleSelection }
-        switch action {
-        case .copy:
-            return .copy
-        case .open:
-            return type == .image && !isSecret && !isConcealed ? .preview : .details
-        }
+        return action == .open ? .details : .copy
     }
 }

@@ -78,4 +78,32 @@ struct MobileHabitTipsTests {
         #expect(!tip(enough, locked: true))
         #expect(!tip(evidence(.copyAddedByHand, perDay: [2, 2, 2])))
     }
+
+    // MARK: Clips with neither sync nor a recent backup
+
+    private func atRisk(
+        _ clips: Int, syncIsOn: Bool = false, backupDaysAgo: Double? = nil, shown: Bool = false
+    )
+    -> Int? {
+        MobileHabitTips.clipsAtRisk(
+            clips: clips, syncIsOn: syncIsOn, lastBackup: backupDaysAgo.map { now.addingTimeInterval(-$0 * 86_400) },
+            alreadyShown: shown, now: now
+        )
+    }
+
+    @Test("a hundred clips with neither sync nor a backup are worth the reminder, with the count")
+    func whenManyClipsUnprotected_thenRemindedWithCount() {
+        #expect(atRisk(99) == nil)
+        #expect(atRisk(100) == 100)
+        #expect(atRisk(2400) == 2400)
+    }
+
+    @Test("sync, a backup from the last thirty days, or an earlier reminder: nothing")
+    func whenProtectedOrReminded_thenNothing() {
+        #expect(atRisk(500, syncIsOn: true) == nil)
+        #expect(atRisk(500, backupDaysAgo: 0) == nil)
+        #expect(atRisk(500, backupDaysAgo: 29) == nil)
+        #expect(atRisk(500, backupDaysAgo: 31) == 500)
+        #expect(atRisk(500, shown: true) == nil)
+    }
 }

@@ -555,6 +555,7 @@ extension MobileAppState {
     func clearHistory() async {
         guard let service = unlockedStorage else { return }
         dismissUndoOffer()
+        dismissClipsAtRisk()
         cancelPendingTextArrivals()
         ShareFile.removeAll()
         Self.clearImportStaging()

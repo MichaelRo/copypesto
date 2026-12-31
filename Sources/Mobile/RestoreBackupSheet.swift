@@ -6,6 +6,8 @@ import SwiftUI
 /// shown, and mixed in only after the person confirms. Clips already here are skipped and nothing is reordered.
 struct RestoreBackupSheet: View {
     let file: URL
+    /// The clips here cannot be opened (ADR 0002), so the backup takes their place instead of being mixed in.
+    var replacesUnreadable = false
     @Environment(MobileAppState.self) private var appState
     @Environment(\.dismiss) private var dismiss
     @State private var kind = Kind.passphrase
@@ -114,10 +116,14 @@ struct RestoreBackupSheet: View {
             }
         } footer: {
             VStack(alignment: .leading, spacing: 6) {
-                Text(
-                    "Clips you already have are skipped and nothing is reordered. " +
-                        "A clip you deleted is not brought back."
-                )
+                if replacesUnreadable {
+                    Text("The clips this device can\u{2019}t open are removed first. This backup takes their place.")
+                } else {
+                    Text(
+                        "Clips you already have are skipped and nothing is reordered. " +
+                            "A clip you deleted is not brought back."
+                    )
+                }
                 if preview.settingsData != nil {
                     Text(
                         "This backup holds a Mac\u{2019}s settings too. " +
@@ -156,8 +162,13 @@ struct RestoreBackupSheet: View {
     private func restore(_ preview: BackupPreview) {
         phase = .working
         Task {
-            if let summary = await appState.restoreBackup(preview) {
+            let summary = replacesUnreadable
+                ? await appState.restoreInPlaceOfUnreadable(preview) : await appState.restoreBackup(preview)
+            if let summary {
                 phase = .done(summary)
+            } else if replacesUnreadable {
+                problem = BackupText.restoreFailed
+                phase = .credential
             } else {
                 dismiss()
             }

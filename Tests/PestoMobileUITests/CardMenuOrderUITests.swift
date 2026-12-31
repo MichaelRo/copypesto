@@ -132,7 +132,7 @@ final class CardMenuOrderUITests: MobileUITestCase {
         XCTAssertGreaterThanOrEqual(marked.count, 1, "the clip carries the Teal mark")
     }
 
-    func test_whenLongPressingACard_thenTheMenuAndThePreviewOpenItsDetails() {
+    func test_whenLongPressingACard_thenTheMenuOpensItsDetails() {
         let app = launch()
         waitForSeededClips(in: app)
         let target = card(containing: "Pesto night at Dana", in: app)
@@ -151,19 +151,12 @@ final class CardMenuOrderUITests: MobileUITestCase {
         )
         XCTAssertFalse(app.buttons["Edit Details"].firstMatch.exists, "legacy Edit Details label must be gone")
 
-        let preview = app.buttons["Preview"].firstMatch
-        XCTAssertTrue(preview.waitForExistence(timeout: timeout))
-        preview.tap()
+        XCTAssertFalse(app.buttons["Preview"].firstMatch.exists, "Details is the one place a clip opens")
 
-        let editInPreview = app.buttons["Edit"].firstMatch
-        XCTAssertTrue(
-            editInPreview.waitForExistence(timeout: timeout),
-            "ClipPreviewView offers Edit for a text-editable clip"
-        )
-        editInPreview.tap()
+        app.buttons["Edit"].firstMatch.tap()
         XCTAssertTrue(
             element(MobileAccessibilityID.clipTitleField, in: app).waitForExistence(timeout: timeout),
-            "tapping Edit in the preview opens ClipDetailView"
+            "Edit opens ClipDetailView"
         )
     }
 }

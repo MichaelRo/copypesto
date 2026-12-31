@@ -21,12 +21,14 @@ extension MobileAppState {
     }
 
     /// The app's sync, made once the history is open; nil in a hosted test or without a history.
+    @discardableResult
     func madeSync() -> MobileSync? {
         if let sync { return sync }
-        let mode = LaunchMode.current
-        guard mode != .hostedTests, let container = historyContainer, let storage = storageService else { return nil }
+        guard LaunchMode.current != .hostedTests, let container = historyContainer,
+              let storage = storageService else { return nil }
         let created = MobileSync(Self.liveSyncEnvironment(
-            container: container, storage: storage, mode: mode, isLocked: syncLockCheck, sourceApps: sourceApps
+            container: container, storage: storage, marks: syncMarksURL, isLocked: syncLockCheck,
+            sourceApps: sourceApps
         ))
         sync = created
         return created
@@ -42,14 +44,14 @@ extension MobileAppState {
     }
 
     private static func liveSyncEnvironment(
-        container: ModelContainer, storage: StorageService, mode: LaunchMode,
+        container: ModelContainer, storage: StorageService, marks: URL,
         isLocked: @escaping @MainActor () -> Bool, sourceApps: SourceAppCatalogStore
     )
     -> MobileSync.Environment {
         let defaults = AppDefaults.store
         let kind = currentDeviceKind
         let memory = InMemorySecretStore()
-        let isUITest = mode == .uiTest
+        let isUITest = LaunchMode.current == .uiTest
         let folderSource: any SyncFolderSource
         #if DEBUG
         if isUITest,
@@ -82,9 +84,7 @@ extension MobileAppState {
                     container: container, storage: storage, folder: root,
                     keyStore: keyStore,
                     deviceKeys: isUITest ? KeychainDeviceKeyStore(secrets: memory) : KeychainDeviceKeyStore(),
-                    highWater: SealedHighWaterStore(
-                        url: AppPaths.supportDirectory.appendingPathComponent("sync-highwater.sealed")
-                    ),
+                    highWater: SealedHighWaterStore(url: marks),
                     defaults: defaults, deviceID: deviceID, deviceName: DeviceName.current()
                 )
                 environment.deviceKind = kind

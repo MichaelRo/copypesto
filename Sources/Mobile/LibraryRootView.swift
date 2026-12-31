@@ -76,7 +76,7 @@ struct LibraryRootView: View {
     @ViewBuilder
     private var content: some View {
         if let keyRecovery = appState.keyRecoveryState {
-            KeyRecoveryScreenView(decision: keyRecovery).transition(.opacity)
+            KeyRecoveryScreenView(decision: keyRecovery) { library.openSettings(at: .sync) }.transition(.opacity)
         } else if appState.isHistoryLocked {
             LockScreenView().transition(.opacity)
         } else if let container = appState.historyContainer, let store = appState.historyStore {

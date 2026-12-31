@@ -114,11 +114,9 @@ struct KeyboardSettingsView: View {
                         appState.writeQuickInsert()
                     }
                 }
-                Picker("After inserting a clip", selection: $keyboardReturns) {
-                    Text("Return to my keyboard").tag(true)
-                    Text("Stay in Pesto").tag(false)
-                }
-                .onChange(of: keyboardReturns) { appState.writeQuickInsert() }
+                Toggle("Return to my keyboard after inserting", isOn: $keyboardReturns)
+                    .accessibilityIdentifier(MobileAccessibilityID.keyboardReturnsToggle)
+                    .onChange(of: keyboardReturns) { appState.writeQuickInsert() }
             }
 
             captureSection

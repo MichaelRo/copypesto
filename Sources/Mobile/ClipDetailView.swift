@@ -58,8 +58,7 @@ struct ClipDetailView: View {
                 ClipPreviewView(
                     store: store,
                     itemID: itemID,
-                    onDismiss: { showsImagePreview = false },
-                    showsOpenDetail: false
+                    onDismiss: { showsImagePreview = false }
                 )
             }
         }
@@ -76,7 +75,7 @@ struct ClipDetailView: View {
 
     private var fillBinding: Binding<SnippetFillRequest?> {
         Binding(
-            get: { isSheet && !showsImagePreview && library.previewClipID == nil ? appState.pendingFill : nil },
+            get: { isSheet && !showsImagePreview ? appState.pendingFill : nil },
             set: { appState.pendingFill = $0 }
         )
     }

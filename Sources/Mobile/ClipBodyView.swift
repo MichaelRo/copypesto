@@ -60,7 +60,7 @@ struct ClipBodyView: View {
                     .contentShape(.rect)
                     .onTapGesture(perform: onTapImage)
                     .accessibilityAddTraits(.isButton)
-                    .accessibilityHint(Text("Opens full-screen zoomable preview."))
+                    .accessibilityHint(Text("Opens the picture full screen."))
             } else {
                 thumbnail
             }

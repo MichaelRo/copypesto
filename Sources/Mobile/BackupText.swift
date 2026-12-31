@@ -8,6 +8,9 @@ enum BackupText {
         String(localized: "Pesto can\u{2019}t back up or restore while your history is not saved on this device.")
     static let backUpFailed = String(localized: "Couldn\u{2019}t back up the history.")
     static let restoreFailed = String(localized: "Couldn\u{2019}t restore that backup.")
+    static let restoreUnfinished = String(
+        localized: "The restore didn\u{2019}t finish. Open Backup in Settings and restore again to get the rest."
+    )
 
     /// Back Up is offered once the protection is complete: a passphrase that is long enough and typed twice the same,
     /// or the recovery key alone.

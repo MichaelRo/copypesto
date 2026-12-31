@@ -85,6 +85,7 @@ extension MobileAppState {
             defaults.set(Int(file.sequence), forKey: BackupCoordinator.sequenceKey)
         }
         defaults.set(clock(), for: Setting.lastManualBackup)
+        dismissClipsAtRisk()
         ShareFile.remove(file.url)
         tell(BackupText.saved(file.summary))
     }
@@ -96,7 +97,9 @@ extension MobileAppState {
     /// Opens and authenticates every chunk of the file, changing nothing. A file in iCloud Drive that is not on this
     /// device yet is downloaded first.
     func openBackup(at url: URL, credential: BackupCredential) async throws -> BackupPreview {
-        guard !isHistoryLockedNow(), let container = historyContainer else { throw CancellationError() }
+        guard canReplaceUnreadableHistory || !isHistoryLockedNow(), let container = historyContainer else {
+            throw CancellationError()
+        }
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
         try await Task.detached(priority: .userInitiated) { try Self.bringDown(url) }.value
@@ -105,7 +108,8 @@ extension MobileAppState {
     }
 
     func restorePreview(_ preview: BackupPreview) async -> BackupRestorePreview? {
-        guard !isHistoryLockedNow(), let container = historyContainer else { return nil }
+        // Compared with clips that no key opens, the counts would call them already here.
+        guard !canReplaceUnreadableHistory, !isHistoryLockedNow(), let container = historyContainer else { return nil }
         do {
             return try await BackupCoordinator(container: container).restorePreview(preview)
         } catch {
@@ -125,6 +129,7 @@ extension MobileAppState {
         defer { hold.finish() }
         do {
             let summary = try await BackupCoordinator(container: container).restore(preview)
+            noteRestored(preview)
             guard !isHistoryLockedNow() else { return nil }
             if summary.restored > 0 || summary.removedByTombstone > 0 {
                 writeQuickInsert()
@@ -137,6 +142,12 @@ extension MobileAppState {
             if !isHistoryLockedNow() { tell(BackupText.restoreFailed, isProblem: true) }
             return nil
         }
+    }
+
+    func noteRestored(_ preview: BackupPreview) {
+        let newest = max(preview.createdAt, defaults.value(for: Setting.lastRestoredBackup))
+        defaults.set(min(newest, clock()), for: Setting.lastRestoredBackup)
+        dismissClipsAtRisk()
     }
 
     /// The recovery key of this device's backups, after a fresh Face ID, Touch ID or passcode.

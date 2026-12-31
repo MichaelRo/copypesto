@@ -4,21 +4,18 @@ import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
 
-/// Focused quick-look preview for a clip on iPhone and iPad, symmetric with Quick Look on macOS.
-/// Never displays concealed, secret, or locked content, offers pinch/double-tap zoom on images (D10),
-/// exposes Copy Recognized Text for OCR images (D12), and uses type-aware Edit / Details (D13).
+/// A picture, full screen, from Clip Details: pinch and double-tap zoom (D10) and Copy Recognized Text (D12).
+/// Never displays concealed, secret, or locked content.
 struct ClipPreviewView: View {
     let store: HistoryStore
     let itemID: UUID
-    var onDismiss: (() -> Void)?
-    var showsOpenDetail = true
+    let onDismiss: () -> Void
 
     @Environment(MobileAppState.self) private var appState
     @Environment(LibraryModel.self) private var library
     @Environment(\.pestoSurface) private var ground
     @State private var loaded: Loaded?
     @State private var isChromeHidden = false
-    @AppStorage(Setting.linkPreviews) private var linkPreviews: Bool
     @AppStorage(Setting.lockedCollections) private var lockedCollectionsStored: String
 
     private var activeCollectionID: UUID? {
@@ -43,66 +40,37 @@ struct ClipPreviewView: View {
             }
             .navigationBarTitleDisplayMode(.inline)
             .overlay(alignment: .bottom) { LibraryBanners(messagesOnly: true) }
-            .sheet(item: fillBinding) { request in
-                SnippetFillSheet(request: request).presentationDetents([.medium, .large])
-            }
         }
-        .presentationSizing(.page)
         .onChange(of: appState.isHistoryLocked) { _, locked in
             if locked {
                 loaded = nil
                 isChromeHidden = false
-                onDismiss?()
+                onDismiss()
             }
         }
-    }
-
-    /// Copy on a snippet asks its questions here: the library and the detail are under this preview and cannot present.
-    private var fillBinding: Binding<SnippetFillRequest?> {
-        Binding(get: { appState.pendingFill }, set: { appState.pendingFill = $0 })
     }
 
     private func preview(for item: ClipboardItem) -> some View {
         let concealment = appState.secretReveal.concealment(for: item)
         let collectionAllowed = isCollectionAllowed(for: item)
         let allowed = item.sensitivityRaw == nil && !concealment.isConcealed && collectionAllowed
-        let key = LoadKey(item: item, allowed: allowed, linkPreviews: linkPreviews)
+        let key = LoadKey(item: item, allowed: allowed)
         let current = loaded?.matching(key)
-        let isImage = allowed && item.type == .image
         return Group {
             if !collectionAllowed {
                 ContentUnavailableView("Collection Locked", systemImage: "lock")
             } else if !allowed {
                 ContentUnavailableView("Clip Hidden", systemImage: "eye.slash")
-            } else if item.type == .image {
-                imagePreview(for: item, picture: current?.imagePicture)
             } else {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 16) {
-                        if item.type == .url, linkPreviews, let linkPicture = current?.picture {
-                            Image(uiImage: linkPicture)
-                                .resizable()
-                                .scaledToFit()
-                                .frame(maxHeight: 280)
-                                .clipShape(.rect(cornerRadius: 12))
-                                .accessibilityHidden(true)
-                        }
-                        ClipBodyView(
-                            item: item, content: current?.content, concealment: concealment,
-                            revealedText: nil, showsOpenLink: true
-                        )
-                    }
-                    .padding(20)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                }
+                imagePreview(for: item, picture: current?.picture)
             }
         }
-        .background((isImage && isChromeHidden ? Color.black : ground).ignoresSafeArea())
+        .background((allowed && isChromeHidden ? Color.black : ground).ignoresSafeArea())
         .accessibilityIdentifier(MobileAccessibilityID.clipPreview)
         .navigationTitle(isChromeHidden ? "" : item.type.presentation.label)
-        .toolbar { toolbar(item, concealment: concealment, content: current?.content) }
-        .toolbar(isImage && isChromeHidden ? .hidden : .visible, for: .navigationBar)
-        .statusBarHidden(isImage && isChromeHidden)
+        .toolbar { toolbar(item, concealment: concealment) }
+        .toolbar(allowed && isChromeHidden ? .hidden : .visible, for: .navigationBar)
+        .statusBarHidden(allowed && isChromeHidden)
         .task(id: key) { await loadPreview(for: item, key: key, allowed: allowed) }
     }
 
@@ -110,28 +78,16 @@ struct ClipPreviewView: View {
         loaded = nil
         isChromeHidden = false
         guard allowed, !appState.isHistoryLockedNow(), let container = appState.historyContainer else { return }
-        if item.type == .image {
-            let picture = await CardMedia.picture(
-                itemID: key.id,
-                byteSize: item.byteSize,
-                container: container,
-                maxPixel: 4096,
-                frames: Motion.reduceMotion ? nil : .detail,
-                allowsBackdrop: false
-            )
-            guard canPublish(key) else { return }
-            loaded = Loaded(key: key, content: nil, imagePicture: picture)
-            return
-        }
-        let isLink = item.type == .url
-        let content = await ClipContent.load(itemID: key.id, container: container)
+        let picture = await CardMedia.picture(
+            itemID: key.id,
+            byteSize: item.byteSize,
+            container: container,
+            maxPixel: 4096,
+            frames: Motion.reduceMotion ? nil : .detail,
+            allowsBackdrop: false
+        )
         guard canPublish(key) else { return }
-        loaded = Loaded(key: key, content: content)
-        if isLink, key.linkPreviews {
-            let picture = await CardMedia.linkPicture(for: key.id)
-            guard canPublish(key) else { return }
-            loaded?.picture = picture
-        }
+        loaded = Loaded(key: key, picture: picture)
     }
 
     @ViewBuilder
@@ -166,32 +122,24 @@ struct ClipPreviewView: View {
         let allowed = item.sensitivityRaw == nil
             && !appState.secretReveal.concealment(for: item).isConcealed
             && isCollectionAllowed(for: item)
-        return key == LoadKey(item: item, allowed: allowed, linkPreviews: linkPreviews)
+        return key == LoadKey(item: item, allowed: allowed)
     }
 
     struct LoadKey: Hashable {
         let id: UUID
         let revision: String
         let allowed: Bool
-        let linkPreviews: Bool
-        let fetched: Bool
-        let previewVersion: Int
 
-        init(item: ClipboardItem, allowed: Bool, linkPreviews: Bool) {
+        init(item: ClipboardItem, allowed: Bool) {
             id = item.id
             revision = item.contentHash
             self.allowed = allowed
-            self.linkPreviews = linkPreviews
-            fetched = item.linkPreviewFetched
-            previewVersion = item.linkPreviewVersion
         }
     }
 
     struct Loaded {
         let key: LoadKey
-        let content: ClipContent?
-        var picture: UIImage?
-        var imagePicture: CardMedia.Picture?
+        let picture: CardMedia.Picture?
 
         func matching(_ key: LoadKey) -> Self? {
             self.key == key ? self : nil
@@ -199,20 +147,9 @@ struct ClipPreviewView: View {
     }
 
     @ToolbarContentBuilder
-    private func toolbar(
-        _ item: ClipboardItem,
-        concealment: CardConcealment,
-        content: ClipContent?
-    )
-    -> some ToolbarContent {
+    private func toolbar(_ item: ClipboardItem, concealment: CardConcealment) -> some ToolbarContent {
         ToolbarItem(placement: .cancellationAction) {
-            Button("Done") {
-                if let onDismiss {
-                    onDismiss()
-                } else {
-                    library.previewClipID = nil
-                }
-            }
+            Button("Done", action: onDismiss)
         }
         ToolbarItemGroup(placement: .primaryAction) {
             Button("Copy", systemImage: "doc.on.doc") {
@@ -222,36 +159,18 @@ struct ClipPreviewView: View {
                     Announcer.announce(String(localized: "Copied"))
                 }
             }
-            if item.type == .image, !concealment.isConcealed, isCollectionAllowed(for: item),
+            if !concealment.isConcealed, isCollectionAllowed(for: item),
                appState.copyOffer(for: item).offersRecognizedText
             {
                 Button("Copy Recognized Text", systemImage: "text.viewfinder") {
                     Task { await appState.copyRecognizedText(of: item) }
                 }
             }
-            if !concealment.isConcealed, item.sensitivityRaw == nil {
-                if item.type == .image, let container = appState.historyContainer {
-                    ShareLink(
-                        item: DeferredPictureTransfer.make(for: item, container: container, appState: appState),
-                        preview: SharePreview(item.type.presentation.label)
-                    )
-                } else if let content {
-                    ShareLink(item: ClipTransfer(content: content), preview: SharePreview(item.type.presentation.label))
-                }
-            }
-        }
-        if showsOpenDetail {
-            if #available(iOS 26, *) {
-                ToolbarSpacer(.fixed, placement: .primaryAction)
-            }
-            ToolbarItem(placement: .primaryAction) {
-                let isEditable = appState.canEditText(item)
-                Button(
-                    isEditable ? "Edit" : "Details",
-                    systemImage: isEditable ? "pencil" : "info.circle"
-                ) {
-                    library.openFromPreview(item.id, forTyping: isEditable)
-                }
+            if !concealment.isConcealed, item.sensitivityRaw == nil, let container = appState.historyContainer {
+                ShareLink(
+                    item: DeferredPictureTransfer.make(for: item, container: container, appState: appState),
+                    preview: SharePreview(item.type.presentation.label)
+                )
             }
         }
     }

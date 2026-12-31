@@ -23,14 +23,13 @@ final class AnimatedCardMenuUITests: MobileUITestCase {
         withoutIdleAnimationWait(in: app) {
             XCTAssertEqual(observedColors(), [0, 1], "GIF should finish analysis and animate before long-press")
             gif.press(forDuration: 1.0)
-            XCTAssertTrue(app.buttons["Details"].waitForExistence(timeout: timeout))
-            let preview = app.buttons["Preview"].firstMatch
-            XCTAssertTrue(preview.waitForExistence(timeout: timeout), "Preview menu item missing")
+            let details = app.buttons["Details"].firstMatch
+            XCTAssertTrue(details.waitForExistence(timeout: timeout), "Details menu item missing")
             let menuColors = observedColors()
             capture("animated-menu-preview")
-            _ = waitForSettledFrame(preview)
-            preview.tap()
-            XCTAssertEqual(observedColors(), [0, 1], "full Preview plays both frames of the fixture")
+            _ = waitForSettledFrame(details)
+            details.tap()
+            XCTAssertEqual(observedColors(), [0, 1], "Details plays both frames of the fixture")
             XCTAssertEqual(menuColors, [0, 1], "the long-press preview plays both frames")
         }
     }

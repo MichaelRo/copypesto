@@ -17,19 +17,13 @@ struct SettingsHistorySection: View {
 
     var body: some View {
         Section {
-            Picker("When you tap a clip", selection: cardTapChoice) {
-                Text("Copy").tag(CardTapAction.copy)
-                Text("Open").tag(CardTapAction.open)
-            }
-            .tint(accent)
-            .id(accent)
-            .accessibilityIdentifier(MobileAccessibilityID.cardTapPicker)
-            if cardTapChoice.wrappedValue == .open {
-                Text("Pictures open in Preview, other clips in Details. Each clip except a file gets a Copy button.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .listRowSeparator(.hidden, edges: .top)
-            }
+            ChoiceSwitchRow(
+                title: "When you tap a clip", selection: cardTapChoice, choices: [(.copy, "Copy"), (.open, "Open")],
+                identifier: MobileAccessibilityID.cardTapPicker,
+                caption: cardTapChoice.wrappedValue == .open
+                    ? "Each card gets a Copy button, except a file\u{2019}s."
+                    : "Touch and hold a card to see more."
+            )
             Toggle("Add copies when Pesto opens", isOn: $addsCopiesOnOpen)
                 .accessibilityIdentifier(MobileAccessibilityID.addsCopiesToggle)
                 .onChange(of: addsCopiesOnOpen) { _, on in

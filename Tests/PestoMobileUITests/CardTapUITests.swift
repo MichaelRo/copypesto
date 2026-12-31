@@ -2,8 +2,8 @@
 import UIKit
 import XCTest
 
-/// "When you tap a clip" set to Open: a picture opens in Preview, everything else in Clip Details, and the card's own
-/// button copies. The default, a tap that copies, is in `LibrarySmokeUITests`.
+/// "When you tap a clip" set to Open: every clip opens in Clip Details, and the card's own button
+/// copies. A tap that copies is in `LibrarySmokeUITests`.
 @MainActor
 final class CardTapUITests: MobileUITestCase {
     private static let opensOnTap = ["PESTO_UITEST_DEFAULT_cardTapAction": "open"]
@@ -28,11 +28,10 @@ final class CardTapUITests: MobileUITestCase {
 
         note.tap()
         XCTAssertTrue(element(MobileAccessibilityID.clipDetail, in: app).waitForExistence(timeout: timeout))
-        XCTAssertFalse(element(MobileAccessibilityID.clipPreview, in: app).exists)
         capture("tap-opens-details")
     }
 
-    func test_whenTapsOpen_thenAPictureOpensInPreviewAndCopySaysSo() {
+    func test_whenTapsOpen_thenAPictureOpensInDetailsAndFromThereFullScreen() {
         let app = launch(environment: Self.opensOnTap.merging(["PESTO_UITEST_PICTURE_TEXT": "1"]) { $1 })
         waitForSeededClips(in: app)
         let picture = card(containing: "icture", in: app)
@@ -40,16 +39,22 @@ final class CardTapUITests: MobileUITestCase {
         capture("tap-opens-picture-card")
 
         picture.tap()
+        let body = element(MobileAccessibilityID.clipDetailBody, in: app)
+        XCTAssertTrue(body.waitForExistence(timeout: timeout))
+        XCTAssertFalse(element(MobileAccessibilityID.clipPreview, in: app).exists)
+        capture("tap-opens-picture-details")
+
+        body.tap()
         XCTAssertTrue(element(MobileAccessibilityID.clipPreview, in: app).waitForExistence(timeout: timeout))
-        XCTAssertFalse(element(MobileAccessibilityID.clipDetail, in: app).exists)
         app.buttons["Copy"].firstMatch.tap()
-        // The library under an iPad sheet draws the banner too, out of reach.
         let banners = app.descendants(matching: .any).matching(identifier: MobileAccessibilityID.noticeBanner)
         XCTAssertTrue(
             waitForCondition(timeout: timeout) { banners.allElementsBoundByIndex.contains(where: \.isHittable) },
-            "the preview itself says the picture was copied"
+            "the full-screen picture itself says it was copied"
         )
-        capture("tap-opens-preview")
+        capture("tap-opens-full-screen")
+        tapDone(in: app)
+        XCTAssertTrue(body.waitForExistence(timeout: timeout), "closing the picture returns to its details")
     }
 
     func test_whenTapsOpen_thenASecretOpensCoveredAndItsNoteWaitsForShow() {
@@ -104,36 +109,14 @@ final class CardTapUITests: MobileUITestCase {
             app.swipeUp()
         }
         XCTAssertTrue(picker.waitForExistence(timeout: timeout))
-        picker.tap()
-        let open = app.buttons["Open"].firstMatch
-        XCTAssertTrue(open.waitForExistence(timeout: timeout))
-        open.tap()
+        XCTAssertEqual(picker.buttons.allElementsBoundByIndex.map(\.label), ["Copy", "Open"])
+        XCTAssertTrue(picker.buttons["Copy"].isSelected)
+        picker.buttons["Open"].tap()
+        XCTAssertTrue(picker.buttons["Open"].isSelected)
         capture("tap-setting")
         tapDone(in: app)
 
         card(containing: "Packing list", in: app).tap()
         XCTAssertTrue(element(MobileAccessibilityID.clipDetail, in: app).waitForExistence(timeout: timeout))
-    }
-
-    func test_whenASnippetIsCopiedFromItsPreview_thenItsQuestionsAppearThere() {
-        let app = launch()
-        waitForSeededClips(in: app)
-        element(MobileAccessibilityID.newNoteButton, in: app).tap()
-        let note = app.textViews.firstMatch
-        XCTAssertTrue(note.waitForExistence(timeout: timeout))
-        note.tap()
-        note.typeText("Booking for {{input:Name}}\nTwo people\nBy the window\nAt eight")
-        app.buttons["Save"].firstMatch.tap()
-
-        let snippet = card(containing: "Booking for", in: app)
-        XCTAssertTrue(snippet.waitForExistence(timeout: timeout))
-        chooseContextMenuItem("Pin", on: snippet, in: app)
-        chooseContextMenuItem("Preview", on: snippet, in: app)
-        XCTAssertTrue(element(MobileAccessibilityID.clipPreview, in: app).waitForExistence(timeout: timeout))
-        app.buttons["Copy"].firstMatch.tap()
-        XCTAssertTrue(
-            element(MobileAccessibilityID.snippetFillSheet, in: app).waitForExistence(timeout: timeout),
-            "the questions show over the preview"
-        )
     }
 }

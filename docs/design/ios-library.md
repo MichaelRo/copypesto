@@ -81,15 +81,15 @@ name for one made before that was kept; a synced clip without a name shows only 
 is not in the line: it sits above the content as a kicker (a link also shows the page's title under it, a covered secret or sensitive clip shows the kicker above its lock; the screen-share cover shows none; ADR 0015). Then the age, then the color mark's dot (none where the tab and the tint both show; always, as a shape, under Differentiate Without Color; ADR 0015), then the collection and pin marks; a marked card also carries a 28 × 3 pt tab of its color on its top edge (ADR 0015). No ⌘ numbers, no size.
 
 ## What a person does
-- **Tap** copies (a secret too, without showing it, `localOnly` and gone after two minutes), moves the clip to the
+- **Tap, with *When you tap a clip* set to Copy**, copies (a secret too, without showing it, `localOnly` and gone after two minutes), moves the clip to the
   front, flashes an accent ring, plays the success haptic, says "Copied" in a small toast and to VoiceOver. No Undo on
   a copy. Return copies the focused card.
-- **Tap, with *When you tap a clip* set to Open** (`CardTap`, ADR 0012): a picture opens in Preview, everything else and
-  anything hidden in Clip Details. Each card except a file's carries a Copy button at the end of its foot line
+- **Tap, with *When you tap a clip* set to Open** (`CardTap`, ADR 0012): every clip opens in Clip Details, a hidden
+  one still hidden; its picture opens full screen from there. Each card except a file's carries a Copy button at the end of its foot line
   (`CardCopyButton`), which goes away while selecting.
 - **Long press** (one order, `CardMenuModel`, ADR 0015): a large preview and a top row of Copy, Share (Show on a hidden
   clip), Pin or Unpin and Delete (destructive, Undo offered), drawn as a palette of four icons (each has its VoiceOver
-  label). Below it: Preview or Open, Copy As (the Mac's text transforms for text, code and links; a color's formats;
+  label). Below it: Open, Copy As (the Mac's text transforms for text, code and links; a color's formats;
   Recognized Text, Page Title and Preview Image where a clip has them), AI Actions and Save to Photos (a picture;
   add-only Photos permission); then Add to Collection (New Collection… last, which files the clip in what it creates as
   one Undo step; smart collections are not offered), Color (ten colors and Remove Color, ADR 0015), Details, Edit Text…
@@ -175,7 +175,7 @@ cards in a row that scrolls sideways, two rows on iPhone and one on iPad, each w
 it came from another device; snippets shown as they would insert. Selected text adds a *Save Selection* chip at the
 front that saves it as a clip (ADR 0022); search is the search key's page. A "123" pad of numbers and punctuation; Space, Return and
 Delete, with the globe key when iOS asks for it. A tap inserts and returns to the person's keyboard, or stays, as
-"After inserting a clip" says; a long press does the other. Without Full Access the pad and one line on Full Access;
+"Return to my keyboard after inserting" says; a long press does the other. Without Full Access the pad and one line on Full Access;
 with no set one line on turning on Insert from Pesto; with an empty one "No text clips yet." The magnifying glass opens
 the search page (ADR 0022): Pesto's own search field, a tray of matches whose rows follow the keyboard's size, the letters of the person's own keyboards with shift and accents (Korean composed), and Done; the page is 340 to 438 points tall on an iPhone. The shelf's bottom row is iOS's (123, globe, space, delete, return); a Pesto chip at the end of the chips opens settings inside the keyboard.
 

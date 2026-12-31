@@ -9,7 +9,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 The shelf slides better, and the lid closes tighter.
 
 ### Added
-- **Choose what a tap does on iPhone and iPad**: Settings → History & Capture → *When you tap a clip* is **Copy**, as before, or **Open**. With Open, pictures and GIFs open in Preview, other clips open in Details, and each clip except a file gets a **Copy** button.
+- **Choose what a tap does on iPhone and iPad**: Settings → History & Capture → *When you tap a clip* is **Copy** or **Open**. With Open, a clip opens in Details and each card except a file’s gets a **Copy** button. New installs start on Open; if you update, a tap still copies.
+- **One place to open a clip on iPhone and iPad**: Details replaces the separate Preview. Tap a picture there to see it full screen and zoom in.
+- **Keep your clips when you change iPhone or iPad**: when a new device can’t open the clips that came with it, Pesto now offers **Restore from Backup…** and **Set Up Sync…** right there, before **Start With Empty History**. If you have 100 clips or more with neither Sync nor a recent backup, Pesto reminds you once.
 - **Select while you search on Mac**: with clips selected, click a card to add or remove it, or press **⌥Return** or **⌥Space** on the focused result without leaving the search field. **⌘K** and the right-click menu offer **Select** and **Deselect**.
 - **Link cards for GitHub Enterprise and self-hosted GitLab**: pull requests, merge requests, issues, commits, and releases on your own host are recognized from the link alone, and a title your browser copied with the link is kept. Neither makes a network request.
 - **New Snippet on iPhone and iPad**: the button now sits in the New Note toolbar, and the empty note has a placeholder.
@@ -18,9 +20,11 @@ The shelf slides better, and the lid closes tighter.
 - **Smoother scrolling through long histories**: the Mac shelf and the iPhone and iPad library reuse a small set of cards as you scroll, keep less picture data in memory, and pause animated GIFs while the shelf moves.
 - **Faster keyboard, AutoFill, and widget updates**: Pesto prepares the clips they show in less time after you copy or unlock.
 - **⌘A in an empty search field does nothing on Mac** unless a filter chip narrows the clips, so it no longer selects your whole history.
+- **Fewer menus in the iPhone and iPad settings**: settings with two choices now change with one tap.
 - **Short code clips wrap**: one or two lines of code use the height of the card instead of being cut off at the edge.
 
 ### Fixed
+- **Sync on a new device**: an iPhone, iPad or Mac set up from an iCloud backup, a transfer or Migration Assistant now joins Sync as a device of its own, instead of getting stuck or sharing the old device’s identity in the sync folder.
 - **Privacy and locks**: the History Lock removes `last-item.json` when it locks and at a locked launch. On iPhone and iPad, a cover going up hides every clip you had shown, and a secret that you edit or a sync changes is hidden again, even with its card scrolled out of view. A secret's note in Details waits until you show the clip, as on the Mac. Commands padded with long runs of spaces show all of their text on the card.
 - **Mac shelf**: the first letters typed after **⌘F** are kept, search in the shelf no longer affects the floating window, **Keep This Clip** no longer overlaps an empty search, and titles over link pictures are easier to read.
 - **iPhone and iPad**: copying a snippet with questions from its preview now asks them, Preview confirms every copy, opening the keyboard in landscape no longer closes the iPad sidebar, the library keeps its place when an iPad window changes size, and cards and the sidebar fit the largest text sizes.

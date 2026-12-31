@@ -38,6 +38,8 @@ extension MobileAppState {
         }
         await pruneHistory()
         startSimilarityWork()
+        tellOfUnfinishedRestore()
+        await noteClipsAtRisk()
     }
 
     /// Pesto left the foreground: whatever was shown hides again (ADR 0003), and the AutoFill set and the widget's

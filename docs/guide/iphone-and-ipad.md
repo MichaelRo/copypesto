@@ -73,8 +73,10 @@ Tap *Settings* in the library: iPad groups settings into eight sidebar pages (*A
 ## Move to a new iPhone or iPad
 The key that opens your history never leaves the device. An iCloud backup or a direct transfer can bring Pesto over, but the new device cannot open the clips that came with it. Move them while you still have the old device:
 
-1. **With a backup:** on the old device, open *Settings → Data → Backup* and choose *Back Up Now…*. Save the file in iCloud Drive and keep its passphrase or recovery key. On the new device, choose *Restore from Backup…*. Clips over 10 MB stay behind.
+1. **With a backup:** on the old device, open *Settings → Data → Backup* and choose *Back Up Now…*. Save the file in iCloud Drive and keep its passphrase or recovery key. On the new device, choose *Restore from Backup…*.
 2. **With sync:** turn on *Sync* on both devices and pick the same folder. Keep Pesto open on both until your clips appear on the new one.
+
+Clips with secrets move only if you turn that on: *Include Clips with Secrets* for a backup, or the matching switch in *Sync*. Clips over 10 MB stay behind either way.
 
 If the new device says *Pesto can’t unlock your history*, choose *Start With Empty History*. It removes only the clips that device cannot open. Then restore the backup or turn on sync. Without the old device, a backup or another synced device, those clips cannot be recovered.
 

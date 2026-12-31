@@ -5,7 +5,12 @@ import PestoCore
 @MainActor
 final class KeyNavCoordinator {
     var isSearchActive = false
-    var isOverlayVisible = false
+    var isOverlayVisible = false {
+        didSet {
+            if !isOverlayVisible { activeMenus.removeAll() }
+        }
+    }
+
     var hostKind: GridHost = .shelf
     var isEditingCollection = false
     /// While the history is locked the grid must not act on any key (Return would paste a clip nobody can see).
@@ -58,9 +63,7 @@ final class KeyNavCoordinator {
     var onOptionReturnFromSearch: (() -> Void)?
     /// Return on the lock screen, when no button has the focus: the same unlock the button offers.
     var onUnlock: (() -> Void)?
-    /// Toolbar shortcuts: Settings, +, Paste All and Paste One by One are otherwise reachable only by mouse,
-    /// since the monitor sees every key before the responder chain does. Handled here rather than left
-    /// to the window's own key-view loop or `.keyboardShortcut`, both of which this monitor pre-empts.
+    /// Toolbar shortcuts handled here before the responder chain or `.keyboardShortcut`.
     var onOpenSettings: (() -> Void)?
     var onNewCollection: (() -> Void)?
     var onPasteAllSelected: (() -> Void)?
@@ -70,6 +73,8 @@ final class KeyNavCoordinator {
     var onRedo: (() -> Void)?
     /// Whether the search field holds no text; only then does ⌘Z in search undo the shelf's last action.
     var searchTextIsEmpty: (() -> Bool)?
+    /// Whether any search filter chip (`Hidden`, `Sensitive`, `Format`, `From`, `Date`) is narrowing results.
+    var hasActiveSearchFilters: (() -> Bool)?
     /// Live search query text used to sync newly mounted field editors before the first keystroke arrives (M2).
     var searchText: (() -> String)?
     /// ⌘1 to ⌘9 paste the card in that position, the number printed in its footer.
@@ -105,9 +110,13 @@ final class KeyNavCoordinator {
     var onCustomDateRangeDismiss: (() -> Bool)?
     var onTokenAutocompleteKey: ((UInt16) -> Bool)?
 
-    private var monitor: Any?
-    private var menuObservers: [any NSObjectProtocol] = []
-    private var activeMenuDepth = 0
+    struct WeakMenu {
+        weak var menu: NSMenu?
+    }
+
+    var monitor: Any?
+    var menuObservers: [any NSObjectProtocol] = []
+    var activeMenus: [WeakMenu] = []
     private(set) var isCurrentEventRepeat = false
 
     isolated deinit {
@@ -118,7 +127,8 @@ final class KeyNavCoordinator {
     func handle(_ event: NSEvent) -> NSEvent? {
         isCurrentEventRepeat = event.isARepeat
         defer { isCurrentEventRepeat = false }
-        guard isOverlayVisible, activeMenuDepth == 0 else { return event }
+        activeMenus.removeAll { $0.menu == nil }
+        guard isOverlayVisible, activeMenus.isEmpty else { return event }
         if onQuickLookKey?(event) == true { return nil }
         guard let hostWindow, event.window === hostWindow else { return event }
         guard !isEditingCollection else { return event }
@@ -180,16 +190,20 @@ final class KeyNavCoordinator {
         event.window?.firstResponder as? NSText
     }
 
-    /// The shelf is a non-activating panel that never sees the Edit menu's ⌘A, so the field editor is told directly.
-    /// ⌘A in an empty search field is a safe no-op (M6); with text it selects the query first, then all matching clips.
+    /// ⌘A in an empty unfiltered search field is a no-op (M6); active filters select matching clips;
+    /// with query text, first ⌘A selects the query and second ⌘A selects all matching clips.
     private func selectSearchTextThenClips(_ event: NSEvent) -> Bool {
+        let hasFilters = hasActiveSearchFilters?() == true
         guard let editor = Self.fieldEditor(of: event) else {
-            if searchTextIsEmpty?() == true { return true }
+            if searchTextIsEmpty?() == true, !hasFilters { return true }
             onSelectAll?()
             return true
         }
         let length = (editor.string as NSString).length
-        guard length > 0 else { return true }
+        guard length > 0 else {
+            if hasFilters { onSelectAll?() }
+            return true
+        }
         if editor.selectedRange != NSRange(location: 0, length: length) {
             editor.selectAll(nil)
         } else {
@@ -373,10 +387,7 @@ final class KeyNavCoordinator {
         return performFieldEdit(event) ? nil : event
     }
 
-    /// ⌘Q, ⌃⌘Q and ⌘M belong to the app and the system (⌘W and ⌘H dismiss the shelf in the grid); every other ⌘ or ⌃
-    /// key the
-    /// grid does not own is swallowed,
-    /// because AppKit beeps for a key nothing takes (A-05).
+    /// ⌘Q, ⌃⌘Q and ⌘M belong to the app/system; other unowned ⌘/⌃ keys are swallowed to prevent AppKit beeps (A-05).
     private func swallowsUnownedKey(_ event: NSEvent, flags: NSEvent.ModifierFlags) -> Bool {
         guard !flags.isEmpty else { return false }
         if flags == [.command, .control], event.keyCode == 12 { return false }
@@ -562,34 +573,5 @@ private extension KeyNavCoordinator {
             return nil
         }
         return chars
-    }
-}
-
-extension KeyNavCoordinator {
-    func start() {
-        guard monitor == nil else { return }
-        let center = NotificationCenter.default
-        // Synchronous (`queue: nil`): `NSMenu.popUp` defers `OperationQueue.main` during tracking.
-        menuObservers = [
-            center.addObserver(forName: NSMenu.didBeginTrackingNotification, object: nil, queue: nil) { [weak self] _ in
-                MainActor.assumeIsolated { self?.activeMenuDepth += 1 }
-            },
-            center.addObserver(forName: NSMenu.didEndTrackingNotification, object: nil, queue: nil) { [weak self] _ in
-                MainActor.assumeIsolated { self?.activeMenuDepth = max(0, (self?.activeMenuDepth ?? 1) - 1) }
-            }
-        ]
-        monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
-            guard let self else { return event }
-            return self.handle(event)
-        }
-    }
-
-    func stop() {
-        menuObservers.forEach(NotificationCenter.default.removeObserver)
-        menuObservers.removeAll()
-        activeMenuDepth = 0
-        guard let obs = monitor else { return }
-        NSEvent.removeMonitor(obs)
-        monitor = nil
     }
 }

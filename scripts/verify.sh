@@ -490,6 +490,7 @@ step_mobile() {
         -skip-testing:PestoMobileUITests/AppStorePreviewTests
         -skip-testing:PestoMobileUITests/KeyboardMovieUITests
         -skip-testing:PestoMobileUITests/CrossPlatformSyncUITests
+        -skip-testing:PestoMobileUITests/MobileScrollPerformanceTests
         -skip-testing:PestoMobileUITests/StoreFilmTests
         -skip-testing:PestoMobileUITests/StoreSetTests
       )

@@ -35,8 +35,12 @@ extension LibraryGrid {
         )
     }
 
-    func admittedFocusedItem(_ id: UUID, allowingCompactDetail: Bool = false) -> ClipboardItem? {
-        guard !appState.isHistoryLockedNow(),
+    func admittedFocusedItem(
+        _ id: UUID, allowingCompactDetail: Bool = false, checkLockNow: Bool = false
+    )
+    -> ClipboardItem? {
+        let locked = checkLockNow ? appState.isHistoryLockedNow() : appState.isHistoryLocked
+        guard !locked,
               appState.keyRecoveryState == nil,
               !appState.secretReveal.isContentCovered,
               lockedScope == nil,
@@ -55,7 +59,7 @@ extension LibraryGrid {
         return ClipCommandActions(
             isPinned: item.isPinned,
             copy: {
-                guard let current = admittedFocusedItem(id) else { return }
+                guard let current = admittedFocusedItem(id, checkLockNow: true) else { return }
                 Task {
                     guard await appState.copyAsync(current) else { return }
                     library.didCopy(current.id)
@@ -63,11 +67,11 @@ extension LibraryGrid {
                 }
             },
             togglePin: {
-                guard admittedFocusedItem(id) != nil else { return }
+                guard admittedFocusedItem(id, checkLockNow: true) != nil else { return }
                 Task { await appState.togglePin(id) }
             },
             delete: {
-                guard admittedFocusedItem(id) != nil else { return }
+                guard admittedFocusedItem(id, checkLockNow: true) != nil else { return }
                 library.pendingDelete = id
             }
         )

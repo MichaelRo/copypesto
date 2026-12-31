@@ -223,7 +223,8 @@ struct MobileSelectionBar: View {
                     id: $0.id, type: $0.type, isNSFW: $0.isCoveredByContentFilter(in: mode),
                     isHiddenSecret: $0.sensitivityRaw != nil,
                     isCovered: appState.secretReveal.isCoveredForPrivacy($0.id),
-                    isConcealed: appState.secretReveal.concealment(for: $0).isConcealed
+                    isConcealed: appState.secretReveal.concealment(for: $0).isConcealed,
+                    isPending: $0.analysisPending
                 )
             },
             platform: .iOS

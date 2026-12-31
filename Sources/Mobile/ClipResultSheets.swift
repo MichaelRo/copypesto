@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 import PestoCore
+import SwiftData
 import SwiftUI
 
 /// The sheets a clip's menu opens over the library: what Decode JWT read and an AI answer. A sheet cannot present over
@@ -50,6 +51,79 @@ struct ClipResultSheets: ViewModifier {
                     """
                 )
             }
+            .alert(
+                renamingClipHasTitle ? "Rename" : "Add Title",
+                isPresented: renameClipBinding
+            ) {
+                TextField("Title", text: renameDraftBinding)
+                Button("Save") { saveRenamedClip() }
+                if renamingClipHasTitle {
+                    Button("Remove Title", role: .destructive) { removeRenamedClipTitle() }
+                }
+                Button("Cancel", role: .cancel) { library.cancelRenaming() }
+            }
+            .onChange(of: appState.isHistoryLocked) { _, locked in
+                if locked { library.cancelRenaming() }
+            }
+            .onChange(of: appState.secretReveal.isContentCovered) { _, covered in
+                if covered { library.cancelRenaming() }
+            }
+    }
+
+    private var renamingItem: ClipboardItem? {
+        guard let id = library.renamingClipID else { return nil }
+        return appState.historyStore?.item(for: id)
+    }
+
+    private var renamingClipHasTitle: Bool {
+        CardTitles.clean(renamingItem?.customTitle) != nil
+    }
+
+    private var renameClipBinding: Binding<Bool> {
+        Binding(
+            get: {
+                presents && library.renamingClipID != nil
+                    && !appState.isHistoryLocked
+                    && !appState.secretReveal.isContentCovered
+            },
+            set: { if !$0 { library.cancelRenaming() } }
+        )
+    }
+
+    private var renameDraftBinding: Binding<String> {
+        Binding(get: { library.renameDraft }, set: { library.renameDraft = $0 })
+    }
+
+    private func admittedRenamingItem() -> (item: ClipboardItem, context: ModelContext)? {
+        guard !appState.isHistoryLockedNow(),
+              !appState.secretReveal.isContentCovered,
+              let item = renamingItem,
+              !item.isDeleted,
+              appState.canUseBeforeExpiry(item),
+              let context = item.modelContext else { return nil }
+        let locked = AppDefaults.store.value(for: Setting.lockedCollections)
+        let activeCollectionID: UUID? = if case let .collection(cid) = library.filter.scope { cid } else { nil }
+        let lock = appState.secretReveal.collectionLock(locked: locked)
+        guard lock.admits(collectionID: item.collectionID, in: activeCollectionID) else { return nil }
+        return (item, context)
+    }
+
+    private func saveRenamedClip() {
+        defer { library.cancelRenaming() }
+        guard let target = admittedRenamingItem() else { return }
+        let cleaned = CardTitles.clean(library.renameDraft)
+        guard cleaned != target.item.customTitle else { return }
+        let mark = appState.storageService?.undoHistory.recordedCount ?? 0
+        appState.clipEditor(context: target.context).edit(target.item) { $0.customTitle = cleaned }
+        appState.offerUndo(since: mark)
+    }
+
+    private func removeRenamedClipTitle() {
+        defer { library.cancelRenaming() }
+        guard let target = admittedRenamingItem(), target.item.customTitle != nil else { return }
+        let mark = appState.storageService?.undoHistory.recordedCount ?? 0
+        appState.clipEditor(context: target.context).edit(target.item) { $0.customTitle = nil }
+        appState.offerUndo(since: mark)
     }
 
     private var hardSecretOverrideBinding: Binding<Bool> {

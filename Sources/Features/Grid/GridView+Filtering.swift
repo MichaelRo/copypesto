@@ -143,6 +143,7 @@ extension GridView {
             quickLookController.close()
             displayLimit = Self.initialDisplayLimit
             displayedItems = []
+            displayedItemsVersion &+= 1
             displayedIndexByID = [:]
             cachedFilteredItems = []
             cachedFilteredIDs = []
@@ -258,6 +259,7 @@ extension GridView {
         cachedFilteredItems = filtered.items
         cachedFilteredIDs = filtered.ids
         displayedItems = sliced
+        displayedItemsVersion &+= 1
         displayedIndexByID = indexByID
         selection.prune(where: isStillOffered)
         if let ids = pendingDelete, !ids.allSatisfy(isStillOffered) { pendingDelete = nil }

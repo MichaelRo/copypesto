@@ -21,9 +21,11 @@ public enum ShelfBulk {
         public var isHiddenSecret: Bool
         public var isCovered: Bool
         public var isConcealed: Bool
+        public var isPending: Bool
 
         public init(
-            id: UUID, type: ClipboardType, isNSFW: Bool, isHiddenSecret: Bool, isCovered: Bool, isConcealed: Bool
+            id: UUID, type: ClipboardType, isNSFW: Bool, isHiddenSecret: Bool, isCovered: Bool, isConcealed: Bool,
+            isPending: Bool = false
         ) {
             self.id = id
             self.type = type
@@ -31,6 +33,7 @@ public enum ShelfBulk {
             self.isHiddenSecret = isHiddenSecret
             self.isCovered = isCovered
             self.isConcealed = isConcealed
+            self.isPending = isPending
         }
     }
 
@@ -50,7 +53,7 @@ public enum ShelfBulk {
         let eligible = clips.filter {
             CardMenuModel.canMarkSensitive(
                 platform: platform, type: $0.type, isHiddenSecret: $0.isHiddenSecret, isCovered: $0.isCovered,
-                isConcealed: $0.isConcealed
+                isConcealed: $0.isConcealed, isPending: $0.isPending
             )
         }
         return SensitivityPlan(

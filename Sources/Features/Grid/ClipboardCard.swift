@@ -171,7 +171,12 @@ struct ClipboardCard: View {
         let (label, value): (String, String) = if concealed {
             {
                 let cover = coverFacts
-                return (covered ? cover.spokenLabel : cover.contentFilteredSpokenLabel, cover.spokenValue)
+                if covered {
+                    return (cover.spokenLabel, cover.spokenValue)
+                }
+                let base = cover.contentFilteredSpokenLabel
+                let spoken = personTitle.map { "\($0), \(base)" } ?? base
+                return (spoken, cover.spokenValue)
             }()
         } else {
             {
@@ -376,23 +381,18 @@ struct ClipboardCard: View {
     private var decoratedCard: some View {
         let meta = item.metadata
         let current = specimen(metadata: meta)
+        let hidesUnderlyingAX = isBlurredAsSensitive || isCoveredForPrivacy
         return standardCard(current, metadata: meta)
+            .accessibilityHidden(hidesUnderlyingAX)
             .frame(width: cardDimensions.width, height: cardDimensions.height)
             .clipShape(RoundedRectangle(cornerRadius: Self.cardCornerRadius))
             // Under the covers, which draw the mark themselves (ADR 0015), and under the focus ring.
-            .overlay(alignment: .topLeading) { markTab }
+            .overlay(alignment: .topLeading) { markTab.accessibilityHidden(hidesUnderlyingAX) }
             .overlay {
                 if item.analysisPending, item.type != .image {
                     analysisPendingOverlay
                 } else if isBlurredAsSensitive {
-                    CoveredCardFace(
-                        facts: coverFacts,
-                        cornerRadius: Self.cardCornerRadius,
-                        ringColor: isFocused || isSelected || isSuggested ? accent : nil,
-                        note: String(localized: "Sensitive content"),
-                        title: personTitle,
-                        show: performShow
-                    )
+                    sensitiveCoverOverlay
                 }
             }
             .modifier(GlassCardModifier(
@@ -414,14 +414,7 @@ struct ClipboardCard: View {
             .overlay(alignment: .topTrailing) { selectionIndicator }
             .overlay {
                 if isCoveredForPrivacy {
-                    // A neutral flat ground under the material: over the card's own tint the cover showed an image's or
-                    // a color's dominant color (D-02).
-                    CoveredCardFace(
-                        facts: coverFacts,
-                        cornerRadius: Self.cardCornerRadius,
-                        ringColor: isFocused || isSelected || isSuggested ? accent : nil,
-                        show: performShow
-                    )
+                    privacyCoverOverlay
                 }
             }
             .offset(y: isLifted ? -6 : 0)

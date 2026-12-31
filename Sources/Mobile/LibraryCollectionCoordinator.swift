@@ -22,7 +22,7 @@ final class LibraryCollectionCoordinator: NSObject {
     var lastVelocitySampleY: CGFloat?
 
     var appliedIDs: [UUID] = []
-    private var lastSourceIDsBuffer: UnsafePointer<UUID>?
+    private var lastListingVersion: UInt64?
     private var lastSourceIDsCount = -1
     private var lastScope: LibraryScope?
     private var lastScrollToTopToken = 0
@@ -120,7 +120,7 @@ final class LibraryCollectionCoordinator: NSObject {
         self.config = config
         self.collectionView = collectionView
 
-        let isLocked = config.appState.isHistoryLockedNow() || isCurrentScopeLocked()
+        let isLocked = config.appState.isHistoryLocked || isCurrentScopeLocked()
         let isCovered = config.appState.secretReveal.isContentCovered
         let isLockedOrEmpty = isLocked || config.ids.isEmpty
         let scopeChanged = lastScope.map { $0 != config.displayedScope } ?? false
@@ -262,12 +262,11 @@ final class LibraryCollectionCoordinator: NSObject {
     }
 
     private func applySnapshotIfNeeded(ids: [UUID], scopeChanged: Bool) -> (ids: [UUID], changed: Bool) {
-        let bufferAddress = ids.withUnsafeBufferPointer { $0.baseAddress }
-        if bufferAddress != nil, bufferAddress == lastSourceIDsBuffer, ids.count == lastSourceIDsCount {
+        if config.listingVersion != 0, config.listingVersion == lastListingVersion, ids.count == lastSourceIDsCount {
             return (appliedIDs, false)
         }
         let deduped = deduplicated(ids)
-        lastSourceIDsBuffer = bufferAddress
+        lastListingVersion = config.listingVersion
         lastSourceIDsCount = ids.count
         guard deduped != appliedIDs else { return (deduped, false) }
         let shouldAnimate = config.animatesChange

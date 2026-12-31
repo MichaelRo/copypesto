@@ -67,6 +67,7 @@ extension GridView {
             shouldAnimateNextRailDiff = false
             let next = Array(cachedFilteredItems.prefix(limit))
             displayedItems = next
+            displayedItemsVersion &+= 1
             displayedIndexByID = Dictionary(
                 next.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first }
             )

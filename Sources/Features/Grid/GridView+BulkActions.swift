@@ -100,7 +100,8 @@ extension GridView {
                 ShelfBulk.SensitivityCandidate(
                     id: $0.id, type: $0.type, isNSFW: $0.isCoveredByContentFilter(in: filter),
                     isHiddenSecret: $0.sensitivityRaw != nil,
-                    isCovered: coveredByCover && !revealedIDs.contains($0.id), isConcealed: false
+                    isCovered: coveredByCover && !revealedIDs.contains($0.id), isConcealed: false,
+                    isPending: $0.analysisPending
                 )
             },
             platform: .mac

@@ -42,7 +42,10 @@ final class VoiceOverContractUITests: PestoUITestCase {
 
         // Verify card actions are reachable via context menu
         firstCard.rightClick()
-        XCTAssertTrue(app.menuItems["Paste"].waitUntilExists(timeout: 5), "Paste action missing")
+        let pasteItem = app.menuItems.matching(
+            NSPredicate(format: "title == 'Paste' OR title BEGINSWITH 'Paste, '")
+        ).firstMatch
+        XCTAssertTrue(pasteItem.waitUntilExists(timeout: 5), "Paste action missing")
         XCTAssertTrue(app.menuItems["Copy"].exists, "Copy action missing")
         XCTAssertTrue(app.menuItems["Quick Look"].exists, "Quick Look action missing")
         overlay.typeKey(.escape, modifierFlags: [])

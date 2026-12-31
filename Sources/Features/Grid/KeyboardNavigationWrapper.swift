@@ -39,6 +39,7 @@ struct KeyboardNavigationWrapper<Content: View>: View {
     var onUndo: (() -> Void)?
     var onRedo: (() -> Void)?
     var searchTextIsEmpty: (() -> Bool)?
+    var hasActiveSearchFilters: (() -> Bool)?
     var searchText: (() -> String)?
     var onPasteNth: ((Int) -> Void)?
     var onShowActions: (() -> Void)?
@@ -151,6 +152,7 @@ struct KeyboardNavigationWrapper<Content: View>: View {
         coordinator.onUndo = onUndo
         coordinator.onRedo = onRedo
         coordinator.searchTextIsEmpty = searchTextIsEmpty
+        coordinator.hasActiveSearchFilters = hasActiveSearchFilters
         coordinator.searchText = searchText
         coordinator.onPasteNth = onPasteNth
         coordinator.onShowActions = onShowActions

@@ -352,13 +352,17 @@ final class AnimatedGIFClock {
 
     private func evictOldestRepsIfNeeded(adding incomingBytes: Int, keeping current: RepFrames) {
         guard totalCachedBytes + incomingBytes > Self.maxTotalCachedBytes else { return }
+        var liveTotal = 0
         var candidates: [RepFrames] = []
         let enumerator = framesByRep.objectEnumerator()
         while let next = enumerator?.nextObject() as? RepFrames {
+            liveTotal += next.cachedBytes
             if next !== current, next.cachedBytes > 0 {
                 candidates.append(next)
             }
         }
+        totalCachedBytes = liveTotal
+        guard totalCachedBytes + incomingBytes > Self.maxTotalCachedBytes else { return }
         candidates.sort { $0.lastTouched < $1.lastTouched }
         for victim in candidates where totalCachedBytes + incomingBytes > Self.maxTotalCachedBytes {
             totalCachedBytes = max(0, totalCachedBytes - victim.cachedBytes)

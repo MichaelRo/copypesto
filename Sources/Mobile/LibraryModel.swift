@@ -87,6 +87,8 @@ final class LibraryModel {
     var pendingCollectionClipIDs: [UUID] = []
     var isImportingCollection = false
     var editingCollection: Pinboard?
+    var renamingClipID: UUID?
+    var renameDraft = ""
     var pendingDelete: UUID?
     var draggingClipID: UUID?
     var draggingClipIDs: Set<UUID> = []
@@ -172,6 +174,16 @@ final class LibraryModel {
 
     func preview(_ id: UUID) {
         previewClipID = id
+    }
+
+    func beginRenaming(_ id: UUID, currentTitle: String?) {
+        renamingClipID = id
+        renameDraft = currentTitle ?? ""
+    }
+
+    func cancelRenaming() {
+        renamingClipID = nil
+        renameDraft = ""
     }
 
     func beginTextEdit(of id: UUID, text: String, revision: String) {
@@ -387,6 +399,8 @@ final class LibraryModel {
         pendingCollectionClipIDs = []
         isImportingCollection = false
         editingCollection = nil
+        renamingClipID = nil
+        renameDraft = ""
         pendingDelete = nil
         clearDrag()
         sharing = nil

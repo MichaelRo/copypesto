@@ -153,6 +153,7 @@ struct LibraryCollectionView: UIViewRepresentable {
     struct Configuration {
         let ids: [UUID]
         let indexByID: [UUID: Int]
+        var listingVersion: UInt64 = 0
         let animatesChange: Bool
         let suppressNextMoveAnimation: Bool
         let displayedScope: LibraryScope

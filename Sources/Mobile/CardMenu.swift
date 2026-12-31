@@ -171,6 +171,19 @@ struct CardMenu: View {
             )
         case .mark:
             MarkMenu(item: item)
+        case .rename:
+            Button(
+                CardTitles.clean(item.customTitle) == nil ? "Add Title" : "Rename",
+                systemImage: "pencil.line"
+            ) {
+                let id = item.id
+                let currentTitle = item.customTitle
+                card.library.presentAfterMenu {
+                    guard !card.appState.isHistoryLockedNow(),
+                          !card.appState.secretReveal.isContentCovered else { return }
+                    card.library.beginRenaming(id, currentTitle: currentTitle)
+                }
+            }
         case .showDetails:
             if CardMenuModel.textEditable(facts) {
                 Button("Edit", systemImage: "pencil") {

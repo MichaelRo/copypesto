@@ -95,9 +95,13 @@ extension ClipboardCard {
         showsTopTitleKicker || isRenamingTitle
     }
 
+    var isRenamingInStandardCard: Bool {
+        isRenamingTitle && !isBlurredAsSensitive
+    }
+
     @ViewBuilder
     var classicTitleSlot: some View {
-        if isRenamingTitle {
+        if isRenamingInStandardCard {
             renameOverlay
         } else if showsTopTitleKicker, let title = trimmedCustomTitle {
             titleKicker(title)
@@ -109,6 +113,7 @@ extension ClipboardCard {
     }
 
     func beginRenamingTitle() {
+        guard !isCoveredForPrivacy, previewsAllowed else { return }
         renameText = item.customTitle ?? ""
         isRenamingTitle = true
         renameFieldFocused = true
@@ -165,6 +170,10 @@ extension ClipboardCard {
 
     func commitTitleRename() {
         guard isRenamingTitle else { return }
+        guard !isCoveredForPrivacy else {
+            isRenamingTitle = false
+            return
+        }
         let trimmed = renameText.trimmingCharacters(in: .whitespacesAndNewlines)
         edit { $0.customTitle = trimmed.isEmpty ? nil : trimmed }
         isRenamingTitle = false
@@ -370,7 +379,7 @@ extension ClipboardCard {
     }
 
     func hideSecret(notify: Bool = true) {
-        let wasShown = revealedSecret != nil
+        let wasShown = revealedSecret != nil || secretRevealedFromOutside
         revealedSecret = nil
         if case .jwt = activePopover { activePopover = nil }
         if thumbnail != nil, item.type == .image, item.sensitivity != nil {

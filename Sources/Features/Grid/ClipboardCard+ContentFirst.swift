@@ -299,7 +299,7 @@ extension ClipboardCard {
     /// Rename keeps the card's own layout: the field takes the title's place (ADR 0015).
     @ViewBuilder
     private func pictureTitlePill(title: String?, over: CardInkOverlay) -> some View {
-        if isRenamingTitle {
+        if isRenamingInStandardCard {
             renameOverlay
                 .foregroundStyle(over.ink)
                 .padding(.horizontal, 7)
@@ -340,7 +340,7 @@ extension ClipboardCard {
         _ label: String, title: String?, fill: HexColorComponents?, over: CardInkOverlay
     )
     -> some View {
-        if isRenamingTitle {
+        if isRenamingInStandardCard {
             renameOverlay
                 .foregroundStyle(over.ink)
                 .environment(\.colorScheme, over.scheme)

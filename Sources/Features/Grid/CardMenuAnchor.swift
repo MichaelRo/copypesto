@@ -154,6 +154,7 @@ final class ShelfMenuHostView: NSView {
     var itemCount: (() -> Int)?
     var itemIDAt: ((Int) -> UUID?)?
     var indexOfItem: ((UUID) -> Int?)?
+    var buildBackgroundMenu: (() -> NSMenu?)?
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
@@ -228,15 +229,17 @@ final class ShelfMenuHostView: NSView {
             || (event.type == .leftMouseDown && event.modifierFlags.contains(.control))
         guard isContextClick else { return nil }
         let local = convert(point, from: superview)
-        guard hitCardProvider(at: local) != nil else { return nil }
+        guard hitCardProvider(at: local) != nil || buildBackgroundMenu != nil else { return nil }
         return super.hitTest(point)
     }
 
     override func menu(for event: NSEvent) -> NSMenu? {
         let local = convert(event.locationInWindow, from: nil)
-        guard let provider = hitCardProvider(at: local) else { return nil }
-        provider.onWillOpen()
-        return provider.buildMenu(self, false)
+        if let provider = hitCardProvider(at: local) {
+            provider.onWillOpen()
+            return provider.buildMenu(self, false)
+        }
+        return buildBackgroundMenu?()
     }
 }
 
@@ -254,6 +257,7 @@ struct ShelfMenuOverlayView: NSViewRepresentable {
     let itemCount: @MainActor () -> Int
     let itemIDAt: @MainActor (Int) -> UUID?
     let indexOfItem: @MainActor (UUID) -> Int?
+    var buildBackgroundMenu: (@MainActor () -> NSMenu?)?
 
     func makeCoordinator() -> Coordinator {
         Coordinator()
@@ -275,6 +279,7 @@ struct ShelfMenuOverlayView: NSViewRepresentable {
         view.itemCount = nil
         view.itemIDAt = nil
         view.indexOfItem = nil
+        view.buildBackgroundMenu = nil
     }
 
     private func sync(_ view: ShelfMenuHostView, coordinator: Coordinator) {
@@ -287,6 +292,7 @@ struct ShelfMenuOverlayView: NSViewRepresentable {
         view.itemCount = itemCount
         view.itemIDAt = itemIDAt
         view.indexOfItem = indexOfItem
+        view.buildBackgroundMenu = buildBackgroundMenu
         anchor.registerHost(view)
         dragCoordinator?.attachHostView(view)
     }

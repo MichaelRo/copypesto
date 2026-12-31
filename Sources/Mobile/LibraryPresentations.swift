@@ -143,9 +143,9 @@ struct LibraryPresentations: ViewModifier {
 
     private var anotherSheetIsUp: Bool {
         library.showsSettings || library.isComposing || library.snippetEditor != nil || library.isNamingCollection
-            || library.editingCollection != nil || library.sharing != nil || appState.pendingFill != nil
-            || appState.decodedJWT != nil || appState.showsAI || library.previewClipID != nil
-            || library.openClipID != nil && sizeClass == .compact
+            || library.editingCollection != nil || library.renamingClipID != nil || library.sharing != nil
+            || appState.pendingFill != nil || appState.decodedJWT != nil || appState.showsAI
+            || library.previewClipID != nil || library.openClipID != nil && sizeClass == .compact
     }
 
     private var approvalBinding: Binding<Bool> {

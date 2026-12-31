@@ -50,7 +50,7 @@ struct ClipPropertyChips: Equatable {
                 kind: .sensitive,
                 reversal: CardMenuModel.canMarkSensitive(
                     platform: .iOS, type: type, isHiddenSecret: false, isCovered: isCoveredForPrivacy,
-                    isConcealed: isConcealed
+                    isConcealed: isConcealed, isPending: analysisPending
                 ) ? .markNotSensitive : nil
             )
         } else {

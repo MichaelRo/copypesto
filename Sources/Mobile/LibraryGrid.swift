@@ -32,6 +32,7 @@ struct LibraryGrid: View {
     @State private var minute = Date.now
     @State private var byMeaning: [UUID] = []
     @State var listing = LibraryListing.Result(ids: [], animates: false)
+    @State private var listingVersion: UInt64 = 0
     @State private var hasListed = false
     @State private var handledSyncRevision = 0
     @State private var suppressNextMoveAnimation = false
@@ -211,6 +212,7 @@ struct LibraryGrid: View {
         LibraryCollectionView.Configuration(
             ids: ids,
             indexByID: listing.indexByID,
+            listingVersion: listingVersion,
             animatesChange: listing.animates,
             suppressNextMoveAnimation: suppressNextMoveAnimation,
             displayedScope: displayedScope,
@@ -253,7 +255,7 @@ struct LibraryGrid: View {
                 copyFocusedClip(id)
             },
             onOpenFocused: { id in
-                guard admittedFocusedItem(id) != nil else { return }
+                guard admittedFocusedItem(id, checkLockNow: true) != nil else { return }
                 library.open(id)
             }
         )
@@ -323,6 +325,7 @@ struct LibraryGrid: View {
                 smartRuleSet: activeSmartRuleSet, smartRule: smartRule
             )
         }
+        listingVersion &+= 1
         library.visibleResultCount = listing.ids.count
         library.visibleResultIDs = listing.ids
         hasListed = true
@@ -349,7 +352,7 @@ struct LibraryGrid: View {
 
 private extension LibraryGrid {
     func copyFocusedClip(_ id: UUID) {
-        guard let item = admittedFocusedItem(id) else { return }
+        guard let item = admittedFocusedItem(id, checkLockNow: true) else { return }
         if library.isSelecting {
             library.toggleSelection(id)
         } else {

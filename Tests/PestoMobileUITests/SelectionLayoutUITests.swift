@@ -10,7 +10,8 @@ final class SelectionLayoutUITests: MobileUITestCase {
 
     private func selectTwoTextClips(arguments: [String] = []) -> XCUIApplication {
         let app = launch(arguments: arguments)
-        waitForSeededClips(in: app)
+        let isAccessibilitySize = arguments.contains { $0.contains("Accessibility") }
+        waitForSeededClips(in: app, atLeast: isAccessibilitySize ? 2 : 4)
         element(MobileAccessibilityID.selectClipsButton, in: app).tap()
         cards(in: app).element(boundBy: 0).tap()
         cards(in: app).element(boundBy: 1).tap()

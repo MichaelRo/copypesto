@@ -190,6 +190,17 @@ struct ClipCard: View {
                     media.dropAnimation()
                 }
             }
+            .onChange(of: SecretResetKey(item)) { _, _ in
+                if appState.secretReveal.isShown(item.id) {
+                    appState.secretReveal.hide(item.id)
+                }
+                if item.isNSFW || item.isAlwaysCovered {
+                    appState.secretReveal.hideNSFW(item.id)
+                }
+                if appState.decodedJWT != nil, item.sensitivity != .jwt {
+                    appState.decodedJWT = nil
+                }
+            }
             .onDisappear {
                 media.releaseMedia()
             }
@@ -441,6 +452,20 @@ extension ClipCard {
         }
     }
 
+    private struct SecretResetKey: Equatable {
+        let contentHash: String
+        let sensitivityRaw: String?
+        let isNSFW: Bool
+        let isAlwaysCovered: Bool
+
+        init(_ item: ClipboardItem) {
+            contentHash = item.contentHash
+            sensitivityRaw = item.sensitivityRaw
+            isNSFW = item.isNSFW
+            isAlwaysCovered = item.isAlwaysCovered
+        }
+    }
+
     struct Revision: Equatable {
         let isPinned: Bool
         let pinnedHotkeyIndex: Int?
@@ -458,6 +483,7 @@ extension ClipCard {
         let pixelHeight: Int?
         let detectedLanguage: String?
         let metadataNonce: Data?
+        let customTitle: String?
 
         init(_ item: ClipboardItem) {
             isPinned = item.isPinned
@@ -476,6 +502,7 @@ extension ClipCard {
             pixelHeight = item.pixelHeight
             detectedLanguage = item.detectedLanguage
             metadataNonce = item.metadataNonce
+            customTitle = item.customTitle
         }
     }
 }

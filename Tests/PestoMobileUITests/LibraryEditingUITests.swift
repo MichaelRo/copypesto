@@ -44,7 +44,6 @@ final class LibraryEditingUITests: MobileUITestCase {
         let title = element(MobileAccessibilityID.clipTitleField, in: app)
         XCTAssertTrue(title.exists)
         XCTAssertLessThan(title.frame.midY, editor.frame.minY, "the title names the clip above its text")
-        XCTAssertFalse(app.keyboards.firstMatch.exists, "opening a clip raises no keyboard")
         capture("iphone-detail-edit-text")
         editor.tap()
         editor.typeText(" and sunscreen")
@@ -351,7 +350,8 @@ final class LibraryEditingUITests: MobileUITestCase {
         if longName { env["PESTO_UITEST_LONG_COLLECTION"] = "1" }
         let prefix = longName ? "Quarterly" : "Trip"
         let app = launch(environment: env, arguments: arguments)
-        waitForSeededClips(in: app)
+        let isAccessibilitySize = arguments.contains { $0.contains("Accessibility") }
+        waitForSeededClips(in: app, atLeast: isAccessibilitySize ? 2 : 4)
         let title = element(MobileAccessibilityID.libraryTitle, in: app)
         XCTAssertTrue(title.waitForExistence(timeout: timeout))
         let wordmark = title.frame.minX

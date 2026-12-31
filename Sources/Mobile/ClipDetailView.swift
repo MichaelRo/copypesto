@@ -91,11 +91,14 @@ struct ClipDetailView: View {
     private func detail(_ item: ClipboardItem) -> some View {
         let concealment = appState.secretReveal.concealment(for: item)
         let collectionAllowed = isCollectionAllowed(for: item)
+        let coveredForPrivacy = appState.secretReveal.isCoveredForPrivacy(item.id)
         return Group {
-            if collectionAllowed {
-                detailScroll(item, concealment: concealment)
-            } else {
+            if !collectionAllowed {
                 ContentUnavailableView("Collection Locked", systemImage: "lock")
+            } else if coveredForPrivacy {
+                privacyCover(item)
+            } else {
+                detailScroll(item, concealment: concealment)
             }
         }
         .background(ground.ignoresSafeArea())
@@ -104,6 +107,20 @@ struct ClipDetailView: View {
         .toolbar { toolbar(item, concealment: concealment) }
         .onChange(of: collectionAllowed) { _, allowed in
             if !allowed { clearSensitiveDetailState() }
+        }
+        .onChange(of: coveredForPrivacy) { _, covered in
+            if covered { clearSensitiveDetailState() }
+        }
+        .onChange(of: SecretResetKey(item)) { _, _ in
+            if appState.secretReveal.isShown(item.id) {
+                appState.secretReveal.hide(item.id)
+            }
+            if item.isNSFW || item.isAlwaysCovered {
+                appState.secretReveal.hideNSFW(item.id)
+            }
+            if appState.decodedJWT != nil {
+                appState.decodedJWT = nil
+            }
         }
         .task(id: TaskKey(
             id: item.id,
@@ -365,7 +382,11 @@ struct ClipDetailView: View {
         if appState.canSetTimedExpiry(of: item) {
             ClipExpiryMenu(item: item)
         }
-        if !concealment.isConcealed, item.sensitivityRaw == nil {
+        if CardMenuModel.canMarkSensitive(
+            platform: .iOS, type: item.type, isHiddenSecret: item.sensitivityRaw != nil,
+            isCovered: appState.secretReveal.isCoveredForPrivacy(item.id), isConcealed: concealment.isConcealed,
+            isPending: item.analysisPending
+        ) {
             let covered = item.isCoveredByContentFilter(in: NSFWMode.current())
             Button(
                 covered ? "Mark as Not Sensitive" : "Mark as Sensitive",
@@ -396,9 +417,43 @@ struct ClipDetailView: View {
             Task { await appState.delete([id]) }
         }
     }
+}
+
+private extension ClipDetailView {
+    struct SecretResetKey: Equatable {
+        let contentHash: String
+        let sensitivityRaw: String?
+        let isNSFW: Bool
+        let isAlwaysCovered: Bool
+
+        init(_ item: ClipboardItem) {
+            contentHash = item.contentHash
+            sensitivityRaw = item.sensitivityRaw
+            isNSFW = item.isNSFW
+            isAlwaysCovered = item.isAlwaysCovered
+        }
+    }
+
+    func privacyCover(_ item: ClipboardItem) -> some View {
+        VStack(spacing: 12) {
+            Image(systemName: "eye.slash.fill")
+                .font(.largeTitle)
+                .pestoQuiet()
+            Text(CoverFacts(item: item, number: nil, inCollection: false, now: .now).kind)
+                .font(.headline)
+            Text("Clip contents are covered.")
+                .font(.subheadline)
+                .pestoQuiet()
+            Button("Show") { appState.secretReveal.showUnderCover(item.id) }
+                .buttonStyle(.borderedProminent)
+                .accessibilityIdentifier(MobileAccessibilityID.showUnderCoverButton)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(24)
+    }
 
     @ViewBuilder
-    private func entityActionsMenu(for item: ClipboardItem, concealment: CardConcealment) -> some View {
+    func entityActionsMenu(for item: ClipboardItem, concealment: CardConcealment) -> some View {
         if !concealment.isConcealed, item.sensitivityRaw == nil, !item.analysisPending,
            item.type == .text || item.type == .code
         {
@@ -421,13 +476,11 @@ struct ClipDetailView: View {
         }
     }
 
-    private func openExternallyIfAllowed(_ url: URL, for item: ClipboardItem) {
+    func openExternallyIfAllowed(_ url: URL, for item: ClipboardItem) {
         guard !appState.isHistoryLockedNow(), appState.canUseBeforeExpiry(item) else { return }
         appState.openExternally(url)
     }
-}
 
-private extension ClipDetailView {
     func recognizedTextCard(_ text: String, item: ClipboardItem) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .center, spacing: 8) {

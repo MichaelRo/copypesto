@@ -55,16 +55,41 @@ extension ClipboardCard {
         item.isCoveredByContentFilter(in: nsfwMode) && !(isNSFWRevealed || revealedFromOutside)
     }
 
+    var sensitiveCoverOverlay: some View {
+        let onRename: (() -> Void)? = isFocused && offers(.rename) ? { beginRenamingTitle() } : nil
+        return CoveredCardFace(
+            facts: coverFacts,
+            cornerRadius: 12,
+            ringColor: isFocused || isSelected || isSuggested ? accent : nil,
+            note: String(localized: "Sensitive content"),
+            title: personTitle,
+            isRenaming: isRenamingTitle,
+            onBeginRename: onRename,
+            show: performShow,
+            titleEditor: { renameOverlay }
+        )
+    }
+
+    /// A neutral flat ground under the material: over the card's own tint the cover showed an image's or a color's
+    /// dominant color (D-02).
+    var privacyCoverOverlay: some View {
+        CoveredCardFace<EmptyView>(
+            facts: coverFacts,
+            cornerRadius: 12,
+            ringColor: isFocused || isSelected || isSuggested ? accent : nil,
+            show: performShow
+        )
+    }
+
     var renameField: some View {
         HStack(spacing: 6) {
             TextField("Title", text: $renameText)
                 .focused($renameFieldFocused)
                 .onAppear {
-                    SearchFieldCaret.isRenamingCardTitle = true
-                    SearchFieldCaret.disarmAll()
+                    SearchFieldCaret.beginCardTitleRename()
                 }
                 .onDisappear {
-                    SearchFieldCaret.isRenamingCardTitle = false
+                    SearchFieldCaret.endCardTitleRename()
                 }
                 // The context menu that started the rename is still closing, and hands the keyboard back to the shelf
                 // when it has gone, so the field asks for it a moment later.

@@ -69,6 +69,9 @@ extension MobileAppState {
             }
             switch result {
             case .saved:
+                if item.sensitivityRaw != nil || secretReveal.isShown(item.id) {
+                    secretReveal.hide(item.id)
+                }
                 await drawAgain(item, after: before)
                 offerUndo(since: mark, note: note)
                 return true

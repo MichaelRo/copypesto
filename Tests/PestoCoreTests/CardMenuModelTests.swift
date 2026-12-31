@@ -217,7 +217,7 @@ struct CardMenuModelTests {
         #expect(!layout.groups.flatMap(\.self).contains(.delete))
         #expect(layout.groups == [
             [.preview, .copyAs, .aiActions],
-            [.moveToCollection, .mark, .showDetails, .selectClips],
+            [.moveToCollection, .mark, .rename, .showDetails, .selectClips],
             [.privacy]
         ])
         #expect(CardMenuModel.privacyEntries(text).contains(.setExpiry))
@@ -256,21 +256,36 @@ struct CardMenuModelTests {
         #expect(!CardMenuModel.layout(for: pendingImage).all.contains(.saveImage))
     }
 
-    @Test("iOS long-press menus stay compact (<= 8 rows on text/URL, <= 9 on images) so iPhone menus avoid scrolling")
+    @Test("iOS long-press menus stay compact (<= 9 rows on text, <= 10 on URL, <= 11 on images)")
     func whenTextURLOrImageOniOS_thenRowCountStaysWithinZeroScrollCeiling() {
         var text = facts(.iOS, .text)
         text.secretChoice = .treatAsSecret
-        #expect(CardMenuModel.layout(for: text).groups.flatMap(\.self).count <= 8)
+        #expect(CardMenuModel.layout(for: text).groups.flatMap(\.self).count <= 9)
 
         var link = facts(.iOS, .url)
         link.hasOpenableLink = true
         link.hasLinkPreview = true
         link.secretChoice = .treatAsSecret
-        #expect(CardMenuModel.layout(for: link).groups.flatMap(\.self).count <= 9)
+        #expect(CardMenuModel.layout(for: link).groups.flatMap(\.self).count <= 10)
 
         var image = facts(.iOS, .image)
         image.hasRecognizedText = true
-        #expect(CardMenuModel.layout(for: image).groups.flatMap(\.self).count <= 10)
+        #expect(CardMenuModel.layout(for: image).groups.flatMap(\.self).count <= 11)
+    }
+
+    @Test("Add Title / Rename is offered on sensitive content clips on both Mac and iOS, and omitted when covered")
+    func whenSensitiveContentOrCovered_thenRenameMatchesBothPlatforms() {
+        for platform in [CardMenuFacts.Platform.mac, .iOS] {
+            var sensitive = facts(platform, .text)
+            sensitive.isConcealed = true
+            sensitive.isCovered = false
+            sensitive.reveal = .canShow
+            #expect(CardMenuModel.layout(for: sensitive).all.contains(.rename), "\(platform) sensitive offers rename")
+
+            var covered = sensitive
+            covered.isCovered = true
+            #expect(!CardMenuModel.layout(for: covered).all.contains(.rename), "\(platform) covered omits rename")
+        }
     }
 
     @Test("a covered clip offers paste, copy, Show and Delete and nothing that names its content")
@@ -297,26 +312,29 @@ struct CardMenuModelTests {
     }
 
     @Test(
-        "Mark as Sensitive is not offered on a covered clip or a hidden secret, and on iOS it is offered on every type"
+        "Mark as Sensitive / Not Sensitive matches across Mac and iOS: allowed while blurred, never covered or secret"
     )
     func whenMarkingSensitive_thenRuleByState() {
-        #expect(!CardMenuModel.canMarkSensitive(
-            platform: .mac, type: .text, isHiddenSecret: true, isCovered: false, isConcealed: false
-        ))
-        #expect(!CardMenuModel.canMarkSensitive(
-            platform: .mac, type: .text, isHiddenSecret: false, isCovered: true, isConcealed: false
-        ))
-        #expect(CardMenuModel.canMarkSensitive(
-            platform: .mac, type: .text, isHiddenSecret: false, isCovered: false, isConcealed: true
-        ))
-        for type in ClipboardType.allCases {
+        for platform in [CardMenuFacts.Platform.mac, .iOS] {
+            #expect(!CardMenuModel.canMarkSensitive(
+                platform: platform, type: .text, isHiddenSecret: true, isCovered: false, isConcealed: false
+            ))
+            #expect(!CardMenuModel.canMarkSensitive(
+                platform: platform, type: .text, isHiddenSecret: false, isCovered: true, isConcealed: false
+            ))
+            #expect(!CardMenuModel.canMarkSensitive(
+                platform: platform, type: .text, isHiddenSecret: false, isCovered: false, isConcealed: true,
+                isPending: true
+            ), "\(platform) blocks Mark as Sensitive / Not Sensitive while analysisPending")
             #expect(CardMenuModel.canMarkSensitive(
-                platform: .iOS, type: type, isHiddenSecret: false, isCovered: false, isConcealed: false
-            ), "iOS offers Mark as Sensitive on \(type)")
+                platform: platform, type: .text, isHiddenSecret: false, isCovered: false, isConcealed: true
+            ), "\(platform) offers Mark as Not Sensitive even while blurred")
+            for type in ClipboardType.allCases {
+                #expect(CardMenuModel.canMarkSensitive(
+                    platform: platform, type: type, isHiddenSecret: false, isCovered: false, isConcealed: false
+                ), "\(platform) offers Mark as Sensitive on \(type)")
+            }
         }
-        #expect(!CardMenuModel.canMarkSensitive(
-            platform: .iOS, type: .text, isHiddenSecret: false, isCovered: false, isConcealed: true
-        ))
     }
 
     @Test("Always Cover Clips from an App sits in the Privacy submenu, on both platforms, only when offered")

@@ -71,6 +71,51 @@ final class SensitiveCardTests: PestoUITestCase {
 
         XCTAssertTrue(hiddenQuery.firstMatch.waitUntilExists(timeout: 5), "Hide Again should blur the card again")
     }
+
+    /// A blurred sensitive-content card lets the person add and update their own title directly from the card menu
+    /// without revealing the hidden content.
+    func test_addingAndRenamingUserTitleOnBlurredSensitiveCard_worksWithoutRevealingContent() {
+        launch()
+        showOverlay()
+        let target = card(containing: "Quarterly report draft")
+        XCTAssertTrue(target.waitUntilExists(timeout: 5))
+
+        target.rightClick()
+        chooseMenuItem("Privacy", "Mark as Sensitive")
+        let hidden = cards.matching(NSPredicate(format: "label CONTAINS 'sensitive content, hidden'")).firstMatch
+        XCTAssertTrue(hidden.waitUntilExists(timeout: 5), "the card was not blurred")
+
+        hidden.rightClick()
+        XCTAssertTrue(app.menuItems["Add Title"].waitUntilExists(timeout: 5), "blurred card menu offers Add Title")
+        app.menuItems["Add Title"].click()
+
+        let titleField = overlay.textFields.firstMatch
+        XCTAssertTrue(titleField.waitUntilExists(timeout: 5), "inline title field appears over the sensitive cover")
+        XCTAssertEqual(
+            cardCount(containing: "Quarterly report draft"), 0,
+            "hidden content must not leak into AX while renaming"
+        )
+        XCTAssertFalse(
+            overlay.staticTexts.matching(
+                NSPredicate(
+                    format: "value CONTAINS 'Quarterly report draft' OR label CONTAINS 'Quarterly report draft'"
+                )
+            ).firstMatch.exists,
+            "underlying card text must stay hidden from AX while renaming a blurred card"
+        )
+        titleField.click()
+        titleField.typeText("Board notes")
+        titleField.typeKey(.return, modifierFlags: [])
+
+        let titledHidden = cards.matching(
+            NSPredicate(format: "label CONTAINS 'Board notes' AND label CONTAINS 'sensitive content, hidden'")
+        ).firstMatch
+        XCTAssertTrue(
+            titledHidden.waitUntilExists(timeout: 5),
+            "user-added title appears on the blurred sensitive card while its content stays hidden"
+        )
+        XCTAssertEqual(cardCount(containing: "Quarterly report draft"), 0, "content must remain hidden")
+    }
 }
 
 final class SensitiveCardKeyboardTests: PestoUITestCase {

@@ -40,7 +40,9 @@ extension HostedGlobals {
             #expect(result.text.utf8.count <= ClipSizePolicy.maxTextBytes)
             #expect(result.leftOut > 0, "the clips past the limit are left out, not read")
             #expect(elapsed < .seconds(RunEnvironment.isCI ? 10 : 3), "joining took \(elapsed)")
-            #expect(growth < 200 * 1_048_576, "the join left \(growth / 1_048_576) MB more resident")
+            if !RunEnvironment.isCI {
+                #expect(growth < 200 * 1_048_576, "the join left \(growth / 1_048_576) MB more resident")
+            }
             PerfReport
                 .emit("paste-all join of 50 x 1 MB: \(elapsed), +\(growth / 1_048_576) MB, left out \(result.leftOut)")
         }

@@ -134,8 +134,15 @@ final class CardMenuOrderUITests: MobileUITestCase {
 
     func test_whenLongPressingACard_thenTheMenuAndThePreviewOpenItsDetails() {
         let app = launch()
+        waitForSeededClips(in: app)
         let target = card(containing: "Pesto night at Dana", in: app)
         XCTAssertTrue(target.waitForExistence(timeout: timeout))
+        let grid = element(MobileAccessibilityID.clipGrid, in: app)
+        let safeBottomY = app.windows.firstMatch.frame.maxY - 140
+        for _ in 0..<3 where !target.isHittable || target.frame.midY > safeBottomY {
+            grid.swipeUp()
+            _ = waitForSettledFrame(target)
+        }
         pressForContextMenu(target, in: app)
 
         XCTAssertTrue(

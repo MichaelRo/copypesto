@@ -11,10 +11,22 @@ import PestoCore
 enum SearchFieldCaret {
     /// Scoped by `GridHost` so deactivating search in Shelf never disarms a search just armed in Floating Window.
     private static var armedHost: GridHost?
-    /// True while an inline card-title `TextField` is mounted on the shelf so `KeyNavCoordinator` and
-    /// `SearchFieldCaret`
-    /// never mistake the SwiftUI rename field editor for the search field.
-    static var isRenamingCardTitle = false
+    /// Refcounted while any inline card-title `TextField` is mounted on the shelf so `KeyNavCoordinator` and
+    /// `SearchFieldCaret` never mistake the SwiftUI rename field editor for the search field, even across handoffs.
+    private static var activeRenameCount = 0
+
+    static var isRenamingCardTitle: Bool {
+        activeRenameCount > 0
+    }
+
+    static func beginCardTitleRename() {
+        activeRenameCount += 1
+        disarmAll()
+    }
+
+    static func endCardTitleRename() {
+        activeRenameCount = max(0, activeRenameCount - 1)
+    }
 
     static func arm(for host: GridHost = .shelf) {
         guard !isRenamingCardTitle else { return }

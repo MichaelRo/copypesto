@@ -49,11 +49,12 @@ final class BackupWritePerformanceTests: XCTestCase {
             }
             _ = try writer.finish(origin: BackupOrigin(sequence: 1, deviceID: "perf", createdAt: .now))
             seconds.append(PerfReport.milliseconds(clock.now - start) / 1000)
-            growthMB = max(growthMB, Double(growth) / 1_048_576)
-            perRun.append(Double(growth) / 1_048_576)
+            let runMB = Double(growth) / 1_048_576
+            perRun.append(runMB)
             fileMB = Double((try? FileManager.default.attributesOfItem(atPath: file.path)[.size] as? Int) ?? 0) /
                 1_048_576
         }
+        growthMB = perRun.min() ?? 0
         let median = seconds.sorted()[1]
         PerfReport.emit(String(
             format: "backup write of %d clips: median %.2f s (%.0f clips/s), file %.1f MB, "

@@ -70,6 +70,8 @@ struct ShelfRailHostView: View {
     let revealedSecretIDs: Set<UUID>
     let shouldAnimateDiff: Bool
     let visualRevision: Int
+    let listingVersion: UInt64
+    let isFilterPending: Bool
     let syncValues: ShelfCardSharedContext.SyncValues
     let shared: ShelfCardSharedContext
     let modelContainer: ModelContainer
@@ -99,7 +101,9 @@ struct ShelfRailHostView: View {
                     shouldAnimateDiff: shouldAnimateDiff,
                     scrollToStartToken: trigger.scrollToStartToken,
                     scrollRequest: trigger.request,
-                    visualRevision: visualRevision
+                    visualRevision: visualRevision,
+                    listingVersion: listingVersion,
+                    isFilterPending: isFilterPending
                 ),
                 syncValues: syncValues,
                 shared: shared,
@@ -165,8 +169,11 @@ struct ShelfRailHostView: View {
                 .padding(.horizontal, CardMenuAnchor.leadingMargin)
                 .padding(.vertical, ShelfHeight.liftRoom / 2)
             }
+            .defaultScrollAnchor(.leading)
             .onScrollGeometryChange(for: CGFloat.self) { geo in
-                max(0, geo.contentOffset.x)
+                isRTL
+                    ? max(0, geo.contentSize.width + geo.contentInsets.leading - geo.visibleRect.maxX)
+                    : max(0, geo.visibleRect.minX + geo.contentInsets.leading)
             } action: { _, offset in
                 trigger.scrollOffsetX = offset
                 trigger.scrolledPastStart = offset > 4

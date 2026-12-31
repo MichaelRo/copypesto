@@ -98,6 +98,7 @@ extension AppState {
             if !wasLocked {
                 forgetUnlockedState(closesTextEditor: closesTextEditor, closesNewClip: false)
             } else {
+                if closesTextEditor, isTextEditorOpen { closeTextEditor?() }
                 purgeLockedHistoryCaches()
             }
         }

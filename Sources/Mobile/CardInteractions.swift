@@ -194,6 +194,7 @@ struct SelectionAwareCard: View {
     let nsfwMode: NSFWMode
     let appearance: ClipCard.Appearance
     let reorder: ClipCard.ReorderContext?
+    var isDisplayed: Bool?
     let revision: ClipCard.Revision
     @Environment(LibraryModel.self) private var library
 
@@ -206,7 +207,7 @@ struct SelectionAwareCard: View {
             item: item, width: width, height: height, collections: collections, isFocused: isFocused,
             collectionBadge: collectionBadge,
             isSelected: library.isSelecting && library.selectedClipIDs.contains(item.id),
-            nsfwMode: nsfwMode, appearance: appearance, reorder: reorder, revision: revision
+            nsfwMode: nsfwMode, appearance: appearance, reorder: reorder, isDisplayed: isDisplayed, revision: revision
         )
         .equatable()
         .opacity(isDimmed ? DragVisualTokens.sourceDimmedOpacity : 1)

@@ -32,8 +32,50 @@ extension LibraryGrid {
         )
     }
 
+    func admittedFocusedItem(_ id: UUID, allowingCompactDetail: Bool = false) -> ClipboardItem? {
+        guard !appState.isHistoryLockedNow(),
+              appState.keyRecoveryState == nil,
+              !appState.secretReveal.isContentCovered,
+              lockedScope == nil,
+              canRunGridCommand(allowingCompactDetail: allowingCompactDetail),
+              listing.indexByID[id] != nil,
+              let item = store.item(for: id),
+              !item.isDeleted else { return nil }
+        let activeCollectionID: UUID? = if case let .collection(cid) = library.filter.scope { cid } else { nil }
+        let lock = appState.secretReveal.collectionLock(locked: lockedCollectionsStored)
+        guard lock.admits(collectionID: item.collectionID, in: activeCollectionID) else { return nil }
+        return item
+    }
+
+    var focusedClipCommands: ClipCommandActions? {
+        guard let id = focusedClip, let item = admittedFocusedItem(id) else { return nil }
+        return ClipCommandActions(
+            isPinned: item.isPinned,
+            copy: {
+                guard let current = admittedFocusedItem(id) else { return }
+                Task {
+                    guard await appState.copyAsync(current) else { return }
+                    library.didCopy(current.id)
+                    Announcer.announce(String(localized: "Copied"))
+                }
+            },
+            togglePin: {
+                guard admittedFocusedItem(id) != nil else { return }
+                Task { await appState.togglePin(id) }
+            },
+            delete: {
+                guard admittedFocusedItem(id) != nil else { return }
+                library.pendingDelete = id
+            }
+        )
+    }
+
     func toggleDetail() {
-        if library.openClipID != nil { library.openClipID = nil } else if let focusedClip { library.open(focusedClip) }
+        if library.openClipID != nil {
+            library.openClipID = nil
+        } else if let focusedClip, admittedFocusedItem(focusedClip, allowingCompactDetail: true) != nil {
+            library.open(focusedClip)
+        }
     }
 
     private func canRunGridCommand(allowingCompactDetail: Bool = false) -> Bool {
@@ -62,8 +104,10 @@ extension LibraryGrid {
     }
 
     private func toggleDetailClosure() -> (() -> Void)? {
-        guard canRunGridCommand(allowingCompactDetail: true),
-              library.openClipID != nil || focusedClip != nil else { return nil }
+        guard canRunGridCommand(allowingCompactDetail: true) else { return nil }
+        let hasValidTarget = library.openClipID != nil
+            || focusedClip.flatMap { admittedFocusedItem($0, allowingCompactDetail: true) } != nil
+        guard hasValidTarget else { return nil }
         return {
             guard !appState.isHistoryLockedNow(), canRunGridCommand(allowingCompactDetail: true) else { return }
             toggleDetail()

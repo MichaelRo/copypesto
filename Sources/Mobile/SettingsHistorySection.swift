@@ -7,6 +7,7 @@ import UIKit
 struct SettingsHistorySection: View {
     @Environment(MobileAppState.self) private var appState
     @Environment(\.pestoAccent) private var accent
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Query(sort: \Pinboard.sortOrder) private var collections: [Pinboard]
     @AppStorage(Setting.cardTapAction) private var cardTapActionRaw: String
     @AppStorage(Setting.addsCopiesOnOpen) private var addsCopiesOnOpen: Bool
@@ -17,13 +18,7 @@ struct SettingsHistorySection: View {
 
     var body: some View {
         Section {
-            Picker("When you tap a clip", selection: cardTapChoice) {
-                Text("Copy").tag(CardTapAction.copy)
-                Text("Open").tag(CardTapAction.open)
-            }
-            .tint(accent)
-            .id(accent)
-            .accessibilityIdentifier(MobileAccessibilityID.cardTapPicker)
+            cardTapRow
             if cardTapChoice.wrappedValue == .open {
                 Text("Pictures open in Preview, other clips in Details. Each clip except a file gets a Copy button.")
                     .font(.footnote)
@@ -88,6 +83,25 @@ struct SettingsHistorySection: View {
                         "\(os) Settings."
                 )
             }
+        }
+    }
+
+    /// A switch, not a menu: iOS 27 adds Ask Siri to every menu and offers no way to leave it out.
+    private var cardTapRow: some View {
+        let row = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))
+        return row {
+            Text("When you tap a clip")
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityHidden(true)
+            Picker("When you tap a clip", selection: cardTapChoice) {
+                Text("Copy").tag(CardTapAction.copy)
+                Text("Open").tag(CardTapAction.open)
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .fixedSize()
+            .accessibilityIdentifier(MobileAccessibilityID.cardTapPicker)
         }
     }
 

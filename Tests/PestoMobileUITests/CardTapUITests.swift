@@ -104,10 +104,10 @@ final class CardTapUITests: MobileUITestCase {
             app.swipeUp()
         }
         XCTAssertTrue(picker.waitForExistence(timeout: timeout))
-        picker.tap()
-        let open = app.buttons["Open"].firstMatch
-        XCTAssertTrue(open.waitForExistence(timeout: timeout))
-        open.tap()
+        XCTAssertEqual(picker.buttons.allElementsBoundByIndex.map(\.label), ["Copy", "Open"])
+        XCTAssertTrue(picker.buttons["Copy"].isSelected)
+        picker.buttons["Open"].tap()
+        XCTAssertTrue(picker.buttons["Open"].isSelected)
         capture("tap-setting")
         tapDone(in: app)
 

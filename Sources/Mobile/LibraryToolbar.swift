@@ -10,6 +10,7 @@ struct LibraryToolbar: ToolbarContent {
     @Environment(MobileAppState.self) private var appState
     @Environment(LibraryModel.self) private var library
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.pestoAccent) private var accent
     @AppStorage(Setting.appTheme) private var theme: String
@@ -130,10 +131,18 @@ struct LibraryToolbar: ToolbarContent {
             }
         }
         ToolbarItem(placement: .primaryAction) {
+            let isEmpty = library.visibleResultIDs.isEmpty
+            let disabledOpacity: Double = {
+                if #available(iOS 26, *) {
+                    return contrast == .increased ? 0.55 : 0.38
+                }
+                return 1
+            }()
             Button("Select Clips", systemImage: "checklist.checked") {
                 library.beginSelection()
             }
-            .disabled(library.visibleResultIDs.isEmpty)
+            .disabled(isEmpty)
+            .opacity(isEmpty ? disabledOpacity : 1)
             .accessibilityIdentifier(MobileAccessibilityID.selectClipsButton)
         }
         if #available(iOS 26, *) {

@@ -4,13 +4,18 @@ import PestoCore
 import SwiftData
 
 extension MobileAppState {
+    @discardableResult
     func reorderCollectionClip(
         _ source: UUID, relativeTo target: UUID, side: CollectionReorder.Side, in library: LibraryModel
-    ) {
-        guard !isHistoryLockedNow(), let collectionID = library.collectionIDForReordering,
+    )
+    -> Bool {
+        guard !isHistoryLockedNow(),
+              !secretReveal.isContentCovered,
+              let collectionID = library.collectionIDForReordering,
               !LockedCollections.current().contains(collectionID),
-              let context = historyContainer?.mainContext else { return }
+              let context = historyContainer?.mainContext else { return false }
 
+        var committed = false
         report("Couldn\u{2019}t reorder the collection.") {
             let board = try context.fetch(FetchDescriptor<Pinboard>(predicate: #Predicate { $0.id == collectionID }))
                 .first
@@ -27,6 +32,8 @@ extension MobileAppState {
             let mark = undoHistory?.recordedCount ?? 0
             clipEditor(context: context).edit(changing) { $0.collectionOrder = updates[$0.id] }
             offerUndo(since: mark)
+            committed = true
         }
+        return committed
     }
 }

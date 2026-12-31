@@ -216,6 +216,20 @@ struct KeyboardCollectionSwitchTests {
     }
 
     private static func assertSettledClean(_ diagnostics: [SwitchDiagnostic], baselineWidth: CGFloat) {
+        for diag in diagnostics {
+            #expect(diag.shelfScrollViewCount == 1, "Expected single reused UIScrollView at \(diag.step)")
+        }
+        let postCommitAnomalies = diagnostics.filter { diag in
+            !diag.step.hasSuffix("-t0_pres") && (
+                diag.trailingPixelDiffPct > 1.0
+                    || diag.shelfScrollViewCount > 1
+                    || diag.maxContentWidth > baselineWidth + 40
+            )
+        }
+        #expect(
+            postCommitAnomalies.isEmpty,
+            "Expected zero post-commit phantom-card anomalies, got \(postCommitAnomalies.map(\.step))"
+        )
         let settled = diagnostics.filter { $0.step.hasSuffix("-t80_settle") && !$0.step.contains("-anim-") }
         #expect(!settled.isEmpty)
         for diag in settled {

@@ -51,15 +51,7 @@ public extension MarketingSeed {
             $0
         ) })
         let boards = try Set(completed.fetch(FetchDescriptor<Pinboard>()).map(\.id))
-        let catalog = Dictionary(uniqueKeysWithValues: sourceApps.map { ($0.bundleID, $0) })
-        for entry in entries {
-            guard let item = items[entry.id], item.collectionID == entry.collectionID,
-                  boards.contains(entry.collectionID) else { throw InstallError.incomplete(entry.id) }
-            guard let bundleID = entry.capture.sourceBundleID else { continue }
-            guard let app = catalog[bundleID],
-                  item.sourceBundleID == bundleID,
-                  item.sourceDominantColorHex == app.dominantColorHex else { throw InstallError.incomplete(entry.id) }
-        }
+        try verifyAndBackfill(entries: entries, items: items, boards: boards)
 
         let guideID = Clip.guide.id
         try service.linkPreviews.save(
@@ -86,6 +78,33 @@ public extension MarketingSeed {
         }
         try completed.saveOrRollback()
         return entries.count
+    }
+
+    @MainActor
+    private static func verifyAndBackfill(
+        entries: [Entry],
+        items: [UUID: ClipboardItem],
+        boards: Set<UUID>
+    ) throws {
+        let catalog = Dictionary(uniqueKeysWithValues: sourceApps.map { ($0.bundleID, $0) })
+        for entry in entries {
+            guard let item = items[entry.id], item.collectionID == entry.collectionID,
+                  boards.contains(entry.collectionID) else { throw InstallError.incomplete(entry.id) }
+            guard let bundleID = entry.capture.sourceBundleID else { continue }
+            guard let app = catalog[bundleID],
+                  item.sourceBundleID == bundleID else { throw InstallError.incomplete(entry.id) }
+            // On iOS `UnknownSourceApps` fills placeholder `"#888888"` / `"Unknown app"`, so backfill the fixture's
+            // dominant color and display name just like `RealisticSeed.install` (M10).
+            if item.sourceDominantColorHex == nil || item.sourceDominantColorHex == "#888888" {
+                item.sourceDominantColorHex = app.dominantColorHex
+            }
+            if item.sourceAppName == nil || item.sourceAppName == SourceAppRecord.unknownDisplayName {
+                item.sourceAppName = app.displayName
+            }
+            guard item.sourceDominantColorHex == app.dominantColorHex else {
+                throw InstallError.incomplete(entry.id)
+            }
+        }
     }
 }
 #endif

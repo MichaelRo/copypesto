@@ -16,7 +16,7 @@ struct ClipCardMenuPreview: View {
         guard !card.appState.isHistoryLocked, isAvailable,
               !card.concealment.isConcealed, card.item.sensitivityRaw == nil,
               !Motion.reduceMotion,
-              card.media.isAnimated || card.media.isLinkAnimated || card.item.mimeType?.contains("gif") == true else
+              card.media.isAnimated || card.media.isLinkAnimated || card.item.metadata.isAnimated == true else
         {
             return nil
         }

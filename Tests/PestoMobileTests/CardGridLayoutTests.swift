@@ -49,7 +49,8 @@ struct CardGridLayoutTests {
         #expect(height < CardGridLayout.cardHeight(forWidth: width))
         #expect(metrics.lines(.callout, hasTitle: true) >= 3)
         #expect(CardMetrics.compactLibraryHeight(width: width, typeSize: .large) == nil)
-        #expect(CardMetrics.compactLibraryHeight(width: 600, typeSize: .accessibility3) == nil)
+        let padHeight = try #require(CardMetrics.compactLibraryHeight(width: 600, typeSize: .accessibility3))
+        #expect(padHeight < CardGridLayout.cardHeight(forWidth: 600))
     }
 
     @Test("a card shows as many whole lines as fit, and at least one")

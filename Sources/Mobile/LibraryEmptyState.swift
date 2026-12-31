@@ -9,6 +9,8 @@ struct LibraryEmptyState: View {
     let scope: LibraryScope
     @Environment(MobileAppState.self) private var appState
     @Environment(LibraryModel.self) private var library
+    @Environment(\.pestoAccent) private var accent
+    @Environment(\.pestoAccentLabel) private var accentLabel
     @Query(sort: \Pinboard.sortOrder) private var collections: [Pinboard]
 
     var body: some View {
@@ -28,6 +30,8 @@ struct LibraryEmptyState: View {
                             )
                         }
                     }
+                    .tint(accent)
+                    .foregroundStyle(accentLabel)
                     Button("New Note", systemImage: "square.and.pencil") {
                         library.noteSavesToAll = false
                         library.isComposing = true

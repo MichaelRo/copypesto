@@ -40,7 +40,9 @@ enum DeviceAuthenticationWords {
         default: String(localized: "Your passcode before your clips show.")
         }
         guard !showsClipsOutside else { return method }
-        return method + " " + String(localized: "Widgets and AutoFill stay empty while it\u{2019}s on.")
+        return method + " " + String(
+            localized: "Widgets, AutoFill, and the Pesto keyboard stay empty while it\u{2019}s on."
+        )
     }
 
     static func unlockTitle(for biometry: LABiometryType) -> String {

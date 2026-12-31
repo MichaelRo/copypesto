@@ -36,24 +36,24 @@ enum LibraryListing {
         _ key: Key, in store: HistoryStore, order: GridOrder, smartRule: ((UUID) -> Bool)?, now: Date = .now
     )
     -> Result {
-        guard let index = store.searchIndex() else { return Result(ids: [], animates: false) }
         let kinds = key.isSearching ? key.filter.kinds : []
         let window = key.isSearching ? key.filter.dateWindow(now: now) : (cutoff: nil, before: nil)
         let sourceBundleID = key.isSearching ? key.filter.sourceBundleID : nil
         let sensitive = key.isSearching && key.filter.sensitiveOnly
         let remote = key.isSearching && key.filter.otherDevicesOnly
-        func ids(query: String) -> [UUID] {
-            key.filter.scope.ids(
-                in: index, query: query, kinds: kinds, smartRule: smartRule, hidesSensitive: key.hidesSensitive,
+        func ids(query: String) -> [UUID]? {
+            let criteria = key.filter.scope.criteria(
+                query: query, kinds: kinds, hasSmartRule: smartRule != nil, hidesSensitive: key.hidesSensitive,
                 dateCutoff: window.cutoff, dateBefore: window.before, sourceBundleID: sourceBundleID,
                 sensitiveOnly: sensitive, otherDevicesOnly: remote, now: now, collectionLock: key.collectionLock
             )
+            return store.matching(criteria, smartCollection: smartRule)
         }
+        guard let matches = ids(query: key.query) else { return Result(ids: [], animates: false) }
         let kindNames = kinds.map(\.rawValue).sorted().joined(separator: ",")
         let bounds = "\(window.cutoff != nil)|\(window.before != nil)"
         let context =
             "\(key.filter.scope)|\(key.query)|\(kindNames)|\(bounds)|\(sourceBundleID ?? "")|\(sensitive)|\(remote)"
-        let matches = ids(query: key.query)
         let arranged: [UUID]
         if case .collection = key.filter.scope, smartRule == nil {
             order.resort()
@@ -62,9 +62,9 @@ enum LibraryListing {
             arranged = order.arrange(matches, context: context)
         }
         var result = arranged
-        if !key.byMeaning.isEmpty, SemanticSearch.asksForMeaning(key.query) {
+        if !key.byMeaning.isEmpty, SemanticSearch.asksForMeaning(key.query), let allowed = ids(query: "") {
             result = SemanticSearch.merged(
-                textMatches: arranged, byMeaning: key.byMeaning, allowed: Set(ids(query: ""))
+                textMatches: arranged, byMeaning: key.byMeaning, allowed: Set(allowed)
             )
         }
         return Result(ids: result, animates: order.shouldAnimate(to: result))

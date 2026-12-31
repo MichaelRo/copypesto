@@ -15,6 +15,8 @@ struct ClipCard: View {
     var collectionBadge: CardCollectionBadge?
     var isSelected = false
     var nsfwMode: NSFWMode = .blur
+    var appearance: Appearance = .current()
+    var reorder: ReorderContext?
     /// A change saved by the storage actor (a pin, a sync) reaches this context's objects without telling the card,
     /// so the grid hands the fields the card draws from as a value; a new value redraws it.
     var revision: Revision?
@@ -29,9 +31,6 @@ struct ClipCard: View {
     @Environment(\.differentiateWithoutColorOverride) private var differentiateWithoutColorOverride
     @Environment(\.pestoSurface) private var surface
     @Environment(\.cardClock) private var cardClock
-    @AppStorage(Setting.appTheme) private var themeRaw: String
-    @AppStorage(Setting.appThemeDark) private var darkThemeRaw: String
-    @AppStorage(Setting.linkPreviews) private var linkPreviews: Bool
     @State var media = CardMediaState()
     @State private var isOnScreen = true
 
@@ -138,8 +137,8 @@ struct ClipCard: View {
                 contentHash: item.contentHash,
                 isConcealed: concealment.isConcealed,
                 isPending: item.analysisPending,
-                linkPreviews: linkPreviews,
-                allowsLinkPreview: item.type == .url && linkPreviews ? !appState.showsWelcome : true
+                linkPreviews: appearance.linkPreviews,
+                allowsLinkPreview: item.type == .url && appearance.linkPreviews ? !appState.showsWelcome : true
             )) {
                 await media.load(
                     item, container: appState.historyContainer, isShown: appState.secretReveal.isShown(item.id),
@@ -172,7 +171,7 @@ struct ClipCard: View {
                 )
             }
             .modifier(ConditionalScrollVisibilityModifier(
-                tracks: media.isAnimated || media.isLinkAnimated || item.mimeType?.contains("gif") == true,
+                tracks: media.isAnimated || media.isLinkAnimated || item.metadata.isAnimated == true,
                 onChange: { visible in
                     isOnScreen = visible
                     if !visible {
@@ -306,7 +305,7 @@ struct ClipCard: View {
     /// gave for its app.
     private var glow: CardGlow? {
         let isDark = colorScheme == .dark
-        let theme = AppTheme.resolve(light: themeRaw, dark: darkThemeRaw, isDark: isDark)
+        let theme = AppTheme.resolve(light: appearance.themeRaw, dark: appearance.darkThemeRaw, isDark: isDark)
         return Self.glow(
             for: item, apps: appState.sourceApps, themeAccentHex: theme.accentHex(dark: isDark), isDark: isDark,
             increaseContrast: contrast == .increased, isSelected: isSelected
@@ -358,6 +357,14 @@ struct ClipCard: View {
         Task { await appState.delete([id]) }
     }
 
+    @discardableResult
+    func moveInCollection(relativeTo neighbor: UUID, side: CollectionReorder.Side, collectionID: UUID) -> Bool {
+        guard !appState.isHistoryLockedNow(),
+              !appState.secretReveal.isContentCovered,
+              library.collectionIDForReordering == collectionID else { return false }
+        return appState.reorderCollectionClip(item.id, relativeTo: neighbor, side: side, in: library)
+    }
+
     func show() {
         let id = item.id
         if isCoveredForPrivacy { return appState.secretReveal.showUnderCover(id) }
@@ -399,6 +406,28 @@ struct ClipCard: View {
         let isAnimated: Bool
         let byteSize: Int
         let isLinkAnimated: Bool
+    }
+}
+
+extension ClipCard {
+    struct ReorderContext: Equatable {
+        let collectionID: UUID
+        let earlierID: UUID?
+        let laterID: UUID?
+    }
+
+    struct Appearance: Equatable {
+        let themeRaw: String
+        let darkThemeRaw: String
+        let linkPreviews: Bool
+
+        static func current(in defaults: UserDefaults = AppDefaults.store) -> Appearance {
+            Appearance(
+                themeRaw: defaults.value(for: Setting.appTheme),
+                darkThemeRaw: defaults.value(for: Setting.appThemeDark),
+                linkPreviews: defaults.value(for: Setting.linkPreviews)
+            )
+        }
     }
 
     struct Revision: Equatable {
@@ -453,6 +482,8 @@ extension ClipCard: Equatable {
             && lhs.collectionBadge == rhs.collectionBadge
             && lhs.isSelected == rhs.isSelected
             && lhs.nsfwMode == rhs.nsfwMode
+            && lhs.appearance == rhs.appearance
+            && lhs.reorder == rhs.reorder
             && lhs.revision == rhs.revision
     }
 }

@@ -214,6 +214,7 @@ struct ExcludedCopyKeepTests {
 
     @Test("picture containing an otpauth:// 2FA QR code is masked as an oauthToken secret during analysis")
     func whenImageHasOTPAuthQRCode_thenAnalysisFlagsSecret() async throws {
+        guard !OCRService.isDisabled(environment: ProcessInfo.processInfo.environment) else { return }
         let qrPNG = try makeQRPNG("otpauth://totp/Pesto:alice@example.com?secret=JBSWY3DPEHPK3PXP&issuer=Pesto")
         let input = IngestAnalysisInput(
             clipType: .image,
@@ -233,6 +234,7 @@ struct ExcludedCopyKeepTests {
 
     @Test("end-to-end StorageService ingest of otpauth:// QR image masks, blocks sync, and leaves barcode cache empty")
     func whenOTPAuthQRImageIngested_thenMaskedAndBlockedFromSyncAndUncached() async throws {
+        guard !OCRService.isDisabled(environment: ProcessInfo.processInfo.environment) else { return }
         let container = try ModelContainerSetup.makeInMemory()
         let service = StorageService(modelContainer: container, environment: .testing {
             $0.textRecognizer = NoOpRecognizer()

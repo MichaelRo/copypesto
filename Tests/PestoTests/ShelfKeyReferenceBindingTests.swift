@@ -72,7 +72,7 @@ struct ShelfKeyReferenceBindingTests {
         "⌘ A Select every clip shown": ["onSelectAll"],
         "⌘ 1–9 Paste the clip in that position": ["onPasteNth"],
         "⌘ Return Ask Pesto about the search": ["onAskFromSearch"],
-        "⌥ Return In search, select the focused result": ["onOptionReturnFromSearch"],
+        "⌥ Return In search, select the focused result (⌥Space does too)": ["onOptionReturnFromSearch"],
         "⌘ E Show or hide a covered clip (⌘Return does too)": ["onShowHidden", "onShowHidden"],
         "Tab In search, move through the filters": ["onFilterChipMove"],
         "⇧ Tab In search, move back through the filters": ["onFilterChipMove"],
@@ -82,7 +82,7 @@ struct ShelfKeyReferenceBindingTests {
         "⌘ C Copy the focused clip": ["onCopy"],
         "⌘ I Edit the clip (or show details on pictures, files and covered clips)": ["onShowDetails"],
         "⌘ Y Quick Look the focused clip": ["onQuickLook"],
-        "⌘ S Save the focused picture to Downloads": ["onSaveImage"],
+        "⌘ S Save the focused picture to Downloads or your chosen folder": ["onSaveImage"],
         "⌘ [ ] Switch collections": ["onPrevPinboard", "onNextPinboard"],
         "⌥ ⌘ [ ] Switch app filter (⌥⌘← and ⌥⌘→ do too)": [
             "onPrevAppChip", "onNextAppChip", "onPrevAppChip", "onNextAppChip"

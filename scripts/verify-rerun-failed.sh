@@ -25,10 +25,13 @@ MOBILE_SCHEME="PestoMobile"
 if [[ -f "$META" ]] && python3 -c 'import json,sys; sys.exit(0 if json.load(open(sys.argv[1])).get("skip_ui") else 1)' "$META" 2>/dev/null; then
   MOBILE_SCHEME="PestoMobileCITests"
 fi
-[[ -f "$SUMMARY" ]] || { echo "no tests-summary.json in '$RUN_DIR': run scripts/verify.sh first" >&2; exit 2; }
+[[ -f "$SUMMARY" || -f "$META" ]] || { echo "no tests-summary.json in '$RUN_DIR': run scripts/verify.sh first" >&2; exit 2; }
 
 ONLY=()
-while IFS= read -r argument; do ONLY+=("$argument"); done < <(python3 scripts/verify_failures.py "$SUMMARY" --only-testing)
+# A gate that carried the Mac tests over (--since-pass) has no summary of them.
+if [[ -f "$SUMMARY" ]]; then
+  while IFS= read -r argument; do ONLY+=("$argument"); done < <(python3 scripts/verify_failures.py "$SUMMARY" --only-testing)
+fi
 
 mobile_failed_args() {
   local json="$1"

@@ -6,7 +6,8 @@
 
 set -euo pipefail
 
-REPO_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+REPO_DIR="$(dirname "$SCRIPT_DIR")"
 RECEIPT_PATH=""
 
 while [[ $# -gt 0 ]]; do
@@ -61,13 +62,13 @@ if [[ -z "$NOTE_JSON" ]]; then
   done < <(git rev-list -n 10 HEAD 2>/dev/null || true)
 fi
 
-python3 - "$CURRENT_TREE" "$CURRENT_COMMIT" "$RECEIPT_JSON" "$NOTE_JSON" "$NOTE_SOURCE" <<'PY'
+python3 - "$CURRENT_TREE" "$CURRENT_COMMIT" "$RECEIPT_JSON" "$NOTE_JSON" "$NOTE_SOURCE" "$SCRIPT_DIR" <<'PY'
 import json
 import re
 import subprocess
 import sys
 
-current_tree, current_commit, file_raw, note_raw, note_source = sys.argv[1:6]
+current_tree, current_commit, file_raw, note_raw, note_source, script_dir = sys.argv[1:7]
 
 candidates = []
 for source, raw in [("receipt file (.build/verify-receipt.json)", file_raw), (note_source, note_raw)]:
@@ -125,6 +126,16 @@ for source, data in candidates:
     if data.get("reconciled"):
         if not str(data.get("reconciled_from") or "").strip() or not str(data.get("rerun_stamp") or "").strip():
             reasons.append(f"{source}: reconciled receipt is missing reconciled_from or rerun_stamp")
+            continue
+    if data.get("carried"):
+        delta = subprocess.run(
+            [sys.executable, f"{script_dir}/verify_delta.py", "check", "--receipt", json.dumps(data)],
+            capture_output=True,
+            text=True,
+        )
+        if delta.returncode != 0:
+            why = (delta.stdout or delta.stderr).strip().splitlines()
+            reasons.append(f"{source}: {why[-1] if why else 'its carried steps could not be checked'}")
             continue
     if data.get("dirty"):
         reasons.append(f"{source}: gate ran on a dirty working tree; release requires a clean tree")

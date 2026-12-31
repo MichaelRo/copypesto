@@ -733,6 +733,10 @@ review-grid: ## [Test] Build scoped multi-agent review grid and run static diff 
 verify: ## [Test] Full gate: lint, Core tests, build, hosted + UI tests, screenshots (scripts/verify.sh; about an hour with the UI tests)
 	scripts/verify.sh
 
+.PHONY: verify-since-pass
+verify-since-pass: ## [Test] Full gate without the steps that no change since the last whole pass can reach (scripts/verify.sh --since-pass)
+	scripts/verify.sh --since-pass
+
 .PHONY: verify-local
 verify-local: ## [Test] Local-only release gate: Mac + iOS UI tests, snapshots and memory budget (scripts/verify.sh --local-only)
 	scripts/verify.sh --local-only

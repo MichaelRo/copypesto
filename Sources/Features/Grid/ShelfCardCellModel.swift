@@ -120,12 +120,14 @@ extension ShelfCardSharedContext {
         func visualRevision(
             mediaRevision: Int,
             filterEditGeneration: Int,
+            storeRevision: Int,
             selectedCollectionID: UUID?
         )
         -> Int {
             var hasher = Hasher()
             hasher.combine(mediaRevision)
             hasher.combine(filterEditGeneration)
+            hasher.combine(storeRevision)
             hasher.combine(isLight)
             hasher.combine(hideSecretsGeneration)
             hasher.combine(showRequest?.token)
@@ -211,6 +213,7 @@ final class ShelfCardCellModel {
         let isSuggested: Bool
         let revealedFromOutside: Bool
         let secretRevealedFromOutside: Bool
+        var drawnStateHash: Int = 0
     }
 
     let shared: ShelfCardSharedContext
@@ -222,9 +225,20 @@ final class ShelfCardCellModel {
     var isSuggested = false
     var revealedFromOutside = false
     var secretRevealedFromOutside = false
+    var drawnStateHash = 0
 
     init(shared: ShelfCardSharedContext) {
         self.shared = shared
+    }
+
+    static func cellDrawnHash(of item: ClipboardItem) -> Int {
+        var hasher = Hasher()
+        hasher.combine(TextArrival.drawnHash(of: item))
+        hasher.combine(item.isAlwaysCovered)
+        hasher.combine(item.analysisPending)
+        hasher.combine(item.byteSize)
+        hasher.combine(item.previewNonce)
+        return hasher.finalize()
     }
 
     func apply(_ config: Configuration) {
@@ -238,6 +252,7 @@ final class ShelfCardCellModel {
         if secretRevealedFromOutside != config.secretRevealedFromOutside {
             secretRevealedFromOutside = config.secretRevealedFromOutside
         }
+        if drawnStateHash != config.drawnStateHash { drawnStateHash = config.drawnStateHash }
     }
 
     /// Clears the clip reference when the cell leaves the viewport, locks, or hides, ensuring immediate `onDisappear`
@@ -249,6 +264,7 @@ final class ShelfCardCellModel {
         if isSuggested { isSuggested = false }
         if revealedFromOutside { revealedFromOutside = false }
         if secretRevealedFromOutside { secretRevealedFromOutside = false }
+        if drawnStateHash != 0 { drawnStateHash = 0 }
     }
 }
 
@@ -302,35 +318,91 @@ struct ShelfCardCellRoot: View {
         shared: ShelfCardSharedContext
     )
     -> some View {
-        let context = shared.rowContext
-        let idx = model.index
-        // Computed inside SwiftUI's `body` so SwiftData `@Model` observation tracks all 9 visual fields per cell and
-        // re-renders only this cell (and fires `.onChange(of: drawnStateHash)` per ADR 0003) on in-place edits.
-        let drawnHash = TextArrival.drawnHash(of: item)
-        return ClipboardCard(
+        let drawnHash = model.drawnStateHash != 0 ? model.drawnStateHash : ShelfCardCellModel.cellDrawnHash(of: item)
+        return Self.cardView(
+            item: item,
+            index: model.index,
+            isFocused: isFocused,
+            revealsDetail: revealsDetail,
+            isSelected: model.isSelected,
+            hasSelection: model.hasSelection,
+            isFlashing: model.isFlashing,
+            isSuggested: model.isSuggested,
+            revealedFromOutside: model.revealedFromOutside,
+            secretRevealedFromOutside: model.secretRevealedFromOutside,
+            drawnHash: drawnHash,
+            rowContext: shared.rowContext,
+            appState: shared.appState,
+            focusAnchor: shared.focusAnchor,
+            scrollState: shared.scrollState,
+            cardInsertion: shared.cardInsertion,
+            showRequest: shared.showRequest,
+            unavailableHotkeySlots: shared.unavailableHotkeySlots,
+            previewsAllowed: shared.previewsAllowed,
+            hideSecretsGeneration: shared.hideSecretsGeneration,
+            canRevealHidden: shared.canRevealHidden,
+            inCollection: shared.inCollection,
+            displayedCount: shared.displayedCount,
+            cardDimensions: shared.cardDimensions,
+            onReorderItem: shared.onReorderItem,
+            onReorderAccessibilityMove: shared.onReorderAccessibilityMove
+        )
+    }
+
+    // swiftlint:disable:next function_parameter_count
+    static func cardView(
+        item: ClipboardItem,
+        index idx: Int,
+        isFocused: Bool,
+        revealsDetail: Bool,
+        isSelected: Bool,
+        hasSelection: Bool,
+        isFlashing: Bool,
+        isSuggested: Bool,
+        revealedFromOutside: Bool,
+        secretRevealedFromOutside: Bool,
+        drawnHash: Int,
+        rowContext context: GridView.CardRowContext,
+        appState: AppState,
+        focusAnchor: CardMenuAnchor,
+        scrollState: ShelfScrollState,
+        cardInsertion: CardInsertionModel,
+        showRequest: ShowRequest?,
+        unavailableHotkeySlots: Set<Int>,
+        previewsAllowed: Bool,
+        hideSecretsGeneration: Int,
+        canRevealHidden: Bool,
+        inCollection: Bool,
+        displayedCount: Int,
+        cardDimensions: CGSize,
+        onReorderItem: @escaping (UUID, UUID, CollectionReorder.Side) -> Void,
+        onReorderAccessibilityMove: @escaping (UUID, Int) -> Void
+    )
+    -> some View {
+        ClipboardCard(
             item: item,
             isFocused: isFocused,
-            focusAnchor: shared.focusAnchor,
+            focusAnchor: focusAnchor,
             shortcutNumber: idx < 9 ? idx + 1 : nil,
             revealsDetail: revealsDetail,
             detailSuppressed: context.detailSuppressed,
-            scrollState: shared.scrollState,
-            isSelected: model.isSelected,
-            hasSelection: model.hasSelection,
-            showRequest: shared.showRequest,
-            isFlashing: model.isFlashing,
-            unavailableHotkeySlots: shared.unavailableHotkeySlots,
+            scrollState: scrollState,
+            isSelected: isSelected,
+            hasSelection: hasSelection,
+            showRequest: showRequest,
+            isFlashing: isFlashing,
+            unavailableHotkeySlots: unavailableHotkeySlots,
             isPrivacyBlurred: context.isBlurred,
             availableCollections: context.collections,
-            revealedFromOutside: model.revealedFromOutside,
-            secretRevealedFromOutside: model.secretRevealedFromOutside,
-            previewsAllowed: shared.previewsAllowed,
-            mayFetchPreview: { [weak appState = shared.appState] in appState?.isHistoryLockedNow() == false },
-            hideSecretsGeneration: shared.hideSecretsGeneration,
-            canRevealHidden: shared.canRevealHidden,
-            isSuggested: model.isSuggested,
+            revealedFromOutside: revealedFromOutside,
+            secretRevealedFromOutside: secretRevealedFromOutside,
+            previewsAllowed: previewsAllowed,
+            mayFetchPreview: { [weak appState] in appState?.isHistoryLockedNow() == false },
+            hideSecretsGeneration: hideSecretsGeneration,
+            canRevealHidden: canRevealHidden,
+            isSuggested: isSuggested,
             showsFirstCopyTime: context.showsFirstCopyTime,
-            inCollection: shared.inCollection,
+            inCollection: inCollection,
             isPinned: item.isPinned,
             isRemote: item.isRemote || item.syncOrigin != nil,
             analysisPending: item.analysisPending,
@@ -342,32 +414,32 @@ struct ShelfCardCellRoot: View {
         .equatable()
         .modifier(CardDragSourceDimmer(itemID: item.id))
         .overlay {
-            CardInsertionBarOverlay(itemID: item.id, model: shared.cardInsertion)
+            CardInsertionBarOverlay(itemID: item.id, model: cardInsertion)
         }
         .modifier(ConditionalCardDropModifier(
             isActive: context.acceptsReorderDrop,
-            appState: shared.appState,
+            appState: appState,
             targetID: item.id,
-            cardWidth: shared.cardDimensions.width,
+            cardWidth: cardDimensions.width,
             canReorder: context.showsFirstCopyTime,
-            insertion: shared.cardInsertion,
+            insertion: cardInsertion,
             onReorder: { sourceID, side in
-                shared.onReorderItem(sourceID, item.id, side)
+                onReorderItem(sourceID, item.id, side)
             }
         ))
         .accessibilityActions {
             reorderAccessibilityActions(
                 for: item,
                 at: idx,
-                total: shared.displayedCount,
+                total: displayedCount,
                 enabled: context.showsFirstCopyTime && !context.isBlurred,
-                onMove: shared.onReorderAccessibilityMove
+                onMove: onReorderAccessibilityMove
             )
         }
     }
 
     @ViewBuilder
-    private func reorderAccessibilityActions(
+    private static func reorderAccessibilityActions(
         for item: ClipboardItem,
         at idx: Int,
         total: Int,

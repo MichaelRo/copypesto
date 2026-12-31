@@ -103,15 +103,15 @@ extension AppState {
 
     /// Central search teardown used by Cancel/Esc, host switching, Floating Window hide, and History Lock (M6).
     func deactivateSearch(clearingText: Bool = true) {
-        isSearchActive = false
-        showsCustomDateRange = false
-        noResultsAdvice = nil
+        if isSearchActive { isSearchActive = false }
+        if showsCustomDateRange { showsCustomDateRange = false }
+        if noResultsAdvice != nil { noResultsAdvice = nil }
         cancelAsk()
-        lastAsk = nil
-        programmaticSearchText = nil
-        filterChipCursor = nil
-        clearSearchFilters()
-        if clearingText { searchText = "" }
+        if lastAsk != nil { lastAsk = nil }
+        if programmaticSearchText != nil { programmaticSearchText = nil }
+        if filterChipCursor != nil { filterChipCursor = nil }
+        if searchFilters != ShelfSearchFilters() { clearSearchFilters() }
+        if clearingText, !searchText.isEmpty { searchText = "" }
     }
 
     /// A key typed on the shelf with no search open opens the search with that key. Keys that arrive before the field

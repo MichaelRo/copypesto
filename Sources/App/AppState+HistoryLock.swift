@@ -88,10 +88,18 @@ extension AppState {
         let wasLocked = isHistoryLocked
         // Once locked, only an unlock or switching the lock off opens it: a longer timeout chosen meanwhile must not.
         let staysLocked = wasLocked && AppDefaults.store.value(for: Setting.biometricLockEnabled)
-        isHistoryLocked = staysLocked || historyLockIsDue
-        // Decrypted previews must not outlive the lock, and neither may what could be undone.
-        if isHistoryLocked {
-            forgetUnlockedState(closesTextEditor: closesTextEditor, closesNewClip: false)
+        let nextLocked = staysLocked || historyLockIsDue
+        if isHistoryLocked != nextLocked {
+            isHistoryLocked = nextLocked
+        }
+        // Decrypted previews must not outlive the lock, and neither may what could be undone. Avoid mutating
+        // `@Observable` search/UI flags when already locked so SwiftUI reads during `body` never loop.
+        if nextLocked {
+            if !wasLocked {
+                forgetUnlockedState(closesTextEditor: closesTextEditor, closesNewClip: false)
+            } else {
+                purgeLockedHistoryCaches()
+            }
         }
     }
 

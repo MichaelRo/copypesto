@@ -32,6 +32,7 @@ struct SelectionActionBar: View {
     static let bottomInset: CGFloat = (ShelfHeight.liftRoom / 2 + ShelfHeight.bottomSlot - 30) / 2
 
     @Environment(\.pestoAccent) private var accent
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
@@ -62,14 +63,16 @@ struct SelectionActionBar: View {
                 .foregroundStyle(accent)
                 .accessibilityHidden(true)
             HStack(spacing: 4) {
+                let ink: Color = colorScheme == .light ? Color.black.opacity(0.92) : .primary
                 Text(verbatim: "\(count)")
                     .scaledFont(size: 12, weight: .semibold, maxScale: 1.3)
+                    .foregroundStyle(ink)
                     .monospacedDigit()
                     .contentTransition(.numericText())
                     .animation(Motion.animation(.pestoQuick), value: count)
                 Text(hiddenCount > 0 ? "selected, \(hiddenCount) not shown" : "selected")
-                    .scaledFont(size: 12, maxScale: 1.3)
-                    .foregroundStyle(.primary)
+                    .scaledFont(size: 12, weight: .medium, maxScale: 1.3)
+                    .foregroundStyle(ink)
             }
             .accessibilityElement(children: .ignore)
             .accessibilityAddTraits(.isStaticText)

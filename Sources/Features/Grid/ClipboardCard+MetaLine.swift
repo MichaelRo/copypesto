@@ -488,12 +488,13 @@ private extension View {
         if style.onPicture {
             padding(.horizontal, 5)
                 .padding(.vertical, 2)
-                .background(
-                    surface.opacity(PictureScrim.pillOpacity), in: RoundedRectangle(cornerRadius: 5, style: .continuous)
-                )
-                .overlay {
+                .background {
                     RoundedRectangle(cornerRadius: 5, style: .continuous)
-                        .strokeBorder(Color.primary.opacity(0.32), lineWidth: 1)
+                        .fill(surface.opacity(PictureScrim.pillOpacity))
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 5, style: .continuous)
+                                .strokeBorder(Color.primary.opacity(0.32), lineWidth: 1)
+                        }
                 }
         } else {
             self

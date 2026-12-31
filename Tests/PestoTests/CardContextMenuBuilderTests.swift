@@ -105,7 +105,8 @@ struct CardContextMenuBuilderTests {
         #expect(titles.contains("Copy As"))
         #expect(!titles.contains("Paste As\u{2026}"))
         #expect(!titles.contains("Copy As\u{2026}"))
-        #expect(titles.contains("Show Details"))
+        #expect(titles.contains("Edit"))
+        #expect(!titles.contains("Show Details"))
         #expect(!titles.contains("Show Details\u{2026}"))
         #expect(titles.contains("Add Title"))
         #expect(!titles.contains("Add Title\u{2026}"))
@@ -127,7 +128,7 @@ struct CardContextMenuBuilderTests {
         #expect(copyAlt.keyEquivalent == "c")
         #expect(copyAlt.keyEquivalentModifierMask == [.command, .option])
 
-        let detailsIndex = try #require(menu.items.firstIndex { $0.title == "Show Details" })
+        let detailsIndex = try #require(menu.items.firstIndex { $0.title == "Edit" })
         #expect(menu.items[detailsIndex].keyEquivalent == "i")
         #expect(menu.items[detailsIndex].keyEquivalentModifierMask == [.command])
 

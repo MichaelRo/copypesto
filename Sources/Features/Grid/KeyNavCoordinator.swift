@@ -106,21 +106,9 @@ final class KeyNavCoordinator {
     var onTokenAutocompleteKey: ((UInt16) -> Bool)?
 
     private var monitor: Any?
+    private var menuObservers: [any NSObjectProtocol] = []
+    private var activeMenuDepth = 0
     private(set) var isCurrentEventRepeat = false
-
-    func start() {
-        guard monitor == nil else { return }
-        monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
-            guard let self else { return event }
-            return self.handle(event)
-        }
-    }
-
-    func stop() {
-        guard let obs = monitor else { return }
-        NSEvent.removeMonitor(obs)
-        monitor = nil
-    }
 
     isolated deinit {
         stop()
@@ -130,7 +118,7 @@ final class KeyNavCoordinator {
     func handle(_ event: NSEvent) -> NSEvent? {
         isCurrentEventRepeat = event.isARepeat
         defer { isCurrentEventRepeat = false }
-        guard isOverlayVisible else { return event }
+        guard isOverlayVisible, activeMenuDepth == 0 else { return event }
         if onQuickLookKey?(event) == true { return nil }
         guard let hostWindow, event.window === hostWindow else { return event }
         guard !isEditingCollection else { return event }
@@ -574,5 +562,38 @@ private extension KeyNavCoordinator {
             return nil
         }
         return chars
+    }
+
+    func start() {
+        guard monitor == nil else { return }
+        let center = NotificationCenter.default
+        // Deliver synchronously (`queue: nil`): `NSMenu.popUp` runs in `NSEventTrackingRunLoopMode`, which defers
+        // `OperationQueue.main` blocks until after the menu closes.
+        menuObservers = [
+            center.addObserver(forName: NSMenu.didBeginTrackingNotification, object: nil, queue: nil) { [weak self] _ in
+                MainActor.assumeIsolated { self?.activeMenuDepth += 1 }
+            },
+            center.addObserver(forName: NSMenu.didEndTrackingNotification, object: nil, queue: nil) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    self.activeMenuDepth = max(0, self.activeMenuDepth - 1)
+                }
+            }
+        ]
+        monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            guard let self else { return event }
+            return self.handle(event)
+        }
+    }
+
+    func stop() {
+        for observer in menuObservers {
+            NotificationCenter.default.removeObserver(observer)
+        }
+        menuObservers.removeAll()
+        activeMenuDepth = 0
+        guard let obs = monitor else { return }
+        NSEvent.removeMonitor(obs)
+        monitor = nil
     }
 }

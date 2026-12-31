@@ -151,6 +151,8 @@ final class ShelfRailScrollView: NSScrollView {
 /// when right-clicking empty rail space outside any card.
 @MainActor
 final class ShelfRailCollectionView: NSCollectionView {
+    static let fullPrepareLimit = 30
+
     var buildBackgroundMenu: (() -> NSMenu?)?
 
     override func acceptsFirstMouse(for _: NSEvent?) -> Bool {

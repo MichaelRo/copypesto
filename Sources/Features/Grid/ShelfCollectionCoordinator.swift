@@ -364,13 +364,23 @@ final class ShelfCollectionCoordinator: NSObject, NSCollectionViewDelegate {
     }
 
     func reconfigureVisibleCells(in collectionView: ShelfRailCollectionView) {
+        var reconfigured = Set<ObjectIdentifier>()
         for indexPath in collectionView.indexPathsForVisibleItems() {
             let id = dataSource?.itemIdentifier(for: indexPath)
                 ?? (itemIDs.indices.contains(indexPath.item) ? itemIDs[indexPath.item] : nil)
             guard let id,
                   let index = indexByID[id],
                   let cell = collectionView.item(at: indexPath) as? ShelfCollectionItem else { continue }
+            reconfigured.insert(ObjectIdentifier(cell))
             configure(cell: cell, id: id, index: index)
+        }
+        // In small rails (<= 30 items, prepared across the full strip for VoiceOver and UI tests), keep prepared
+        // offscreen cells in sync when clips are pinned, marked, edited, or treated as secret.
+        if itemIDs.count <= ShelfRailCollectionView.fullPrepareLimit {
+            for cell in configuredCells.allObjects where !reconfigured.contains(ObjectIdentifier(cell)) {
+                guard let id = cell.cellModel?.item?.id, let index = indexByID[id] else { continue }
+                configure(cell: cell, id: id, index: index)
+            }
         }
     }
 
@@ -388,7 +398,8 @@ final class ShelfCollectionCoordinator: NSObject, NSCollectionViewDelegate {
             isFlashing: state.flashedID == id,
             isSuggested: state.suggestedID == id,
             revealedFromOutside: state.revealedCoverIDs.contains(id),
-            secretRevealedFromOutside: state.revealedSecretIDs.contains(id)
+            secretRevealedFromOutside: state.revealedSecretIDs.contains(id),
+            drawnStateHash: ShelfCardCellModel.cellDrawnHash(of: item)
         )
         cell.configure(with: config, shared: shared)
     }

@@ -167,10 +167,13 @@ extension GridView {
         let visualRevision = syncValues.visualRevision(
             mediaRevision: mediaRevision,
             filterEditGeneration: filterEditGeneration,
+            storeRevision: appState.historyStore?.revision ?? 0,
             selectedCollectionID: appState.selectedCollectionID
         )
+        let totalLibraryCount = appState.historyStore?.items.count ?? cachedFilteredItems.count
         return ShelfRailHostView(
             trigger: scrollTrigger,
+            usesPooledRail: totalLibraryCount > ShelfRailCollectionView.fullPrepareLimit,
             items: railItems,
             totalCount: cachedFilteredItems.count,
             isHidden: appState.isHistoryLocked,

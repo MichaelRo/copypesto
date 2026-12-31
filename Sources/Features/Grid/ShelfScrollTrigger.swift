@@ -49,9 +49,12 @@ struct ShelfCollectionTransitionView<Content: View>: View {
 }
 
 /// Isolates `@Observable ShelfScrollTrigger` reads from `GridView.body` so programmatic focus scrolls (arrow keys)
-/// update only `ShelfCollectionView` without re-evaluating `GridView.body` (P1-3, P2-2).
+/// update only the rail without re-evaluating `GridView.body` (P1-3, P2-2).
+/// Small histories (`<= 30` clips) render inline in a SwiftUI `ScrollView` so VoiceOver and UI automation reach every
+/// clip immediately; larger histories (`> 30` clips, up to 5,000+) use the recycled `NSCollectionView` rail.
 struct ShelfRailHostView: View {
     let trigger: ShelfScrollTrigger
+    let usesPooledRail: Bool
     let items: [ClipboardItem]
     let totalCount: Int
     let isHidden: Bool
@@ -77,35 +80,126 @@ struct ShelfRailHostView: View {
     let buildBackgroundMenu: () -> NSMenu?
 
     var body: some View {
-        ShelfCollectionView(
-            state: ShelfCollectionView.SnapshotState(
-                items: items,
-                totalCount: totalCount,
-                isHidden: isHidden,
-                isHostVisible: isHostVisible,
-                isHistoryLocked: isHistoryLocked,
-                isPrivacyBlurred: isPrivacyBlurred,
-                cardSize: cardSize,
-                isRTL: isRTL,
-                selection: selection,
-                flashedID: flashedID,
-                suggestedID: suggestedID,
-                revealedCoverIDs: revealedCoverIDs,
-                revealedSecretIDs: revealedSecretIDs,
-                shouldAnimateDiff: shouldAnimateDiff,
-                scrollToStartToken: trigger.scrollToStartToken,
-                scrollRequest: trigger.request,
-                visualRevision: visualRevision
-            ),
-            syncValues: syncValues,
-            shared: shared,
-            scrollTrigger: trigger,
-            modelContainer: modelContainer,
-            onLiveScrollChanged: onLiveScrollChanged,
-            onDiscreteScroll: onDiscreteScroll,
-            onPointerMoved: onPointerMoved,
-            onNeedsMoreItems: onNeedsMoreItems,
-            buildBackgroundMenu: buildBackgroundMenu
-        )
+        if usesPooledRail {
+            ShelfCollectionView(
+                state: ShelfCollectionView.SnapshotState(
+                    items: items,
+                    totalCount: totalCount,
+                    isHidden: isHidden,
+                    isHostVisible: isHostVisible,
+                    isHistoryLocked: isHistoryLocked,
+                    isPrivacyBlurred: isPrivacyBlurred,
+                    cardSize: cardSize,
+                    isRTL: isRTL,
+                    selection: selection,
+                    flashedID: flashedID,
+                    suggestedID: suggestedID,
+                    revealedCoverIDs: revealedCoverIDs,
+                    revealedSecretIDs: revealedSecretIDs,
+                    shouldAnimateDiff: shouldAnimateDiff,
+                    scrollToStartToken: trigger.scrollToStartToken,
+                    scrollRequest: trigger.request,
+                    visualRevision: visualRevision
+                ),
+                syncValues: syncValues,
+                shared: shared,
+                scrollTrigger: trigger,
+                modelContainer: modelContainer,
+                onLiveScrollChanged: onLiveScrollChanged,
+                onDiscreteScroll: onDiscreteScroll,
+                onPointerMoved: onPointerMoved,
+                onNeedsMoreItems: onNeedsMoreItems,
+                buildBackgroundMenu: buildBackgroundMenu
+            )
+        } else {
+            smallRail
+        }
+    }
+
+    private var smallRail: some View {
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: CardMenuAnchor.cardSpacing) {
+                    ForEach(Array(items.enumerated()), id: \.element.id) { idx, item in
+                        FocusBoundCard(
+                            focusState: shared.focusState,
+                            index: idx,
+                            itemID: item.id
+                        ) { isFocused, revealsDetail in
+                            if syncValues.isLight {
+                                LightCard(item: item, isFocused: isFocused)
+                            } else {
+                                ShelfCardCellRoot.cardView(
+                                    item: item,
+                                    index: idx,
+                                    isFocused: isFocused,
+                                    revealsDetail: revealsDetail,
+                                    isSelected: selection.contains(item.id),
+                                    hasSelection: !selection.isEmpty,
+                                    isFlashing: flashedID == item.id,
+                                    isSuggested: suggestedID == item.id,
+                                    revealedFromOutside: revealedCoverIDs.contains(item.id),
+                                    secretRevealedFromOutside: revealedSecretIDs.contains(item.id),
+                                    drawnHash: ShelfCardCellModel.cellDrawnHash(of: item),
+                                    rowContext: syncValues.rowContext,
+                                    appState: syncValues.appState,
+                                    focusAnchor: shared.focusAnchor,
+                                    scrollState: shared.scrollState,
+                                    cardInsertion: shared.cardInsertion,
+                                    showRequest: syncValues.showRequest,
+                                    unavailableHotkeySlots: syncValues.unavailableHotkeySlots,
+                                    previewsAllowed: syncValues.previewsAllowed,
+                                    hideSecretsGeneration: syncValues.hideSecretsGeneration,
+                                    canRevealHidden: syncValues.canRevealHidden,
+                                    inCollection: syncValues.inCollection,
+                                    displayedCount: syncValues.displayedCount,
+                                    cardDimensions: cardSize,
+                                    onReorderItem: syncValues.onReorderItem,
+                                    onReorderAccessibilityMove: syncValues.onReorderAccessibilityMove
+                                )
+                            }
+                        }
+                        .id(item.id)
+                    }
+                }
+                .padding(.horizontal, CardMenuAnchor.leadingMargin)
+                .padding(.vertical, ShelfHeight.liftRoom / 2)
+            }
+            .onScrollGeometryChange(for: CGFloat.self) { geo in
+                max(0, geo.contentOffset.x)
+            } action: { _, offset in
+                trigger.scrollOffsetX = offset
+                trigger.scrolledPastStart = offset > 4
+            }
+            .onScrollPhaseChange { _, phase in
+                onLiveScrollChanged(phase != .idle)
+            }
+            .onContinuousHover { phase in
+                if case .active = phase {
+                    onPointerMoved(NSEvent.mouseLocation)
+                }
+            }
+            .onChange(of: trigger.scrollToStartToken) { _, _ in
+                if let firstID = trigger.leadingItemID ?? items.first?.id {
+                    proxy.scrollTo(firstID, anchor: .leading)
+                }
+            }
+            .onChange(of: trigger.request?.token) { _, _ in
+                guard let req = trigger.request else { return }
+                if req.animated, let anim = Motion.animation(.pestoQuick) {
+                    withAnimation(anim) { proxy.scrollTo(req.id, anchor: .center) }
+                } else {
+                    proxy.scrollTo(req.id, anchor: .center)
+                }
+            }
+            .environment(\.cardActions, syncValues.cardActions)
+            .environment(\.clipEditor, syncValues.clipEditor)
+            .environment(\.cardDragCoordinator, shared.dragCoordinator)
+            .opacity(isHidden ? 0 : 1)
+            .allowsHitTesting(!isHidden)
+            .accessibilityHidden(isHidden)
+            .accessibilityLabel(String(localized: "Clips"))
+            .accessibilityValue(CountText.clips(totalCount))
+        }
     }
 }

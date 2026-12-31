@@ -237,15 +237,10 @@ struct ClipboardCard: View {
             .onChange(of: drawnStateHash) { _, _ in
                 isRenamingTitle = false
                 if case .jwt = activePopover { activePopover = nil }
-                if item.sensitivityRaw == nil {
-                    if revealedSecret != nil { hideSecret() }
-                } else if revealedSecret != nil {
-                    revealedSecret = HiddenClipReveal.revealed(item)
-                    if revealedSecret == nil { hideSecret() }
+                if revealedSecret != nil || secretRevealedFromOutside {
+                    hideSecret()
                 }
-                if (item.sensitivityRaw != nil && revealedSecret != .picture)
-                    || item.isNSFW || item.isAlwaysCovered || item.isSVGSource
-                {
+                if item.sensitivityRaw != nil || item.isNSFW || item.isAlwaysCovered || item.isSVGSource {
                     releaseOffscreenThumbnail()
                 }
                 if item.isNSFW || item.isAlwaysCovered {

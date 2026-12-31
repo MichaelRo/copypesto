@@ -399,7 +399,10 @@ struct CommandBarView: View {
         /// chips themselves).
         func group(_ caption: LocalizedStringKey, id: String, _ group: [FilterEntry]) -> some View {
             HStack(spacing: 4) {
-                ForEach(group, id: \.id) { filterChip($0, hasCursor: appState.filterChipCursor == indexOf[$0.id]) }
+                ForEach(group, id: \.id) { entry in
+                    filterChip(entry, hasCursor: appState.filterChipCursor == indexOf[entry.id])
+                        .id(entry.id)
+                }
             }
             .accessibilityElement(children: .contain)
             .accessibilityLabel(caption)

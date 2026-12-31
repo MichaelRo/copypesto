@@ -138,7 +138,7 @@ struct SnippetEditorView: View {
             )) {
                 Text("Also paste it with \u{2303}\(slot) from any app")
             }
-            .toggleStyle(.checkbox)
+            .pestoCheckboxToggleStyle()
         } else {
             Text("Esc cancels. \u{2318}Return saves.").pestoCaption()
         }

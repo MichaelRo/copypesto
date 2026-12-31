@@ -85,13 +85,13 @@ struct BackupContentsTable: View {
             }
             Spacer()
             Toggle("Include clips with secrets in the backup", isOn: $backupSecrets)
-                .toggleStyle(.checkbox)
+                .pestoCheckboxToggleStyle(hidesLabel: true)
                 .labelsHidden()
                 .frame(width: 90)
                 .accessibilityIdentifier(AccessibilityID.backupIncludesSecretsToggle)
             if syncOn, let syncSecrets {
                 Toggle("Include clips with secrets in sync", isOn: syncSecrets)
-                    .toggleStyle(.checkbox)
+                    .pestoCheckboxToggleStyle(hidesLabel: true)
                     .labelsHidden()
                     .frame(width: 90)
                     .accessibilityIdentifier(AccessibilityID.syncSecretsToggle)

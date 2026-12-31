@@ -24,7 +24,7 @@ struct AppleIntelligenceSettings: View {
                         status
                         Toggle("Use Apple Intelligence", isOn: $enabled)
                             .labelsHidden()
-                            .toggleStyle(.switch)
+                            .pestoSwitchToggleStyle(compact: true)
                             .accessibilityIdentifier(AccessibilityID.settingsChoice("appleIntelligence", "toggle"))
                     }
                 }

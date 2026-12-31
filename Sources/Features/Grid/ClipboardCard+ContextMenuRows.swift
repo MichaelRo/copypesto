@@ -71,6 +71,7 @@ extension ClipboardCard {
         )) != nil
         facts.hasRevealableFile = item.type == .file && concealment.allowsQuickLook && !files.isEmpty
         facts.hasEntityActions = menuActions.entityAction != nil
+        facts.offersSelect = menuActions.offersSelect?(item) == true
         facts.unavailable = unavailableMenuEntries(using: menuActions, revealableFiles: files)
         let targets = menuTargets(using: menuActions)
         if targets.count > 1 {
@@ -127,6 +128,7 @@ extension ClipboardCard {
                 && menuActions.copyText == nil
         )
         drop(.quickLook, if: menuActions.quickLook == nil)
+        drop(.selectClips, if: menuActions.toggleSelection == nil)
         drop(.saveImage, if: menuActions.saveImage == nil)
         drop(
             .barcode,

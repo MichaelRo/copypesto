@@ -165,9 +165,10 @@ struct GridView: View {
             // swiftlint:disable:next redundant_discardable_let
             let _ = RenderProbe.hit("GridView")
             KeyboardNavigationWrapper(
+                host: hostKind,
                 focusedIndex: $focusedIndex,
                 itemCount: displayedItems.count,
-                isSearchActive: appState.isSearchActive,
+                isSearchActive: isSearchActiveHere,
                 isOverlayVisible: isPinnedHost ? appState.isPinnedWindowVisible : appState.isOverlayVisible,
                 isEditingCollection: appState.isEditingCollection,
                 isConfirming: isConfirmingAction,
@@ -176,9 +177,9 @@ struct GridView: View {
                 onDismissShelf: isPinnedHost ? nil : { appState.close() },
                 onReturn: handleReturn,
                 onSpace: handleSpace,
-                onCharacterTyped: { appState.typeIntoSearch($0) },
+                onCharacterTyped: { appState.typeIntoSearch($0, host: hostKind) },
                 onEscapeFromSearch: {
-                    appState.isSearchActive = false
+                    appState.deactivateSearch(clearingText: true)
                 },
                 onArrowKey: arrowKeyMoved,
                 onLast: focusLastClip,
@@ -199,6 +200,7 @@ struct GridView: View {
                 onUndo: { appState.performUndo() },
                 onRedo: { appState.performRedo() },
                 searchTextIsEmpty: { appState.searchText.isEmpty },
+                searchText: { appState.searchText },
                 onPasteNth: pasteNth,
                 onShowActions: showActionsForFocused,
                 onCopy: copyFocused,
@@ -207,7 +209,7 @@ struct GridView: View {
                 onShowDetails: showFocusedDetails,
                 onConfirm: handleConfirmKey,
                 onCancelConfirmation: handleCancelConfirmationKey,
-                onSearch: { appState.isSearchActive = true },
+                onSearch: { appState.activateSearch(for: hostKind) },
                 onSaveImage: saveFocusedImage,
                 onQuickLook: quickLookFocused,
                 onQuickLookKey: { quickLookController.handlePanelKey($0) },
@@ -257,7 +259,9 @@ struct GridView: View {
             .frame(height: cardDimensions.height + ShelfHeight.liftRoom)
             .contextMenu { backgroundContextMenu }
             .onChange(of: noResultsAdvice, initial: true) { _, advice in
-                appState.noResultsAdvice = advice
+                if isSearchActiveHere || !appState.isSearchActive {
+                    appState.noResultsAdvice = advice
+                }
             }
             .overlay { emptyStateOverlay }
         }
@@ -291,7 +295,7 @@ struct GridView: View {
         .onChange(of: appState.undoGeneration) { _, _ in filterEditGeneration += 1 }
         .onChange(of: appState.textEditGeneration) { _, _ in filterEditGeneration += 1 }
         .onChange(of: appState.pendingFocusClipID) { _, _ in focusPendingClip() }
-        .onChange(of: appState.searchText) { _, _ in
+        .onChange(of: effectiveSearchText) { _, _ in
             displayLimit = Self.initialDisplayLimit
             keyboardRevealedID = nil
         }
@@ -321,6 +325,7 @@ struct GridView: View {
         .onChange(of: isPrivacyBlurred) { _, blurred in
             if blurred {
                 pendingDelete = nil
+                selection.clear()
                 quickLookController.close()
                 appState.cancelHardSecretConfirmation(for: confirmationSurface)
             }
@@ -337,7 +342,7 @@ struct GridView: View {
         .onChange(of: appState.shelfHardSecretConfirmation?.id) { _, id in
             if id != nil { pendingDelete = nil }
         }
-        .task(id: appState.searchText) { await updateSemanticResults() }
+        .task(id: effectiveSearchText) { await updateSemanticResults() }
         .onChange(of: appState.selectedCollectionID) { old, new in
             appState.cancelHardSecretConfirmation(for: confirmationSurface)
             displayLimit = Self.initialDisplayLimit
@@ -445,7 +450,7 @@ struct GridView: View {
 
     @ViewBuilder
     private var cardStack: some View {
-        if !appState.isHistoryLocked {
+        if !appState.isHistoryLocked, emptyState == nil {
             cardRow
         }
     }
@@ -482,14 +487,27 @@ private extension GridView {
         }
     }
 
+    private var hasActiveBottomCapsule: Bool {
+        showsSelectionBar || (
+            !isPinnedHost && (
+                appState.undoOffer != nil
+                    || appState.activeExcludedCopyNotice() != nil
+                    || appState.shelfSuggestion != nil
+            )
+        )
+    }
+
     @ViewBuilder
     var emptyStateOverlay: some View {
         if let emptyState {
+            let compactBottom = hasActiveBottomCapsule
+            let offersAsk = offersAskOnNoResults
             ShelfEmptyStateView(
                 state: emptyState,
-                query: appState.searchText.trimmingCharacters(in: .whitespaces),
+                query: effectiveSearchText.trimmingCharacters(in: .whitespaces),
                 advice: noResultsAdvice,
                 hasKeyboardCursor: appState.isKeyboardOnNoResultsAdvice,
+                compactForBottomSlot: compactBottom,
                 onAction: { action in
                     switch action {
                     case .openPrivacySettings: PasteboardAccessSettings.open()
@@ -501,9 +519,10 @@ private extension GridView {
                     }
                 },
                 onAdvice: apply,
-                asksFirst: offersAskOnNoResults && AskHeuristic.looksLikeQuestion(appState.searchText),
-                onAsk: offersAskOnNoResults ? { Task { await appState.askPesto() } } : nil
+                asksFirst: offersAsk && AskHeuristic.looksLikeQuestion(effectiveSearchText),
+                onAsk: offersAsk ? { Task { await appState.askPesto() } } : nil
             )
+            .padding(.bottom, compactBottom ? 28 : 0)
         }
     }
 

@@ -26,6 +26,8 @@ struct ClipboardCard: View {
     var scrollState: ShelfScrollState?
     /// `true` when this card is part of the active multi-select for stack creation.
     var isSelected: Bool = false
+    /// `true` when any clip in the shelf is selected so unselected cards show a subtle selection circle (MS-1).
+    var hasSelection: Bool = false
     var showRequest: ShowRequest?
     var isFlashing = false
     /// Slots already registered by another process; shown as disabled in the picker.
@@ -414,15 +416,7 @@ struct ClipboardCard: View {
                         .padding(1)
                 }
             }
-            .overlay(alignment: .topTrailing) {
-                if isSelected {
-                    Image(systemName: "checkmark.circle.fill")
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(.white, accent)
-                        .padding(7)
-                        .transition(.scale.combined(with: .opacity))
-                }
-            }
+            .overlay(alignment: .topTrailing) { selectionIndicator }
             .overlay {
                 if isCoveredForPrivacy {
                     // A neutral flat ground under the material: over the card's own tint the cover showed an image's or
@@ -562,7 +556,7 @@ struct ClipboardCard: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .topLeading)
                 .padding(.leading, 10)
-                .padding(.trailing, isSelected ? 28 : 10)
+                .padding(.trailing, (isSelected || hasSelection) ? 28 : 10)
                 .padding(.top, CardLayout.contentTopInset)
                 Spacer(minLength: 4)
             }

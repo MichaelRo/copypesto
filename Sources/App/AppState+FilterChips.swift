@@ -87,12 +87,39 @@ extension AppState {
         showPinnedOnly = false
     }
 
+    func isSearchActive(for host: GridHost) -> Bool {
+        isSearchActive && searchHost == host
+    }
+
+    func activateSearch(for host: GridHost) {
+        if searchHost != host {
+            if isSearchActive {
+                deactivateSearch(clearingText: true)
+            }
+            searchHost = host
+        }
+        isSearchActive = true
+    }
+
+    /// Central search teardown used by Cancel/Esc, host switching, Floating Window hide, and History Lock (M6).
+    func deactivateSearch(clearingText: Bool = true) {
+        isSearchActive = false
+        showsCustomDateRange = false
+        cancelAsk()
+        lastAsk = nil
+        programmaticSearchText = nil
+        filterChipCursor = nil
+        clearSearchFilters()
+        if clearingText { searchText = "" }
+    }
+
     /// A key typed on the shelf with no search open opens the search with that key. Keys that arrive before the field
     /// has focus (it takes a moment) join what was typed, in order.
-    func typeIntoSearch(_ characters: String) {
+    func typeIntoSearch(_ characters: String, host: GridHost = .shelf) {
         cancelAsk()
-        searchText = isSearchActive ? searchText + characters : characters
-        isSearchActive = true
+        let activeHere = isSearchActive(for: host)
+        activateSearch(for: host)
+        searchText = activeHere ? searchText + characters : characters
     }
 
     /// Clears what could hide the clip and asks the shelf to focus it when it opens (ADR 0003).

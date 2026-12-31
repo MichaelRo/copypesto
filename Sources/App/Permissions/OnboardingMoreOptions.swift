@@ -16,7 +16,7 @@ struct OnboardingMoreOptions: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("More options").font(.headline).accessibilityAddTraits(.isHeader)
+            Text("More Options").font(.headline).accessibilityAddTraits(.isHeader)
             ScrollView {
                 VStack(spacing: 0) {
                     ForEach(options, id: \.self) { choice in

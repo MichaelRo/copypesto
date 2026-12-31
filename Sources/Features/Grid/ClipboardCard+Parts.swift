@@ -8,6 +8,26 @@ import UniformTypeIdentifiers
 @MainActor
 extension ClipboardCard {
     @ViewBuilder
+    var selectionIndicator: some View {
+        if isSelected {
+            Image(systemName: "checkmark.circle.fill")
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(.white, accent)
+                .padding(7)
+                .allowsHitTesting(false)
+                .transition(.scale.combined(with: .opacity))
+        } else if hasSelection {
+            Image(systemName: "circle")
+                .font(.system(size: 16, weight: .medium))
+                .foregroundStyle(isPointed || isFocused ? accent : Color.secondary.opacity(0.65))
+                .background(Circle().fill(Color.opaqueSurface.opacity(0.75)).padding(2))
+                .padding(7)
+                .allowsHitTesting(false)
+                .transition(.opacity)
+        }
+    }
+
+    @ViewBuilder
     var stateBadges: some View {
         if let expiry = item.expiresAt {
             let isBurnAfterPaste = expiry == .distantPast

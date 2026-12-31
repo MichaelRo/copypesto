@@ -68,6 +68,8 @@ final class KeyNavCoordinator {
     var onRedo: (() -> Void)?
     /// Whether the search field holds no text; only then does ⌘Z in search undo the shelf's last action.
     var searchTextIsEmpty: (() -> Bool)?
+    /// Live search query text used to sync newly mounted field editors before the first keystroke arrives (M2).
+    var searchText: (() -> String)?
     /// ⌘1 to ⌘9 paste the card in that position, the number printed in its footer.
     var onPasteNth: ((Int) -> Void)?
     /// ⌘K opens the focused card's actions, the menu a right-click shows.
@@ -189,16 +191,20 @@ final class KeyNavCoordinator {
     }
 
     /// The shelf is a non-activating panel that never sees the Edit menu's ⌘A, so the field editor is told directly.
-    /// ⌘A selects the typed text first; with all of it selected (or none typed) it selects the clips shown.
+    /// ⌘A in an empty search field is a safe no-op (M6); with text it selects the query first, then all matching clips.
     private func selectSearchTextThenClips(_ event: NSEvent) -> Bool {
-        let selectsClips: Bool = {
-            guard let editor = Self.fieldEditor(of: event) else { return true }
-            let length = (editor.string as NSString).length
-            guard length > 0, editor.selectedRange != NSRange(location: 0, length: length) else { return true }
+        guard let editor = Self.fieldEditor(of: event) else {
+            if searchTextIsEmpty?() == true { return true }
+            onSelectAll?()
+            return true
+        }
+        let length = (editor.string as NSString).length
+        guard length > 0 else { return true }
+        if editor.selectedRange != NSRange(location: 0, length: length) {
             editor.selectAll(nil)
-            return false
-        }()
-        if selectsClips { onSelectAll?() }
+        } else {
+            onSelectAll?()
+        }
         return true
     }
 
@@ -338,6 +344,11 @@ final class KeyNavCoordinator {
             return onFilterChipMove?(backwards ? -1 : 1) == true ? nil : event
         case 49 where onFilterChipToggle?() == true: // Space on a chip
             return nil
+        case 49 where isOptionOnly(event) && !hasMarkedText(event):
+            // ⌥Space (layout-independent physical Space) toggles selection of the focused result without leaving
+            // search.
+            onOptionReturnFromSearch?()
+            return nil
         case 53:
             return handleSearchEscape()
         case 123, 124, 125, 126: // ← → ↓ ↑
@@ -359,10 +370,13 @@ final class KeyNavCoordinator {
         let focus = event.window?.firstResponder
         if focus is NSDatePicker || focus is NSButton { return event }
         if !(focus is NSText), let typed = plainCharacters(of: event) {
+            SearchFieldCaret.arm()
             onCharacterTyped?(typed)
             return nil
         }
-        if let editor = focus as? NSTextView { SearchFieldCaret.settle(editor) }
+        if let editor = focus as? NSTextView {
+            SearchFieldCaret.settle(editor, expectedText: searchText?())
+        }
         return performFieldEdit(event) ? nil : event
     }
 
@@ -484,12 +498,18 @@ private extension KeyNavCoordinator {
         return nil
     }
 
+    func isOptionOnly(_ event: NSEvent) -> Bool {
+        event.modifierFlags.contains(.option) && event.modifierFlags.isDisjoint(with: [.command, .control, .shift])
+    }
+
+    func hasMarkedText(_ event: NSEvent) -> Bool {
+        (event.window?.firstResponder as? any NSTextInputClient)?.hasMarkedText() == true
+    }
+
     func handleSearchReturn(_ event: NSEvent) -> NSEvent? {
-        if (event.window?.firstResponder as? any NSTextInputClient)?.hasMarkedText() == true { return event }
+        if hasMarkedText(event) { return event }
         if onFilterChipToggle?() == true { return nil }
-        if event.modifierFlags.contains(.option),
-           event.modifierFlags.isDisjoint(with: [.command, .control, .shift])
-        {
+        if isOptionOnly(event) {
             onOptionReturnFromSearch?()
             return nil
         }
@@ -526,10 +546,14 @@ private extension KeyNavCoordinator {
     }
 
     /// Routes text-editing shortcuts (`⌘A`/`⌘X`/`⌘C`/`⌘V`/`⌘Z`) to non-search field editors (card rename, note/tag
-    /// popovers) before shelf-level `⌘` shortcuts steal them.
+    /// popovers, password fields) before shelf-level `⌘` or search shortcuts steal them.
     func nonSearchFieldDisposition(_ event: NSEvent) -> FieldDisposition? {
-        guard !isSearchActive, event.window?.firstResponder is NSText else {
+        guard let responder = event.window?.firstResponder as? NSText else {
             return nil
+        }
+        if isSearchActive {
+            let isSearchEditor = (responder as? NSTextView).map { SearchFieldCaret.isEligibleSearchEditor($0) } ?? false
+            if isSearchEditor { return nil }
         }
         if isCommandWithoutOption(event),
            ShelfCommand.resolve(

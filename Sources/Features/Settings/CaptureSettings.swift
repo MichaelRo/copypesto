@@ -118,21 +118,21 @@ struct CaptureSettings: View {
             Grid(alignment: .leading, horizontalSpacing: 20, verticalSpacing: 6) {
                 GridRow {
                     Toggle("Strip URL tracking parameters", isOn: $ruleStripTracking)
-                        .toggleStyle(.checkbox)
+                        .pestoCheckboxToggleStyle()
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .settingsRow("Strip URL tracking parameters")
                     Toggle("Trim spaces at the start and end", isOn: $ruleTrimWhitespace)
-                        .toggleStyle(.checkbox)
+                        .pestoCheckboxToggleStyle()
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .settingsRow("Trim whitespace")
                 }
                 GridRow {
                     Toggle("Use one kind of line break", isOn: $ruleNormalizeLineEndings)
-                        .toggleStyle(.checkbox)
+                        .pestoCheckboxToggleStyle()
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .settingsRow("Normalize line endings")
                     Toggle("Collapse duplicate spaces", isOn: $ruleRemoveDuplicateSpaces)
-                        .toggleStyle(.checkbox)
+                        .pestoCheckboxToggleStyle()
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .settingsRow("Collapse duplicate spaces")
                 }

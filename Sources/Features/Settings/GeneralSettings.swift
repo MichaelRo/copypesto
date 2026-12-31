@@ -147,7 +147,7 @@ struct GeneralSettings: View {
                     .accessibilityIdentifier(AccessibilityID.resetSuggestionsButton)
                     Toggle("Show suggestions on the shelf", isOn: $shelfSuggestionsEnabled)
                         .labelsHidden()
-                        .toggleStyle(.switch)
+                        .pestoSwitchToggleStyle(compact: true)
                         .accessibilityIdentifier(AccessibilityID.shelfSuggestionsSettingsToggle)
                 }
             }
@@ -276,11 +276,11 @@ struct GeneralSettings: View {
             }
             HStack(spacing: 20) {
                 Toggle("Clear history when the screen locks", isOn: $clearOnScreenLock.afterUnlock(appState))
-                    .toggleStyle(.checkbox)
+                    .pestoCheckboxToggleStyle()
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .settingsRow("Clear history when the screen locks")
                 Toggle("Clear history on quit", isOn: $clearOnQuit.afterUnlock(appState))
-                    .toggleStyle(.checkbox)
+                    .pestoCheckboxToggleStyle()
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .settingsRow("Clear history on quit")
             }

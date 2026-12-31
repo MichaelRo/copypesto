@@ -26,8 +26,8 @@ struct PinnedWindowRootView: View {
                 CommandBarView(host: .pinnedWindow)
                     .commandBarLocked(appState.isHistoryLocked)
                     .padding(.horizontal, 16)
-                    .padding(.top, appState.isSearchActive ? 26 : Self.titlebarClearance)
-                    .padding(.bottom, appState.isSearchActive ? 2 : 8)
+                    .padding(.top, appState.isSearchActive(for: .pinnedWindow) ? 26 : Self.titlebarClearance)
+                    .padding(.bottom, appState.isSearchActive(for: .pinnedWindow) ? 2 : 8)
                     .zIndex(2)
 
                 BiometricLockOverlay {

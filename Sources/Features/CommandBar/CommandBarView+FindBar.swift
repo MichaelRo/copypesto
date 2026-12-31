@@ -57,9 +57,36 @@ extension CommandBarView {
         }
     }
 
+    /// Search filter bar with trailing scroll chevron when chips overflow past the trailing edge (UX-4).
+    var filterBarWithAffordance: some View {
+        ScrollViewReader { proxy in
+            filterBar
+                .mask(Self.edgeFade(leading: false))
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .overlay(alignment: .trailing) {
+                    if filterBarHasTrailingOverflow {
+                        Button {
+                            withAnimation(Motion.animation(.pestoQuick)) {
+                                proxy.scrollTo("filter-bar-tail", anchor: .trailing)
+                            }
+                        } label: {
+                            Image(systemName: "chevron.right")
+                                .font(.caption2.weight(.semibold))
+                                .pestoQuiet()
+                                .frame(width: 20, height: 22)
+                                .adaptiveMaterialBackground(in: Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .help("More filters")
+                        .accessibilityLabel("More filters")
+                    }
+                }
+        }
+    }
+
     /// Matching `@` filter token suggestions while the person is actively typing an `@` token in the search field.
     var activeTokenHints: [SearchTokenHint] {
-        guard appState.isSearchActive, !appState.isHistoryLocked else { return [] }
+        guard isSearchActiveHere, !appState.isHistoryLocked else { return [] }
         return SearchTokenParser.autocompleteHints(
             for: appState.searchText,
             userTags: suggestionsModel.suggestions.topTags
@@ -99,7 +126,7 @@ extension CommandBarView {
     }
 
     func refreshRecentSearches() {
-        let offered = appState.isSearchActive && !suppressRecentSearches
+        let offered = isSearchActiveHere && !suppressRecentSearches
             && appState.offersRecentSearches(searchFocused, history: searchHistoryEntries)
         if offered != showsRecentSearches { showsRecentSearches = offered }
     }
@@ -134,8 +161,11 @@ extension CommandBarView {
     }
 
     func resetSearchPopovers(dismissTokens: Bool) {
+        focusSearchTask?.cancel()
+        focusSearchTask = nil
         recentSearchesFocusTask?.cancel()
         recentSearchesFocusTask = nil
+        SearchFieldCaret.disarm()
         searchFocused = false
         showsRecentSearches = false
         suppressRecentSearches = false
@@ -145,8 +175,7 @@ extension CommandBarView {
     func deactivateSearch() {
         resetSearchPopovers(dismissTokens: true)
         saveToHistory(appState.searchText)
-        appState.lastAsk = nil
-        appState.isSearchActive = false
+        appState.deactivateSearch(clearingText: true)
     }
 
     func saveToHistory(_ query: String) {
@@ -160,9 +189,11 @@ extension CommandBarView {
         highlightedTokenHintIndex = 0
         SearchFieldCaret.arm()
         searchFocused = true
-        Task {
+        focusSearchTask?.cancel()
+        focusSearchTask = Task {
             try? await Task.sleep(for: .milliseconds(40))
-            SearchFieldCaret.placeAtEnd()
+            guard !Task.isCancelled, isSearchActiveHere, searchFocused else { return }
+            SearchFieldCaret.placeAtEnd(expectedText: appState.searchText)
         }
     }
 
@@ -184,6 +215,57 @@ extension CommandBarView {
             return true
         default:
             return false
+        }
+    }
+
+    /// Hands the keyboard the chips as they are now, so Tab and Return can act on them (`AppState.filterChipActions`).
+    func registerFilterChipActions() {
+        let entries = allFilterEntries
+        let actions = entries.map { entry in
+            FilterChipAction(
+                spokenName: entry.spoken ?? entry.label,
+                isActive: { [appState] in currentlyActive(entry.id, appState: appState) },
+                toggle: entry.toggle
+            )
+        } + [appState.noResultsChipAction()].compactMap(\.self)
+        appState.filterChipActions = actions
+        appState.filterChipCursor = FilterChipCursor.kept(appState.filterChipCursor, count: actions.count)
+    }
+
+    /// A chip's state read when it is spoken, after its toggle ran (the entry's own `isActive` is a snapshot).
+    private func currentlyActive(_ id: String, appState: AppState) -> Bool {
+        switch id {
+        case "sensitive": appState.searchSensitiveOnly
+        case "remote": appState.searchRemoteOnly
+        case "hidden": appState.showHiddenNSFW
+        case let id where id.hasPrefix("type-"): appState.searchTypeFilter.contains(String(id.dropFirst(5)))
+        case Self.fromID: !appState.searchSourceFilter.isEmpty
+        case Self.formatID: formatEntry.isActive
+        case "date-today": appState.searchDateFilter == .today
+        case "date-yesterday": appState.searchDateFilter == .yesterday
+        case Self.whenMoreID: ![SearchDateFilter.all, .today, .yesterday].contains(appState.searchDateFilter)
+        case let id where id.hasPrefix("app-"): appState.searchSourceFilter.contains(String(id.dropFirst(4)))
+        default: false
+        }
+    }
+
+    func filterChip(_ entry: FilterEntry, hasCursor: Bool) -> some View {
+        let isWhenMore = entry.id == Self.whenMoreID
+        return PestoChip(
+            label: entry.label, icon: entry.icon, iconImage: entry.iconImage, isActive: entry.isActive,
+            hasKeyboardCursor: hasCursor, helpText: entry.help ?? "",
+            menuItems: entry.menu, openRequest: openRequests[entry.id] ?? 0, action: entry.toggle
+        )
+        .accessibilityLabel(entry.spoken ?? entry.label)
+        .accessibilityIdentifier(AccessibilityID.filterChip(entry.identifier ?? entry.label))
+        .popover(
+            isPresented: Binding(
+                get: { isWhenMore && appState.showsCustomDateRange },
+                set: { shown in if !shown { appState.showsCustomDateRange = false } }
+            ),
+            arrowEdge: popoverArrowEdge
+        ) {
+            customDateRangePopover
         }
     }
 

@@ -192,7 +192,7 @@ private struct QuestionRow: View {
                     defaultValue: question.defaultValue
                 )) }
             ))
-            .toggleStyle(.checkbox)
+            .pestoCheckboxToggleStyle()
         case let .choice(options):
             TextField("", text: Binding(
                 get: { options.joined(separator: ", ") },

@@ -245,24 +245,26 @@ extension GridView {
         appState.runImageDescription(itemID: item.id, container: modelContext.container)
     }
 
-    /// No results offers Ask Pesto as the iPhone does (ADR 0009).
+    /// No results offers Ask Pesto on AI-capable Macs or when rules extract filters (ADR 0005, ADR 0009, UX-5).
     var offersAskOnNoResults: Bool {
-        emptyState == .noResults && !copyOnly && appState.offersAsk
+        guard emptyState == .noResults, !copyOnly, appState.offersAsk else { return false }
+        return AIAvailability.current.presentation != .hidden
+            || RuleBasedQueryInterpreter().interpret(effectiveSearchText).hasFilters
     }
 
     var noResultsAdvice: NoResultsAdvice? {
         guard emptyState == .noResults else { return nil }
-        let apps = appState.searchSourceFilter.sorted().map {
+        let apps = isSearchActiveHere ? appState.searchSourceFilter.sorted().map {
             SourceIconCache.shared.displayName(forBundleID: $0) ?? $0
-        }
+        } : []
         return NoResultsAdvice.make(
-            query: appState.searchText.trimmingCharacters(in: .whitespaces),
-            kinds: Set(appState.searchTypeFilter.compactMap(ClipboardType.init(rawValue:))),
-            date: appState.searchDateFilter,
+            query: effectiveSearchText.trimmingCharacters(in: .whitespaces),
+            kinds: isSearchActiveHere ? Set(appState.searchTypeFilter.compactMap(ClipboardType.init(rawValue:))) : [],
+            date: isSearchActiveHere ? appState.searchDateFilter : .all,
             appNames: apps,
-            sensitiveOnly: appState.searchSensitiveOnly,
-            remoteOnly: appState.searchRemoteOnly,
-            showsHidden: appState.showHiddenNSFW,
+            sensitiveOnly: isSearchActiveHere && appState.searchSensitiveOnly,
+            remoteOnly: isSearchActiveHere && appState.searchRemoteOnly,
+            showsHidden: isSearchActiveHere && appState.showHiddenNSFW,
             scopeName: appState.showPinnedOnly
                 ? String(localized: "Pinned")
                 : pinboards.first { $0.id == appState.selectedCollectionID }?.name
@@ -277,7 +279,7 @@ extension GridView {
         let extendsSelection = !NSEvent.modifierFlags.isDisjoint(with: [.command, .shift])
         let route = ShelfTap.route(
             copyOnly: copyOnly, pastesOnClick: pasteImmediately,
-            hasSelection: !selection.ordered(in: cachedFilteredIDs).isEmpty,
+            hasSelection: !selection.isEmpty,
             extendsSelection: extendsSelection, click: click
         )
         if !isPinnedHost { appState.noteShelfClick(click, tap: route) }
@@ -298,11 +300,7 @@ extension GridView {
     /// Only the floating window stays open after a click, so only there does the card answer with a wash.
     private func flash(_ id: UUID) {
         guard isPinnedHost else { return }
-        flashedID = id
-        Task {
-            try? await Task.sleep(for: .milliseconds(450))
-            if flashedID == id { flashedID = nil }
-        }
+        flashSaved(id)
     }
 
     // MARK: - Single-item paste (existing flow)

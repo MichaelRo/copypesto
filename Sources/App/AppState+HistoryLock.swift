@@ -159,9 +159,10 @@ extension AppState {
         }
     }
 
-    /// Clears all decrypted previews, search text, thumbnails, link caches, barcode results, and grace state while
-    /// locked.
+    /// Clears all decrypted previews, search text, undo history, thumbnails, link caches, barcode results, and grace
+    /// state while locked.
     func purgeLockedHistoryCaches() {
+        storageService?.undoHistory.clear()
         historyStore?.setVisible(false)
         historyStore?.dropSearchText()
         LockCachePurge.clearAll()

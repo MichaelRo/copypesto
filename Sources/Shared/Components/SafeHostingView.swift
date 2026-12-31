@@ -24,6 +24,9 @@ final class SafeHostingView: NSHostingView<AnyView> {
     /// Opt-in for non-key panels (such as the hover card) so a first click reaches SwiftUI buttons without
     /// activating or focusing the panel.
     var allowsFirstMouse = false
+    /// Opt-in for pooled collection cells so `NSHostingView` is flattened out of the AX tree instead of inserting an
+    /// unnamed `AXGroup` between `NSCollectionView` and the hosted card element.
+    var hidesAccessibilityContainer = false
 
     init(erasing rootView: some View) {
         super.init(rootView: AnyView(rootView))
@@ -63,6 +66,10 @@ final class SafeHostingView: NSHostingView<AnyView> {
 
     override func acceptsFirstMouse(for _: NSEvent?) -> Bool {
         allowsFirstMouse
+    }
+
+    override func isAccessibilityElement() -> Bool {
+        hidesAccessibilityContainer ? false : super.isAccessibilityElement()
     }
 }
 #endif

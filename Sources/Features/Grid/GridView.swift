@@ -46,6 +46,10 @@ struct GridView: View {
     @State var scrollState = ShelfScrollState()
     @State var scrollTrigger = ShelfScrollTrigger()
     @State var idleTrimTask: Task<Void, Never>?
+    @State var railContextHolder = ShelfCardSharedHolder()
+    @State var shouldAnimateNextRailDiff = false
+    @Environment(\.differentiateWithoutColorOverride) var differentiateWithoutColorOverride
+    @Environment(\.reduceTransparencyOverride) var reduceTransparencyOverride
 
     var focusedIndex: Int {
         get { focusState.index }
@@ -262,6 +266,7 @@ struct GridView: View {
                     collectionTransition.opacity = 1
                     return
                 }
+                pointerOrigin = NSEvent.mouseLocation
                 syncFilterIfNeeded(isUpdate: false)
             }
             .onDisappear {
@@ -336,7 +341,6 @@ struct GridView: View {
                 content: { shelfViewport }
             )
             .frame(height: cardDimensions.height + ShelfHeight.liftRoom)
-            .contextMenu { backgroundContextMenu }
             .onChange(of: noResultsAdvice, initial: true) { _, advice in
                 if isSearchActiveHere || !appState.isSearchActive {
                     appState.noResultsAdvice = advice
@@ -429,41 +433,16 @@ struct GridView: View {
         }
     }
 
-    @ViewBuilder
-    private var cardStack: some View {
-        if !appState.isHistoryLocked, emptyState == nil {
-            cardRow
-        }
+    var isConfirmingAction: Bool {
+        pendingDelete != nil || activeHardSecretConfirmation != nil
     }
 }
 
 private extension GridView {
     var shelfViewport: some View {
         ShelfCollectionTransitionView(transition: collectionTransition) {
-            ShelfScrollContainer(trigger: scrollTrigger) {
-                cardStack
-            }
-            // The margin belongs to the scroll view, not the row: scrolling a card to the start then keeps it,
-            // where padding on the row let the first card sit flush against the screen edge.
-            .contentMargins(.horizontal, 16, for: .scrollContent)
-            .overlay { shelfMenuOverlay }
-        }
-        .onScrollPhaseChange { _, phase in
-            let scrolling = phase == .interacting || phase == .decelerating
-            if scrolling { ActivityGate.shared.noteActivity() }
-            setHostScrolling(scrolling)
-            // Only user-initiated scrolling clears keyboard/hover dwell state; programmatic
-            // `scrollToFocused(animated: true)` enters `.decelerating` and would re-trigger `GridView`.
-            if phase == .interacting {
-                if keyboardRevealedID != nil { keyboardRevealedID = nil }
-                if pointerOrigin != nil { pointerOrigin = nil }
-                if scrollState.pointerHasMoved { scrollState.pointerHasMoved = false }
-            }
-        }
-        .onContinuousHover(coordinateSpace: .global) { phase in
-            guard case let .active(point) = phase, !scrollState.pointerHasMoved else { return }
-            guard let origin = pointerOrigin else { return pointerOrigin = point }
-            if DetailPopoverPolicy.pointerMoved(from: origin, to: point) { scrollState.pointerHasMoved = true }
+            cardRail
+                .overlay { shelfMenuOverlay }
         }
         .bridgeContextMenuKeys(
             contextMenuKeyBridge,
@@ -474,8 +453,6 @@ private extension GridView {
         { _ in
             scrollState.refreshAutoPlay()
         }
-        .accessibilityLabel("Clips")
-            .accessibilityValue(CountText.clips(cachedFilteredItems.count))
     }
 
     var confirmationSurface: AppState.SecretConfirmationSurface {
@@ -486,10 +463,6 @@ private extension GridView {
         guard let confirmation = appState.shelfHardSecretConfirmation,
               confirmation.surface == confirmationSurface else { return nil }
         return confirmation
-    }
-
-    var isConfirmingAction: Bool {
-        pendingDelete != nil || activeHardSecretConfirmation != nil
     }
 
     func handleConfirmKey() {
@@ -544,6 +517,29 @@ private extension GridView {
                 onAsk: offersAsk ? { Task { await appState.askPesto() } } : nil
             )
             .padding(.bottom, compactBottom ? 28 : 0)
+            .contextMenu {
+                if !appState.isHistoryLocked, !isConfirmingAction,
+                   appState.shelfAuthentication == nil, appState.historyContainer != nil
+                {
+                    let board = pinboards.first { $0.id == appState.selectedCollectionID }
+                    if let board, board.isSnippetsSmartCollection {
+                        Button("New Snippet\u{2026}") {
+                            guard canOfferBackgroundMenuNow() else { return }
+                            appState.openNewSnippet?()
+                        }
+                    } else {
+                        let targetID = board.flatMap { $0.isSmart ? nil : $0.id }
+                        Button("New Clip\u{2026}") {
+                            guard canOfferBackgroundMenuNow() else { return }
+                            appState.openNewClip?(targetID)
+                        }
+                        Button("New Snippet\u{2026}") {
+                            guard canOfferBackgroundMenuNow() else { return }
+                            appState.openNewSnippet?()
+                        }
+                    }
+                }
+            }
         }
     }
 

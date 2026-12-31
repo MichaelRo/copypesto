@@ -64,6 +64,7 @@ extension GridView {
         displayLimit = limit
         let expectedCount = min(cachedFilteredItems.count, limit)
         if displayedItems.count != expectedCount {
+            shouldAnimateNextRailDiff = false
             let next = Array(cachedFilteredItems.prefix(limit))
             displayedItems = next
             displayedIndexByID = Dictionary(
@@ -146,18 +147,6 @@ extension GridView {
     /// Touch ID (`revealedIDs` holds the cover's reveals, which ask for nothing).
     func showDetails(of item: ClipboardItem) {
         appState.openTextEditor?(item, false)
-    }
-
-    @ViewBuilder
-    var backgroundContextMenu: some View {
-        let board = pinboards.first { $0.id == appState.selectedCollectionID }
-        if let board, board.isSnippetsSmartCollection {
-            Button("New Snippet\u{2026}") { appState.openNewSnippet?() }
-        } else {
-            let targetID = board.flatMap { $0.isSmart ? nil : $0.id }
-            Button("New Clip\u{2026}") { appState.openNewClip?(targetID) }
-            Button("New Snippet\u{2026}") { appState.openNewSnippet?() }
-        }
     }
 
     /// Return in the search field pastes the focused result, so a search can be finished without the mouse.

@@ -12,6 +12,7 @@ struct ClipboardCard: View {
     @Environment(\.pestoSurface) var surface
     @Environment(\.colorSchemeContrast) var contrast
     @Environment(\.colorScheme) var colorScheme
+    @Environment(\.legibilityWeight) var legibilityWeight
     @Environment(\.layoutDirection) var layoutDirection
     @Environment(\.accessibilityDifferentiateWithoutColor) var systemDifferentiateWithoutColor
     @Environment(\.differentiateWithoutColorOverride) var differentiateWithoutColorOverride

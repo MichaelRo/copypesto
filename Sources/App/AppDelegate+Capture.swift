@@ -26,6 +26,7 @@ extension AppDelegate {
                 ThumbnailService.clearAll()
                 LinkPreviewCache.shared.clear()
                 ColorStringDetector.clearCache()
+                MetaRowPlanner.clearCache()
                 self?.appState.historyStore?.dropSearchText()
                 self?.appState.dismissUndoOffer()
                 self?.appState.dismissExcludedCopyNotice()

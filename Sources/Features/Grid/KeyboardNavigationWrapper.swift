@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: MIT
 import AppKit
+import PestoCore
 import SwiftUI
 
 struct KeyboardNavigationWrapper<Content: View>: View {
+    var host: GridHost = .shelf
     @Binding var focusedIndex: Int
     let itemCount: Int
     var isSearchActive: Bool = false
@@ -36,6 +38,7 @@ struct KeyboardNavigationWrapper<Content: View>: View {
     var onUndo: (() -> Void)?
     var onRedo: (() -> Void)?
     var searchTextIsEmpty: (() -> Bool)?
+    var searchText: (() -> String)?
     var onPasteNth: ((Int) -> Void)?
     var onShowActions: (() -> Void)?
     var onCopy: (() -> Void)?
@@ -110,8 +113,8 @@ struct KeyboardNavigationWrapper<Content: View>: View {
             appState.showsCustomDateRange = false
             return true
         }
-        coordinator.onTokenAutocompleteKey = { [appState] keyCode in
-            appState.handleTokenAutocompleteKey?(keyCode) == true
+        coordinator.onTokenAutocompleteKey = { [appState, host] keyCode in
+            appState.handleTokenAutocompleteKey[host]?(keyCode) == true
         }
     }
 
@@ -145,6 +148,7 @@ struct KeyboardNavigationWrapper<Content: View>: View {
         coordinator.onUndo = onUndo
         coordinator.onRedo = onRedo
         coordinator.searchTextIsEmpty = searchTextIsEmpty
+        coordinator.searchText = searchText
         coordinator.onPasteNth = onPasteNth
         coordinator.onShowActions = onShowActions
         coordinator.onCopy = onCopy

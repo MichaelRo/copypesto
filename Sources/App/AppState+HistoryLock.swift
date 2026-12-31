@@ -97,7 +97,7 @@ extension AppState {
 
     /// Single cleanup routine shared by explicit lock and idle timeout so neither can drift.
     private func forgetUnlockedState(closesTextEditor: Bool, closesNewClip: Bool) {
-        cancelAsk()
+        deactivateSearch(clearingText: true)
         cancelAIWork()
         cancelActiveStack?()
         cancelFillInPrompt?()

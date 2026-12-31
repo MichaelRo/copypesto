@@ -37,7 +37,7 @@ struct DataSettings: View {
         Section {
             fileRow(
                 "Text history",
-                caption: "JSON previews (secrets masked, no pictures).",
+                caption: "JSON previews (secrets and pictures left out).",
                 info: DataImportInfo.textHistory,
                 messages: [.exportHistory, .importHistory]
             ) {
@@ -166,7 +166,6 @@ struct DataSettings: View {
             }
             LabeledContent {
                 HStack(spacing: 8) {
-                    message(for: .rebuildIndex)
                     if isRebuildingIndex { ProgressView().controlSize(.small) }
                     Button("Rebuild") { rebuildSemanticIndex() }
                         .controlSize(.small)
@@ -174,12 +173,15 @@ struct DataSettings: View {
                         .disabled(isRebuildingIndex)
                 }
             } label: {
-                HStack(spacing: 4) {
-                    Text("Search index")
-                    InfoPopoverButton(
-                        "Search index",
-                        message: "Rebuilds the on-device search index for text and code. Nothing is sent."
-                    )
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 4) {
+                        Text("Search index")
+                        InfoPopoverButton(
+                            "Search index",
+                            message: "Rebuilds the on-device search index for text and code. Nothing is sent."
+                        )
+                    }
+                    message(for: .rebuildIndex)
                 }
             }
             .settingsRow("Rebuild search index")
@@ -197,16 +199,18 @@ struct DataSettings: View {
     -> some View {
         LabeledContent {
             HStack(spacing: 8) {
-                if let action = actions.first(where: { messages[$0] != nil }) { message(for: action) }
                 buttons()
             }
         } label: {
-            VStack(alignment: .leading, spacing: 1) {
+            VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 4) {
                     Text(title)
                     InfoPopoverButton(info.title, message: info.message)
                 }
                 Text(caption).pestoCaption()
+                if let action = actions.first(where: { messages[$0] != nil }) {
+                    message(for: action)
+                }
             }
         }
     }
@@ -216,6 +220,7 @@ struct DataSettings: View {
         if let text = messages[action] {
             Text(text)
                 .pestoCaption()
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -407,8 +412,8 @@ private enum DataImportInfo {
         (
             "Text history",
             """
-            A JSON file of your text, code, link and color clips. Not encrypted: secrets are \
-            masked, pictures and files are left out, and an import skips clips you already have.
+            A JSON file of your text, code, link and color clips. Not encrypted: secrets, \
+            pictures and files are left out, and an import skips clips you already have.
             """
         )
     }

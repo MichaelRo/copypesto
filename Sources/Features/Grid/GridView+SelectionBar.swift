@@ -7,7 +7,11 @@ extension GridView {
     // MARK: - Selection action bar
 
     var showsSelectionBar: Bool {
-        !copyOnly && (selection.count > 1 || selection.hiddenCount(shown: cachedFilteredIDs) > 0)
+        !copyOnly && (
+            selection.count > 1
+                || selection.hiddenCount(shown: cachedFilteredIDs) > 0
+                || (isSearchActiveHere && !selection.isEmpty)
+        )
     }
 
     var selectedItems: [ClipboardItem] {
@@ -27,6 +31,7 @@ extension GridView {
         return SelectionActionBar(
             count: ids.count,
             hiddenCount: selection.hiddenCount(shown: cachedFilteredIDs),
+            isSearchActive: isSearchActiveHere,
             canPasteAll: Self.canJoin(clips(ids)),
             onPasteAll: pasteAllSelected,
             onPasteOneByOne: pasteSelectedOneByOne,

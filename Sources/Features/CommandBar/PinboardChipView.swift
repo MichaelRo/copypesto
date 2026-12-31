@@ -411,6 +411,7 @@ extension AppState {
 
     func pinnedWindowDidHide() {
         cancelHardSecretConfirmation(for: .pinnedWindow)
+        if isSearchActive(for: .pinnedWindow) { deactivateSearch(clearingText: true) }
         if !isOverlayVisible { clearDragState() }
     }
 

@@ -125,6 +125,10 @@ struct CardActions: Equatable {
     var revealChanged: (@MainActor (ClipboardItem, Bool) -> Void)?
     /// A secret clip was revealed or hidden again, keeping the shelf and Clip Details in sync.
     var secretRevealChanged: (@MainActor (ClipboardItem, Bool) -> Void)?
+    /// Toggles multi-select state of this clip (offered in ⌘K while searching or multi-selecting, MS-2).
+    var toggleSelection: (@MainActor (ClipboardItem) -> Void)?
+    /// Whether this card's menu should offer Select / Deselect (Mac search or active multi-select).
+    var offersSelect: (@MainActor (ClipboardItem) -> Bool)?
 }
 
 extension EnvironmentValues {

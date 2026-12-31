@@ -122,7 +122,7 @@ final class AppState {
     /// Non-nil when `searchText` was populated programmatically (e.g., widget or `pesto://show`), so pressing Return
     /// or Cancel without editing does not record clip text into recent searches.
     @ObservationIgnored var programmaticSearchText: String?
-    /// `true` when the search field is visible and active in the CommandBar.
+    /// `true` when the search field is visible and active in `searchHost`.
     /// Written by the keyboard monitor (type-to-search) and by the CommandBar itself.
     var isSearchActive = false {
         didSet {
@@ -131,6 +131,10 @@ final class AppState {
             }
         }
     }
+
+    /// Which window currently owns an active search bar so pressing ⌘F in the Shelf never bleeds into an open
+    /// Floating Window (M6).
+    var searchHost: GridHost = .shelf
 
     var selectedCollectionID: UUID? {
         didSet {
@@ -300,7 +304,7 @@ final class AppState {
 
     /// Where Tab has the keyboard in the filter bar (`FilterChipCursor`); nil is the search field.
     var filterChipCursor: Int?
-    @ObservationIgnored var handleTokenAutocompleteKey: ((UInt16) -> Bool)?
+    @ObservationIgnored var handleTokenAutocompleteKey: [GridHost: (UInt16) -> Bool] = [:]
     /// The chips on screen, in order, as the keyboard can act on them. Set by the command bar.
     @ObservationIgnored var filterChipActions: [FilterChipAction] = []
     @ObservationIgnored var askTask: Task<Void, Never>?

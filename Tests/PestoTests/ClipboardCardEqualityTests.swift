@@ -37,6 +37,7 @@ struct ClipboardCardEqualityTests {
             ("detailSuppressed", { $0.detailSuppressed = true }),
             ("scrollState", { $0.scrollState = ShelfScrollState() }),
             ("isSelected", { $0.isSelected = true }),
+            ("hasSelection", { $0.hasSelection = true }),
             ("isFlashing", { $0.isFlashing = true }),
             ("unavailableHotkeySlots", { $0.unavailableHotkeySlots = [2] }),
             ("isPrivacyBlurred", { $0.isPrivacyBlurred = true }),

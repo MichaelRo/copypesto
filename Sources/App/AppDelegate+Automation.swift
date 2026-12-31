@@ -23,9 +23,9 @@ extension AppDelegate: AutomationHost {
 
     func search(for text: String) {
         appState.noteContextRequested()
+        appState.activateSearch(for: .shelf)
         appState.programmaticSearchText = text
         appState.searchText = text
-        appState.isSearchActive = true
     }
 
     func selectCollection(_ id: UUID?) {

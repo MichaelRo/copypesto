@@ -178,9 +178,12 @@ extension ClipboardCard {
     }
 
     private func buildPastePair(ctx: MenuBuildContext) -> [NSMenuItem] {
-        var items = [makeItem(.paste, title: String(localized: "Paste"), symbol: CardMenuSymbols.paste, ctx: ctx) {
+        let pasteItem = makeItem(.paste, title: String(localized: "Paste"), symbol: CardMenuSymbols.paste, ctx: ctx) {
             ctx.actions.paste?(item)
-        }]
+        }
+        // Non-intercepting visual Return glyph (UX-7): bare Return keyEquivalent would hijack Copy/Delete in NSMenu.
+        pasteItem.badge = NSMenuItemBadge(string: "\u{21A9}")
+        var items = [pasteItem]
         if CardMenuModel.alternate(of: .paste, in: ctx.facts) == .pasteAsFile,
            let pasteAsFile = ctx.actions.pasteAsFile
         {
@@ -284,6 +287,12 @@ extension ClipboardCard {
 
     private func buildOrganizeItems(_ entry: CardMenuEntry, ctx: MenuBuildContext) -> [NSMenuItem] {
         switch entry {
+        case .selectClips:
+            guard let toggleSelection = ctx.actions.toggleSelection else { return [] }
+            return [ctx.session.item(
+                title: isSelected ? String(localized: "Deselect") : String(localized: "Select"),
+                symbol: isSelected ? "checkmark.circle.fill" : "checkmark.circle"
+            ) { toggleSelection(item) }]
         case .pin:
             let pins = ctx.actions.willPin?(item) ?? !item.isPinned
             return [ctx.session.item(

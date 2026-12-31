@@ -130,7 +130,8 @@ struct TextEditView: View {
             } else {
                 Spacer()
             }
-            if canToggleSecret, let onToggleSecret {
+            let showsCenteredRevealCTA = !isCovered && !model.isEditable && !showsPreview
+            if canToggleSecret, let onToggleSecret, isSecretShown || !showsCenteredRevealCTA {
                 Button(
                     isSecretShown ? "Hide" : "Show",
                     systemImage: isSecretShown ? "eye.slash" : "eye",
@@ -140,7 +141,9 @@ struct TextEditView: View {
                 .controlSize(.small)
                 .accessibilityLabel(isSecretShown ? "Hide secret clip" : "Show secret clip")
             }
-            if canToggleNSFW, !canToggleSecret || isSecretShown, let onToggleNSFW {
+            if canToggleNSFW, !canToggleSecret || isSecretShown, let onToggleNSFW,
+               isNSFWShown || !showsCenteredRevealCTA
+            {
                 Button(
                     isNSFWShown ? "Hide" : "Show",
                     systemImage: isNSFWShown ? "eye.slash" : "eye",

@@ -57,13 +57,17 @@ public enum CardMenuModel {
         case .canHide: [.hideAgain]
         case .none: []
         }
-        var groups: [[CardMenuEntry]] = if facts.selectionCount > 1 {
+        var groups: [[CardMenuEntry]] = if facts.isCovered {
+            [
+                facts.selectionCount > 1 ? macUseSelection(facts) : macUse(facts, covered: true),
+                revealGroup, [], []
+            ]
+        } else if facts.selectionCount > 1 {
             [
                 macUseSelection(facts), revealGroup,
-                [.pin, .moveToCollection, .mark, .setExpiry], hasPrivacy ? [.privacy] : []
+                (facts.offersSelect ? [.selectClips] : []) + [.pin, .moveToCollection, .mark, .setExpiry],
+                hasPrivacy ? [.privacy] : []
             ]
-        } else if facts.isCovered {
-            [macUse(facts, covered: true), revealGroup, [], []]
         } else {
             [
                 macUse(facts, covered: false), macOpen(facts), macOrganize(facts), hasPrivacy ? [.privacy] : []
@@ -109,8 +113,20 @@ public enum CardMenuModel {
         return open
     }
 
-    private static func macOrganize(_: CardMenuFacts) -> [CardMenuEntry] {
-        [.pin, .moveToCollection, .mark, .rename, .showDetails, .pasteShortcut, .setExpiry]
+    private static func macOrganize(_ facts: CardMenuFacts) -> [CardMenuEntry] {
+        var organize: [CardMenuEntry] = [
+            .pin,
+            .moveToCollection,
+            .mark,
+            .rename,
+            .showDetails,
+            .pasteShortcut,
+            .setExpiry
+        ]
+        if facts.offersSelect {
+            organize.insert(.selectClips, at: 0)
+        }
+        return organize
     }
 
     // MARK: iOS

@@ -14,16 +14,39 @@ enum SearchFieldCaret {
         isArmed = true
     }
 
-    static func placeAtEnd() {
-        let window = NSApp.keyWindow ?? NSApp.windows.first { $0.isKeyWindow }
-        guard let editor = window?.firstResponder as? NSTextView else { return }
-        isArmed = true
-        settle(editor)
+    static func disarm() {
+        isArmed = false
     }
 
-    static func settle(_ editor: NSTextView) {
+    /// True when `editor` is safe to treat as a search field editor (never a password field, multi-line editor when
+    /// `requireFieldEditor` is set, or a control carrying another accessibility identifier).
+    static func isEligibleSearchEditor(_ editor: NSTextView, requireFieldEditor: Bool = false) -> Bool {
+        guard !(editor.delegate is NSSecureTextField),
+              editor.accessibilitySubrole() != .secureTextField else { return false }
+        if requireFieldEditor, !editor.isFieldEditor { return false }
+        if let control = editor.delegate as? NSControl {
+            let identifier = control.accessibilityIdentifier()
+            if !identifier.isEmpty, identifier != AccessibilityID.searchField { return false }
+        }
+        return true
+    }
+
+    static func placeAtEnd(expectedText: String? = nil) {
         guard isArmed else { return }
+        let window = NSApp.keyWindow ?? NSApp.windows.first { $0.isKeyWindow }
+        guard let editor = window?.firstResponder as? NSTextView,
+              isEligibleSearchEditor(editor, requireFieldEditor: true) else { return }
+        settle(editor, expectedText: expectedText)
+    }
+
+    static func settle(_ editor: NSTextView, expectedText: String? = nil) {
+        guard isArmed, isEligibleSearchEditor(editor) else { return }
         isArmed = false
+        if let expectedText, !expectedText.isEmpty,
+           editor.string.isEmpty || (expectedText.hasPrefix(editor.string) && expectedText.count > editor.string.count)
+        {
+            editor.string = expectedText
+        }
         editor.setSelectedRange(NSRange(location: (editor.string as NSString).length, length: 0))
     }
 }

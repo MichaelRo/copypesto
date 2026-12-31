@@ -15,7 +15,7 @@ extension GridView {
         ShelfEmptyState.evaluate(.init(
             hasStorage: appState.historyContainer != nil,
             visibleCount: displayedItems.count,
-            isSearching: !appState.searchText.trimmingCharacters(in: .whitespaces).isEmpty,
+            isSearching: !effectiveSearchText.trimmingCharacters(in: .whitespaces).isEmpty,
             inCollection: appState.selectedCollectionID != nil || appState.showPinnedOnly,
             selectedAppName: selectedAppFilterName,
             isPaused: appState.isCapturingPaused,
@@ -27,10 +27,24 @@ extension GridView {
         ))
     }
 
+    var hostKind: GridHost {
+        GridHost(copyOnly: copyOnly, pasteImmediately: pasteImmediately)
+    }
+
     /// The floating window hosts this grid with `copyOnly` or `pasteImmediately` (Settings → General); the shelf with
     /// neither. Which window's visibility, keys and Escape apply follows the host, not the paste behaviour.
     var isPinnedHost: Bool {
-        GridHost(copyOnly: copyOnly, pasteImmediately: pasteImmediately) == .pinnedWindow
+        hostKind == .pinnedWindow
+    }
+
+    var isSearchActiveHere: Bool {
+        appState.isSearchActive(for: hostKind)
+    }
+
+    /// Search text applicable to this window: ignores live search queries while the other host owns search (M6),
+    /// while preserving resting `@tag` chips when neither window is in search mode.
+    var effectiveSearchText: String {
+        (appState.isSearchActive && appState.searchHost != hostKind) ? "" : appState.searchText
     }
 
     var detailSuppressed: Bool {
@@ -90,18 +104,18 @@ extension GridView {
             newestTimestamp: items.first?.timestamp,
             pinboardCount: pinboards.count,
             nsfwEnabled: hidesSensitiveClips,
-            isSearchActive: appState.isSearchActive,
+            isSearchActive: isSearchActiveHere,
             showHiddenNSFW: appState.showHiddenNSFW,
-            sensitiveOnly: appState.isSearchActive && appState.searchSensitiveOnly,
-            remoteOnly: appState.isSearchActive && appState.searchRemoteOnly,
+            sensitiveOnly: isSearchActiveHere && appState.searchSensitiveOnly,
+            remoteOnly: isSearchActiveHere && appState.searchRemoteOnly,
             appChipFilter: appState.appChipFilter,
             collectionID: appState.selectedCollectionID,
             showPinnedOnly: appState.showPinnedOnly,
-            searchText: appState.searchText,
-            searchTypeFilter: appState.searchTypeFilter,
-            searchSourceFilter: appState.searchSourceFilter,
-            searchDateFilter: appState.searchDateFilter,
-            semanticCount: semanticSupplement.count,
+            searchText: effectiveSearchText,
+            searchTypeFilter: isSearchActiveHere ? appState.searchTypeFilter : [],
+            searchSourceFilter: isSearchActiveHere ? appState.searchSourceFilter : [],
+            searchDateFilter: isSearchActiveHere ? appState.searchDateFilter : .all,
+            semanticCount: isSearchActiveHere ? semanticSupplement.count : 0,
             editGeneration: filterEditGeneration,
             collectionRules: pinboards.reduce(0) { acc, board in
                 var hasher = Hasher()
@@ -115,7 +129,7 @@ extension GridView {
             collectionLock: CollectionLock(
                 locked: LockedCollections.ids(from: lockedCollectionsStored), opened: appState.openedLockedCollections
             ),
-            storeRevision: appState.isSearchActive
+            storeRevision: isSearchActiveHere
                 ? (appState.historyStore?.revision ?? 0)
                 : (appState.historyStore?.structuralRevision ?? 0)
         )
@@ -168,7 +182,7 @@ extension GridView {
         guard !appState.isHistoryLocked, let store = appState.historyStore, let index = store.searchIndex() else {
             return Filtered()
         }
-        let query = appState.searchText.trimmingCharacters(in: .whitespaces)
+        let query = effectiveSearchText.trimmingCharacters(in: .whitespaces)
         let filter = shelfFilter
         let selectedRuleSet = selectedSmartRuleSet
         var smart: ((UUID) -> Bool)?
@@ -226,8 +240,8 @@ extension GridView {
         cachedCollections = pinboards.map {
             CollectionRef(id: $0.id, name: $0.name, symbolName: $0.symbolName, isSmart: $0.isSmart)
         }
-        let isUnfilteredCollectionView = !appState.isSearchActive
-            && appState.searchText.isEmpty
+        let isUnfilteredCollectionView = !isSearchActiveHere
+            && effectiveSearchText.isEmpty
             && appState.appChipFilter.isEmpty
             && !appState.showPinnedOnly
             && !appState.isHistoryLocked
@@ -238,7 +252,7 @@ extension GridView {
         let indexByID = Dictionary(
             sliced.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first }
         )
-        if isUpdate, ShelfMotion.shouldAnimateChange(from: cachedFilteredIDs, to: filtered.ids) {
+        if isUpdate, !filtered.ids.isEmpty, ShelfMotion.shouldAnimateChange(from: cachedFilteredIDs, to: filtered.ids) {
             withAnimation(Motion.animation(.pestoMove)) {
                 cachedFilteredItems = filtered.items
                 cachedFilteredIDs = filtered.ids
@@ -272,7 +286,7 @@ extension GridView {
     /// When sensitive clips are hidden they stay hidden, except in search mode where the person can opt in to seeing
     /// them with the Hidden chip (a per-session toggle on `AppState.showHiddenNSFW`) or Sensitive-only.
     var hidesSensitiveClips: Bool {
-        let allowHidden = appState.isSearchActive && (appState.showHiddenNSFW || appState.searchSensitiveOnly)
+        let allowHidden = isSearchActiveHere && (appState.showHiddenNSFW || appState.searchSensitiveOnly)
         return contentFilter.hidesSensitive(allowHidden: allowHidden)
     }
 
@@ -281,12 +295,12 @@ extension GridView {
             hidesSensitive: hidesSensitiveClips,
             appBundleIDs: appState.appChipFilter,
             inCollection: collectionPredicate,
-            searchActive: appState.isSearchActive,
-            types: appState.searchTypeFilter,
-            sources: appState.searchSourceFilter,
-            date: appState.searchDateFilter,
-            sensitiveOnly: appState.isSearchActive && appState.searchSensitiveOnly,
-            remoteOnly: appState.isSearchActive && appState.searchRemoteOnly
+            searchActive: isSearchActiveHere,
+            types: isSearchActiveHere ? appState.searchTypeFilter : [],
+            sources: isSearchActiveHere ? appState.searchSourceFilter : [],
+            date: isSearchActiveHere ? appState.searchDateFilter : .all,
+            sensitiveOnly: isSearchActiveHere && appState.searchSensitiveOnly,
+            remoteOnly: isSearchActiveHere && appState.searchRemoteOnly
         )
     }
 
@@ -312,7 +326,7 @@ extension GridView {
 
     @MainActor
     func updateSemanticResults() async {
-        let query = appState.searchText.trimmingCharacters(in: .whitespaces)
+        let query = effectiveSearchText.trimmingCharacters(in: .whitespaces)
         guard SemanticSearch.asksForMeaning(query) else {
             semanticSupplement = []
             return

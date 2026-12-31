@@ -70,7 +70,7 @@ extension CommandBarView {
     var customDateRangePopover: some View {
         VStack(alignment: .leading, spacing: 10) {
             Toggle("Single day", isOn: $customRangeSingleDay)
-                .toggleStyle(.checkbox)
+                .pestoCheckboxToggleStyle()
                 .controlSize(.small)
                 .font(.caption)
 

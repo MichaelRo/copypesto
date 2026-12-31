@@ -98,6 +98,7 @@ extension GridView {
             detailSuppressed: context.detailSuppressed,
             scrollState: scrollState,
             isSelected: selection.contains(item.id),
+            hasSelection: !selection.isEmpty,
             showRequest: showRequest,
             isFlashing: flashedID == item.id,
             unavailableHotkeySlots: appState.hotkeyController.unavailableSlots,
@@ -310,6 +311,10 @@ extension GridView {
         actions.menuTargets = { clips(targets(ofCard: $0.id)) }
         actions.canTreatAsSecret = { !treatAsSecretTargets(targets(ofCard: $0.id)).isEmpty }
         actions.showDetails = { showDetails(of: $0) }
+        if !copyOnly {
+            actions.toggleSelection = { selection.toggle($0.id) }
+            actions.offersSelect = { _ in isSearchActiveHere || !selection.isEmpty }
+        }
         if copyOnly {
             actions.paste = nil
         } else {

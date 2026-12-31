@@ -83,15 +83,15 @@ struct KeyNavCoordinatorSelectAllTests {
         #expect(selectedClips)
     }
 
-    @Test("⌘A in an empty search field selects the clips shown")
-    func whenFieldIsEmpty_thenCommandASelectsTheClips() throws {
+    @Test("⌘A in an empty search field is a safe no-op and does not select all clips (M6)")
+    func whenFieldIsEmpty_thenCommandADoesNothing() throws {
         let (coordinator, _) = makeFixture(text: "")
         var selectedClips = false
         coordinator.onSelectAll = { selectedClips = true }
 
         #expect(try coordinator.handle(command("a", keyCode: 0)) == nil)
 
-        #expect(selectedClips)
+        #expect(!selectedClips)
     }
 
     @Test("⌘X, ⌘C and ⌘V go to the field editor and are consumed")

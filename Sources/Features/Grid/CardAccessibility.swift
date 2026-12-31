@@ -35,7 +35,7 @@ struct CardAccessibility {
             return "\(typeName)\(source): \(Self.categoryName(secretCategory)), \(Self.spokenMask(preview))"
         }
         let text = CardPreviewText.spokenExcerpt(preview, maxCharacters: 120)
-        return "\(typeName)\(source): \(text)"
+        return text.isEmpty ? "\(typeName)\(source)" : "\(typeName)\(source): \(text)"
     }
 
     /// A mask drawn as dots is read one dot at a time; it is "hidden" instead, and what the mask keeps (the last four

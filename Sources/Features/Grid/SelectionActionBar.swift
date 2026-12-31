@@ -9,6 +9,7 @@ struct SelectionActionBar: View {
     let count: Int
     /// Selected clips a search or a filter hides now.
     let hiddenCount: Int
+    var isSearchActive: Bool = false
     let canPasteAll: Bool
     let onPasteAll: () -> Void
     let onPasteOneByOne: () -> Void
@@ -75,7 +76,13 @@ struct SelectionActionBar: View {
             // Spoken as the clips are picked by `SelectionAnnouncement`; the label is for a swipe onto the bar.
             .accessibilityLabel("\(CountText.clips(count)) selected")
             .accessibilityValue(hiddenCount > 0 ? Text("\(hiddenCount) not shown") : Text(verbatim: ""))
-            .accessibilityHint(showsHint ? "Press Escape to clear" : "")
+            .accessibilityHint(
+                showsHint
+                    ?
+                    (isSearchActive ? "Press Option-Return to select, Escape to exit search" :
+                        "Press Escape to clear")
+                    : ""
+            )
             if showsHint {
                 clearHint.padding(.leading, 4)
             }
@@ -84,10 +91,24 @@ struct SelectionActionBar: View {
 
     private var clearHint: some View {
         HStack(spacing: 5) {
-            Keycap(symbol: "esc", size: .compact)
-            Text("to clear")
-                .scaledFont(size: 11, maxScale: 1.3)
-                .foregroundStyle(.primary)
+            if isSearchActive {
+                Keycap(symbol: "\u{2325}\u{21A9}", size: .compact)
+                Text("select")
+                    .scaledFont(size: 11, maxScale: 1.3)
+                    .foregroundStyle(.primary)
+                Text("\u{00B7}")
+                    .scaledFont(size: 11, maxScale: 1.3)
+                    .pestoQuiet()
+                Keycap(symbol: "esc", size: .compact)
+                Text("exit search")
+                    .scaledFont(size: 11, maxScale: 1.3)
+                    .foregroundStyle(.primary)
+            } else {
+                Keycap(symbol: "esc", size: .compact)
+                Text("to clear")
+                    .scaledFont(size: 11, maxScale: 1.3)
+                    .foregroundStyle(.primary)
+            }
         }
         .accessibilityHidden(true)
     }

@@ -7,6 +7,7 @@ struct ShelfEmptyStateView: View {
     let query: String
     var advice: NoResultsAdvice?
     var hasKeyboardCursor = false
+    var compactForBottomSlot = false
     var onAction: ((ShelfEmptyState.Action) -> Void)?
     var onAdvice: ((NoResultsAdvice.Action) -> Void)?
     /// Ask Pesto is offered on No results, first when the search reads like a question (as on the iPhone), where
@@ -20,7 +21,7 @@ struct ShelfEmptyStateView: View {
             Image(illustration)
                 .resizable()
                 .scaledToFit()
-                .frame(width: 180, height: state == .noResults ? 96 : 120)
+                .frame(width: 180, height: illustrationHeight)
                 .settleOnAppear(.sway)
                 .accessibilityHidden(true)
             Text(title)
@@ -82,6 +83,13 @@ struct ShelfEmptyStateView: View {
         case .resumeCapturing: "Resume Capturing"
         case .unlockCollection: "Unlock"
         }
+    }
+
+    private var illustrationHeight: CGFloat {
+        if state == .noResults {
+            return compactForBottomSlot ? 70 : 92
+        }
+        return compactForBottomSlot ? 88 : 120
     }
 
     private var illustration: String {

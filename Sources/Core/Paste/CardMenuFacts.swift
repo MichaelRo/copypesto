@@ -42,6 +42,8 @@ public struct CardMenuFacts: Equatable, Sendable {
     public var selectionIsText = false
     public var selectionCanBeMarked = false
     public var selectionCanBeSecret = false
+    /// True on Mac while searching or while multi-selecting so ⌘K offers Select / Deselect (MS-2).
+    public var offersSelect = false
 
     public init(platform: Platform, type: ClipboardType) {
         self.platform = platform

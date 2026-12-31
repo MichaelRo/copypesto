@@ -22,6 +22,8 @@ struct CommandBarView: View {
     @State var showsRecentSearches = false
     @State var suppressRecentSearches = false
     @State var recentSearchesFocusTask: Task<Void, Never>?
+    @State var focusSearchTask: Task<Void, Never>?
+    @State var filterBarHasTrailingOverflow = false
     @State var dismissedTokenHints = false
     @State var highlightedTokenHintIndex = 0
     /// The command bar's width, which sets the Find field's (`ShelfHeight.searchFieldWidth`).
@@ -49,22 +51,31 @@ struct CommandBarView: View {
 
     /// The tag currently selected via `@tag` search syntax, if any.
     var selectedTag: String? {
+        guard !(appState.isSearchActive && appState.searchHost != host) else { return nil }
         let q = appState.searchText
         guard q.hasPrefix("@") else { return nil }
         return String(q.dropFirst())
+    }
+
+    var isHostVisible: Bool {
+        host == .pinnedWindow ? appState.isPinnedWindowVisible : appState.isOverlayVisible
     }
 
     private var searchHistory: [String] {
         searchHistoryEntries
     }
 
-    private var popoverArrowEdge: Edge {
+    var popoverArrowEdge: Edge {
         ShelfPosition(stored: shelfPositionRaw) == .underNotch ? .top : .bottom
+    }
+
+    var isSearchActiveHere: Bool {
+        appState.isSearchActive(for: host)
     }
 
     var body: some View {
         HStack(spacing: 8) {
-            if appState.isSearchActive {
+            if isSearchActiveHere {
                 // Design board 1b: where you search on the left (today's strip), the field in the middle, every filter
                 // on the right; one 28 pt row in the same 46 pt block as the chip strip, so no card moves.
                 HStack(spacing: 14) {
@@ -80,9 +91,7 @@ struct CommandBarView: View {
                             .fixedSize()
                     }
                     .layoutPriority(1)
-                    filterBar
-                        .mask(Self.edgeFade(leading: false))
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                    filterBarWithAffordance
                 }
                 .frame(minHeight: ShelfHeight.commandRowHeight)
                 .transition(.opacity)
@@ -97,31 +106,31 @@ struct CommandBarView: View {
             AppChipHoverPillOverlay(
                 model: appChipHover,
                 anchors: anchors,
-                visibleBoundsAnchor: appState.isSearchActive ? anchors[Self.scopeViewportAnchorKey] : nil,
+                visibleBoundsAnchor: isSearchActiveHere ? anchors[Self.scopeViewportAnchorKey] : nil,
                 isContentCovered: appState.isContentCovered(screenSharingPrivacy: screenSharingPrivacy)
             )
         }
-        .animation(Motion.animation(.pestoMove), value: appState.isSearchActive)
+        .animation(Motion.animation(.pestoMove), value: isSearchActiveHere)
         .onChange(of: appState.showsCustomDateRange) { _, shown in
-            if !shown, appState.isSearchActive {
+            if !shown, isSearchActiveHere {
                 searchFocused = true
             }
         }
         .onChange(of: appChips, initial: true) { appState.appChipLists[host] = appChips }
         .onAppear {
             suggestionsModel.start(appState)
-            appState.handleTokenAutocompleteKey = { keyCode in handleTokenHintKey(keyCode) }
+            appState.handleTokenAutocompleteKey[host] = { keyCode in handleTokenHintKey(keyCode) }
         }
         .onDisappear {
             appChipHover.clear()
             resetSearchPopovers(dismissTokens: true)
-            appState.handleTokenAutocompleteKey = nil
+            appState.handleTokenAutocompleteKey.removeValue(forKey: host)
             suggestionsModel.stop()
         }
-        .onChange(of: appState.isOverlayVisible) { _, visible in
+        .onChange(of: isHostVisible) { _, visible in
             if visible {
                 suggestionsModel.refresh()
-                if appState.isSearchActive {
+                if isSearchActiveHere {
                     focusSearchField()
                 }
             } else {
@@ -129,7 +138,6 @@ struct CommandBarView: View {
                 highlightedTokenHintIndex = 0
             }
         }
-        .onChange(of: appState.isPinnedWindowVisible) { _, visible in if visible { suggestionsModel.refresh() } }
         .onChange(of: appState.isContentCovered(screenSharingPrivacy: screenSharingPrivacy)) { _, covered in
             if covered {
                 showsRecentSearches = false
@@ -140,7 +148,7 @@ struct CommandBarView: View {
             if locked {
                 resetSearchPopovers(dismissTokens: true)
                 searchFocused = false
-            } else if appState.isOverlayVisible, appState.isSearchActive {
+            } else if isHostVisible, isSearchActiveHere {
                 focusSearchField()
             }
             suggestionsModel.refresh()
@@ -154,18 +162,13 @@ struct CommandBarView: View {
                 chipGeometry.resetDrag()
             }
         }
-        .onChange(of: appState.isSearchActive) { _, active in
+        .onChange(of: isSearchActiveHere) { _, active in
             if active {
                 suppressRecentSearches = false
                 dismissedTokenHints = false
                 focusSearchField()
             } else {
                 resetSearchPopovers(dismissTokens: true)
-                appState.showsCustomDateRange = false
-                appState.cancelAsk()
-                appState.searchText = ""
-                appState.filterChipCursor = nil
-                appState.clearSearchFilters()
             }
         }
         .onChange(of: appState.searchDateFilter) { _, filter in
@@ -264,7 +267,7 @@ struct CommandBarView: View {
     var rightToolbar: some View {
         HStack(spacing: 4) {
             Button {
-                appState.isSearchActive = true
+                appState.activateSearch(for: host)
             } label: {
                 Image(systemName: "magnifyingglass")
                     .font(.system(size: 13))
@@ -319,11 +322,13 @@ struct CommandBarView: View {
     }
 
     private func focusSearchField() {
+        focusSearchTask?.cancel()
         SearchFieldCaret.arm()
         searchFocused = true
-        Task {
+        focusSearchTask = Task {
             try? await Task.sleep(for: .milliseconds(40))
-            SearchFieldCaret.placeAtEnd()
+            guard !Task.isCancelled, isSearchActiveHere, searchFocused, !appState.isHistoryLocked else { return }
+            SearchFieldCaret.placeAtEnd(expectedText: appState.searchText)
         }
     }
 
@@ -339,8 +344,8 @@ struct CommandBarView: View {
             if isSelected {
                 appState.searchText = ""
             } else {
+                appState.deactivateSearch(clearingText: false)
                 appState.searchText = "@\(tag)"
-                appState.isSearchActive = false
             }
         }
         .accessibilityIdentifier(AccessibilityID.tagChip(tag))
@@ -386,7 +391,7 @@ struct CommandBarView: View {
             hiddenEntries
     }
 
-    private var filterBar: some View {
+    var filterBar: some View {
         let entries = allFilterEntries
         let indexOf = Dictionary(entries.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first })
         /// One row: the groups are told apart by a thin divider, and named for VoiceOver (a sighted person reads the
@@ -416,11 +421,18 @@ struct CommandBarView: View {
 
                 filterGroupDivider
                 group("Other", id: "Other", [sensitiveEntry] + remoteEntries + hiddenEntries)
+                    .id("filter-bar-tail")
             }
             .padding(.horizontal, 4)
             .padding(.vertical, 3) // room for the keyboard ring the scroll view clipped; taken back below
         }
         .padding(.vertical, -3)
+        .onScrollGeometryChange(for: Bool.self) { geo in
+            geo.contentSize.width > geo.containerSize.width + 6
+                && geo.contentOffset.x + geo.containerSize.width < geo.contentSize.width - 6
+        } action: { _, hasOverflow in
+            filterBarHasTrailingOverflow = hasOverflow
+        }
         .onChange(of: entries.map(\.id)) { _, _ in registerFilterChipActions() }
         .onChange(of: appState.noResultsAdvice) { _, _ in registerFilterChipActions() }
         .onAppear { registerFilterChipActions() }
@@ -428,57 +440,6 @@ struct CommandBarView: View {
 
     private var filterGroupDivider: some View {
         Divider().frame(height: 16).accessibilityHidden(true)
-    }
-
-    /// Hands the keyboard the chips as they are now, so Tab and Return can act on them (`AppState.filterChipActions`).
-    private func registerFilterChipActions() {
-        let entries = allFilterEntries
-        let actions = entries.map { entry in
-            FilterChipAction(
-                spokenName: entry.spoken ?? entry.label,
-                isActive: { [appState] in currentlyActive(entry.id, appState: appState) },
-                toggle: entry.toggle
-            )
-        } + [appState.noResultsChipAction()].compactMap(\.self)
-        appState.filterChipActions = actions
-        appState.filterChipCursor = FilterChipCursor.kept(appState.filterChipCursor, count: actions.count)
-    }
-
-    /// A chip's state read when it is spoken, after its toggle ran (the entry's own `isActive` is a snapshot).
-    private func currentlyActive(_ id: String, appState: AppState) -> Bool {
-        switch id {
-        case "sensitive": appState.searchSensitiveOnly
-        case "remote": appState.searchRemoteOnly
-        case "hidden": appState.showHiddenNSFW
-        case let id where id.hasPrefix("type-"): appState.searchTypeFilter.contains(String(id.dropFirst(5)))
-        case Self.fromID: !appState.searchSourceFilter.isEmpty
-        case Self.formatID: formatEntry.isActive
-        case "date-today": appState.searchDateFilter == .today
-        case "date-yesterday": appState.searchDateFilter == .yesterday
-        case Self.whenMoreID: ![SearchDateFilter.all, .today, .yesterday].contains(appState.searchDateFilter)
-        case let id where id.hasPrefix("app-"): appState.searchSourceFilter.contains(String(id.dropFirst(4)))
-        default: false
-        }
-    }
-
-    private func filterChip(_ entry: FilterEntry, hasCursor: Bool) -> some View {
-        let isWhenMore = entry.id == Self.whenMoreID
-        return PestoChip(
-            label: entry.label, icon: entry.icon, iconImage: entry.iconImage, isActive: entry.isActive,
-            hasKeyboardCursor: hasCursor, helpText: entry.help ?? "",
-            menuItems: entry.menu, openRequest: openRequests[entry.id] ?? 0, action: entry.toggle
-        )
-        .accessibilityLabel(entry.spoken ?? entry.label)
-        .accessibilityIdentifier(AccessibilityID.filterChip(entry.identifier ?? entry.label))
-        .popover(
-            isPresented: Binding(
-                get: { isWhenMore && appState.showsCustomDateRange },
-                set: { shown in if !shown { appState.showsCustomDateRange = false } }
-            ),
-            arrowEdge: popoverArrowEdge
-        ) {
-            customDateRangePopover
-        }
     }
 
     private var searchInput: some View {
@@ -500,27 +461,34 @@ struct CommandBarView: View {
             .task {
                 searchHistoryEntries = SearchHistoryStore.shared.load()
                 // The field is inserted in the same update that flips isSearchActive; focusing in that pass
-                // finds no field, so wait a beat.
+                // finds no field, so wait a beat. Never re-focus when already focused (re-selects typed text on macOS
+                // 15, M2).
                 try? await Task.sleep(for: .milliseconds(60))
-                guard !Task.isCancelled, appState.isSearchActive else { return }
-                searchFocused = true
+                guard !Task.isCancelled, isSearchActiveHere else { return }
+                if !searchFocused {
+                    SearchFieldCaret.arm()
+                    searchFocused = true
+                }
                 try? await Task.sleep(for: .milliseconds(40))
-                guard !Task.isCancelled, appState.isSearchActive else { return }
-                SearchFieldCaret.placeAtEnd()
+                guard !Task.isCancelled, isSearchActiveHere, searchFocused, !appState.isHistoryLocked else { return }
+                SearchFieldCaret.placeAtEnd(expectedText: appState.searchText)
                 try? await Task.sleep(for: .milliseconds(110))
-                guard !Task.isCancelled, appState.isSearchActive else { return }
+                guard !Task.isCancelled, isSearchActiveHere else { return }
                 refreshRecentSearches()
             }
             .onSubmit { saveToHistory(appState.searchText) }
             .onChange(of: searchFocused) { _, focused in
                 recentSearchesFocusTask?.cancel()
                 recentSearchesFocusTask = nil
-                guard focused else { return refreshRecentSearches() }
+                guard focused else {
+                    SearchFieldCaret.disarm()
+                    return refreshRecentSearches()
+                }
                 // A popover asked for before its field is in a window is dropped, and asking again with the same
                 // value does nothing, so it is turned on only once the field has had a moment to attach.
                 recentSearchesFocusTask = Task {
                     try? await Task.sleep(for: .milliseconds(150))
-                    guard !Task.isCancelled, appState.isSearchActive, searchFocused else { return }
+                    guard !Task.isCancelled, isSearchActiveHere, searchFocused else { return }
                     refreshRecentSearches()
                 }
             }

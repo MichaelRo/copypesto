@@ -256,8 +256,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ScriptingContext.openShelf = { [weak self] query in
             self?.showOverlay(from: .script)
             guard let query, !query.isEmpty else { return }
+            self?.appState.activateSearch(for: .shelf)
             self?.appState.searchText = query
-            self?.appState.isSearchActive = true
         }
         ScriptingContext.setContentHidden = { [weak self] hidden in
             self?.appState.isContentHiddenManually = hidden

@@ -445,7 +445,7 @@ private extension ClipDetailView {
                 .font(.subheadline)
                 .pestoQuiet()
             Button("Show") { appState.secretReveal.showUnderCover(item.id) }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.pestoProminent)
                 .accessibilityIdentifier(MobileAccessibilityID.showUnderCoverButton)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

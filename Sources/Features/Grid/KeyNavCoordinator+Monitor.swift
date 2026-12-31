@@ -17,6 +17,7 @@ extension KeyNavCoordinator {
             center.addObserver(
                 forName: NSMenu.didEndTrackingNotification, object: nil, queue: nil
             ) { [weak self] note in
+                // Same invariant as above: AppKit posts the end of menu tracking synchronously on the main thread.
                 nonisolated(unsafe) let menu = note.object as? NSMenu
                 MainActor.assumeIsolated { self?.noteMenuEnded(menu) }
             }

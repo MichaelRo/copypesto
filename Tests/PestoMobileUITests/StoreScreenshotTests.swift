@@ -43,9 +43,12 @@ final class StoreScreenshotTests: XCTestCase {
     -> XCUIApplication {
         let environment = showsHandoff ? ["PESTO_UITEST_MARKETING_HANDOFF": "1"] : [:]
         let app = launch(opening: opening, appearance: appearance, environment: environment)
+        // The recycled grid only realizes the cards on screen, so the pinned clip that proves the seed finished must
+        // be one near the top of this opening's history: the gate note leads the store opening, the invite the web one.
+        let pinnedTitle = opening == "web" ? "Dinner invite" : "Gate B7"
         let pinnedGate = cards(in: app).matching(NSPredicate(
             format: "label CONTAINS %@ AND label ENDSWITH %@",
-            "Gate B7",
+            pinnedTitle,
             "Pinned"
         )).firstMatch
         XCTAssertTrue(pinnedGate.waitForExistence(timeout: timeout), "the marketing history finished seeding")

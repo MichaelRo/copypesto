@@ -118,7 +118,14 @@ final class SettingsAndPrivacyFlowsUITests: MobileUITestCase {
 
     func test_whenAShorterHistoryIsChosen_thenDeleteDeletes() {
         let app = launch(environment: ["PESTO_UITEST_OLD_CLIP": "1"])
-        XCTAssertTrue(card(containing: "from last week", in: app).waitForExistence(timeout: timeout))
+        let oldClip = card(containing: "from last week", in: app)
+        // The recycled grid only realizes the cards on screen, and the oldest clip sits at the bottom.
+        let grid = element(MobileAccessibilityID.clipGrid, in: app)
+        XCTAssertTrue(grid.waitForExistence(timeout: timeout))
+        for _ in 0..<4 where !oldClip.exists {
+            grid.swipeUp()
+        }
+        XCTAssertTrue(oldClip.waitForExistence(timeout: timeout))
         openSettings("history", in: app)
         let picker = element(MobileAccessibilityID.retentionAgePicker, in: app)
         scrollTo(picker, in: app)

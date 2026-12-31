@@ -11,7 +11,7 @@ final class LibraryCollectionCoordinator: NSObject {
     let sharedContext: LibraryCellSharedContext
 
     weak var collectionView: LibraryClipCollectionView?
-    private var dataSource: UICollectionViewDiffableDataSource<Int, UUID>?
+    var dataSource: UICollectionViewDiffableDataSource<Int, UUID>?
     private var refreshControl: UIRefreshControl?
     private var refreshTask: Task<Void, Never>?
     private var refreshToken: UInt64 = 0
@@ -28,7 +28,7 @@ final class LibraryCollectionCoordinator: NSObject {
     private var lastScrollToTopToken = 0
     private var lastScrollToTopRequest = 0
     private var lastTypeSize: DynamicTypeSize
-    private var hasRestoredAnchor = false
+    var hasRestoredAnchor = false
     var isScrolledDownCached = false
 
     // Focus & horizontal drag-select state (managed by `+Gestures.swift`).
@@ -187,6 +187,7 @@ final class LibraryCollectionCoordinator: NSObject {
     }
 
     func teardown(collectionView: LibraryClipCollectionView) {
+        captureScrollAnchor(in: collectionView)
         collectionView.cancelPendingLayoutNotifications()
         refreshToken &+= 1
         refreshTask?.cancel()
@@ -385,33 +386,6 @@ final class LibraryCollectionCoordinator: NSObject {
         let targetX = -collectionView.adjustedContentInset.left
         if abs(collectionView.contentOffset.y - targetY) > 0.5 || abs(collectionView.contentOffset.x - targetX) > 0.5 {
             collectionView.setContentOffset(CGPoint(x: targetX, y: targetY), animated: false)
-        }
-    }
-
-    private func restoreScrollAnchorIfNeeded(in collectionView: UICollectionView) {
-        guard !hasRestoredAnchor else { return }
-        hasRestoredAnchor = true
-        guard let anchor = config.library.scrollAnchor,
-              let indexPath = dataSource?.indexPath(for: anchor.id) else { return }
-        let targetScope = config.displayedScope
-        Task { @MainActor [weak self, weak collectionView] in
-            await Task.yield()
-            guard let self, let collectionView,
-                  self.config.displayedScope == targetScope,
-                  self.config.library.scrollAnchor == anchor else { return }
-            collectionView.layoutIfNeeded()
-            if let attrs = collectionView.layoutAttributesForItem(at: indexPath) {
-                let topInset = collectionView.adjustedContentInset.top
-                let minY = -topInset
-                let maxY = max(
-                    minY,
-                    collectionView.contentSize.height - collectionView.bounds.height
-                        + collectionView.adjustedContentInset.bottom
-                )
-                let clampedY = min(max(attrs.frame.minY - topInset - 8, minY), maxY)
-                let clampedX = -collectionView.adjustedContentInset.left
-                collectionView.setContentOffset(CGPoint(x: clampedX, y: clampedY), animated: false)
-            }
         }
     }
 

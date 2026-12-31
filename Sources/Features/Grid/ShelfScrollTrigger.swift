@@ -186,8 +186,8 @@ struct ShelfRailHostView: View {
             }
             .onChange(of: trigger.request?.token) { _, _ in
                 guard let req = trigger.request else { return }
-                if req.animated, let anim = Motion.animation(.pestoQuick) {
-                    withAnimation(anim) { proxy.scrollTo(req.id, anchor: .center) }
+                if req.animated {
+                    withAnimation(Motion.animation(.pestoQuick)) { proxy.scrollTo(req.id, anchor: .center) }
                 } else {
                     proxy.scrollTo(req.id, anchor: .center)
                 }

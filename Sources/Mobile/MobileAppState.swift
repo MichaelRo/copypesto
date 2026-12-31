@@ -148,6 +148,8 @@ final class MobileAppState: ClipboardShortcutHandling {
 
     /// What Decode JWT read, shown in a sheet; memory only, gone with the lock, a clear and leaving the foreground.
     var decodedJWT: JWTDecodeResult?
+    /// The clip `decodedJWT` was read from, so editing or re-marking another clip never closes its sheet.
+    @ObservationIgnored var decodedJWTClipID: UUID?
     /// An AI action's answer, shown in a sheet while `showsAI` (`MobileAppState+AI.swift`); memory only.
     var aiResult: AIResult?
     var aiIsLoading = false

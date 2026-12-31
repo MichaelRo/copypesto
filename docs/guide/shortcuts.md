@@ -29,7 +29,7 @@ If a global shortcut does nothing, see [A shortcut doesn't work](troubleshooting
 | **⇧Return** | Paste focused clip (or search result) as plain text (text, code, links and colors) |
 | **⌘1**–**⌘9** | Paste the clip in position 1–9 |
 | **Space** | Select or deselect the focused clip |
-| **⌘A** | Select every clip shown (in search, does nothing on an empty field; with text typed, first press selects search text and second selects all matching clips) |
+| **⌘A** | Select every clip shown (in search, does nothing on an empty field unless a filter chip narrows the clips; with text typed, first press selects search text and second selects all matching clips) |
 | **⌫** or **⌦** | Delete selected clips or focused clip after confirmation (context menu also shows **⌘⌫**) |
 | **Esc** | Step back one level: prompt, Quick Look, hover card, selection, then close shelf |
 | **⌘W** | Close the shelf |

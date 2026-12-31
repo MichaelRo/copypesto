@@ -6,7 +6,13 @@ extension LibraryCollectionCoordinator {
     /// person had scrolled to is handed to the library for the next grid's `restoreScrollAnchorIfNeeded`. Never while
     /// locked or covered: nothing of what was on screen outlives the lock.
     func captureScrollAnchor(in collectionView: UICollectionView) {
-        guard !config.appState.isHistoryLocked, !config.appState.secretReveal.isContentCovered else { return }
+        // A grid that never laid out (a second swap straight after the first) holds nothing to hand on, and must not
+        // wipe the anchor the first swap left.
+        guard hasRestoredAnchor else { return }
+        guard !config.appState.isHistoryLocked, !config.appState.secretReveal.isContentCovered else {
+            config.library.scrollAnchor = nil
+            return
+        }
         let topOffset = -collectionView.adjustedContentInset.top
         let visibleTop = collectionView.contentOffset.y + collectionView.adjustedContentInset.top
         // The first card shown whole: one cut off by the bar is not where the person was reading.
@@ -26,14 +32,14 @@ extension LibraryCollectionCoordinator {
     func restoreScrollAnchorIfNeeded(in collectionView: UICollectionView) {
         guard !hasRestoredAnchor else { return }
         hasRestoredAnchor = true
-        guard let anchor = config.library.scrollAnchor,
-              let indexPath = dataSource?.indexPath(for: anchor.id) else { return }
+        guard let anchor = config.library.scrollAnchor, dataSource?.indexPath(for: anchor.id) != nil else { return }
         let targetScope = config.displayedScope
         Task { @MainActor [weak self, weak collectionView] in
             await Task.yield()
             guard let self, let collectionView,
                   self.config.displayedScope == targetScope,
-                  self.config.library.scrollAnchor == anchor else { return }
+                  self.config.library.scrollAnchor == anchor,
+                  let indexPath = self.dataSource?.indexPath(for: anchor.id) else { return }
             collectionView.layoutIfNeeded()
             if let attrs = collectionView.layoutAttributesForItem(at: indexPath) {
                 let topInset = collectionView.adjustedContentInset.top

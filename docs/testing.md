@@ -311,6 +311,8 @@ share routing).
 - `make bench-latency open 7` three times, `make bench-latency all 7`, `make bench-scroll`, `make bench-undo`, `make bench-sync`, `make bench-ios-device` (on a plugged-in iPhone or iPad, see below), and `scripts/soak-memory.sh` (steady-state `footprint` under 150 MB).
 
 ### Physical iPhone and iPad smoothness (`make bench-ios-device`)
+`scripts/verify.sh` skips `MobileScrollPerformanceTests` in its simulator Debug runs (they take over 40 minutes and Debug timings mean nothing for smoothness); this on-device run is where they are checked.
+
 Simulator hides real 120 Hz ProMotion frame drops and GPU blur cost. `make bench-ios-device` (`scripts/bench-ios-device.sh`) builds `PestoMobile` in **`Profile`** (`-O`, whole-module optimization) and runs `MobileScrollPerformanceTests` on a plugged-in, unlocked iPhone or iPad against the 1,200-clip `RealisticSeed` history (`-UITestMotion`), covering ballistic fast flicks, aggressive interrupted high-velocity flicks, continuous thumb drag, tap-to-copy burst, collection switching, live search + scroll, Ask Pesto, multi-select, Clip Details, Edit Clip, on-device AI Actions, Delete + Undo, Snippet fill-in, warm/cold launch, orientation reflow, and the isolated near-cap `PestoKeyboard` stage breakdown.
 
 - **Data and iCloud isolation:** Runs in `-UITestMode` with a fresh temporary directory (`PESTO_UITEST_SESSION`), isolated `UserDefaults`, in-memory secret keys, disabled link-preview fetches, and zero iCloud Drive sync folder access. Your personal clips and sync folder are never read or modified.

@@ -27,6 +27,12 @@ final class ShelfCollectionCoordinator: NSObject, NSCollectionViewDelegate {
     var lastItemCount = -1
     var lastState: ShelfCollectionView.SnapshotState?
     var configuredInCurrentPass: Set<ObjectIdentifier> = []
+    /// True only inside `applyStructuralDiff`, so `willDisplay` is skipped for the cells that pass already configured
+    /// and never for a later scroll-in.
+    var isApplyingStructuralPass = false
+    /// The last state a reconfigure or structural diff ran for, so a pass skipped while a filter relist is pending is
+    /// caught up by the next one instead of being lost.
+    var lastReconfiguredState: ShelfCollectionView.SnapshotState?
     var lastCardSize: CGSize = .zero
     var lastRTL = false
     var lastScrollToStartToken = -1
@@ -137,6 +143,8 @@ final class ShelfCollectionCoordinator: NSObject, NSCollectionViewDelegate {
         lastItemCount = -1
         lastState = nil
         configuredInCurrentPass.removeAll()
+        isApplyingStructuralPass = false
+        lastReconfiguredState = nil
         pendingScrollRequest = nil
         pendingScrollToStart = false
         shared.clearClosures()
@@ -187,7 +195,10 @@ final class ShelfCollectionCoordinator: NSObject, NSCollectionViewDelegate {
                     nil,
                 state: state
             )
-        } else if !state.isFilterPending, needsVisibleReconfigure(from: previousState, to: state) || sizeChanged {
+        } else if !state.isFilterPending,
+                  needsVisibleReconfigure(from: lastReconfiguredState, to: state) || sizeChanged
+        {
+            lastReconfiguredState = state
             if !resolved.sameListing {
                 itemByID = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
             }
@@ -341,11 +352,14 @@ final class ShelfCollectionCoordinator: NSObject, NSCollectionViewDelegate {
         let animate = state.shouldAnimateDiff && !wasEmpty && !newIDs.isEmpty
             && Motion.animation(.pestoMove) != nil
         configuredInCurrentPass.removeAll(keepingCapacity: true)
+        isApplyingStructuralPass = true
         dataSource?.apply(snapshot, animatingDifferences: animate)
         if !newIDs.isEmpty {
             reconfigureVisibleCells(in: collectionView, skipping: configuredInCurrentPass)
         }
+        isApplyingStructuralPass = false
         configuredInCurrentPass.removeAll(keepingCapacity: true)
+        lastReconfiguredState = state
         if let preservedRTLLeadingOffset {
             restoreRTLLeadingOffset(preservedRTLLeadingOffset, scrollView: scrollView)
         } else {
@@ -397,7 +411,7 @@ final class ShelfCollectionCoordinator: NSObject, NSCollectionViewDelegate {
 
     func configure(cell: ShelfCollectionItem, id: UUID, index: Int) {
         configuredCells.add(cell)
-        configuredInCurrentPass.insert(ObjectIdentifier(cell))
+        if isApplyingStructuralPass { configuredInCurrentPass.insert(ObjectIdentifier(cell)) }
         guard let state = lastState, !state.isHistoryLocked, let item = itemByID[id] else {
             cell.clear()
             return

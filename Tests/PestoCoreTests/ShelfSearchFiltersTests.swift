@@ -37,4 +37,19 @@ struct ShelfSearchFiltersTests {
         #expect(filters == ShelfSearchFilters())
         #expect(filters.isEmpty)
     }
+
+    @Test("Show Hidden widens the results, so only the narrowing chips count for ⌘A in an empty search")
+    func whenOnlyHiddenIsOn_thenNothingIsNarrowed() {
+        var filters = ShelfSearchFilters()
+        #expect(!filters.narrowsResults)
+        filters.showHiddenNSFW = true
+        #expect(!filters.narrowsResults)
+        for narrowed in [
+            ShelfSearchFilters(types: ["text"]), ShelfSearchFilters(date: .today),
+            ShelfSearchFilters(sources: ["a"]), ShelfSearchFilters(sensitiveOnly: true),
+            ShelfSearchFilters(remoteOnly: true)
+        ] {
+            #expect(narrowed.narrowsResults)
+        }
+    }
 }

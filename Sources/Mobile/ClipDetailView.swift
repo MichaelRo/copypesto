@@ -111,17 +111,7 @@ struct ClipDetailView: View {
         .onChange(of: coveredForPrivacy) { _, covered in
             if covered { clearSensitiveDetailState() }
         }
-        .onChange(of: SecretResetKey(item)) { _, _ in
-            if appState.secretReveal.isShown(item.id) {
-                appState.secretReveal.hide(item.id)
-            }
-            if item.isNSFW || item.isAlwaysCovered {
-                appState.secretReveal.hideNSFW(item.id)
-            }
-            if appState.decodedJWT != nil {
-                appState.decodedJWT = nil
-            }
-        }
+        .onChange(of: SecretResetKey(item)) { _, _ in resetShownState(for: item) }
         .task(id: TaskKey(
             id: item.id,
             covered: concealment.isConcealed,
@@ -139,7 +129,9 @@ struct ClipDetailView: View {
             let id = item.id
             Task {
                 let loaded = await revealed(id, type: item.type, isShown: shown, container: container)
-                guard !Task.isCancelled, self.itemID == id, appState.secretReveal.isShown(id) == shown else {
+                guard !Task.isCancelled, self.itemID == id, appState.secretReveal.isShown(id) == shown,
+                      !appState.secretReveal.isCoveredForPrivacy(id) else
+                {
                     return
                 }
                 revealedText = loaded
@@ -372,20 +364,21 @@ struct ClipDetailView: View {
             Button("Open Link", systemImage: "safari") { openExternallyIfAllowed(url, for: item) }
         }
         entityActionsMenu(for: item, concealment: concealment)
-        Button(item.isPinned ? "Unpin" : "Pin", systemImage: item.isPinned ? "pin.slash" : "pin") {
-            let id = item.id
-            Task { await appState.togglePin(id) }
+        if !appState.secretReveal.isCoveredForPrivacy(item.id) {
+            Button(item.isPinned ? "Unpin" : "Pin", systemImage: item.isPinned ? "pin.slash" : "pin") {
+                let id = item.id
+                Task { await appState.togglePin(id) }
+            }
         }
         CopyActionsMenu(item: item)
         BarcodeActionsMenu(item: item, isConcealed: concealment.isConcealed)
         AIActionsMenu(item: item)
-        if appState.canSetTimedExpiry(of: item) {
+        if appState.canSetTimedExpiry(of: item), !appState.secretReveal.isCoveredForPrivacy(item.id) {
             ClipExpiryMenu(item: item)
         }
         if CardMenuModel.canMarkSensitive(
-            platform: .iOS, type: item.type, isHiddenSecret: item.sensitivityRaw != nil,
-            isCovered: appState.secretReveal.isCoveredForPrivacy(item.id), isConcealed: concealment.isConcealed,
-            isPending: item.analysisPending
+            isHiddenSecret: item.sensitivityRaw != nil,
+            isCovered: appState.secretReveal.isCoveredForPrivacy(item.id), isPending: item.analysisPending
         ) {
             let covered = item.isCoveredByContentFilter(in: NSFWMode.current())
             Button(
@@ -431,6 +424,19 @@ private extension ClipDetailView {
             sensitivityRaw = item.sensitivityRaw
             isNSFW = item.isNSFW
             isAlwaysCovered = item.isAlwaysCovered
+        }
+    }
+
+    /// An edit or a sync that changes what a Shown clip holds, or how it is marked, hides it again (ADR 0003).
+    func resetShownState(for item: ClipboardItem) {
+        if appState.secretReveal.isShown(item.id) {
+            appState.secretReveal.hide(item.id)
+        }
+        if item.isNSFW || item.isAlwaysCovered {
+            appState.secretReveal.hideNSFW(item.id)
+        }
+        if appState.decodedJWT != nil, appState.decodedJWTClipID == item.id {
+            appState.decodedJWT = nil
         }
     }
 

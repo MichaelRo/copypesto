@@ -28,6 +28,12 @@ enum SearchFieldCaret {
         activeRenameCount = max(0, activeRenameCount - 1)
     }
 
+    /// A rename field that never reported its disappearance (a pooled cell, a closing window) must not leave the
+    /// search caret disarmed for the rest of the session: the shelf closing starts the count again.
+    static func resetCardTitleRenames() {
+        activeRenameCount = 0
+    }
+
     static func arm(for host: GridHost = .shelf) {
         guard !isRenamingCardTitle else { return }
         armedHost = host

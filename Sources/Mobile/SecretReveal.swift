@@ -67,9 +67,22 @@ final class SecretReveal {
     /// Told when the person explicitly reveals a blurred sensitive clip, so a deferred GIF can upgrade on demand.
     @ObservationIgnored var onShowNSFW: (@MainActor (UUID) -> Void)?
 
+    /// Whether the content cover was up at the last change, so only the moment it goes up forgets what was shown.
+    @ObservationIgnored private var wasCovered = false
+
+    /// What was Shown before a cover went up stays hidden when the cover's own Show (no authentication) opens the
+    /// clip: that Show is for a covered clip, not a secret (ADR 0003: a Show lasts until Hide, the card off-screen,
+    /// the History Lock or a cover).
     private func forgetShowsUnlessCovered() {
-        if isContentCovered { coverWasRaised?() }
-        if !isContentCovered, !shownUnderCover.isEmpty { shownUnderCover = [] }
+        let covered = isContentCovered
+        if covered, !wasCovered {
+            shown = []
+            shownNSFW = []
+            hideGeneration &+= 1
+        }
+        wasCovered = covered
+        if covered { coverWasRaised?() }
+        if !covered, !shownUnderCover.isEmpty { shownUnderCover = [] }
     }
 
     var canAuthenticate: Bool {

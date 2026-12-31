@@ -37,6 +37,26 @@ extension MobilePasteboardGlobals {
             #expect(!reveal.collectionLock(locked: id.uuidString).isOpen(id))
         }
 
+        @Test("a Show made before a cover went up is forgotten, so the cover's own Show opens no secret (ADR 0003)")
+        func whenACoverRises_thenWhatWasShownHidesAgain() async {
+            let reveal = SecretReveal(
+                authenticator: StubUserAuthenticator(available: true, grants: true), grace: AuthenticationGrace(),
+                coversWhileCaptured: true
+            )
+            let secret = UUID()
+            let sensitive = UUID()
+            await reveal.show(secret, reason: "test")
+            reveal.showNSFW(sensitive)
+            #expect(reveal.isShown(secret) && reveal.isNSFWShown(sensitive))
+
+            reveal.isScreenCaptured = true
+            reveal.showUnderCover(secret)
+
+            #expect(reveal.isContentCovered)
+            #expect(!reveal.isShown(secret), "the Show under a cover is not an authenticated Show")
+            #expect(!reveal.isNSFWShown(sensitive))
+        }
+
         @Test("inside the authentication window Show does not ask again")
         func whenGraceIsOpen_thenShowDoesNotAsk() async {
             let grace = AuthenticationGrace()

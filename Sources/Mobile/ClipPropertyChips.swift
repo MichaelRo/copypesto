@@ -33,7 +33,7 @@ struct ClipPropertyChips: Equatable {
     // swiftlint:disable:next function_parameter_count
     static func make(
         mark: ClipMark?, expiresAt: Date?, type: ClipboardType, sensitivityRaw: String?, analysisPending: Bool,
-        isCoveredByFilter: Bool, isConcealed: Bool, isCoveredForPrivacy: Bool, canSetTimedExpiry: Bool,
+        isCoveredByFilter: Bool, isConcealed _: Bool, isCoveredForPrivacy: Bool, canSetTimedExpiry: Bool,
         canAuthenticate: Bool
     )
     -> ClipPropertyChips {
@@ -49,8 +49,7 @@ struct ClipPropertyChips: Equatable {
             Privacy(
                 kind: .sensitive,
                 reversal: CardMenuModel.canMarkSensitive(
-                    platform: .iOS, type: type, isHiddenSecret: false, isCovered: isCoveredForPrivacy,
-                    isConcealed: isConcealed, isPending: analysisPending
+                    isHiddenSecret: false, isCovered: isCoveredForPrivacy, isPending: analysisPending
                 ) ? .markNotSensitive : nil
             )
         } else {

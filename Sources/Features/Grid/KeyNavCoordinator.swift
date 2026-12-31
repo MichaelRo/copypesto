@@ -7,7 +7,9 @@ final class KeyNavCoordinator {
     var isSearchActive = false
     var isOverlayVisible = false {
         didSet {
-            if !isOverlayVisible { activeMenus.removeAll() }
+            guard !isOverlayVisible else { return }
+            activeMenus.removeAll()
+            if hostKind == .shelf { SearchFieldCaret.resetCardTitleRenames() }
         }
     }
 
@@ -190,7 +192,7 @@ final class KeyNavCoordinator {
         event.window?.firstResponder as? NSText
     }
 
-    /// ⌘A in an empty unfiltered search field is a no-op (M6); active filters select matching clips;
+    /// ⌘A in an empty unfiltered search field is a no-op (M6); narrowing filters select matching clips;
     /// with query text, first ⌘A selects the query and second ⌘A selects all matching clips.
     private func selectSearchTextThenClips(_ event: NSEvent) -> Bool {
         let hasFilters = hasActiveSearchFilters?() == true

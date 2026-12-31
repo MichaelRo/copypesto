@@ -35,10 +35,19 @@ extension KeyNavCoordinator {
     }
 
     private func noteMenuEnded(_ menu: NSMenu?) {
-        if let menu {
-            activeMenus.removeAll { $0.menu == nil || $0.menu === menu }
-        } else {
+        guard let menu else {
             activeMenus.removeAll()
+            return
+        }
+        // A submenu still open under the menu that ended is closed with it, whether or not AppKit posts its own end.
+        activeMenus.removeAll { entry in
+            guard let open = entry.menu else { return true }
+            var current: NSMenu? = open
+            while let candidate = current {
+                if candidate === menu { return true }
+                current = candidate.supermenu
+            }
+            return false
         }
     }
 

@@ -47,13 +47,12 @@ public enum ShelfBulk {
     }
 
     public static func sensitivityPlan(
-        _ clips: [SensitivityCandidate], platform: CardMenuFacts.Platform
+        _ clips: [SensitivityCandidate], platform _: CardMenuFacts.Platform
     )
     -> SensitivityPlan {
         let eligible = clips.filter {
             CardMenuModel.canMarkSensitive(
-                platform: platform, type: $0.type, isHiddenSecret: $0.isHiddenSecret, isCovered: $0.isCovered,
-                isConcealed: $0.isConcealed, isPending: $0.isPending
+                isHiddenSecret: $0.isHiddenSecret, isCovered: $0.isCovered, isPending: $0.isPending
             )
         }
         return SensitivityPlan(

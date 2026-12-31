@@ -315,24 +315,20 @@ struct CardMenuModelTests {
         "Mark as Sensitive / Not Sensitive matches across Mac and iOS: allowed while blurred, never covered or secret"
     )
     func whenMarkingSensitive_thenRuleByState() {
+        #expect(!CardMenuModel.canMarkSensitive(isHiddenSecret: true, isCovered: false, isPending: false))
+        #expect(!CardMenuModel.canMarkSensitive(isHiddenSecret: false, isCovered: true, isPending: false))
+        #expect(!CardMenuModel.canMarkSensitive(isHiddenSecret: false, isCovered: false, isPending: true))
+        #expect(CardMenuModel.canMarkSensitive(isHiddenSecret: false, isCovered: false, isPending: false))
         for platform in [CardMenuFacts.Platform.mac, .iOS] {
-            #expect(!CardMenuModel.canMarkSensitive(
-                platform: platform, type: .text, isHiddenSecret: true, isCovered: false, isConcealed: false
-            ))
-            #expect(!CardMenuModel.canMarkSensitive(
-                platform: platform, type: .text, isHiddenSecret: false, isCovered: true, isConcealed: false
-            ))
-            #expect(!CardMenuModel.canMarkSensitive(
-                platform: platform, type: .text, isHiddenSecret: false, isCovered: false, isConcealed: true,
-                isPending: true
-            ), "\(platform) blocks Mark as Sensitive / Not Sensitive while analysisPending")
-            #expect(CardMenuModel.canMarkSensitive(
-                platform: platform, type: .text, isHiddenSecret: false, isCovered: false, isConcealed: true
-            ), "\(platform) offers Mark as Not Sensitive even while blurred")
             for type in ClipboardType.allCases {
-                #expect(CardMenuModel.canMarkSensitive(
-                    platform: platform, type: type, isHiddenSecret: false, isCovered: false, isConcealed: false
-                ), "\(platform) offers Mark as Sensitive on \(type)")
+                var blurred = facts(platform, type)
+                blurred.isConcealed = true
+                #expect(
+                    CardMenuModel.privacyEntries(blurred).contains(.markSensitive),
+                    "\(platform) offers Mark as Not Sensitive on a blurred \(type)"
+                )
+                blurred.isPending = true
+                #expect(!CardMenuModel.privacyEntries(blurred).contains(.markSensitive))
             }
         }
     }

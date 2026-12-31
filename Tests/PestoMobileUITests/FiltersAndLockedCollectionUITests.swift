@@ -50,6 +50,7 @@ final class FiltersAndLockedCollectionUITests: MobileUITestCase {
         for _ in 0..<6 where sensitive.frame.maxX > app.frame.maxX - 8 || sensitive.frame.minX < 0 {
             dragStart.press(forDuration: 0.15, thenDragTo: dragEnd)
         }
+        waitForSeededClips(in: app)
         let allCount = cards(in: app).count
         sensitive.tap()
         XCTAssertTrue(

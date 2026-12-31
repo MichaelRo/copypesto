@@ -328,7 +328,7 @@ struct GridView: View {
                 onUndo: { appState.performUndo() },
                 onRedo: { appState.performRedo() },
                 searchTextIsEmpty: { appState.searchText.isEmpty },
-                hasActiveSearchFilters: { !appState.searchFilters.isEmpty },
+                hasActiveSearchFilters: { appState.searchFilters.narrowsResults },
                 searchText: { appState.searchText },
                 onPasteNth: pasteNth,
                 onShowActions: showActionsForFocused,

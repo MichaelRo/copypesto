@@ -190,11 +190,7 @@ public enum CardMenuModel {
     /// (screen share / Hide Clip Contents), a clip hidden as a secret (it has Treat as Secret and Not a Secret), and a
     /// clip still awaiting analysis do not offer it; a blurred sensitive-content clip does on both platforms so false
     /// positives and manual marks can be reversed directly from Privacy. Every clip type can be marked.
-    public static func canMarkSensitive(
-        platform _: CardMenuFacts.Platform, type _: ClipboardType, isHiddenSecret: Bool, isCovered: Bool,
-        isConcealed _: Bool, isPending: Bool = false
-    )
-    -> Bool {
+    public static func canMarkSensitive(isHiddenSecret: Bool, isCovered: Bool, isPending: Bool) -> Bool {
         !isCovered && !isHiddenSecret && !isPending
     }
 
@@ -202,8 +198,9 @@ public enum CardMenuModel {
         var entries: [CardPrivacyEntry] = []
         if facts.selectionCount > 1 { return selectionPrivacyEntries(facts) }
         if canMarkSensitive(
-            platform: facts.platform, type: facts.type, isHiddenSecret: facts.isHiddenSecret,
-            isCovered: facts.isCovered, isConcealed: facts.isConcealed, isPending: facts.isPending
+            isHiddenSecret: facts.isHiddenSecret,
+            isCovered: facts.isCovered,
+            isPending: facts.isPending
         ) {
             entries.append(.markSensitive)
         }

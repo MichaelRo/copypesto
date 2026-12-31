@@ -110,8 +110,14 @@ final class UndoDeleteTests: PestoUITestCase {
         XCTAssertTrue(cards.firstMatch.waitUntilExists(timeout: 5), "Hidden NSFW clips should appear")
         XCTAssertEqual(cards.count, 2)
 
+        // Hidden adds clips to the list rather than narrowing it, so ⌘A in the empty field still selects nothing.
         overlay.typeKey("a", modifierFlags: .command)
         let deleteSelected = element(AccessibilityID.deleteSelectedButton)
+        XCTAssertFalse(deleteSelected.waitForExistence(timeout: 1), "⌘A must not select the whole history")
+
+        element(AccessibilityID.filterChip("Today")).click()
+        XCTAssertEqual(cards.count, 2, "both clips were copied today")
+        overlay.typeKey("a", modifierFlags: .command)
         XCTAssertTrue(deleteSelected.waitUntilExists(timeout: 5), "Selection action bar should appear")
         deleteSelected.click()
         XCTAssertTrue(element(AccessibilityID.deleteConfirmButton).waitUntilExists(timeout: 5))

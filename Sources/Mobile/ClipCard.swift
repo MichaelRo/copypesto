@@ -197,7 +197,7 @@ struct ClipCard: View {
                 if item.isNSFW || item.isAlwaysCovered {
                     appState.secretReveal.hideNSFW(item.id)
                 }
-                if appState.decodedJWT != nil, item.sensitivity != .jwt {
+                if appState.decodedJWT != nil, appState.decodedJWTClipID == item.id {
                     appState.decodedJWT = nil
                 }
             }

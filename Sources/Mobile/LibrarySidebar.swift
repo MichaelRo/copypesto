@@ -25,6 +25,7 @@ struct LibrarySidebar: View {
         List(selection: selection) {
             sidebarLabel(LibraryScope.all.title, systemImage: LibraryScope.all.symbolName)
                 .tag(LibraryScope.all)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
                 .simultaneousGesture(TapGesture().onEnded {
                     if library.filter.scope == .all {

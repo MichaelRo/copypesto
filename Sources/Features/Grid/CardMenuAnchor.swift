@@ -229,8 +229,13 @@ final class ShelfMenuHostView: NSView {
             || (event.type == .leftMouseDown && event.modifierFlags.contains(.control))
         guard isContextClick else { return nil }
         let local = convert(point, from: superview)
-        guard hitCardProvider(at: local) != nil || buildBackgroundMenu != nil else { return nil }
-        return super.hitTest(point)
+        // Over a card, only its own menu is offered (and none while its provider is off, as when its title is being
+        // renamed, so the field keeps its Cut/Copy/Paste menu); the background menu is for the space between and
+        // after the cards.
+        let count = itemCount?() ?? 0
+        let overCard = CardMenuAnchor.cardIndex(at: local, in: currentGeometry, itemCount: count) != nil
+        if overCard { return hitCardProvider(at: local) != nil ? super.hitTest(point) : nil }
+        return buildBackgroundMenu != nil ? super.hitTest(point) : nil
     }
 
     override func menu(for event: NSEvent) -> NSMenu? {

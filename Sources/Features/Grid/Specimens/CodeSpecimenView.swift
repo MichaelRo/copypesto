@@ -280,14 +280,25 @@ struct CodeSpecimenView: View {
         }
     }
 
+    /// 1–2 line clips (single-line SQL queries, Swift signatures, shell one-liners) soft-wrap across the card
+    /// instead of truncating on row 1 (M9).
+    static func perLineLimit(lineCount: Int, maxRows: Int) -> Int {
+        switch lineCount {
+        case 1: max(2, maxRows)
+        case 2: max(1, maxRows / 2)
+        default: 1
+        }
+    }
+
     private func highlightedBody(lines: [[CodeCardSpecimen.SyntaxSpan]], maxRows: Int) -> some View {
         let size = max(10, scaled(11.5))
         let isDark = colorScheme == .dark
         let increaseContrast = contrast == .increased
+        let lineLimit = Self.perLineLimit(lineCount: lines.count, maxRows: maxRows)
         return VStack(alignment: .leading, spacing: 2) {
             ForEach(Array(lines.prefix(maxRows).enumerated()), id: \.offset) { _, line in
                 Text(attributedCodeLine(line, size: size, dark: isDark, increaseContrast: increaseContrast))
-                    .lineLimit(1)
+                    .lineLimit(lineLimit)
                     .truncationMode(.tail)
             }
         }

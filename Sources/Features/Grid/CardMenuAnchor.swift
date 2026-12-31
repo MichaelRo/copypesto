@@ -210,6 +210,16 @@ final class ShelfMenuHostView: NSView {
         indexOfItem?(id).flatMap(visibleCardCenter(at:))
     }
 
+    /// O(1) hit-test from a window point to the displayed card's UUID for shelf-level native drag (P1-1).
+    func hitCardID(atWindowPoint locationInWindow: NSPoint) -> UUID? {
+        let local = convert(locationInWindow, from: nil)
+        let count = itemCount?() ?? 0
+        guard let index = CardMenuAnchor.cardIndex(at: local, in: currentGeometry, itemCount: count) else {
+            return nil
+        }
+        return itemIDAt?(index)
+    }
+
     override func hitTest(_ point: NSPoint) -> NSView? {
         guard let event = NSApp.currentEvent else { return nil }
         // Only intercept the press that begins a context menu — never `.rightMouseUp`, which lingers as
@@ -233,9 +243,11 @@ final class ShelfMenuHostView: NSView {
 struct ShelfMenuOverlayView: NSViewRepresentable {
     final class Coordinator {
         weak var anchor: CardMenuAnchor?
+        weak var dragCoordinator: CardDragCoordinator?
     }
 
     let anchor: CardMenuAnchor
+    var dragCoordinator: CardDragCoordinator?
     let scrollTrigger: ShelfScrollTrigger
     let cardSize: CGSize
     let isRTL: Bool
@@ -259,6 +271,7 @@ struct ShelfMenuOverlayView: NSViewRepresentable {
 
     static func dismantleNSView(_ view: ShelfMenuHostView, coordinator: Coordinator) {
         coordinator.anchor?.unregisterHost(view)
+        coordinator.dragCoordinator?.detachHostView(view)
         view.itemCount = nil
         view.itemIDAt = nil
         view.indexOfItem = nil
@@ -266,6 +279,7 @@ struct ShelfMenuOverlayView: NSViewRepresentable {
 
     private func sync(_ view: ShelfMenuHostView, coordinator: Coordinator) {
         coordinator.anchor = anchor
+        coordinator.dragCoordinator = dragCoordinator
         view.anchor = anchor
         view.scrollTrigger = scrollTrigger
         view.cardSize = cardSize
@@ -274,5 +288,6 @@ struct ShelfMenuOverlayView: NSViewRepresentable {
         view.itemIDAt = itemIDAt
         view.indexOfItem = indexOfItem
         anchor.registerHost(view)
+        dragCoordinator?.attachHostView(view)
     }
 }

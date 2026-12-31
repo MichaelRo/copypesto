@@ -25,4 +25,19 @@ public enum TextArrival {
             item.expiresAt.map { String($0.timeIntervalSinceReferenceDate) } ?? ""
         ].joined(separator: "\u{1F}")
     }
+
+    /// Zero-allocation hash of every visual redraw input for `ClipboardCard.drawnStateHash` (P1-2).
+    public static func drawnHash(of item: ClipboardItem) -> Int {
+        var hasher = Hasher()
+        hasher.combine(item.contentHash)
+        hasher.combine(item.sensitivityRaw)
+        hasher.combine(item.detectedLanguage)
+        hasher.combine(item.metadataNonce)
+        hasher.combine(item.isNSFW)
+        hasher.combine(item.isPinned)
+        hasher.combine(item.pinnedHotkeyIndex)
+        hasher.combine(item.collectionID)
+        hasher.combine(item.expiresAt?.timeIntervalSinceReferenceDate)
+        return hasher.finalize()
+    }
 }

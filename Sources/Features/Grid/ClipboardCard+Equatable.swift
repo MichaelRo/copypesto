@@ -41,6 +41,7 @@ extension ClipboardCard: Equatable {
             && lhs.analysisPending == rhs.analysisPending
             && lhs.byteSize == rhs.byteSize
             && lhs.detectedLanguage == rhs.detectedLanguage
+            && lhs.drawnStateHash == rhs.drawnStateHash
             && lhs.settings == rhs.settings
     }
 }

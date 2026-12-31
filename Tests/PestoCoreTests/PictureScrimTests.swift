@@ -58,6 +58,29 @@ struct PictureScrimTests {
     func whenScrimTooWeak_thenContrastFails() {
         #expect(PictureScrim.worstCaseContrast(coverOpacity: 0.4, textOpacity: 1) < 4.5)
     }
+
+    @Test("link-picture scrim solid stop covers the full title band and clears AA over pure black and pure white (M12)")
+    func whenLinkScrimCoversTitleBand_thenPassesAAOverExtremes() {
+        #expect(PictureScrim.linkScrimSolidStop >= 0.70)
+        for theme in AppTheme.allCases {
+            for bright in [true, false] {
+                #expect(PictureScrim.worstCaseContrast(
+                    coverHex: theme.groundHex(dark: true),
+                    coverOpacity: PictureScrim.headerBottomOpacity,
+                    textHex: BrandPalette.parmesan,
+                    textOpacity: PictureScrim.nameOpacity,
+                    pictureIsBright: bright
+                ) >= 4.5)
+                #expect(PictureScrim.worstCaseContrast(
+                    coverHex: theme.groundHex(dark: false),
+                    coverOpacity: PictureScrim.headerBottomOpacity,
+                    textHex: BrandPalette.mortar,
+                    textOpacity: PictureScrim.nameOpacity,
+                    pictureIsBright: bright
+                ) >= 4.5)
+            }
+        }
+    }
 }
 
 @Suite("Picture fit")

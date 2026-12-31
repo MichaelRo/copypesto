@@ -106,6 +106,86 @@ extension ClipboardCard {
     static func offersFileRepresentation(for item: ClipboardItem) -> Bool {
         item.sensitivityRaw == nil && !item.isNSFW && !item.isAlwaysCovered
     }
+
+    /// Registers this card's drag factory with the single shelf-level `CardDragCoordinator` (P1-1).
+    func registerDragProvider() {
+        let allowed = concealment.allowsDrag && !isRenamingTitle
+        dragCoordinator?.registerProvider(
+            id: item.id,
+            token: menuToken,
+            isAllowed: { allowed },
+            makeSession: { origin, scale in
+                closeDetailForGood()
+                return buildNativeDragSession(origin: origin, scale: scale)
+            }
+        )
+    }
+
+    /// Registers/unregisters this card's O(1) hover listener on `ShelfScrollState` strictly while the pointer is
+    /// inside this card or a detail popover is active (P0-5). Refreshed from `body` so closures always capture current
+    /// concealment and suppression state.
+    func syncHoverScrollListener() {
+        guard let scrollState else { return }
+        if rawHover.isInside || isHovered || showDetailPopover || revealsDetail {
+            scrollState.registerHoverListener(id: item.id, .init(
+                token: menuToken,
+                onHoverArmedChanged: { armed in
+                    let effective = rawHover.update(pointerMoved: armed)
+                    if isHovered != effective { isHovered = effective }
+                    restartDetailPopoverTimer()
+                },
+                onMenuOpened: {
+                    guard isHovered || rawHover.isInside || showDetailPopover else { return }
+                    closeDetailForGood()
+                },
+                onScrollingChanged: {
+                    restartDetailPopoverTimer()
+                }
+            ))
+        } else {
+            scrollState.unregisterHoverListener(id: item.id, token: menuToken)
+        }
+    }
+
+    @ViewBuilder
+    func popoverContent(for kind: PopoverKind) -> some View {
+        switch kind {
+        case let .jwt(result):
+            JWTDecodePopover(result: result) { copyDecodedPayload($0) }
+                .onAppear {
+                    actions.decodePopoverKeys?(DecodePopoverKeys(
+                        close: { self.activePopover = nil },
+                        copy: { copyDecodedPayload() }
+                    ))
+                }
+                .onDisappear { actions.decodePopoverKeys?(nil) }
+                .onExitCommand { self.activePopover = nil }
+        case .note:
+            NotePopover(
+                noteText: $noteText,
+                onRemove: item.userNote == nil ? nil : {
+                    edit { $0.userNote = nil }
+                    activePopover = nil
+                }
+            ) {
+                let trimmed = noteText.trimmingCharacters(in: .whitespaces)
+                edit { $0.userNote = trimmed.isEmpty ? nil : trimmed }
+                activePopover = nil
+            }
+        case .tag:
+            TagPopover(tagText: $tagText) {
+                let trimmed = tagText.trimmingCharacters(in: .whitespaces)
+                if !trimmed.isEmpty, !item.tags.contains(trimmed) {
+                    edit { clip in
+                        var updated = clip.tags
+                        updated.append(trimmed)
+                        clip.tags = updated
+                    }
+                }
+                activePopover = nil
+            }
+        }
+    }
 }
 
 extension View {

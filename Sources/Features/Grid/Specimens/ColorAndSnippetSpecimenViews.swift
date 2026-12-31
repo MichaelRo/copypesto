@@ -11,6 +11,8 @@ struct ColorSwatchBackdrop: View {
     let fill: HexColorComponents
     let swatchColor: Color
     var cornerRadius: CGFloat = 12
+    /// Reserves trailing room for the top-trailing `[✓]` / `circle` multi-select badge (M8).
+    var avoidsTopTrailingBadge = false
 
     private var opaqueColor: Color {
         Color(red: fill.red, green: fill.green, blue: fill.blue)
@@ -43,7 +45,8 @@ struct ColorSwatchBackdrop: View {
                     .padding(.vertical, 2)
                     .background(surface.opacity(PictureScrim.pillOpacity), in: Capsule(style: .circular))
                     .overlay(Capsule(style: .circular).strokeBorder(Color.primary.opacity(0.24), lineWidth: 0.5))
-                    .padding(8)
+                    .padding(.top, 8)
+                    .padding(.trailing, avoidsTopTrailingBadge ? 30 : 8)
             } else {
                 swatchColor
             }

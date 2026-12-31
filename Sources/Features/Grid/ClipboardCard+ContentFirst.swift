@@ -54,6 +54,10 @@ extension ClipboardCard {
     // MARK: - Which specimen
 
     var specimen: CardSpecimen {
+        specimen(metadata: item.metadata)
+    }
+
+    func specimen(metadata: ItemMetadata) -> CardSpecimen {
         let concealed = concealment.isConcealed || hidesItsContent || item.sensitivityRaw != nil || item.analysisPending
         guard !concealed else { return .standard }
         let text = switch item.type {
@@ -62,7 +66,7 @@ extension ClipboardCard {
         }
         var picture: CardTreatmentInput.Picture?
         if item.type == .image, let shown = shownThumbnail, let aspect = pictureAspect(shown.image) {
-            let signals = item.metadata.pictureSignals
+            let signals = metadata.pictureSignals
             picture = .init(
                 aspectRatio: aspect, isAnimated: shown.isAnimated,
                 isScreenCapture: ScreenCaptureApps.isCapture(sourceBundleID: item.sourceBundleID, signals: signals),
@@ -75,7 +79,7 @@ extension ClipboardCard {
             isConcealed: false,
             isTemplate: item.isTemplate,
             detectedLanguage: detectedLanguage ?? item.detectedLanguage,
-            entityHint: item.type == .text ? item.metadata.entityHint : nil,
+            entityHint: item.type == .text ? metadata.entityHint : nil,
             linkPictureShown: urlOGImage != nil,
             hasLinkMetadata: trimmedOgTitle != nil || item.ogSiteName != nil || urlFavicon != nil,
             picture: picture,
@@ -96,9 +100,9 @@ extension ClipboardCard {
 
     // MARK: - Picture and color cards
 
-    func fullBleedPictureCard(fit: PictureFit, isAnimated: Bool) -> some View {
+    func fullBleedPictureCard(fit: PictureFit, isAnimated: Bool, metadata: ItemMetadata) -> some View {
         let over = pictureOverlay
-        let signals = item.metadata.pictureSignals
+        let signals = metadata.pictureSignals
         let needsMatte = fit == .fit && signals?.needsAdaptiveMatte(onDarkCard: colorScheme == .dark) == true
         return ZStack(alignment: .top) {
             if needsMatte {
@@ -112,7 +116,7 @@ extension ClipboardCard {
             {
                 pictureBackdrop(shown.image, preRendered: shown.backdrop)
             }
-            pictureLayer(fit: fit, hasMatte: needsMatte)
+            pictureLayer(fit: fit, hasMatte: needsMatte, signals: signals)
             contentFirstChrome(
                 MetaLineStyle(over: over, onPicture: true, showsGIF: isAnimated),
                 title: trimmedCustomTitle,
@@ -166,7 +170,8 @@ extension ClipboardCard {
             ColorSwatchBackdrop(
                 fill: fill,
                 swatchColor: detectedColor ?? Color.purple.opacity(0.5),
-                cornerRadius: 12
+                cornerRadius: 12,
+                avoidsTopTrailingBadge: isSelected || hasSelection
             )
             contentFirstChrome(
                 MetaLineStyle(over: over),
@@ -189,7 +194,7 @@ extension ClipboardCard {
     }
 
     @ViewBuilder
-    private func pictureLayer(fit: PictureFit, hasMatte: Bool) -> some View {
+    private func pictureLayer(fit: PictureFit, hasMatte: Bool, signals: PictureSignals?) -> some View {
         if let shown = shownThumbnail {
             let aspect = pictureAspect(shown.image) ?? 1
             switch fit {
@@ -205,7 +210,7 @@ extension ClipboardCard {
                 let placement = PictureFrameLayout { size in
                     PictureFrame.fitted(aspectRatio: aspect, in: size, footerBand: band, pixelSize: pixels)
                 }
-                let isTransparent = item.metadata.pictureSignals?.hasTransparency == true
+                let isTransparent = signals?.hasTransparency == true
                 placement {
                     pictureImage(shown, aspect: aspect, contentMode: .fill)
                         .clipShape(RoundedRectangle(cornerRadius: isTransparent ? 0 : 6, style: .continuous))

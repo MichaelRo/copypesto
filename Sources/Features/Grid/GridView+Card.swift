@@ -9,6 +9,7 @@ extension GridView {
     var shelfMenuOverlay: some View {
         ShelfMenuOverlayView(
             anchor: focusAnchor,
+            dragCoordinator: dragCoordinator,
             scrollTrigger: scrollTrigger,
             cardSize: cardDimensions,
             isRTL: layoutDirection == .rightToLeft,
@@ -16,6 +17,69 @@ extension GridView {
             itemIDAt: { displayedItems.indices.contains($0) ? displayedItems[$0].id : nil },
             indexOfItem: { displayedIndexByID[$0] }
         )
+    }
+
+    func handleFocusIndexChange(_ idx: Int) {
+        guard idx < displayedItems.count else { return }
+        let item = displayedItems[idx]
+        focusedID = item.id
+        if !isPinnedHost {
+            appState.focusedClipChanged(item.id)
+        }
+        let color = item.sourceDominantColorHex.flatMap { Color(hex: $0) } ?? .clear
+        onFocusChanged?(color, CGFloat(idx) / max(1, CGFloat(displayedItems.count - 1)))
+        quickLookController.reconcileWithPanel()
+        if quickLookController.isOpen {
+            if allowsQuickLook(for: item) {
+                quickLookController.show(item: item, container: modelContext.container) {
+                    allowsQuickLook(for: item)
+                }
+            } else {
+                quickLookController.close()
+            }
+        }
+    }
+
+    func setHostScrolling(_ scrolling: Bool) {
+        if scrollState.isScrolling != scrolling { scrollState.isScrolling = scrolling }
+        let host = hostKind
+        let seq = scrollState.nextScrollSequence()
+        AnimatedGIFClock.shared.setScrolling(scrolling, for: host)
+        Task { await MacScrollDecodeLimiter.shared.setScrolling(scrolling, for: host, seq: seq) }
+    }
+
+    /// To the edge, not to the first clip's id: a clip copied while the shelf was closed arrives in the same update
+    /// that opens it, and the id of the clip that *was* first left the new one off screen.
+    func scrollToStart() {
+        setHostScrolling(false)
+        scrollTrigger.scrollToStart(firstItemID: displayedItems.first?.id)
+    }
+
+    /// Trims paged-in cards and encoded thumbnail caches 3 s after the shelf hides while keeping the first page warm
+    /// for < 100 ms reopen (P0-6). Only purges shared caches when neither host window is visible.
+    func scheduleIdleTrim() {
+        idleTrimTask?.cancel()
+        idleTrimTask = Task {
+            try? await Task.sleep(for: .seconds(3))
+            guard !Task.isCancelled, !isHostVisible else { return }
+            let bothHidden = !appState.isOverlayVisible && !appState.isPinnedWindowVisible
+            if displayLimit > Self.initialDisplayLimit {
+                if bothHidden {
+                    for clip in displayedItems.dropFirst(Self.initialDisplayLimit) {
+                        ThumbnailCache.shared.remove(for: clip.id)
+                    }
+                }
+                setDisplayLimit(Self.initialDisplayLimit)
+            }
+            if bothHidden {
+                ThumbnailService.trimEncodedPreviews()
+            }
+        }
+    }
+
+    func cancelIdleTrim() {
+        idleTrimTask?.cancel()
+        idleTrimTask = nil
     }
 
     private static let hoverLogger = Logger(subsystem: AppIdentity.logSubsystem, category: "HoverCard")
@@ -76,25 +140,37 @@ extension GridView {
 
     /// One card. What it can ask the shelf to do arrives through `cardActions` in the environment, built once for the
     /// whole row; only the values that differ per card are parameters.
-    @ViewBuilder
     func cardView(for item: ClipboardItem, at idx: Int, context: CardRowContext) -> some View {
-        if detail.isLight {
-            LightCard(item: item, isFocused: idx == focusedIndex)
-        } else {
-            fullCard(for: item, at: idx, context: context)
+        FocusBoundCard(
+            focusState: focusState,
+            index: idx,
+            itemID: item.id
+        ) { isFocused, revealsDetail in
+            if detail.isLight {
+                LightCard(item: item, isFocused: isFocused)
+            } else {
+                fullCard(for: item, at: idx, isFocused: isFocused, revealsDetail: revealsDetail, context: context)
+            }
         }
     }
 
-    private func fullCard(for item: ClipboardItem, at idx: Int, context: CardRowContext) -> some View {
+    private func fullCard(
+        for item: ClipboardItem,
+        at idx: Int,
+        isFocused: Bool,
+        revealsDetail: Bool,
+        context: CardRowContext
+    )
+    -> some View {
         let isSuggested = appState.shelfSuggestion?.targetClipID == item.id
             && !context.isBlurred
             && !appState.isHistoryLocked
         return ClipboardCard(
             item: item,
-            isFocused: idx == focusedIndex,
+            isFocused: isFocused,
             focusAnchor: focusAnchor,
             shortcutNumber: idx < 9 ? idx + 1 : nil,
-            revealsDetail: DetailPopoverPolicy.keyboardReveals(itemID: item.id, revealedID: keyboardRevealedID),
+            revealsDetail: revealsDetail,
             detailSuppressed: context.detailSuppressed,
             scrollState: scrollState,
             isSelected: selection.contains(item.id),
@@ -117,6 +193,7 @@ extension GridView {
             analysisPending: item.analysisPending,
             byteSize: item.byteSize,
             detectedLanguage: item.detectedLanguage,
+            drawnStateHash: TextArrival.drawnHash(of: item),
             settings: context.cardSettings
         )
         .equatable()
@@ -212,8 +289,12 @@ extension GridView {
                 guard await appState.authenticateInShelf(reason: "Decode a token that is hidden on the shelf") else {
                     return nil
                 }
-                guard let text = ClipText.full(of: item),
-                      let decoding = JWTDecoder.decode(text) else { return .unreadable }
+                guard !item.isDeleted,
+                      !appState.isHistoryLockedNow(),
+                      !isPrivacyBlurred || revealedIDs.contains(item.id),
+                      item.sensitivity == .jwt,
+                      let text = ClipText.full(of: item),
+                      let decoding = JWTDecoder.decode(text) else { return nil }
                 return .decoded(decoding)
             },
             decodePopoverKeys: { appState.decodePopoverKeys = $0 },
@@ -362,10 +443,6 @@ extension GridView {
             ForEach(displayedItems, id: \.id) { item in
                 let idx = indexByID[item.id] ?? 0
                 cardView(for: item, at: idx, context: rowContext)
-                    // A new text is a new card: the main context's merge alone does not redraw it (ADR 0016).
-                        .id(TextArrival.drawnKey(of: item))
-                        .id(item.id)
-                        .transition(.scale(scale: 0.92).combined(with: .opacity))
             }
             if cachedFilteredItems.count > displayedItems.count {
                 Color.clear

@@ -56,7 +56,8 @@ struct ClipboardCardEqualityTests {
             ("isRemote", { $0.isRemote = true }),
             ("analysisPending", { $0.analysisPending = true }),
             ("byteSize", { $0.byteSize = 20_480 }),
-            ("detectedLanguage", { $0.detectedLanguage = "swift" })
+            ("detectedLanguage", { $0.detectedLanguage = "swift" }),
+            ("drawnStateHash", { $0.drawnStateHash = 42 })
         ]
         for (name, change) in changes {
             #expect(card() != card(change), "\(name) must make two cards differ")

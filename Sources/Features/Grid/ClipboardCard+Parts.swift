@@ -136,7 +136,10 @@ extension ClipboardCard {
                 text: item.displayPreviewText,
                 animates: playsAnimations,
                 isRemote: item.isRemote || item.syncOrigin != nil,
-                cardDimensions: cardDimensions
+                cardDimensions: cardDimensions,
+                onMissingCountChanged: { count in
+                    if missingFileCount != count { missingFileCount = count }
+                }
             )
         } else if !item.gridPreview.contains(where: { !$0.isWhitespace }) {
             emptyBodyPlaceholder
@@ -409,7 +412,7 @@ extension ClipboardCard {
     func hideSecret(notify: Bool = true) {
         let wasShown = revealedSecret != nil
         revealedSecret = nil
-        decodedJWT = nil
+        if case .jwt = activePopover { activePopover = nil }
         if thumbnail != nil, item.type == .image, item.sensitivity != nil {
             releaseOffscreenThumbnail()
         }
@@ -430,17 +433,24 @@ extension ClipboardCard {
 
     /// Copy Payload, from the button or Return: the payload goes out concealed and the popover closes.
     func copyDecodedPayload(_ text: String? = nil) {
-        guard case let .decoded(decoding)? = decodedJWT else { return }
+        guard case let .jwt(.decoded(decoding))? = activePopover else { return }
         actions.copyProtectedText?(text ?? decoding.payloadJSON)
-        decodedJWT = nil
+        activePopover = nil
     }
 
     /// Decode JWT: the same authentication as Show, and the popover goes where Show goes (ADR 0003).
     func decodeJWT() {
         guard let decode = actions.decodeJWT else { return }
+        let startGeneration = hideSecretsGeneration
+        let startHash = item.contentHash
         Task {
-            guard let result = await decode(item) else { return }
-            decodedJWT = result
+            guard let result = await decode(item),
+                  hideSecretsGeneration == startGeneration,
+                  previewsAllowed,
+                  concealment.allowsDecode,
+                  item.sensitivity == .jwt,
+                  item.contentHash == startHash else { return }
+            activePopover = .jwt(result)
         }
     }
 

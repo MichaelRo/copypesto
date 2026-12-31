@@ -72,6 +72,7 @@ final class SynchronizedGIFImageView: NSImageView {
     var lastRenderedFrameIndex: Int?
     fileprivate(set) var isPlaying = false
     fileprivate var currentCGFrame: CGImage?
+    private var fallbackCGFrame: CGImage?
 
     /// A shelf that closed keeps its views and their window, so a window alone does not mean anyone sees the picture.
     fileprivate var isSeen: Bool {
@@ -80,7 +81,7 @@ final class SynchronizedGIFImageView: NSImageView {
     }
 
     override var wantsUpdateLayer: Bool {
-        false
+        true
     }
 
     func configure(image: NSImage, animates: Bool, scaling: NSImageScaling, aspectFit: Bool = false) {
@@ -89,6 +90,7 @@ final class SynchronizedGIFImageView: NSImageView {
             self.image = image
             lastRenderedFrameIndex = nil
             currentCGFrame = nil
+            fallbackCGFrame = Self.extractCGImage(from: image)
         }
         let nextAspectFill = !aspectFit
         if usesAspectFill != nextAspectFill {
@@ -97,6 +99,7 @@ final class SynchronizedGIFImageView: NSImageView {
         }
         imageScaling = scaling
         layer?.contentsGravity = aspectFit ? .resizeAspect : .resizeAspectFill
+        layer?.masksToBounds = true
         super.animates = false
         shouldAnimate = animates
         AnimatedGIFClock.shared.updateMembership(for: self)
@@ -105,40 +108,28 @@ final class SynchronizedGIFImageView: NSImageView {
         }
     }
 
-    override func draw(_ dirtyRect: NSRect) {
-        guard let context = NSGraphicsContext.current else { return }
-        if let cgFrame = currentCGFrame {
-            let imageSize = CGSize(width: cgFrame.width, height: cgFrame.height)
-            let targetRect: CGRect = if usesAspectFill {
-                AnimatedImageView.aspectFillRect(imageSize: imageSize, in: bounds)
-            } else {
-                AnimatedImageView.sizeThatFits(imageSize: imageSize, proposal: ProposedViewSize(bounds.size)).map {
-                    CGRect(
-                        x: bounds.midX - $0.width / 2,
-                        y: bounds.midY - $0.height / 2,
-                        width: $0.width,
-                        height: $0.height
-                    )
-                } ?? bounds
-            }
-            let cgCtx = context.cgContext
-            cgCtx.saveGState()
-            cgCtx.clip(to: bounds)
-            cgCtx.interpolationQuality = .medium
-            cgCtx.draw(cgFrame, in: targetRect)
-            cgCtx.restoreGState()
-            return
+    override func updateLayer() {
+        guard let layer else { return }
+        layer.contentsGravity = usesAspectFill ? .resizeAspectFill : .resizeAspect
+        layer.masksToBounds = true
+        layer.contentsScale = window?.backingScaleFactor ?? 2
+        if let cgFrame = currentCGFrame ?? fallbackCGFrame {
+            layer.contents = cgFrame
+        } else if let image {
+            fallbackCGFrame = Self.extractCGImage(from: image)
+            layer.contents = fallbackCGFrame
+        } else {
+            layer.contents = nil
         }
-        guard usesAspectFill else {
-            super.draw(dirtyRect)
-            return
+    }
+
+    private static func extractCGImage(from image: NSImage) -> CGImage? {
+        if let bitmap = image.representations.lazy.compactMap({ $0 as? NSBitmapImageRep }).first,
+           let cg = bitmap.cgImage
+        {
+            return cg
         }
-        guard let image else { return }
-        context.saveGraphicsState()
-        NSBezierPath(rect: bounds).addClip()
-        let targetRect = AnimatedImageView.aspectFillRect(imageSize: image.size, in: bounds)
-        image.draw(in: targetRect, from: .zero, operation: .sourceOver, fraction: 1.0)
-        context.restoreGraphicsState()
+        return image.cgImage(forProposedRect: nil, context: nil, hints: nil)
     }
 
     fileprivate func applyFrame(_ cgImage: CGImage?, index: Int) {
@@ -170,7 +161,7 @@ final class SynchronizedGIFImageView: NSImageView {
 }
 
 @MainActor
-private final class AnimatedGIFClock {
+final class AnimatedGIFClock {
     static let shared = AnimatedGIFClock()
 
     private final class RepFrames {
@@ -187,11 +178,34 @@ private final class AnimatedGIFClock {
     private let activeViews = NSHashTable<SynchronizedGIFImageView>.weakObjects()
     private let framesByRep = NSMapTable<NSBitmapImageRep, RepFrames>.weakToStrongObjects()
     private var timer: Timer?
+    private var scrollingHosts: Set<GridHost> = []
+    var isScrolling: Bool {
+        !scrollingHosts.isEmpty
+    }
+
     private static let minTickInterval: TimeInterval = 1.0 / 24.0
     private static let maxTickInterval: TimeInterval = 1.0
     /// Per-rep decoded frame byte cap (keeps large hover/inspector GIFs well within the 150 MB steady-state budget).
     private static let maxCachedBytesPerRep = 12 * 1024 * 1024
     private static let maxSingleFrameBytes = 2 * 1024 * 1024
+
+    /// Pauses GIF frame ticks globally while any shelf host scrolls without invalidating SwiftUI card bodies (P0-5).
+    /// Keyed per host so Shelf and Floating Window never clobber each other or get stuck paused on hide/lock.
+    func setScrolling(_ scrolling: Bool, for host: GridHost = .shelf) {
+        let wasScrolling = isScrolling
+        if scrolling {
+            scrollingHosts.insert(host)
+        } else {
+            scrollingHosts.remove(host)
+        }
+        guard wasScrolling != isScrolling else { return }
+        if isScrolling {
+            timer?.invalidate()
+            timer = nil
+        } else if !activeViews.allObjects.isEmpty {
+            tick()
+        }
+    }
 
     func updateMembership(for view: SynchronizedGIFImageView) {
         guard let rep = bitmapRep(in: view.image), frameCount(of: rep) > 1 else {
@@ -203,7 +217,9 @@ private final class AnimatedGIFClock {
             view.isPlaying = true
             let uptime = ProcessInfo.processInfo.systemUptime
             _ = syncFrame(for: view, rep: rep, uptime: uptime)
-            scheduleNextTick(from: uptime)
+            if !isScrolling {
+                scheduleNextTick(from: uptime)
+            }
         } else {
             if !view.shouldAnimate || view.currentCGFrame == nil {
                 setFrame(0, on: rep, for: view)
@@ -229,6 +245,7 @@ private final class AnimatedGIFClock {
     private func scheduleNextTick(from uptime: TimeInterval) {
         timer?.invalidate()
         timer = nil
+        guard !isScrolling else { return }
         let views = activeViews.allObjects
         guard !views.isEmpty else {
             framesByRep.removeAllObjects()

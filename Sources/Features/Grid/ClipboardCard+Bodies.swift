@@ -137,13 +137,16 @@ extension ClipboardCard {
             LinearGradient(
                 stops: [
                     .init(color: surface.opacity(PictureScrim.topOpacity), location: 0),
-                    .init(color: surface.opacity(PictureScrim.headerBottomOpacity), location: 0.55),
+                    .init(
+                        color: surface.opacity(PictureScrim.headerBottomOpacity),
+                        location: PictureScrim.linkScrimSolidStop
+                    ),
                     .init(color: surface.opacity(0), location: 1)
                 ],
                 startPoint: .bottom,
                 endPoint: .top
             )
-            .frame(height: trimmedCustomTitle == nil && !isRenamingTitle ? 84 : 112)
+            .frame(height: trimmedCustomTitle == nil && !isRenamingTitle ? 104 : 128)
             .frame(maxHeight: .infinity, alignment: .bottom)
             VStack(alignment: .leading, spacing: 2) {
                 if isRenamingTitle {

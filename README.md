@@ -37,7 +37,7 @@ Pesto is a free, open-source clipboard manager for macOS 15+, iPhone, and iPad. 
 ## Install
 
 ```bash
-brew install --cask michaelro/copypesto/pesto
+brew install michaelro/copypesto/pesto
 ```
 
 *(If Homebrew asks to trust the tap, run `brew trust michaelro/copypesto`. Pesto updates itself via Sparkle.)*
@@ -50,7 +50,7 @@ Press **⇧⌘V** to open the shelf. Pesto asks for Accessibility access once so
 ## Highlights
 
 - **Visual bottom shelf (`⇧⌘V`):** Pick clips with arrows, **Return**, or **⌘1**–**⌘9**; join text with **Paste All** (**⌘P**), step through stacks or spreadsheet cells with **Paste One by One** (**⇧⌘P**), and keep multi-file Finder copies and animated GIFs intact.
-- **Tailored card faces:** Code, diffs, tables, checklists, JSON, colors with alpha, emojis, named symbols, tracking numbers, dates, and recognized links (GitHub, YouTube, Spotify, Zoom, Maps, WhatsApp, and more — parsed locally with zero network requests) each get a calm, readable card.
+- **Tailored card faces:** Code, diffs, tables, checklists, JSON, colors with alpha, emojis, named symbols, tracking numbers, dates, and recognized links (GitHub and self-hosted GitHub Enterprise PRs/issues/commits, YouTube, Spotify, Zoom, Maps, WhatsApp, and more — parsed locally with zero network requests) each get a calm, readable card.
 - **On-device search & Ask Pesto:** Search words, English meaning, OCR text inside screenshots, and visible card labels, or filter by type, date, app, and tags. **Ask** turns plain sentences like *"links from today"* into filters using Apple Intelligence where available and built-in rules elsewhere.
 - **Snippets, transforms & Undo:** Fill-in snippets (`{{input}}`, `{{choice}}`), 40 **Paste As / Copy As** transforms (including structured JSON, Markdown, and Clean Command), entity actions (Calendar, Maps, tracking), and 20-step encrypted in-memory **Undo** (**⌘Z**).
 - **Collections & native Mac craft:** Static, smart, and Touch ID–locked collections; `.pesto` collection export; Solid or Liquid Glass shelf (macOS 26+); plus Shortcuts, AppleScript, `pesto://` URLs, Control Center, desktop widget, and a `pesto` CLI (built from source).
@@ -84,7 +84,7 @@ The free companion app brings the same encrypted local library, **Pesto keyboard
 
 - **Encrypted at rest:** Payloads, previews (including color values and masked secret previews), titles, notes, tags, and search vectors are AES-256-GCM encrypted under a per-install login Keychain key (`…ThisDeviceOnly`). No account, no analytics, no server.
 - **Sandboxed helper processes:** Remote link/GIF fetches run in App-Sandboxed `PestoMediaHelper.xpc` and untrusted image/SVG/PDF decoding runs in networkless `PestoImageDecoder.xpc`, isolated from your Keychain keys and history store.
-- **Secrets & exclusions:** Card numbers, API keys, JWTs, and password lines are masked on the shelf and never indexed; concealed copies from password managers are ignored. Optional Touch ID **History Lock** and **Clear Everything**.
+- **Secrets & exclusions:** Card numbers, API keys, JWTs, password lines, and 2FA setup QR codes (`otpauth://`) are masked on the shelf and never indexed; concealed copies from password managers are ignored. Optional Touch ID **History Lock** and **Clear Everything**.
 - **On-device AI only:** No clip content is ever sent to an AI service. Every AI action uses Apple Intelligence locally on supported devices.
 - **Short, test-enforced network allowlist:** Signed Sparkle update checks, optional link/GIF previews (switchable off in Privacy), and links you explicitly open.
 

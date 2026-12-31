@@ -29,7 +29,7 @@ If a global shortcut does nothing, see [A shortcut doesn't work](troubleshooting
 | **⇧Return** | Paste focused clip (or search result) as plain text (text, code, links and colors) |
 | **⌘1**–**⌘9** | Paste the clip in position 1–9 |
 | **Space** | Select or deselect the focused clip |
-| **⌘A** | Select every clip shown (in search, first press selects search text, second selects all matching clips) |
+| **⌘A** | Select every clip shown (in search, does nothing on an empty field; with text typed, first press selects search text and second selects all matching clips) |
 | **⌫** or **⌦** | Delete selected clips or focused clip after confirmation (context menu also shows **⌘⌫**) |
 | **Esc** | Step back one level: prompt, Quick Look, hover card, selection, then close shelf |
 | **⌘W** | Close the shelf |
@@ -37,7 +37,7 @@ If a global shortcut does nothing, see [A shortcut doesn't work](troubleshooting
 | **←** **→** **↓** **↑** (in search) | Move across search results (hold **⌘**, **⌥** or **⇧** with **←** **→** to move text cursor) |
 | **Tab** / **⇧Tab** (in search) | Step through filter chips and empty-state buttons (**Return** / **Space** toggles, **Esc** returns to search) |
 | **⌘Return** | In search, Ask Pesto. On a covered clip, show or hide it |
-| **⌥Return** | In search, toggle selection of the focused result without leaving the search field |
+| **⌥Return** or **⌥Space** | In search, toggle selection of the focused result without leaving the search field |
 | **⌘E** | Show or hide the focused covered clip |
 | **⌘I** | Open the Clip window (**Edit** on text, code, link and color clips; **Show Details** on pictures, files and covered clips) |
 | **⌘K** | Open the focused clip's context menu (**Return** runs the highlighted action) |
@@ -49,7 +49,7 @@ If a global shortcut does nothing, see [A shortcut doesn't work](troubleshooting
 | **⌘P** | *Paste All*: paste selected text clips joined together (`\n` for single-line, `\n\n` for multi-line) |
 | **⇧⌘P** | *Paste One by One*: queue selected clips for sequential **⌘V** pastes |
 | **⌘Z** / **⇧⌘Z** | Undo / Redo (in search, only while the field is empty) |
-| **⌘S** | Save focused picture to Downloads (disabled on hidden/covered pictures) |
+| **⌘S** | Save focused picture to Downloads or the folder chosen in *Settings → General → Save pictures to* (disabled on hidden/covered pictures) |
 | **⌘,** | Open Settings |
 
 ## In the Clip window
@@ -64,7 +64,7 @@ If a global shortcut does nothing, see [A shortcut doesn't work](troubleshooting
 ## With the mouse
 | Action | What it does |
 |---|---|
-| **Click** | Focus a clip (or paste/copy in the floating window and cursor menu) |
+| **Click** | Focus a clip, or toggle selection while multi-select is active (pastes/copies in the floating window and cursor menu) |
 | **Double-click** | Paste a clip |
 | **⌘**-click or **⇧**-click | Select multiple clips |
 | **Drag** | Reorder inside a collection, file onto a collection chip, or drop into another app/Finder |

@@ -70,6 +70,17 @@ Tap *Settings* in the library: iPad groups settings into eight sidebar pages (*A
 - **Devices in This Sync:** read-only list of verified devices, their last sync time and who added them. Use *Reset Sync* to revoke a lost device.
 - **Backup:** open *Settings → Data → Backup* for *Back Up Now…* or *Restore from Backup…*. Backups run only on demand on iOS, write encrypted `.pestobackup` files via Files (passphrase or recovery key), and restore across Mac, iPhone and iPad (Mac-specific settings are skipped).
 
+## Move to a new iPhone or iPad
+The key that opens your history never leaves the device. An iCloud backup or a direct transfer can bring Pesto over, but the new device cannot open the clips that came with it. Move them while you still have the old device:
+
+1. **With a backup:** on the old device, open *Settings → Data → Backup* and choose *Back Up Now…*. Save the file in iCloud Drive and keep its passphrase or recovery key. On the new device, choose *Restore from Backup…*. Clips over 10 MB stay behind.
+2. **With sync:** turn on *Sync* on both devices and pick the same folder. Keep Pesto open on both until your clips appear on the new one.
+
+If the new device says *Pesto can’t unlock your history*, choose *Start With Empty History*. It removes only the clips that device cannot open. Then restore the backup or turn on sync. Without the old device, a backup or another synced device, those clips cannot be recovered.
+
+## Delete Pesto
+Deleting the app deletes its clips, collections and settings from that iPhone or iPad. Backup files you saved in Files and clips on your other devices stay. To keep your clips, save a backup or sync them first.
+
 ## Expire a clip
 Touch and hold a clip → **Privacy → Set Expiry** (1 hour, 24 hours or 1 week; **Clear Expiry** removes it). Pinned clips wait until unpinned. Deadlines sync across devices, and expiring clips stay out of AutoFill, keyboard and widgets. Clips marked *Burn After Paste* on Mac keep that mark.
 

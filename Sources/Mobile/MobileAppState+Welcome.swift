@@ -25,10 +25,6 @@ extension MobileAppState {
         {
             return
         }
-        // A new install starts on Open. The key's own default stays Copy, so an update never changes a tap.
-        if !defaults.hasValue(for: Setting.cardTapAction) {
-            defaults.set(CardTapAction.open.rawValue, for: Setting.cardTapAction)
-        }
         defaults.set(true, for: Setting.welcomeShown)
         welcomeIsFirstRun = true
         showsWelcome = true

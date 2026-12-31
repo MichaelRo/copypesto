@@ -270,7 +270,7 @@ final class MobileScrollPerformanceTests: XCTestCase {
     }
 
     func test_04_whenTappingToCopyBurst_thenCopyFlashAndGridInvalidationAreMeasured() {
-        let app = launchBenchApp()
+        let app = launchBenchApp(extraEnv: MobileUITestCase.copiesOnTap)
         let cards = app.descendants(matching: .any).matching(identifier: MobileAccessibilityID.clipCard)
         XCTAssertTrue(cards.firstMatch.waitForExistence(timeout: 10))
         // Skip index 3 (.file) so copy taps stay on copyable picture/link/JSON/diff cards in the top rows.

@@ -9,7 +9,7 @@ import XCTest
 final class LibrarySmokeUITests: MobileUITestCase {
     func test_onIPhone_theLibraryCopiesSearchesAndOpensDetail() throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "the iPhone pass")
-        let app = launch()
+        let app = launch(environment: Self.copiesOnTap)
         waitForSeededClips(in: app)
         XCTAssertTrue(element(MobileAccessibilityID.chipRow, in: app).exists, "the chip row sits under the bar")
         XCTAssertTrue(app.buttons["Trip"].waitForExistence(timeout: timeout), "the seeded collection has a chip")

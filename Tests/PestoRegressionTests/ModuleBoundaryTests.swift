@@ -127,7 +127,7 @@ struct ModuleBoundaryTests {
         #expect(found.isEmpty, "these views reach past AppState: \(found)")
     }
 
-    @Test("a card is dragged only through gatedDrag, so a covered card cannot be dragged out")
+    @Test("a card is dragged only through shelf-level registerDragProvider gated by concealment.allowsDrag (P1-1)")
     func cardDragIsGated() throws {
         let card = try String(
             contentsOf: SourceTree.sources.appendingPathComponent("Features/Grid/ClipboardCard.swift"), encoding: .utf8
@@ -136,10 +136,12 @@ struct ModuleBoundaryTests {
             contentsOf: SourceTree.sources.appendingPathComponent("Features/Grid/ClipboardCard+Drag.swift"),
             encoding: .utf8
         )
-        #expect(card.contains(".gatedDrag(\n                allowed: concealment.allowsDrag"))
-        #expect(!card.contains("onDrag"), "onDrag must not bypass gatedDrag")
-        #expect(!card.contains("beginDraggingSession"), "dragging sessions must go through gatedDrag")
-        #expect(drag.contains("CardDragAnchor("))
+        #expect(card.contains("registerDragProvider()"))
+        #expect(!card.contains("onDrag"), "onDrag must not bypass registerDragProvider")
+        #expect(!card.contains("beginDraggingSession"), "dragging sessions must go through registerDragProvider")
+        #expect(!card.contains("CardDragAnchor"), "per-card CardDragAnchor NSViews must not return (P1-1)")
+        #expect(drag.contains("concealment.allowsDrag"))
+        #expect(drag.contains("registerProvider("))
         #expect(drag.contains("isAllowed: { allowed }"))
     }
 

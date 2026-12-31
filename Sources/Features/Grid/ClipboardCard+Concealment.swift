@@ -27,7 +27,7 @@ extension ClipboardCard {
     /// A picture that holds a secret draws its pixels only after Show: the prewarmed thumbnail in the cache is not
     /// read for it, and none is loaded (ADR 0003).
     var secretPictureStaysCovered: Bool {
-        item.type == .image && item.sensitivityRaw != nil && revealedSecret != .picture
+        (item.type == .image || item.isSVGSource) && item.sensitivityRaw != nil && revealedSecret != .picture
     }
 
     /// Covered for a screen share or by hand, until the person shows this card with its Show. Showing it is not

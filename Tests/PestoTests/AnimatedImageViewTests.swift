@@ -111,11 +111,27 @@ struct AnimatedImageViewTests {
         #expect(AnimatedImageView.aspectFillRect(imageSize: CGSize(width: 100, height: 100), in: .zero) == .zero)
     }
 
-    @Test("SynchronizedGIFImageView disables wantsUpdateLayer so AppKit calls draw(_:) for aspect-fill")
-    func whenCreated_thenWantsUpdateLayerIsFalse() {
+    @Test("SynchronizedGIFImageView uses wantsUpdateLayer for direct CALayer.contents swaps (P1-2)")
+    func whenCreated_thenWantsUpdateLayerIsTrueAndClockPausesWhileScrolling() {
         let imageView = SynchronizedGIFImageView()
         imageView.wantsLayer = true
-        #expect(imageView.wantsUpdateLayer == false)
+        #expect(imageView.wantsUpdateLayer)
+
+        let image = NSImage(size: NSSize(width: 64, height: 64))
+        image.lockFocus()
+        NSColor.systemGreen.setFill()
+        NSRect(x: 0, y: 0, width: 64, height: 64).fill()
+        image.unlockFocus()
+        imageView.configure(image: image, animates: false, scaling: .scaleProportionallyUpOrDown, aspectFit: false)
+        imageView.updateLayer()
+        #expect(imageView.layer?.contents != nil)
+        #expect(imageView.layer?.contentsGravity == .resizeAspectFill)
+        #expect(imageView.layer?.masksToBounds == true)
+
+        AnimatedGIFClock.shared.setScrolling(true)
+        #expect(AnimatedGIFClock.shared.isScrolling)
+        AnimatedGIFClock.shared.setScrolling(false)
+        #expect(!AnimatedGIFClock.shared.isScrolling)
     }
 
     @Test("a GIF moves only while its window can be seen, so a closed shelf costs nothing")

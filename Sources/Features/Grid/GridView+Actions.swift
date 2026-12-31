@@ -94,12 +94,6 @@ extension GridView {
         }
     }
 
-    /// To the edge, not to the first clip's id: a clip copied while the shelf was closed arrives in the same update
-    /// that opens it, and the id of the clip that *was* first left the new one off screen.
-    func scrollToStart() {
-        scrollTrigger.scrollToStart(firstItemID: displayedItems.first?.id)
-    }
-
     /// The same row stays on screen and shows the new collection's clips: it starts at the first clip, offset toward
     /// the
     /// side the new collection's chip is on and clear, and eases in. A row thrown away and rebuilt (what `.id` on the
@@ -562,6 +556,7 @@ extension GridView {
         pointerOrigin = nil
         scrollState.pointerHasMoved = false
         if visible {
+            cancelIdleTrim()
             displayLimit = Self.initialDisplayLimit
             syncFilterIfNeeded(isUpdate: false)
             if appState.shelfContextWasStale { selection.clear() }
@@ -593,6 +588,7 @@ extension GridView {
             appState.filterChipCursor = nil
             appState.isEditingCollection = false
             appState.isCreatingCollection = false
+            scheduleIdleTrim()
         }
     }
 }

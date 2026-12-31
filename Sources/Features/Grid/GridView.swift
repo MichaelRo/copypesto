@@ -39,14 +39,29 @@ struct GridView: View {
     @Environment(\.pestoAccent) var accent
     @State var cardInsertion = CardInsertionModel()
     @State var dragCoordinator = CardDragCoordinator()
-    @State var focusedIndex = 0
+    @State var focusState = ShelfFocusState()
     @State var focusAnchor = CardMenuAnchor()
-    @State var focusedID: UUID?
     @State var firstIDAtClose: UUID?
-    @State var keyboardRevealedID: UUID?
     @State var pointerOrigin: CGPoint?
     @State var scrollState = ShelfScrollState()
     @State var scrollTrigger = ShelfScrollTrigger()
+    @State var idleTrimTask: Task<Void, Never>?
+
+    var focusedIndex: Int {
+        get { focusState.index }
+        nonmutating set { focusState.index = newValue }
+    }
+
+    var focusedID: UUID? {
+        get { focusState.focusedID }
+        nonmutating set { focusState.focusedID = newValue }
+    }
+
+    var keyboardRevealedID: UUID? {
+        get { focusState.revealedID }
+        nonmutating set { focusState.revealedID = newValue }
+    }
+
     @State var showRequest: ShowRequest?
     @State var flashedID: UUID?
     /// The filter's result and the selection. Recomputed when a filter input changes, not on every body call.
@@ -161,12 +176,116 @@ struct GridView: View {
     }
 
     var body: some View {
+        shelfCoreView
+            .task(id: effectiveSearchText) { await updateSemanticResults() }
+            .onChange(of: appState.selectedCollectionID) { old, new in
+                appState.cancelHardSecretConfirmation(for: confirmationSurface)
+                displayLimit = Self.initialDisplayLimit
+                previousCollectionID = new
+                collectionSwitched(from: old, to: new)
+            }
+            .onChange(of: appState.showPinnedOnly) { _, _ in
+                appState.cancelHardSecretConfirmation(for: confirmationSurface)
+                displayLimit = Self.initialDisplayLimit
+                focusedIndex = 0
+            }
+            .onChange(of: appState.isPinnedWindowVisible) { _, visible in
+                guard isPinnedHost else { return }
+                if !visible {
+                    pendingDelete = nil
+                    hideSecretsGeneration += 1
+                    quickLookController.close()
+                    appState.isEditingCollection = false
+                    appState.isCreatingCollection = false
+                    if let openID = appState.openTextEditClipID, appState.revealedSecretIDs.contains(openID) {
+                        appState.revealedSecretIDs = [openID]
+                    } else {
+                        appState.revealedSecretIDs = []
+                    }
+                    if let openID = appState.openTextEditClipID, appState.revealedCoverIDs.contains(openID) {
+                        appState.revealedCoverIDs = [openID]
+                    } else {
+                        appState.revealedCoverIDs = []
+                    }
+                    scheduleIdleTrim()
+                }
+                if visible {
+                    cancelIdleTrim()
+                    setDisplayLimit(Self.initialDisplayLimit)
+                    focusedIndex = 0
+                    scrollToStart()
+                }
+            }
+            .onChange(of: displayedItems.count) { _, count in
+                // A clip deleted or filtered out under the focus must not leave it past the end of the shelf.
+                if focusedIndex >= count { focusedIndex = max(0, count - 1) }
+            }
+            .background {
+                ShelfFocusObserverView(focusState: focusState) { idx in
+                    handleFocusIndexChange(idx)
+                }
+            }
+            // Filter cache: compute once on appear, then only when inputs change.
+            .modifier(GridDragLifecycleModifier(
+                coordinator: dragCoordinator,
+                host: isPinnedHost ? .pinnedWindow : .shelf,
+                isVisible: isHostVisible,
+                isBlocked: {
+                    isConfirmingAction || appState.isCreatingCollection || appState.shelfAuthentication != nil
+                },
+                appState: appState
+            ))
+            .onAppear {
+                quickLookController.onStateChanged = { isOpen in
+                    appState.isQuickLookOpen = isOpen
+                }
+                quickLookController.onClose = {
+                    appState.onRestoreKeyFocus?()
+                }
+                syncFilterIfNeeded(isUpdate: false)
+            }
+            .onChange(of: appState.shelfCatchUpGeneration) { _, _ in
+                guard !isPinnedHost else { return }
+                syncFilterIfNeeded(isUpdate: false)
+            }
+            .onChange(of: appState.draggingItemID) { _, id in
+                if id == nil { cardInsertion.clear() }
+            }
+            .onChange(of: isHostVisible) { _, visible in
+                if !visible {
+                    setHostScrolling(false)
+                    scrollState.clearHoverListeners()
+                    cardInsertion.clear()
+                    collectionSwitchTask?.cancel()
+                    collectionSwitchTask = nil
+                    collectionTransition.shift = 0
+                    collectionTransition.opacity = 1
+                    return
+                }
+                syncFilterIfNeeded(isUpdate: false)
+            }
+            .onDisappear {
+                setHostScrolling(false)
+                scrollState.clearHoverListeners()
+                cancelIdleTrim()
+            }
+            .onChange(of: filterKey) { _, key in
+                guard isHostVisible, !appState.isHistoryLocked, key != appliedFilterKey else { return }
+                let scopeChanged = key.collectionID != appliedFilterKey?.collectionID
+                    || key.showPinnedOnly != appliedFilterKey?.showPinnedOnly
+                applyFiltered(computeFiltered(), isUpdate: true)
+                appliedFilterKey = key
+                if scopeChanged { scrollToStart() }
+            }
+    }
+
+    private var shelfCoreView: some View {
         VStack(spacing: 0) {
             // swiftlint:disable:next redundant_discardable_let
             let _ = RenderProbe.hit("GridView")
             KeyboardNavigationWrapper(
                 host: hostKind,
-                focusedIndex: $focusedIndex,
+                focusedIndex: Binding(get: { focusState.index }, set: { focusState.index = $0 }),
                 itemCount: displayedItems.count,
                 isSearchActive: isSearchActiveHere,
                 isOverlayVisible: isPinnedHost ? appState.isPinnedWindowVisible : appState.isOverlayVisible,
@@ -214,47 +333,7 @@ struct GridView: View {
                 onQuickLook: quickLookFocused,
                 onQuickLookKey: { quickLookController.handlePanelKey($0) },
                 onReturnPlain: pastePlainFocused,
-                content: {
-                    ShelfCollectionTransitionView(transition: collectionTransition) {
-                        ShelfScrollContainer(trigger: scrollTrigger) {
-                            cardStack
-                        }
-                        // The margin belongs to the scroll view, not the row: scrolling a card to the start then keeps
-                        // it,
-                        // where padding on the row let the first card sit flush against the screen edge.
-                        .contentMargins(.horizontal, 16, for: .scrollContent)
-                        .overlay { shelfMenuOverlay }
-                    }
-                    .onScrollPhaseChange { _, phase in
-                        let scrolling = phase == .interacting || phase == .decelerating
-                        if scrolling { ActivityGate.shared.noteActivity() }
-                        if scrollState.isScrolling != scrolling { scrollState.isScrolling = scrolling }
-                        // Only user-initiated scrolling clears keyboard/hover dwell state; programmatic
-                        // `scrollToFocused(animated: true)` enters `.decelerating` and would re-trigger `GridView`.
-                        if phase == .interacting {
-                            if keyboardRevealedID != nil { keyboardRevealedID = nil }
-                            if pointerOrigin != nil { pointerOrigin = nil }
-                            if scrollState.pointerHasMoved { scrollState.pointerHasMoved = false }
-                        }
-                    }
-                    .onContinuousHover(coordinateSpace: .global) { phase in
-                        guard case let .active(point) = phase, !scrollState.pointerHasMoved else { return }
-                        guard let origin = pointerOrigin else { return pointerOrigin = point }
-                        if DetailPopoverPolicy
-                            .pointerMoved(from: origin, to: point) { scrollState.pointerHasMoved = true }
-                    }
-                    .bridgeContextMenuKeys(
-                        contextMenuKeyBridge,
-                        isVisible: isPinnedHost ? appState.isPinnedWindowVisible : appState.isOverlayVisible
-                    ) { scrollState.menuOpened() }
-                    .onReceive(Publishers.MergeMany(AnimatedImageSettings.changes
-                            .map { NotificationCenter.default.publisher(for: $0) }))
-                    { _ in
-                        scrollState.refreshAutoPlay()
-                    }
-                    .accessibilityLabel("Clips")
-                        .accessibilityValue(CountText.clips(cachedFilteredItems.count))
-                }
+                content: { shelfViewport }
             )
             .frame(height: cardDimensions.height + ShelfHeight.liftRoom)
             .contextMenu { backgroundContextMenu }
@@ -319,7 +398,13 @@ struct GridView: View {
             }
         }
         .onChange(of: appState.isHistoryLocked) { _, locked in
-            if locked { focusAnchor.clearProviders() }
+            if locked {
+                focusAnchor.clearProviders()
+                dragCoordinator.clearProviders()
+                scrollState.clearHoverListeners()
+                setHostScrolling(false)
+                cancelIdleTrim()
+            }
             handleHistoryLockChange(locked)
         }
         .onChange(of: isPrivacyBlurred) { _, blurred in
@@ -342,110 +427,6 @@ struct GridView: View {
         .onChange(of: appState.shelfHardSecretConfirmation?.id) { _, id in
             if id != nil { pendingDelete = nil }
         }
-        .task(id: effectiveSearchText) { await updateSemanticResults() }
-        .onChange(of: appState.selectedCollectionID) { old, new in
-            appState.cancelHardSecretConfirmation(for: confirmationSurface)
-            displayLimit = Self.initialDisplayLimit
-            previousCollectionID = new
-            collectionSwitched(from: old, to: new)
-        }
-        .onChange(of: appState.showPinnedOnly) { _, _ in
-            appState.cancelHardSecretConfirmation(for: confirmationSurface)
-            displayLimit = Self.initialDisplayLimit
-            focusedIndex = 0
-        }
-        .onChange(of: appState.isPinnedWindowVisible) { _, visible in
-            guard isPinnedHost else { return }
-            if !visible {
-                pendingDelete = nil
-                hideSecretsGeneration += 1
-                quickLookController.close()
-                appState.isEditingCollection = false
-                appState.isCreatingCollection = false
-                if let openID = appState.openTextEditClipID, appState.revealedSecretIDs.contains(openID) {
-                    appState.revealedSecretIDs = [openID]
-                } else {
-                    appState.revealedSecretIDs = []
-                }
-                if let openID = appState.openTextEditClipID, appState.revealedCoverIDs.contains(openID) {
-                    appState.revealedCoverIDs = [openID]
-                } else {
-                    appState.revealedCoverIDs = []
-                }
-            }
-            if visible {
-                setDisplayLimit(Self.initialDisplayLimit)
-                focusedIndex = 0
-                scrollToStart()
-            }
-        }
-        .onChange(of: displayedItems.count) { _, count in
-            // A clip deleted or filtered out under the focus must not leave it past the end of the shelf.
-            if focusedIndex >= count { focusedIndex = max(0, count - 1) }
-        }
-        .onChange(of: focusedIndex) { _, idx in
-            guard idx < displayedItems.count else { return }
-            let item = displayedItems[idx]
-            focusedID = item.id
-            if !isPinnedHost {
-                appState.focusedClipChanged(item.id)
-            }
-            let color = item.sourceDominantColorHex.flatMap { Color(hex: $0) } ?? .clear
-            onFocusChanged?(color, CGFloat(idx) / max(1, CGFloat(displayedItems.count - 1)))
-            quickLookController.reconcileWithPanel()
-            if quickLookController.isOpen {
-                if allowsQuickLook(for: item) {
-                    quickLookController.show(item: item, container: modelContext.container) {
-                        allowsQuickLook(for: item)
-                    }
-                } else {
-                    quickLookController.close()
-                }
-            }
-        }
-        // Filter cache: compute once on appear, then only when inputs change.
-        .modifier(GridDragLifecycleModifier(
-            coordinator: dragCoordinator,
-            host: isPinnedHost ? .pinnedWindow : .shelf,
-            isVisible: isHostVisible,
-            isBlocked: { isConfirmingAction || appState.isCreatingCollection || appState.shelfAuthentication != nil },
-            appState: appState
-        ))
-        .onAppear {
-            quickLookController.onStateChanged = { isOpen in
-                appState.isQuickLookOpen = isOpen
-            }
-            quickLookController.onClose = {
-                appState.onRestoreKeyFocus?()
-            }
-            syncFilterIfNeeded(isUpdate: false)
-        }
-        .onChange(of: appState.shelfCatchUpGeneration) { _, _ in
-            guard !isPinnedHost else { return }
-            syncFilterIfNeeded(isUpdate: false)
-        }
-        .onChange(of: appState.draggingItemID) { _, id in
-            if id == nil { cardInsertion.clear() }
-        }
-        .onChange(of: isHostVisible) { _, visible in
-            if !visible {
-                cardInsertion.clear()
-                collectionSwitchTask?.cancel()
-                collectionSwitchTask = nil
-                collectionTransition.shift = 0
-                collectionTransition.opacity = 1
-                return
-            }
-            syncFilterIfNeeded(isUpdate: false)
-        }
-        .onChange(of: filterKey) { _, key in
-            guard isHostVisible, !appState.isHistoryLocked, key != appliedFilterKey else { return }
-            let scopeChanged = key.collectionID != appliedFilterKey?.collectionID
-                || key.showPinnedOnly != appliedFilterKey?.showPinnedOnly
-            applyFiltered(computeFiltered(), isUpdate: true)
-            appliedFilterKey = key
-            if scopeChanged { scrollToStart() }
-        }
     }
 
     @ViewBuilder
@@ -457,6 +438,46 @@ struct GridView: View {
 }
 
 private extension GridView {
+    var shelfViewport: some View {
+        ShelfCollectionTransitionView(transition: collectionTransition) {
+            ShelfScrollContainer(trigger: scrollTrigger) {
+                cardStack
+            }
+            // The margin belongs to the scroll view, not the row: scrolling a card to the start then keeps it,
+            // where padding on the row let the first card sit flush against the screen edge.
+            .contentMargins(.horizontal, 16, for: .scrollContent)
+            .overlay { shelfMenuOverlay }
+        }
+        .onScrollPhaseChange { _, phase in
+            let scrolling = phase == .interacting || phase == .decelerating
+            if scrolling { ActivityGate.shared.noteActivity() }
+            setHostScrolling(scrolling)
+            // Only user-initiated scrolling clears keyboard/hover dwell state; programmatic
+            // `scrollToFocused(animated: true)` enters `.decelerating` and would re-trigger `GridView`.
+            if phase == .interacting {
+                if keyboardRevealedID != nil { keyboardRevealedID = nil }
+                if pointerOrigin != nil { pointerOrigin = nil }
+                if scrollState.pointerHasMoved { scrollState.pointerHasMoved = false }
+            }
+        }
+        .onContinuousHover(coordinateSpace: .global) { phase in
+            guard case let .active(point) = phase, !scrollState.pointerHasMoved else { return }
+            guard let origin = pointerOrigin else { return pointerOrigin = point }
+            if DetailPopoverPolicy.pointerMoved(from: origin, to: point) { scrollState.pointerHasMoved = true }
+        }
+        .bridgeContextMenuKeys(
+            contextMenuKeyBridge,
+            isVisible: isPinnedHost ? appState.isPinnedWindowVisible : appState.isOverlayVisible
+        ) { scrollState.menuOpened() }
+        .onReceive(Publishers.MergeMany(AnimatedImageSettings.changes
+                .map { NotificationCenter.default.publisher(for: $0) }))
+        { _ in
+            scrollState.refreshAutoPlay()
+        }
+        .accessibilityLabel("Clips")
+            .accessibilityValue(CountText.clips(cachedFilteredItems.count))
+    }
+
     var confirmationSurface: AppState.SecretConfirmationSurface {
         isPinnedHost ? .pinnedWindow : .shelf
     }

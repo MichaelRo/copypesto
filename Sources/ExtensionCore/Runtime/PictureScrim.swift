@@ -5,11 +5,15 @@
 /// light appearance). A picture card has no header and no scrim since ADR 0015; what is left is the pill ground and the
 /// link picture's gradient.
 public enum PictureScrim {
-    public static let topOpacity = 0.90
-    public static let headerBottomOpacity = 0.84
+    public static let topOpacity = 0.94
+    public static let headerBottomOpacity = 0.88
+    /// Normalized bottom-up stop where a link-picture scrim stays at `headerBottomOpacity` before fading out,
+    /// covering the full 2-line title + site-name band for >= 4.5:1 WCAG AA contrast over pure black/white artwork
+    /// (M12).
+    public static let linkScrimSolidStop = 0.72
     public static let nameOpacity = 1.0
-    public static let ageOpacity = 0.85
-    public static let pillOpacity = 0.85
+    public static let ageOpacity = 0.88
+    public static let pillOpacity = 0.88
     public static let badgeOpacity = 1.0
 
     /// WCAG contrast of `textHex` at `textOpacity` over a picture covered by `coverHex` at `coverOpacity`.

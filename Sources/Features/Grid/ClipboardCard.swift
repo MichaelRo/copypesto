@@ -57,6 +57,8 @@ struct ClipboardCard: View {
     var analysisPending = false
     var byteSize = 0
     var detectedLanguage: String?
+    /// Compact hash of `TextArrival.drawnKey(of: item)` replacing double `.id()` subtree teardown (P1-2).
+    var drawnStateHash: Int = 0
     var settings: CardSettings = .current()
 
     /// Files of a file clip that are gone, read off the main thread (see `FileClip.missing(inText:)`).
@@ -83,15 +85,29 @@ struct ClipboardCard: View {
     @State var isRenamingTitle = false
     @State var renameText = ""
     @FocusState var renameFieldFocused: Bool
-    @State var showNotePopover = false
+    @State var activePopover: PopoverKind?
+
+    /// Single popover state replacing three separate `.popover(...)` modifiers per card (P1-2).
+    enum PopoverKind: Identifiable {
+        case jwt(JWTDecodeResult)
+        case note
+        case tag
+
+        var id: String {
+            switch self {
+            case .jwt: "jwt"
+            case .note: "note"
+            case .tag: "tag"
+            }
+        }
+    }
+
     @State var noteText = ""
-    @State var showTagPopover = false
     @State var tagText = ""
     @State var suppressNextSingleClick = false
     @State var menuToken = UUID()
     @State var isNSFWRevealed = false
     @State var revealedSecret: HiddenClipReveal.RevealedClip?
-    @State var decodedJWT: JWTDecodeResult?
     @Environment(\.modelContext) var modelContext
     @Environment(\.clipEditor) var clipEditor: ClipEditor?
 
@@ -105,9 +121,11 @@ struct ClipboardCard: View {
     }
 
     /// The pointer resting where the shelf opened is not a hover: otherwise the card under it lifts, brightens and
-    /// plays as if it were the focused one.
+    /// plays as if it were the focused one. Short-circuits on `isHovered` so non-hovered cards never subscribe to
+    /// `scrollState.pointerHasMoved` (P0-5).
     var isPointed: Bool {
-        DetailPopoverPolicy.hoverCounts(hovered: isHovered, pointerMoved: hoverArmed)
+        guard isHovered else { return false }
+        return DetailPopoverPolicy.hoverCounts(hovered: true, pointerMoved: hoverArmed)
     }
 
     private var autoPlayAllowed: Bool {
@@ -118,10 +136,13 @@ struct ClipboardCard: View {
         scrollState?.isScrolling ?? false
     }
 
-    /// A pointer resting while cards slide under it must not lift each one in turn.
+    /// A pointer resting while cards slide under it must not lift each one in turn. Short-circuits on `isFocused` /
+    /// `isHovered` so non-hovered cards never subscribe to `scrollState.isScrolling` or `pointerHasMoved` (P0-5).
     private var isLifted: Bool {
-        DetailPopoverPolicy.isLifted(
-            hovered: isHovered, pointerMoved: hoverArmed, scrolling: isScrolling, focused: isFocused
+        if isFocused { return true }
+        guard isHovered else { return false }
+        return DetailPopoverPolicy.isLifted(
+            hovered: true, pointerMoved: hoverArmed, scrolling: isScrolling, focused: false
         )
     }
 
@@ -129,8 +150,14 @@ struct ClipboardCard: View {
         RenderProbe.timed("CardBodyUs") {
             if previewsAllowed {
                 registerMenuProvider()
+                registerDragProvider()
+                if rawHover.isInside || isHovered || showDetailPopover || revealsDetail {
+                    syncHoverScrollListener()
+                }
             } else {
                 focusAnchor?.unregisterProvider(for: item.id, token: menuToken)
+                dragCoordinator?.unregisterProvider(id: item.id, token: menuToken)
+                scrollState?.unregisterHoverListener(id: item.id, token: menuToken)
             }
             return bodyContent
         }
@@ -170,6 +197,7 @@ struct ClipboardCard: View {
             .onDisappear {
                 rawHover.reset()
                 if isHovered { isHovered = false }
+                scrollState?.unregisterHoverListener(id: item.id, token: menuToken)
                 releaseOffscreenThumbnail()
                 hideSecret()
                 isRenamingTitle = false
@@ -205,22 +233,27 @@ struct ClipboardCard: View {
                 await loadThumbnailIfNeeded()
                 await loadURLMetadataIfNeeded()
             }
-            .task(id: fileCheckKey) {
-                guard previewsAllowed, item.type == .file else { return }
-                if item.isRemote || item.syncOrigin != nil {
-                    missingFileCount = 0
-                    return
+            .onChange(of: drawnStateHash) { _, _ in
+                isRenamingTitle = false
+                if case .jwt = activePopover { activePopover = nil }
+                if item.sensitivityRaw == nil {
+                    if revealedSecret != nil { hideSecret() }
+                } else if revealedSecret != nil {
+                    revealedSecret = HiddenClipReveal.revealed(item)
+                    if revealedSecret == nil { hideSecret() }
                 }
-                missingFileCount = await FileClip.missing(inText: item.displayPreviewText).count
+                if (item.sensitivityRaw != nil && revealedSecret != .picture)
+                    || item.isNSFW || item.isAlwaysCovered || item.isSVGSource
+                {
+                    releaseOffscreenThumbnail()
+                }
+                if item.isNSFW || item.isAlwaysCovered {
+                    hideAgain()
+                }
             }
-            .onDisappear { focusAnchor?.unregisterProvider(for: item.id, token: menuToken) }
-            .gatedDrag(
-                allowed: concealment.allowsDrag && !isRenamingTitle,
-                itemID: item.id,
-                coordinator: dragCoordinator
-            ) { origin, scale in
-                closeDetailForGood()
-                return buildNativeDragSession(origin: origin, scale: scale)
+            .onDisappear {
+                focusAnchor?.unregisterProvider(for: item.id, token: menuToken)
+                dragCoordinator?.unregisterProvider(id: item.id, token: menuToken)
             }
             // One element per card: without this the icon and badge each surfaced as a duplicate button.
             // While renaming inline, expose children so VoiceOver and automation can reach the text field.
@@ -254,65 +287,33 @@ struct ClipboardCard: View {
                 rename: beginRenamingTitle,
                 addNote: {
                     noteText = item.userNote ?? ""
-                    showNotePopover = true
+                    activePopover = .note
                 },
                 addTag: {
                     tagText = ""
-                    showTagPopover = true
+                    activePopover = .tag
                 },
                 editText: actions.editText.flatMap { edit in offersTextEdit ? { edit(item) } : nil },
                 offers: offers
             ))
     }
 
-    /// The popovers, apart from `body`: one modifier chain this long was more than Xcode 26 would type-check.
+    /// Single popover host replacing three separate `.popover(...)` modifiers per card (P1-2).
     private var popoverCard: some View {
         hoverableCard
-            // Anchored here, not to the context-menu buttons: the menu closes when an item is chosen, taking a
-            // popover
-            // attached to it along.
-                .popover(isPresented: Binding(
-                    get: { decodedJWT != nil && concealment.allowsDecode },
-                    set: { if !$0 { decodedJWT = nil } }
-                ), arrowEdge: .top) {
-                    if let decodedJWT {
-                        JWTDecodePopover(result: decodedJWT) { copyDecodedPayload($0) }
-                            .onAppear {
-                                actions.decodePopoverKeys?(DecodePopoverKeys(
-                                    close: { self.decodedJWT = nil },
-                                    copy: { copyDecodedPayload() }
-                                ))
-                            }
-                            .onDisappear { actions.decodePopoverKeys?(nil) }
-                            .onExitCommand { self.decodedJWT = nil }
-                    }
-                }
-                .popover(isPresented: $showNotePopover, arrowEdge: .top) {
-                    NotePopover(
-                        noteText: $noteText,
-                        onRemove: item.userNote == nil ? nil : {
-                            edit { $0.userNote = nil }
-                            showNotePopover = false
-                        }
-                    ) {
-                        let trimmed = noteText.trimmingCharacters(in: .whitespaces)
-                        edit { $0.userNote = trimmed.isEmpty ? nil : trimmed }
-                        showNotePopover = false
-                    }
-                }
-                .popover(isPresented: $showTagPopover, arrowEdge: .top) {
-                    TagPopover(tagText: $tagText) {
-                        let trimmed = tagText.trimmingCharacters(in: .whitespaces)
-                        if !trimmed.isEmpty, !item.tags.contains(trimmed) {
-                            edit { clip in
-                                var updated = clip.tags
-                                updated.append(trimmed)
-                                clip.tags = updated
-                            }
-                        }
-                        showTagPopover = false
-                    }
-                }
+            .popover(
+                item: Binding<PopoverKind?>(
+                    get: {
+                        guard let current = activePopover else { return nil }
+                        if case .jwt = current, !concealment.allowsDecode { return nil }
+                        return current
+                    },
+                    set: { activePopover = $0 }
+                ),
+                arrowEdge: .top
+            ) { kind in
+                popoverContent(for: kind)
+            }
     }
 
     /// Hover and keyboard focus both drive the detail popover.
@@ -323,6 +324,7 @@ struct ClipboardCard: View {
             .onHover { hovering in
                 let effective = rawHover.update(rawHovered: hovering, pointerMoved: hoverArmed)
                 if isHovered != effective { isHovered = effective }
+                syncHoverScrollListener()
             }
             // Keyboard focus reveals the detail too, but only once the user has
             // navigated with the keyboard (`revealsDetail`); an idle shelf must not show it. Hover,
@@ -345,6 +347,7 @@ struct ClipboardCard: View {
             }
             .onChange(of: detailHeld) { _, _ in restartDetailPopoverTimer() }
             .onChange(of: showDetailPopover) { _, showing in
+                syncHoverScrollListener()
                 guard !showing else { return }
                 graceTask?.cancel()
                 detailHeld = false
@@ -352,23 +355,18 @@ struct ClipboardCard: View {
                 detailScrolls = false
                 detailCopiesText = false
             }
-            .onChange(of: hoverArmed) { _, armed in
-                let effective = rawHover.update(pointerMoved: armed)
-                if isHovered != effective { isHovered = effective }
+            .onChange(of: revealsDetail) { _, _ in
+                syncHoverScrollListener()
                 restartDetailPopoverTimer()
             }
-            .onChange(of: scrollState?.menuOpenings) { _, _ in
-                // Its own context menu must not open under the popover.
-                guard isHovered || rawHover.isInside || showDetailPopover else { return }
-                closeDetailForGood()
-            }
-            .onChange(of: revealsDetail) { _, _ in restartDetailPopoverTimer() }
             .onChange(of: detailSuppressed) { _, _ in restartDetailPopoverTimer() }
             .onChange(of: concealment.isConcealed) { _, isConcealed in
-                if isConcealed { showNotePopover = false }
+                if isConcealed, case .note = activePopover { activePopover = nil }
                 restartDetailPopoverTimer()
             }
-            .onChange(of: isScrolling) { _, _ in restartDetailPopoverTimer() }
+            .onChange(of: concealment.allowsDecode) { _, allowed in
+                if !allowed, case .jwt = activePopover { activePopover = nil }
+            }
             .hoverCard(
                 target: .init(id: itemID, modelID: item.persistentModelID, container: modelContext.container),
                 isPresented: $showDetailPopover, takesPointer: detailScrolls || detailCopiesText,
@@ -380,8 +378,9 @@ struct ClipboardCard: View {
     /// Split out of `body` (SwiftUI type-checker perf: this file's modifier chain is long enough
     /// that adding one more to a single expression made it time out).
     private var decoratedCard: some View {
-        let current = specimen
-        return standardCard(current)
+        let meta = item.metadata
+        let current = specimen(metadata: meta)
+        return standardCard(current, metadata: meta)
             .frame(width: cardDimensions.width, height: cardDimensions.height)
             .clipShape(RoundedRectangle(cornerRadius: Self.cardCornerRadius))
             // Under the covers, which draw the mark themselves (ADR 0015), and under the focus ring.
@@ -437,9 +436,10 @@ struct ClipboardCard: View {
     }
 
     /// Built from gridPreview so a masked secret is never read out or exposed to automation.
+    /// Scroll-pausing is handled globally by `AnimatedGIFClock.shared.setScrolling(_:)` without reading `isScrolling`
+    /// in every card's body (P0-5).
     var playsAnimations: Bool {
-        !isScrolling
-            && AnimatedImagePlayback.shouldAnimate(autoPlayAllowed: autoPlayAllowed, isActive: isPointed || isFocused)
+        AnimatedImagePlayback.shouldAnimate(autoPlayAllowed: autoPlayAllowed, isActive: isPointed || isFocused)
     }
 
     func reveal() {
@@ -522,9 +522,10 @@ struct ClipboardCard: View {
     // MARK: - Card layouts
 
     @ViewBuilder
-    private func standardCard(_ current: CardSpecimen) -> some View {
+    private func standardCard(_ current: CardSpecimen, metadata: ItemMetadata) -> some View {
         switch current {
-        case let .fullBleedPicture(fit, isAnimated): fullBleedPictureCard(fit: fit, isAnimated: isAnimated)
+        case let .fullBleedPicture(fit, isAnimated):
+            fullBleedPictureCard(fit: fit, isAnimated: isAnimated, metadata: metadata)
         case let .fullBleedColor(ink, fill): fullBleedColorCard(ink: ink, fill: fill)
         case .standard where item.type == .url && urlOGImage != nil
             && !concealment.isConcealed && !hidesItsContent:

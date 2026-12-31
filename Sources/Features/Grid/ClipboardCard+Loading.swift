@@ -17,6 +17,9 @@ struct CardLoadKey: Hashable {
     let contentHash: String
     let previewsAllowed: Bool
     let linkPreviews: Bool
+    let sensitivityRaw: String?
+    let isNSFW: Bool
+    let isAlwaysCovered: Bool
     /// A picture that holds a secret is decoded only while it is shown (ADR 0003).
     var secretPictureShown = false
 }
@@ -64,10 +67,6 @@ extension ClipboardCard {
         }
     }
 
-    var fileCheckKey: String {
-        previewsAllowed && item.type == .file ? item.contentHash : ""
-    }
-
     var loadKey: CardLoadKey {
         CardLoadKey(
             id: item.id,
@@ -76,6 +75,9 @@ extension ClipboardCard {
             contentHash: item.contentHash,
             previewsAllowed: previewsAllowed,
             linkPreviews: linkPreviews,
+            sensitivityRaw: item.sensitivityRaw,
+            isNSFW: item.isNSFW,
+            isAlwaysCovered: item.isAlwaysCovered,
             secretPictureShown: revealedSecret == .picture
         )
     }
@@ -106,6 +108,9 @@ extension ClipboardCard {
             return
         }
         defer { PerfSignposts.shelf.event("cardThumbnail", item.id.uuidString) }
+        guard await MacScrollDecodeLimiter.shared.acquire() else { return }
+        defer { Task { await MacScrollDecodeLimiter.shared.release() } }
+        guard !Task.isCancelled else { return }
         let id = item.id
         let allowBackdrop = item.sensitivityRaw == nil && !item.isNSFW && !item.isAlwaysCovered && !item.analysisPending
         let service = await ThumbnailServices.shared.service(for: modelContext.container)
@@ -123,7 +128,8 @@ extension ClipboardCard {
                 image: prepared.image,
                 isAnimated: result.isAnimated,
                 byteSize: byteSize,
-                backdrop: prepared.backdrop
+                backdrop: prepared.backdrop,
+                encodedCostBytes: result.data.count
             ),
             for: id
         )
@@ -143,7 +149,15 @@ extension ClipboardCard {
         guard item.type == .url, LinkPreviewPolicy.isEnabled(), previewsAllowed, mayFetchPreview(),
               item.sensitivityRaw == nil,
               let url = URL(string: item.displayPreviewText), LinkPreviewEligibility.isEligible(url),
-              allowsLinkPreview(for: url) else { return }
+              allowsLinkPreview(for: url) else
+        {
+            if urlOGImage != nil || urlFavicon != nil {
+                urlOGImage = nil
+                urlOGImageIsAnimated = false
+                urlFavicon = nil
+            }
+            return
+        }
         // Decode the stored OG image (persisted from a previous fetch). Rows saved before the image store
         // existed still carry it inline until the launch-time migration moves it.
         let itemID = item.id

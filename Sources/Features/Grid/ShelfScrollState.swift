@@ -17,13 +17,68 @@ struct ShelfScrollRequest: Equatable {
 @MainActor
 @Observable
 final class ShelfScrollState {
-    var isScrolling = false
-    var pointerHasMoved = false
+    struct HoverListener {
+        let token: UUID
+        let onHoverArmedChanged: @MainActor (Bool) -> Void
+        let onMenuOpened: @MainActor () -> Void
+        let onScrollingChanged: @MainActor () -> Void
+    }
+
+    /// Direct O(1) notification channel for the 0–2 cards currently hovered or showing a detail popover, so the
+    /// remaining 14+ visible cards never attach SwiftUI `.onChange` observers to `isScrolling`, `pointerHasMoved`, or
+    /// `menuOpenings` (P0-5).
+    @ObservationIgnored private var hoverListeners: [UUID: HoverListener] = [:]
+    /// Monotonic sequence for ordered `MacScrollDecodeLimiter` updates from `@MainActor`.
+    @ObservationIgnored private var scrollSequence: UInt64 = 0
+
+    var isScrolling = false {
+        didSet {
+            guard isScrolling != oldValue else { return }
+            let listeners = Array(hoverListeners.values)
+            for listener in listeners {
+                listener.onScrollingChanged()
+            }
+        }
+    }
+
+    var pointerHasMoved = false {
+        didSet {
+            guard pointerHasMoved != oldValue else { return }
+            let listeners = Array(hoverListeners.values)
+            for listener in listeners {
+                listener.onHoverArmedChanged(pointerHasMoved)
+            }
+        }
+    }
+
     var autoPlayAllowed = AnimatedImageSettings.autoPlayAllowed
     private(set) var menuOpenings = 0
 
+    func nextScrollSequence() -> UInt64 {
+        scrollSequence &+= 1
+        return scrollSequence
+    }
+
+    func registerHoverListener(id: UUID, _ listener: HoverListener) {
+        hoverListeners[id] = listener
+    }
+
+    func unregisterHoverListener(id: UUID, token: UUID) {
+        if hoverListeners[id]?.token == token {
+            hoverListeners.removeValue(forKey: id)
+        }
+    }
+
+    func clearHoverListeners() {
+        hoverListeners.removeAll()
+    }
+
     func menuOpened() {
         menuOpenings += 1
+        let listeners = Array(hoverListeners.values)
+        for listener in listeners {
+            listener.onMenuOpened()
+        }
     }
 
     func refreshAutoPlay() {

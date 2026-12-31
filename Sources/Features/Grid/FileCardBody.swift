@@ -12,6 +12,7 @@ struct FileCardBody: View {
     var animates = false
     var isRemote = false
     var cardDimensions = CGSize(width: 200, height: 180)
+    var onMissingCountChanged: ((Int) -> Void)?
     /// A GIF file is read at most this big from disk; its card preview is further bounded to `maxCardAnimatedBytes`.
     private nonisolated static let maxAnimatedBytes = 32 * 1024 * 1024
     private nonisolated static let maxCardAnimatedBytes = 12 * 1024 * 1024
@@ -48,6 +49,11 @@ struct FileCardBody: View {
         // On the wrapper, not on a branch: a task on the branch restarts whenever the branch swaps in, which reset
         // the picture it had just loaded.
         .task(id: "\(isRemote):\(text)") { await loadThumbnail() }
+        .onDisappear {
+            animatedPicture = nil
+            thumbnail = nil
+            appBundleIcon = nil
+        }
     }
 
     private func animatedBody(_ picture: NSImage) -> some View {
@@ -199,9 +205,11 @@ struct FileCardBody: View {
         isLocalDirectory = false
         if isRemote {
             missing = []
+            onMissingCountChanged?(0)
             return
         }
         missing = await FileClip.missing(inText: text)
+        onMissingCountChanged?(missing.count)
         if missing.isEmpty, let gif = FileClip.animatedPictureURL(inText: text) {
             animatedPicture = await Self.loadAnimated(gif)
             if animatedPicture != nil { return }

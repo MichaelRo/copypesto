@@ -21,6 +21,13 @@ final class CardDragCoordinator {
         let makeSession: (NSPoint, CGFloat) -> CardDragSession?
     }
 
+    /// Lightweight shelf-level provider registered without allocating a per-card `NSView` (P1-1).
+    struct ProviderEntry {
+        let token: UUID
+        let isAllowed: () -> Bool
+        let makeSession: (NSPoint, CGFloat) -> CardDragSession?
+    }
+
     private struct PendingDrag {
         let itemID: UUID
         weak var view: NSView?
@@ -34,6 +41,8 @@ final class CardDragCoordinator {
     var host: GridHost
     var isBlocked: () -> Bool = { false }
     private var anchors: [UUID: AnchorEntry] = [:]
+    private var providers: [UUID: ProviderEntry] = [:]
+    private weak var shelfHostView: ShelfMenuHostView?
     // AppKit event-monitor token is only mutated on @MainActor and removed once in deinit after all references are
     // gone.
     private nonisolated(unsafe) var localMonitor: Any?
@@ -51,13 +60,47 @@ final class CardDragCoordinator {
         }
     }
 
+    func attachHostView(_ view: ShelfMenuHostView) {
+        shelfHostView = view
+        if monitoredWindow == nil, let window = view.window {
+            monitoredWindow = window
+        }
+    }
+
+    func detachHostView(_ view: ShelfMenuHostView) {
+        if shelfHostView === view { shelfHostView = nil }
+    }
+
+    func registerProvider(
+        id: UUID,
+        token: UUID,
+        isAllowed: @escaping () -> Bool,
+        makeSession: @escaping (NSPoint, CGFloat) -> CardDragSession?
+    ) {
+        providers[id] = ProviderEntry(token: token, isAllowed: isAllowed, makeSession: makeSession)
+    }
+
+    func unregisterProvider(id: UUID, token: UUID) {
+        if providers[id]?.token == token {
+            providers.removeValue(forKey: id)
+        }
+    }
+
+    func clearProviders() {
+        providers.removeAll()
+        pending = nil
+    }
+
+    var registeredProviderCount: Int {
+        providers.count
+    }
+
     func register(
         id: UUID,
         view: NSView,
         isAllowed: @escaping () -> Bool,
         makeSession: @escaping (NSPoint, CGFloat) -> CardDragSession?
     ) {
-        anchors = anchors.filter { $0.value.view != nil }
         anchors[id] = AnchorEntry(view: view, isAllowed: isAllowed, makeSession: makeSession)
         if monitoredWindow == nil, let window = view.window {
             monitoredWindow = window
@@ -144,10 +187,16 @@ final class CardDragCoordinator {
             )
             guard distance >= Self.dragThreshold else { return event }
             self.pending = nil
-            guard let entry = anchors[pending.itemID], entry.isAllowed() else { return event }
             let localOrigin = view.convert(pending.originInWindow, from: nil)
             let scale = window.backingScaleFactor
-            guard let session = entry.makeSession(localOrigin, scale), !session.items.isEmpty else { return event }
+            let session: CardDragSession? = if let provider = providers[pending.itemID], provider.isAllowed() {
+                provider.makeSession(localOrigin, scale)
+            } else if let entry = anchors[pending.itemID], entry.isAllowed() {
+                entry.makeSession(localOrigin, scale)
+            } else {
+                nil
+            }
+            guard let session, !session.items.isEmpty else { return event }
             activeSession = session
             session.onFinish = { [weak self] in self?.activeSession = nil }
             view.beginDraggingSession(with: session.items, event: pending.downEvent, source: session)
@@ -176,6 +225,12 @@ final class CardDragCoordinator {
     }
 
     private func hitAnchor(in window: NSWindow, at locationInWindow: NSPoint) -> (id: UUID, view: NSView)? {
+        if let shelfHostView, shelfHostView.window === window, !shelfHostView.isHiddenOrHasHiddenAncestor,
+           let id = shelfHostView.hitCardID(atWindowPoint: locationInWindow),
+           let provider = providers[id], provider.isAllowed()
+        {
+            return (id, shelfHostView)
+        }
         for (id, entry) in anchors {
             guard let view = entry.view, view.window === window, !view.isHiddenOrHasHiddenAncestor else { continue }
             let point = view.convert(locationInWindow, from: nil)

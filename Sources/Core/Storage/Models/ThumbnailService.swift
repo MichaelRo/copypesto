@@ -23,9 +23,9 @@ public actor ThumbnailService {
         nonisolated(unsafe) let animatedPreviews: NSCache<NSUUID, NSData> = {
             let cache = NSCache<NSUUID, NSData>()
             #if os(macOS)
-            cache.totalCostLimit = 48 * 1024 * 1024
+            cache.totalCostLimit = 16 * 1024 * 1024
             #else
-            cache.totalCostLimit = 24 * 1024 * 1024
+            cache.totalCostLimit = 12 * 1024 * 1024
             #endif
             return cache
         }()
@@ -156,6 +156,16 @@ public actor ThumbnailService {
             Task { @MainActor in
                 ThumbnailCache.shared.remove(for: id)
             }
+        }
+    }
+
+    /// Releases cached encoded previews during idle shelf hide or memory pressure without advancing invalidation
+    /// generations (P0-6).
+    public nonisolated static func trimEncodedPreviews() {
+        let active = scope
+        active.generations.withLock { _ in
+            active.animatedPreviews.removeAllObjects()
+            active.stillPreviews.removeAllObjects()
         }
     }
 

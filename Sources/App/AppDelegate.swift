@@ -106,6 +106,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func startServices(mode: LaunchMode) {
         refreshBundleRegistrationIfNewVersion()
         QuickLookPreviewController.sweepStaleTempFiles()
+        if AppDefaults.store.value(for: Setting.biometricLockEnabled) {
+            LastItemStore.clear()
+            appState.checkAndApplyBiometricLock()
+        }
         if mode.usesSystemIntegrations {
             _ = updaterController
             wireUpdateSettings()

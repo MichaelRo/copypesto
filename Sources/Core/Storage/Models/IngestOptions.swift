@@ -102,9 +102,18 @@ extension StorageService {
         _ readings: PictureFingerprint.Readings,
         _ judgedLater: Bool,
         _ hasSensitivity: Bool,
-        _ text: String
+        _ text: String,
+        _ localURLTitle: String? = nil
     ) {
         if readings.describesPicture { item.updateMetadata(readings.store) }
+        if item.type == .url, !judgedLater, !hasSensitivity, !item.isAlwaysCovered, !item.isNSFW,
+           let localURLTitle,
+           SensitiveContentDetector.detectAnywhere(in: localURLTitle) == nil
+        {
+            item.updateMetadata { metadata in
+                if metadata.ogTitle == nil { metadata.ogTitle = localURLTitle }
+            }
+        }
         guard item.type == .text, !judgedLater, !hasSensitivity, !item.isAlwaysCovered,
               let hint = CardEntityHintExtractor.extract(from: text) else { return }
         item.updateMetadata { $0.entityHint = hint }

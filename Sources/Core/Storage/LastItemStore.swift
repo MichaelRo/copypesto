@@ -23,9 +23,10 @@ public enum LastItemStore {
     /// Override point for tests: swapped to a temp-dir URL in test suites. It does not exist in a Release build, so
     /// nothing shipped can redirect where the last-item file is written.
     nonisolated(unsafe) static var testFileURL: URL?
+    @TaskLocal public static var taskFileURL: URL?
 
     static var fileURL: URL {
-        testFileURL ?? AppPaths.supportDirectory.appendingPathComponent("last-item.json")
+        taskFileURL ?? testFileURL ?? AppPaths.supportDirectory.appendingPathComponent("last-item.json")
     }
     #else
     static var fileURL: URL {

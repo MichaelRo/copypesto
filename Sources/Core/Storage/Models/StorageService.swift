@@ -385,7 +385,7 @@ public actor StorageService: ModelActor {
         item.collectionID = resolvedCollectionID
         item.syncArrived = false
         item.takeOrigin(of: capture)
-        applyMetadata(item, readings, judgedLater, sensitivity != nil, payloadString)
+        applyMetadata(item, readings, judgedLater, sensitivity != nil, payloadString, capture.pasteboardTitle)
         if capture.isConcealed {
             item.expiresAt = Self.concealedExpiry(timestamp: capture.timestamp, allowanceEnd: capture.concealedUntil)
             item.updateMetadata {

@@ -30,6 +30,9 @@ public struct PasteboardCapture: Sendable {
     /// Set when the pasteboard representation exceeded `ClipSizePolicy` and was dropped before retaining its bytes,
     /// so `StorageService` still reports the exact oversized byte count without holding tens of megabytes in memory.
     public let oversizedByteCount: Int?
+    /// Human-readable link title already present on the pasteboard (`public.url-name`, `WebURLsWithTitlePboardType`, or
+    /// matching `<a href>` HTML), captured locally with zero network requests.
+    public let pasteboardTitle: String?
 
     /// The Mac app that made the copy. A Universal Clipboard copy comes from another device, so whichever Mac app is in
     /// front says nothing about it.
@@ -64,13 +67,15 @@ public struct PasteboardCapture: Sendable {
         concealedSourceBundleID: String? = nil,
         sourceImageURL: URL? = nil,
         richPayload: RichTextPayload? = nil,
-        oversizedByteCount: Int? = nil
+        oversizedByteCount: Int? = nil,
+        pasteboardTitle: String? = nil
     ) {
         self.concealedUntil = concealedUntil
         self.concealedSourceBundleID = concealedSourceBundleID
         self.sourceImageURL = sourceImageURL
         self.richPayload = richPayload
         self.oversizedByteCount = oversizedByteCount
+        self.pasteboardTitle = pasteboardTitle
         self.typeIdentifier = typeIdentifier
         self.payload = payload
         self.payloadString = payloadString
@@ -107,7 +112,8 @@ public struct PasteboardCapture: Sendable {
             concealedSourceBundleID: concealedSourceBundleID,
             sourceImageURL: sourceImageURL,
             richPayload: richPayload,
-            oversizedByteCount: oversizedByteCount
+            oversizedByteCount: oversizedByteCount,
+            pasteboardTitle: pasteboardTitle
         )
         copy.captureMethod = captureMethod
         return copy
@@ -127,7 +133,8 @@ public struct PasteboardCapture: Sendable {
             concealedSourceBundleID: concealedSourceBundleID,
             sourceImageURL: sourceImageURL,
             richPayload: richPayload,
-            oversizedByteCount: oversizedByteCount
+            oversizedByteCount: oversizedByteCount,
+            pasteboardTitle: pasteboardTitle
         )
         copy.captureMethod = captureMethod
         return copy

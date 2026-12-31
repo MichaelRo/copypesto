@@ -336,6 +336,7 @@ extension PasteboardWatcher {
         var sourceImageURL: URL?
         var richPayload: RichTextPayload?
         var oversizedByteCount: Int?
+        var pasteboardTitle: String?
     }
 
     /// Rich text is flattened to its plain string for classification, masking and search, while its formatted
@@ -380,7 +381,13 @@ extension PasteboardWatcher {
             board.string(forType: detected)
         } else { nil }
         let gifURL = stillPictureTypes.contains(detected) ? gifAddress(on: board, types: types) : nil
-        return Selection(type: detected, payload: payload, string: string, sourceImageURL: gifURL, richPayload: rich)
+        let localTitle = PasteboardURLTitle.extract(
+            for: detected, string: string, richHTML: rich?.html, types: types, on: board
+        )
+        return Selection(
+            type: detected, payload: payload, string: string, sourceImageURL: gifURL,
+            richPayload: rich, pasteboardTitle: localTitle
+        )
     }
 
     private static func richTextSelection(
@@ -444,7 +451,7 @@ extension PasteboardWatcher {
         return payload.isEmpty ? nil : payload
     }
 
-    private static func boundedRichData(
+    static func boundedRichData(
         for type: NSPasteboard.PasteboardType,
         on board: any PasteboardReading
     )
@@ -531,7 +538,8 @@ extension PasteboardWatcher {
             isRemote: isRemote, isConcealed: concealedAllowance != nil,
             concealedUntil: concealedAllowance?.end, concealedSourceBundleID: concealedAllowance?.bundleID,
             sourceImageURL: selection.sourceImageURL, richPayload: selection.richPayload,
-            oversizedByteCount: selection.oversizedByteCount
+            oversizedByteCount: selection.oversizedByteCount,
+            pasteboardTitle: selection.pasteboardTitle
         )
     }
 }

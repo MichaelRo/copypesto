@@ -10,6 +10,7 @@ public enum LockCachePurge {
     /// `MobileHistoryLock`).
     public static func clearAll(clearGrace: Bool = true) {
         StorageCachePurge.clearAll()
+        LastItemStore.clear()
         if clearGrace { AuthenticationGrace.shared.clear() }
     }
 }

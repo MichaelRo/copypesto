@@ -5,6 +5,26 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [1.15.0] - 2026-12-31
+The shelf slides better, and the lid closes tighter.
+
+### Added
+- **Select while you search on Mac**: with clips selected, click a card to add or remove it, or press **⌥Return** or **⌥Space** on the focused result without leaving the search field. **⌘K** and the right-click menu offer **Select** and **Deselect**.
+- **Link cards for GitHub Enterprise and self-hosted GitLab**: pull requests, merge requests, issues, commits, and releases on your own host are recognized from the link alone, and a title your browser copied with the link is kept. Neither makes a network request.
+- **New Snippet on iPhone and iPad**: the button now sits in the New Note toolbar, and the empty note has a placeholder.
+
+### Changed
+- **Smoother scrolling through long histories**: the Mac shelf and the iPhone and iPad library reuse a small set of cards as you scroll, keep less picture data in memory, and pause animated GIFs while the shelf moves.
+- **Faster keyboard, AutoFill, and widget updates**: Pesto prepares the clips they show in less time after you copy or unlock.
+- **⌘A in an empty search field does nothing on Mac** unless a filter chip narrows the clips, so it no longer selects your whole history.
+- **Short code clips wrap**: one or two lines of code use the height of the card instead of being cut off at the edge.
+
+### Fixed
+- **Privacy and locks**: the History Lock removes `last-item.json` when it locks and at a locked launch. On iPhone and iPad, a cover going up hides every clip you had shown, and an edited or synced secret is hidden again. Commands padded with long runs of spaces show all of their text on the card.
+- **Mac shelf**: the first letters typed after **⌘F** are kept, search in the shelf no longer affects the floating window, **Keep This Clip** no longer overlaps an empty search, and titles over link pictures are easier to read.
+- **iPhone and iPad**: opening the keyboard in landscape no longer closes the iPad sidebar, the library keeps its place when an iPad window changes size, and cards and the sidebar fit the largest text sizes.
+- **Memory after a very large copy**: refusing a 50 MB copy no longer leaves that memory in use on Mac.
+
 ## [1.14.0] - 2026-12-28
 A lighter jar, clearer labels on every clip, and a tighter seal over every preview on disk.
 

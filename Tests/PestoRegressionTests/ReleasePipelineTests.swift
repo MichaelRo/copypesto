@@ -79,7 +79,9 @@ struct ReleasePipelineTests {
         #expect(target.contains("deploymentTarget: \"26.0\""))
         #expect(target.contains("PESTO_CONTROLS_MIN_MACOS: \"26.0\""))
         #expect(target.contains("MACOSX_DEPLOYMENT_TARGET: $(PESTO_CONTROLS_MIN_MACOS)"))
-        #expect(!target.contains("15.0"), "the lower target belongs to the widget build only")
+        // Without the app's own version: "1.15.0" holds the text this looks for.
+        let settings = target.split(separator: "\n").filter { !$0.contains("MARKETING_VERSION") }
+        #expect(!settings.contains { $0.contains("15.0") }, "the lower target belongs to the widget build only")
         let makefile = try text("Makefile")
         let mentions = makefile.components(separatedBy: "PESTO_CONTROLS_MIN_MACOS=").count - 1
         #expect(mentions == 1, "only the WIDGET_PROFILE branch of RELEASE_SIGNING lowers it")

@@ -9,6 +9,7 @@ final class SearchImprovementsTests: PestoUITestCase {
         let field = element(AccessibilityID.searchField)
         XCTAssertTrue(field.waitUntilExists(timeout: 5))
 
+        waitForAutoFillToSettle()
         app.typeText("Quarterly")
 
         XCTAssertEqual(field.value as? String, "Quarterly", "the field was not focused after opening search")

@@ -8,6 +8,7 @@ final class PR3KeyboardAndMultiSelectUITests: PestoUITestCase {
         XCTAssertTrue(cards.firstMatch.waitUntilExists(timeout: 10))
 
         overlay.typeKey("f", modifierFlags: .command)
+        waitForAutoFillToSettle()
         app.typeText("IMPATIENT")
 
         let field = element(AccessibilityID.searchField)

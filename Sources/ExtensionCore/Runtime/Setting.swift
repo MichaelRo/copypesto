@@ -64,7 +64,7 @@ public enum Setting {
     /// and the clipboard's content is never read.
     public static let addsCopiesOnOpen = SettingKey("addsCopiesOnOpen", default: false)
     /// What a tap on a card does on iPhone and iPad (`CardTapAction`).
-    public static let cardTapAction = SettingKey("cardTapAction", default: CardTapAction.copy.rawValue)
+    public static let cardTapAction = SettingKey("cardTapAction", default: CardTapAction.open.rawValue)
     /// iOS: the last observed outcome of automatic capture ("working:<epoch>" or "blocked:<epoch>", never content).
     public static let automaticCaptureStatus = SettingKey("automaticCaptureStatus", default: "")
     /// iOS: the clipboard's change count last offered, added or written by Pesto, so one copy is offered once.

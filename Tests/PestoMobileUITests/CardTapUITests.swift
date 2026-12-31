@@ -2,7 +2,7 @@
 import UIKit
 import XCTest
 
-/// "When you tap a clip" set to Open: every clip opens in Clip Details, and the card's own button
+/// "When you tap a clip" on Open, its default: every clip opens in Clip Details, and the card's own button
 /// copies. A tap that copies is in `LibrarySmokeUITests`.
 @MainActor
 final class CardTapUITests: MobileUITestCase {
@@ -100,7 +100,7 @@ final class CardTapUITests: MobileUITestCase {
         capture("tap-opens-sample-library-below")
     }
 
-    func test_whenOpenIsChosenInSettings_thenCardsOnScreenFollow() {
+    func test_whenCopyIsChosenInSettings_thenCardsOnScreenFollow() {
         let app = launch()
         waitForSeededClips(in: app)
         openSettings("history", in: app)
@@ -110,13 +110,14 @@ final class CardTapUITests: MobileUITestCase {
         }
         XCTAssertTrue(picker.waitForExistence(timeout: timeout))
         XCTAssertEqual(picker.buttons.allElementsBoundByIndex.map(\.label), ["Copy", "Open"])
+        XCTAssertTrue(picker.buttons["Open"].isSelected, "a tap opens until the person chooses")
+        picker.buttons["Copy"].tap()
         XCTAssertTrue(picker.buttons["Copy"].isSelected)
-        picker.buttons["Open"].tap()
-        XCTAssertTrue(picker.buttons["Open"].isSelected)
         capture("tap-setting")
         tapDone(in: app)
 
         card(containing: "Packing list", in: app).tap()
-        XCTAssertTrue(element(MobileAccessibilityID.clipDetail, in: app).waitForExistence(timeout: timeout))
+        XCTAssertTrue(element(MobileAccessibilityID.noticeBanner, in: app).waitForExistence(timeout: timeout))
+        XCTAssertFalse(element(MobileAccessibilityID.clipDetail, in: app).exists, "a tap copies and opens nothing")
     }
 }

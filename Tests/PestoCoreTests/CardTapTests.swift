@@ -15,7 +15,7 @@ struct CardTapTests {
 
     @Test("a tap copies until the person chooses otherwise, and an unknown stored value copies")
     func whenNothingValidIsStored_thenATapCopies() {
-        #expect(CardTapAction(stored: Setting.cardTapAction.defaultValue) == .copy)
+        #expect(CardTapAction(stored: Setting.cardTapAction.defaultValue) == .open)
         #expect(CardTapAction(stored: "open") == .open)
         #expect(CardTapAction(stored: "somethingNewer") == .copy)
         #expect(Setting.allNames.contains(Setting.cardTapAction.name))

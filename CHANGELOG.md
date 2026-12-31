@@ -9,7 +9,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 The shelf slides better, and the lid closes tighter.
 
 ### Added
-- **Choose what a tap does on iPhone and iPad**: Settings → History & Capture → *When you tap a clip* is **Copy** or **Open**. With Open, a clip opens in Details and each card except a file’s gets a **Copy** button. New installs start on Open; if you update, a tap still copies.
+- **Choose what a tap does on iPhone and iPad**: Settings → History & Capture → *When you tap a clip* is **Copy** or **Open**. With Open, a clip opens in Details and each card except a file’s gets a **Copy** button. It starts on Open, also when you update; choose Copy to have a tap copy as before.
 - **One place to open a clip on iPhone and iPad**: Details replaces the separate Preview. Tap a picture there to see it full screen and zoom in.
 - **Keep your clips when you change iPhone or iPad**: when a new device can’t open the clips that came with it, Pesto now offers **Restore from Backup…** and **Set Up Sync…** right there, before **Start With Empty History**. If you have 100 clips or more with neither Sync nor a recent backup, Pesto reminds you once.
 - **Select while you search on Mac**: with clips selected, click a card to add or remove it, or press **⌥Return** or **⌥Space** on the focused result without leaving the search field. **⌘K** and the right-click menu offer **Select** and **Deselect**.

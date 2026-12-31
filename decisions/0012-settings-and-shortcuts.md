@@ -96,8 +96,8 @@ and setup-review experience across Mac and iOS that helps users discover useful 
   Ask Siri to every menu with no way to leave it out. A yes-or-no choice is a plain toggle.
 
 - **What a tap does on iPhone and iPad (`Setting.cardTapAction`, `CardTap`):** Open or Copy, per device and never
-  exported. The key's default is Copy, so a device updated from a version that always copied keeps doing so; the first
-  welcome of a new install stores Open. With Open a stray tap no longer replaces the clipboard, and each card but a
+  exported. The default is Open, for a new install and for a device updated from a version that always copied; a stored
+  Copy stays. With Open a stray tap no longer replaces the clipboard, and each card but a
   file's carries its own Copy button. Return still copies and Space opens Details.
 - **Clip Details is the one place a clip opens on iPhone and iPad.** There is no separate Preview of a card: a tap,
   Space and the menu all lead to Details, whose picture opens full screen with zoom (`ClipPreviewView`), the only way to

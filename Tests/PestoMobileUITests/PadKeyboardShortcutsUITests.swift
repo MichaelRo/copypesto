@@ -10,7 +10,7 @@ final class PadKeyboardShortcutsUITests: MobileUITestCase {
     }
 
     func test_onIPad_commandNAndCommandSCreateNoteAndCommandZUndoesDelete() {
-        let app = launch()
+        let app = launch(environment: Self.copiesOnTap)
         waitForSeededClips(in: app)
 
         let search = app.searchFields.firstMatch

@@ -11,7 +11,7 @@ Your clips appear as cards in a responsive grid. On iPad, wider windows taller t
 
 ![The Pesto library on iPad: collections in the sidebar, clips as cards beside it.](../images/ipad-light.png)
 
-- **Tap to open or to copy:** *When you tap a clip*, under *History & Capture* in Settings, is **Open** or **Copy**. A new install starts on Open; if you updated from 1.14 or earlier, it stays on Copy. The setting is per device.
+- **Tap to open or to copy:** *When you tap a clip*, under *History & Capture* in Settings, is **Open** or **Copy**. It starts on Open, also when you update from 1.14 or earlier, where a tap always copied. The setting is per device.
   - **Open:** a tap shows the clip in **Details**, and each card except a file's gets a **Copy** button at its foot. Hidden clips open still hidden.
   - **Copy:** a tap copies the clip.
 - **Copying:** secrets copy as device-only (`localOnly`) and clear from the clipboard after two minutes. Returning to *All* within two minutes keeps your scroll position; tap the active *All* chip or pull to refresh to jump back to the newest clip.

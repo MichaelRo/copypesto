@@ -43,8 +43,8 @@ struct MobileWelcomeTests {
         #expect(!state.showsWelcome)
     }
 
-    @Test("a new install opens clips on a tap; a device updated from an older version keeps copying")
-    func whenTheFirstWelcomeShows_thenOnlyANewInstallStartsOnOpen() {
+    @Test("a new install and an updated one both open clips on a tap; a chosen Copy stays")
+    func whenNothingWasChosen_thenATapOpens() {
         let fresh = ThrowawayDefaults.make()
         state(fresh).presentWelcomeOnFirstLaunch(defaults: fresh, isLive: true)
         #expect(fresh.value(for: Setting.cardTapAction) == CardTapAction.open.rawValue)
@@ -52,7 +52,7 @@ struct MobileWelcomeTests {
         let updated = ThrowawayDefaults.make()
         updated.set(true, for: Setting.welcomeShown)
         state(updated).presentWelcomeOnFirstLaunch(defaults: updated, isLive: true)
-        #expect(updated.value(for: Setting.cardTapAction) == CardTapAction.copy.rawValue)
+        #expect(updated.value(for: Setting.cardTapAction) == CardTapAction.open.rawValue)
 
         let chosen = ThrowawayDefaults.make()
         chosen.set(CardTapAction.copy.rawValue, for: Setting.cardTapAction)

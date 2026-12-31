@@ -6,6 +6,7 @@ import PestoCore
 final class KeyNavCoordinator {
     var isSearchActive = false
     var isOverlayVisible = false
+    var hostKind: GridHost = .shelf
     var isEditingCollection = false
     /// While the history is locked the grid must not act on any key (Return would paste a clip nobody can see).
     var isLocked = false
@@ -42,6 +43,7 @@ final class KeyNavCoordinator {
     var onReturn: (() -> Void)?
     var onSpace: (() -> Void)?
     var onCharacterTyped: ((String) -> Void)?
+    var onBackspaceInSearch: (() -> Void)?
     var onEscapeFromSearch: (() -> Void)?
     var onPrevPinboard: (() -> Void)?
     var onNextPinboard: (() -> Void)?
@@ -357,6 +359,9 @@ final class KeyNavCoordinator {
             return nil
         case 36:
             return handleSearchReturn(event)
+        case 51 where !(event.window?.firstResponder is NSText):
+            onBackspaceInSearch?()
+            return nil
         case 29 where event.modifierFlags.contains(.command): // ⌘0 owns nothing
             return nil
         default:
@@ -370,24 +375,14 @@ final class KeyNavCoordinator {
         let focus = event.window?.firstResponder
         if focus is NSDatePicker || focus is NSButton { return event }
         if !(focus is NSText), let typed = plainCharacters(of: event) {
-            SearchFieldCaret.arm()
+            SearchFieldCaret.arm(for: hostKind)
             onCharacterTyped?(typed)
             return nil
         }
         if let editor = focus as? NSTextView {
-            SearchFieldCaret.settle(editor, expectedText: searchText?())
+            SearchFieldCaret.settle(editor, for: hostKind, expectedText: searchText?())
         }
         return performFieldEdit(event) ? nil : event
-    }
-
-    /// What a key types when it carries no modifier and is an ordinary character; nil for arrows, function keys and the
-    /// like.
-    private func plainCharacters(of event: NSEvent) -> String? {
-        guard event.modifierFlags.isDisjoint(with: [.command, .control, .option]),
-              let chars = event.characters,
-              !chars.isEmpty,
-              chars.unicodeScalars.allSatisfy({ $0.value >= 32 && $0.value < 0xF700 }) else { return nil }
-        return chars
     }
 
     /// ⌘Q, ⌃⌘Q and ⌘M belong to the app and the system (⌘W and ⌘H dismiss the shelf in the grid); every other ⌘ or ⌃
@@ -566,5 +561,18 @@ private extension KeyNavCoordinator {
             return .swallow
         }
         return performFieldEdit(event) ? .swallow : .passThrough(event)
+    }
+
+    /// What a key types when it carries no modifier and is an ordinary character; nil for arrows, function keys,
+    /// Backspace (`0x7F`), and the like.
+    func plainCharacters(of event: NSEvent) -> String? {
+        guard event.modifierFlags.isDisjoint(with: [.command, .control, .option]),
+              let chars = event.characters,
+              !chars.isEmpty,
+              chars.unicodeScalars.allSatisfy({ $0.value >= 32 && $0.value != 0x7F && $0.value < 0xF700 }) else
+        {
+            return nil
+        }
+        return chars
     }
 }

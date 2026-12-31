@@ -8,6 +8,17 @@ import PestoCore
 extension MobileAppState {
     private static let editLogger = Logger(subsystem: AppIdentity.logSubsystem, category: "MobileTextEdit")
 
+    /// Lightweight card-render/accessibility check that avoids faulting `item.blob` during scrolling.
+    func canEditTextLightweight(_ item: ClipboardItem) -> Bool {
+        TextEditPolicy.isOffered(
+            type: item.type,
+            analysisPending: item.analysisPending,
+            hasBlob: item.byteSize > 0,
+            byteSize: item.byteSize,
+            concealment: secretReveal.concealment(for: item)
+        )
+    }
+
     func canEditText(_ item: ClipboardItem) -> Bool {
         TextEditPolicy.isOffered(
             type: item.type,

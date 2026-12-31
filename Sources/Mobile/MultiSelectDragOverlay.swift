@@ -124,13 +124,19 @@ struct MultiSelectDragOverlay: UIViewRepresentable {
                 startedIDs.insert(id)
             }
             if !startedIDs.isEmpty {
+                activeDragRetainer = self
                 library.draggingClipID = leadItemID
                 library.draggingClipIDs = startedIDs
             }
             return dragItems
         }
 
+        /// Retains this delegate across off-screen cell recycling until UIKit finishes the active drag session so
+        /// `library.clearDrag()` is guaranteed to run even if the lead cell scrolls out of the viewport.
+        private var activeDragRetainer: Coordinator?
+
         func dragInteraction(_: UIDragInteraction, session _: any UIDragSession, didEndWith _: UIDropOperation) {
+            activeDragRetainer = nil
             library.clearDrag()
         }
 

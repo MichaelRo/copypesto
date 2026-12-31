@@ -58,6 +58,7 @@ extension AppDelegate {
         QuickLookPreviewController.sweepStaleTempFiles()
         ColorStringDetector.clearCache()
         MetaRowPlanner.clearCache()
+        AnimatedGIFClock.shared.clearFrames()
         URLMetadataFetcher.shared.purgeMemoryCache()
         await rewriteWidgetAfterClear()
     }

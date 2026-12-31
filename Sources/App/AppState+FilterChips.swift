@@ -105,6 +105,7 @@ extension AppState {
     func deactivateSearch(clearingText: Bool = true) {
         isSearchActive = false
         showsCustomDateRange = false
+        noResultsAdvice = nil
         cancelAsk()
         lastAsk = nil
         programmaticSearchText = nil

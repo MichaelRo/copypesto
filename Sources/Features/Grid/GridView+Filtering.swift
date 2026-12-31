@@ -273,6 +273,7 @@ extension GridView {
         guard let item = appState.historyStore?.item(for: id) else { return false }
         let hasExpired = item.timedExpiry.map { $0 <= .now } ?? false
         guard !hasExpired else { return false }
+        guard !(hidesSensitiveClips && item.isNSFW) else { return false }
         let lockScope: UUID? = smartCollectionRule == nil ? appState.selectedCollectionID : nil
         return appState.collectionLock.admits(collectionID: item.collectionID, in: lockScope)
     }

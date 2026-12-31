@@ -302,6 +302,9 @@ struct GridView: View {
                 onReturn: handleReturn,
                 onSpace: handleSpace,
                 onCharacterTyped: { appState.typeIntoSearch($0, host: hostKind) },
+                onBackspaceInSearch: {
+                    if !appState.searchText.isEmpty { appState.searchText.removeLast() }
+                },
                 onEscapeFromSearch: {
                     appState.deactivateSearch(clearingText: true)
                 },

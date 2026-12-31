@@ -192,7 +192,8 @@ struct MobilePR7CollectionViewTests {
         #expect(rtl.arrowDirection(for: .keyboardLeftArrow) == .forward)
         #expect(rtl.arrowDirection(for: .keyboardRightArrow) == .back)
 
-        // Verify didEndDisplaying clears clip state & stops GIFs, and willDisplay reconfigures cleanly.
+        // Verify didEndDisplaying stops active display (pausing GIFs) while keeping prepared cells warm
+        // (and preserving mid-drag overlays), and prepareForReuse() drops the clip cleanly.
         let cv = ltr.makeCollectionView()
         ltr.update(collectionView: cv, config: ltr.config)
         let cell = LibraryGridCell(frame: .zero)
@@ -202,6 +203,9 @@ struct MobilePR7CollectionViewTests {
         #expect(cell.cellState.item?.id == ids[0])
         #expect(cell.cellState.isDisplayed)
         ltr.collectionView(cv, didEndDisplaying: cell, forItemAt: IndexPath(item: 0, section: 0))
+        #expect(cell.cellState.item?.id == ids[0])
+        #expect(!cell.cellState.isDisplayed)
+        cell.prepareForReuse()
         #expect(cell.cellState.item == nil)
         #expect(!cell.cellState.isDisplayed)
         ltr.teardown(collectionView: cv)

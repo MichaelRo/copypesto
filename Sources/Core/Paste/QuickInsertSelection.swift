@@ -76,25 +76,23 @@ public enum QuickInsertSelection {
 
     public static func set(
         in context: ModelContext, now: Date, options: Options = Options(), reader: Reader,
-        cleanTextCache: CleanTextCache? = nil
+        cleanTextCache: CleanTextCache? = nil, expectedCacheGeneration: UInt64? = nil
     ) throws
         -> QuickInsertSet
     {
-        let prefetchBlobs = cleanTextCache?.isEmpty ?? true
         let pinned = try WidgetSnapshotSelection.newestPinned(
             in: context, locked: options.lockedCollectionIDs,
-            limit: QuickInsertPolicy.scanLimit, prefetchBlobs: prefetchBlobs
+            limit: QuickInsertPolicy.scanLimit, prefetchBlobs: false
         )
         var recent = FetchDescriptor<ClipboardItem>(
             predicate: #Predicate { !$0.isPinned }, sortBy: [SortDescriptor(\.timestamp, order: .reverse)]
         )
         recent.fetchLimit = QuickInsertPolicy.scanLimit
-        if prefetchBlobs { recent.relationshipKeyPathsForPrefetching = [\.blob] }
-        let chosen = try members(of: options, in: context, prefetchBlobs: prefetchBlobs)
+        let chosen = try members(of: options, in: context, prefetchBlobs: false)
         let lists = try lists(
             pinned: pinned, recent: context.fetch(recent), collections: chosen, reader: reader,
             rememberFillIns: options.rememberFillIns, locked: options.lockedCollectionIDs,
-            cleanTextCache: cleanTextCache
+            cleanTextCache: cleanTextCache, expectedCacheGeneration: expectedCacheGeneration
         )
         return QuickInsertSet(
             createdAt: now, entries: lists.entries, collections: lists.collections,
@@ -148,10 +146,10 @@ public enum QuickInsertSelection {
     public static func lists(
         pinned: [ClipboardItem], recent: [ClipboardItem], collections: [Members], reader: Reader,
         rememberFillIns: Bool = true, locked: Set<UUID> = [],
-        cleanTextCache: CleanTextCache? = nil
+        cleanTextCache: CleanTextCache? = nil, expectedCacheGeneration: UInt64? = nil
     )
     -> (entries: [QuickInsertEntry], collections: [QuickInsertCollection]) {
-        let cacheGeneration = cleanTextCache?.currentGeneration
+        let cacheGeneration = expectedCacheGeneration ?? cleanTextCache?.currentGeneration
         var state = SelectionBuildState(
             budget: QuickInsertPolicy.maxTotalBytes,
             extras: ExtraBudgets(),

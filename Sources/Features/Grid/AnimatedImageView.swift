@@ -169,6 +169,7 @@ final class AnimatedGIFClock {
         let totalDuration: TimeInterval
         var cgFrames: [Int: CGImage] = [:]
         var cachedBytes = 0
+        var lastTouched: UInt64 = 0
         init(_ durations: [TimeInterval]) {
             self.durations = durations
             totalDuration = durations.reduce(0, +)
@@ -177,6 +178,8 @@ final class AnimatedGIFClock {
 
     private let activeViews = NSHashTable<SynchronizedGIFImageView>.weakObjects()
     private let framesByRep = NSMapTable<NSBitmapImageRep, RepFrames>.weakToStrongObjects()
+    private var totalCachedBytes = 0
+    private var touchCounter: UInt64 = 0
     private var timer: Timer?
     private var scrollingHosts: Set<GridHost> = []
     var isScrolling: Bool {
@@ -185,9 +188,15 @@ final class AnimatedGIFClock {
 
     private static let minTickInterval: TimeInterval = 1.0 / 24.0
     private static let maxTickInterval: TimeInterval = 1.0
-    /// Per-rep decoded frame byte cap (keeps large hover/inspector GIFs well within the 150 MB steady-state budget).
+    /// Per-rep and global decoded frame byte caps (keep large hover/inspector GIFs well within the 150 MB budget).
     private static let maxCachedBytesPerRep = 12 * 1024 * 1024
+    private static let maxTotalCachedBytes = 24 * 1024 * 1024
     private static let maxSingleFrameBytes = 2 * 1024 * 1024
+
+    func clearFrames() {
+        framesByRep.removeAllObjects()
+        totalCachedBytes = 0
+    }
 
     /// Pauses GIF frame ticks globally while any shelf host scrolls without invalidating SwiftUI card bodies (P0-5).
     /// Keyed per host so Shelf and Floating Window never clobber each other or get stuck paused on hide/lock.
@@ -238,7 +247,7 @@ final class AnimatedGIFClock {
         if activeViews.allObjects.isEmpty {
             timer?.invalidate()
             timer = nil
-            framesByRep.removeAllObjects()
+            clearFrames()
         }
     }
 
@@ -248,7 +257,7 @@ final class AnimatedGIFClock {
         guard !isScrolling else { return }
         let views = activeViews.allObjects
         guard !views.isEmpty else {
-            framesByRep.removeAllObjects()
+            clearFrames()
             return
         }
         var soonest = Self.maxTickInterval
@@ -312,6 +321,8 @@ final class AnimatedGIFClock {
     private func setFrame(_ index: Int, on rep: NSBitmapImageRep, for view: SynchronizedGIFImageView) {
         guard view.lastRenderedFrameIndex != index else { return }
         let box = repFrames(for: rep)
+        touchCounter &+= 1
+        box.lastTouched = touchCounter
         let cgImage: CGImage?
         if let cached = box.cgFrames[index] {
             cgImage = cached
@@ -325,15 +336,35 @@ final class AnimatedGIFClock {
                 let frameBytes = cgImage.bytesPerRow * cgImage.height
                 if frameBytes > 0, frameBytes <= Self.maxSingleFrameBytes {
                     if box.cachedBytes + frameBytes > Self.maxCachedBytesPerRep {
+                        totalCachedBytes = max(0, totalCachedBytes - box.cachedBytes)
                         box.cgFrames.removeAll(keepingCapacity: true)
                         box.cachedBytes = 0
                     }
+                    evictOldestRepsIfNeeded(adding: frameBytes, keeping: box)
                     box.cgFrames[index] = cgImage
                     box.cachedBytes += frameBytes
+                    totalCachedBytes += frameBytes
                 }
             }
         }
         view.applyFrame(cgImage, index: index)
+    }
+
+    private func evictOldestRepsIfNeeded(adding incomingBytes: Int, keeping current: RepFrames) {
+        guard totalCachedBytes + incomingBytes > Self.maxTotalCachedBytes else { return }
+        var candidates: [RepFrames] = []
+        let enumerator = framesByRep.objectEnumerator()
+        while let next = enumerator?.nextObject() as? RepFrames {
+            if next !== current, next.cachedBytes > 0 {
+                candidates.append(next)
+            }
+        }
+        candidates.sort { $0.lastTouched < $1.lastTouched }
+        for victim in candidates where totalCachedBytes + incomingBytes > Self.maxTotalCachedBytes {
+            totalCachedBytes = max(0, totalCachedBytes - victim.cachedBytes)
+            victim.cgFrames.removeAll(keepingCapacity: false)
+            victim.cachedBytes = 0
+        }
     }
 
     private func bitmapRep(in image: NSImage?) -> NSBitmapImageRep? {

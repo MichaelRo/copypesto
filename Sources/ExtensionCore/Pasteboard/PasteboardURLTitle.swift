@@ -22,6 +22,7 @@ public enum PasteboardURLTitle {
         htmlData: Data?
     )
     -> String? {
+        guard !hasEmbeddedCredentials(urlString) else { return nil }
         if let urlName, let clean = sanitize(urlName, forURL: urlString) {
             return clean
         }
@@ -34,6 +35,12 @@ public enum PasteboardURLTitle {
             return fromHTML
         }
         return nil
+    }
+
+    private static func hasEmbeddedCredentials(_ rawURL: String) -> Bool {
+        let trimmed = rawURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let components = URLComponents(string: trimmed) else { return false }
+        return components.user != nil || components.password != nil
     }
 
     public static func sanitize(_ raw: String, forURL urlString: String) -> String? {
@@ -63,8 +70,22 @@ public enum PasteboardURLTitle {
         guard !cleaned.isEmpty else { return nil }
         let lower = cleaned.lowercased()
         if rejectedGenericTitles.contains(lower) { return nil }
+        if lower.hasPrefix("http://") || lower.hasPrefix("https://") { return nil }
+        if looksLikeCredentialOrURLAuthority(cleaned) { return nil }
         if isTrivialEcho(cleaned, of: urlString) { return nil }
         return cleaned
+    }
+
+    private static func looksLikeCredentialOrURLAuthority(_ candidate: String) -> Bool {
+        if let comps = URLComponents(string: candidate), comps.user != nil || comps.password != nil {
+            return true
+        }
+        guard !candidate.contains(" "), let atIndex = candidate.firstIndex(of: "@") else { return false }
+        let beforeAt = candidate[..<atIndex]
+        let afterAt = candidate[candidate.index(after: atIndex)...]
+        guard !beforeAt.isEmpty, !beforeAt.contains("/") else { return false }
+        let authorityHost = afterAt.prefix(while: { $0 != "/" && $0 != "?" && $0 != "#" })
+        return !authorityHost.isEmpty && (beforeAt.contains(":") || authorityHost.contains("."))
     }
 
     private static func isTrivialEcho(_ candidate: String, of urlString: String) -> Bool {
@@ -79,7 +100,14 @@ public enum PasteboardURLTitle {
             .replacingOccurrences(of: "https://", with: "")
             .replacingOccurrences(of: "http://", with: "")
         if normalizedCandidate == schemeless { return true }
-        if let host = URL(string: urlString)?.host?.lowercased(), normalizedCandidate == host { return true }
+        if let components = URLComponents(string: urlString) {
+            let host = components.host?.lowercased() ?? ""
+            if !host.isEmpty {
+                if normalizedCandidate == host { return true }
+                let hostAndPath = stripTrailingSlash(host + components.path.lowercased())
+                if normalizedCandidate == hostAndPath { return true }
+            }
+        }
         return false
     }
 
@@ -281,43 +309,39 @@ public extension PasteboardURLTitle {
               !rawURL.isEmpty,
               rawURL.count <= maxCandidateURLCharacters,
               !rawURL.contains(where: \.isWhitespace),
-              detected == .URL || rawURL.hasPrefix("http://") || rawURL.hasPrefix("https://") else
+              detected == .URL || rawURL.hasPrefix("http://") || rawURL.hasPrefix("https://"),
+              !hasEmbeddedCredentials(rawURL) else
         {
             return nil
         }
         let typeSet = Set(types)
-        let urlName: String? = if typeSet.contains(urlNameType),
-                                  case let .data(data) = board.boundedData(
-                                      forType: urlNameType, maxBytes: maxTitleBytes
-                                  )
+        if typeSet.contains(urlNameType),
+           case let .data(data) = board.boundedData(forType: urlNameType, maxBytes: maxTitleBytes),
+           let urlName = String(data: data, encoding: .utf8),
+           let clean = sanitize(urlName, forURL: rawURL)
         {
-            String(data: data, encoding: .utf8)
-        } else {
-            nil
+            return clean
         }
-        let webURLsData: Data? = if urlName == nil, typeSet.contains(webURLsWithTitleType),
-                                    case let .data(data) = board.boundedData(
-                                        forType: webURLsWithTitleType, maxBytes: maxWebURLsPlistBytes
-                                    )
+        if typeSet.contains(webURLsWithTitleType),
+           case let .data(data) = board.boundedData(forType: webURLsWithTitleType, maxBytes: maxWebURLsPlistBytes),
+           let fromPlist = titleFromWebURLsPlist(data, matching: rawURL),
+           let clean = sanitize(fromPlist, forURL: rawURL)
+        {
+            return clean
+        }
+        let htmlData: Data? = if let richHTML {
+            richHTML
+        } else if typeSet.contains(.html),
+                  case let .data(data) = board.boundedData(forType: .html, maxBytes: maxHTMLBytes)
         {
             data
         } else {
             nil
         }
-        let htmlData: Data? = if urlName == nil, webURLsData == nil {
-            if let richHTML {
-                richHTML
-            } else if typeSet.contains(.html),
-                      case let .data(data) = board.boundedData(forType: .html, maxBytes: maxHTMLBytes)
-            {
-                data
-            } else {
-                nil
-            }
-        } else {
-            nil
+        if let htmlData, let fromHTML = titleFromHTMLAnchor(htmlData, matching: rawURL) {
+            return fromHTML
         }
-        return extract(urlString: rawURL, urlName: urlName, webURLsWithTitle: webURLsData, htmlData: htmlData)
+        return nil
     }
 }
 #endif

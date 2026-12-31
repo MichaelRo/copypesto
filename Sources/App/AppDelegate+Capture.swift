@@ -27,6 +27,7 @@ extension AppDelegate {
                 LinkPreviewCache.shared.clear()
                 ColorStringDetector.clearCache()
                 MetaRowPlanner.clearCache()
+                AnimatedGIFClock.shared.clearFrames()
                 self?.appState.historyStore?.dropSearchText()
                 self?.appState.dismissUndoOffer()
                 self?.appState.dismissExcludedCopyNotice()

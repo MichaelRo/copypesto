@@ -33,7 +33,8 @@ enum LibraryListing {
     }
 
     static func list(
-        _ key: Key, in store: HistoryStore, order: GridOrder, smartRule: ((UUID) -> Bool)?, now: Date = .now
+        _ key: Key, in store: HistoryStore, order: GridOrder,
+        smartRuleSet: PredicateRuleSet? = nil, smartRule: ((UUID) -> Bool)?, now: Date = .now
     )
     -> Result {
         let kinds = key.isSearching ? key.filter.kinds : []
@@ -41,13 +42,14 @@ enum LibraryListing {
         let sourceBundleID = key.isSearching ? key.filter.sourceBundleID : nil
         let sensitive = key.isSearching && key.filter.sensitiveOnly
         let remote = key.isSearching && key.filter.otherDevicesOnly
+        let hasSmart = smartRuleSet != nil || smartRule != nil
         func ids(query: String) -> [UUID]? {
             let criteria = key.filter.scope.criteria(
-                query: query, kinds: kinds, hasSmartRule: smartRule != nil, hidesSensitive: key.hidesSensitive,
+                query: query, kinds: kinds, hasSmartRule: hasSmart, hidesSensitive: key.hidesSensitive,
                 dateCutoff: window.cutoff, dateBefore: window.before, sourceBundleID: sourceBundleID,
                 sensitiveOnly: sensitive, otherDevicesOnly: remote, now: now, collectionLock: key.collectionLock
             )
-            return store.matching(criteria, smartCollection: smartRule)
+            return store.matching(criteria, smartRuleSet: smartRuleSet, smartCollection: smartRule)
         }
         guard let matches = ids(query: key.query) else { return Result(ids: [], animates: false) }
         let kindNames = kinds.map(\.rawValue).sorted().joined(separator: ",")

@@ -22,6 +22,7 @@ struct RecoveryKeyNotice: View {
             .pestoCaption()
             RecoveryKeyActions(key: key)
             Toggle("I have stored my recovery key", isOn: $stored)
+                .pestoCheckboxToggleStyle()
         }
     }
 }
@@ -245,6 +246,7 @@ struct RestoreSheet: View {
             }
             if preview.settingsData != nil {
                 Toggle("Restore settings too", isOn: $restoresSettings)
+                    .pestoCheckboxToggleStyle()
                     .accessibilityIdentifier(AccessibilityID.restoreSettingsToggle)
                 Text(
                     "Settings that would delete history or keep less of it stay as they are on this Mac. " +

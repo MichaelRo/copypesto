@@ -100,7 +100,7 @@ struct CardAccessibility: ViewModifier {
                     card.copy()
                 }
             }
-            .accessibilityAction(named: Text(card.appState.canEditText(item) ? "Edit" : "Details")) {
+            .accessibilityAction(named: Text(card.appState.canEditTextLightweight(item) ? "Edit" : "Details")) {
                 if card.appState.canEditText(item) {
                     card.library.openForTyping(item.id)
                 } else {
@@ -160,7 +160,7 @@ struct CardAccessibility: ViewModifier {
     }
 
     private func offersRecognizedText(_ item: ClipboardItem, concealment: CardConcealment) -> Bool {
-        item.type == .image && !concealment.isConcealed && card.appState.copyOffer(for: item).offersRecognizedText
+        item.type == .image && !concealment.isConcealed && RecognizedText.hasText(item)
     }
 
     private func hint(selecting: Bool) -> LocalizedStringKey {

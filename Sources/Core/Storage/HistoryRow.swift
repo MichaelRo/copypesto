@@ -174,8 +174,8 @@ public struct HistoryRow: Sendable {
             pendingHaystack = []
             return
         }
-        let rawPreview = item.gridPreview
-        let rawDisplay = item.sensitivityMaskedPreview == nil ? rawPreview : item.displayPreviewText
+        let rawPreview = item.uncachedGridPreview
+        let rawDisplay = item.sensitivityMaskedPreview == nil ? rawPreview : item.uncachedDisplayPreviewText
         if rawDisplay.contains("{{") {
             rowFlags.insert(.containsDoubleBrace)
         }

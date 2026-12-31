@@ -323,12 +323,13 @@ struct CommandBarView: View {
 
     private func focusSearchField() {
         focusSearchTask?.cancel()
-        SearchFieldCaret.arm()
+        SearchFieldCaret.arm(for: host)
         searchFocused = true
         focusSearchTask = Task {
             try? await Task.sleep(for: .milliseconds(40))
-            guard !Task.isCancelled, isSearchActiveHere, searchFocused, !appState.isHistoryLocked else { return }
-            SearchFieldCaret.placeAtEnd(expectedText: appState.searchText)
+            guard !Task.isCancelled, isSearchActiveHere, searchFocused, !appState.isHistoryLocked,
+                  !appState.isEditingCollection else { return }
+            SearchFieldCaret.placeAtEnd(for: host, expectedText: appState.searchText)
         }
     }
 
@@ -466,12 +467,13 @@ struct CommandBarView: View {
                 try? await Task.sleep(for: .milliseconds(60))
                 guard !Task.isCancelled, isSearchActiveHere else { return }
                 if !searchFocused {
-                    SearchFieldCaret.arm()
+                    SearchFieldCaret.arm(for: host)
                     searchFocused = true
                 }
                 try? await Task.sleep(for: .milliseconds(40))
-                guard !Task.isCancelled, isSearchActiveHere, searchFocused, !appState.isHistoryLocked else { return }
-                SearchFieldCaret.placeAtEnd(expectedText: appState.searchText)
+                guard !Task.isCancelled, isSearchActiveHere, searchFocused, !appState.isHistoryLocked,
+                      !appState.isEditingCollection else { return }
+                SearchFieldCaret.placeAtEnd(for: host, expectedText: appState.searchText)
                 try? await Task.sleep(for: .milliseconds(110))
                 guard !Task.isCancelled, isSearchActiveHere else { return }
                 refreshRecentSearches()
@@ -481,7 +483,7 @@ struct CommandBarView: View {
                 recentSearchesFocusTask?.cancel()
                 recentSearchesFocusTask = nil
                 guard focused else {
-                    SearchFieldCaret.disarm()
+                    SearchFieldCaret.disarm(for: host)
                     return refreshRecentSearches()
                 }
                 // A popover asked for before its field is in a window is dropped, and asking again with the same

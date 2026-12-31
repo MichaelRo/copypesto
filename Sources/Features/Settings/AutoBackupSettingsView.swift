@@ -113,12 +113,14 @@ struct AutoBackupSheet: View {
                 .pestoCaption()
             }
             Toggle("Include clips that hold secrets (card numbers, keys)", isOn: $includeSecrets)
+                .pestoCheckboxToggleStyle()
             Text(
                 "Copies kept from a password manager are never included. The previous copy beside the file is one " +
                     "backup behind, so a clip you delete stays in it until the next backup."
             )
             .pestoCaption()
             Toggle("Back up automatically", isOn: $automatic)
+                .pestoCheckboxToggleStyle()
             Text(
                 "A few minutes after you copy, and at most once an hour. Off, the file changes only when you choose " +
                     "Back Up Now."

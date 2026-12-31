@@ -159,6 +159,7 @@ extension AppState {
         LockCachePurge.clearAll()
         ColorStringDetector.clearCache()
         MetaRowPlanner.clearCache()
+        AnimatedGIFClock.shared.clearFrames()
         URLMetadataFetcher.shared.purgeMemoryCache()
         QuickLookPreviewController.sweepStaleTempFiles()
     }

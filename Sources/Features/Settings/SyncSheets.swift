@@ -30,6 +30,7 @@ struct SyncSetUpSheet: View {
             }
             .pestoCaption()
             Toggle("Also sync clips with secrets", isOn: $includesSecrets)
+                .pestoCheckboxToggleStyle()
                 .accessibilityIdentifier(AccessibilityID.syncSecretsToggle)
         } actions: {
             Button("Cancel", role: .cancel) { controller.cancelFlow() }.keyboardShortcut(.cancelAction)

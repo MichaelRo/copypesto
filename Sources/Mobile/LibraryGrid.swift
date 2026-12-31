@@ -316,8 +316,12 @@ struct LibraryGrid: View {
         suppressNextMoveAnimation = syncRev != handledSyncRevision
         handledSyncRevision = syncRev
         let previousFirst = listing.ids.first
+        let activeSmartRuleSet = smartBoard(for: key.filter.scope)?.compiledRuleSet
         listing = HangDiagnostics.measure("libraryRelist") {
-            LibraryListing.list(key, in: store, order: library.order, smartRule: smartRule)
+            LibraryListing.list(
+                key, in: store, order: library.order,
+                smartRuleSet: activeSmartRuleSet, smartRule: smartRule
+            )
         }
         library.visibleResultCount = listing.ids.count
         library.visibleResultIDs = listing.ids
@@ -362,6 +366,7 @@ private extension LibraryGrid {
         let activeCollectionID: UUID? = if case let .collection(id) = key.filter.scope { id } else { nil }
         let kept = library.selectedClipIDs.filter { id in
             guard let item = store.item(for: id), !item.isDeleted else { return false }
+            guard !(key.hidesSensitive && item.isNSFW), appState.canUseBeforeExpiry(item) else { return false }
             return key.collectionLock.admits(collectionID: item.collectionID, in: activeCollectionID)
         }
         if kept.count != library.selectedClipIDs.count { library.selectedClipIDs = kept }

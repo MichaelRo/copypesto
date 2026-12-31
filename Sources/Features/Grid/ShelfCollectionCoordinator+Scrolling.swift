@@ -48,22 +48,27 @@ extension ShelfCollectionCoordinator: NSCollectionViewPrefetching {
         flushPendingScroll(in: scrollView, isRTL: state.isRTL)
     }
 
-    func flushPendingScroll(in scrollView: ShelfRailScrollView, isRTL: Bool) {
-        guard scrollView.contentView.bounds.width > 0 else { return }
+    @discardableResult
+    func flushPendingScroll(in scrollView: ShelfRailScrollView, isRTL: Bool) -> Bool {
+        guard scrollView.contentView.bounds.width > 0 else { return false }
+        var didScroll = false
         if pendingScrollToStart {
             pendingScrollToStart = false
             scrollToLeadingEdge(scrollView: scrollView, isRTL: isRTL)
+            didScroll = true
         }
         if let request = pendingScrollRequest {
-            guard indexByID[request.id] != nil else { return }
+            guard indexByID[request.id] != nil else { return didScroll }
             pendingScrollRequest = nil
             scroll(to: request, scrollView: scrollView, isRTL: isRTL)
+            didScroll = true
         }
+        return didScroll
     }
 
     func handleViewportResized() {
         guard let scrollView else { return }
-        flushPendingScroll(in: scrollView, isRTL: lastRTL)
+        if flushPendingScroll(in: scrollView, isRTL: lastRTL) { return }
         if lastRTL, !itemIDs.isEmpty {
             restoreRTLLeadingOffset(scrollTrigger.scrollOffsetX, scrollView: scrollView)
         } else {

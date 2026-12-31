@@ -12,6 +12,7 @@ struct NewNoteView: View {
     @Query(sort: \Pinboard.sortOrder) private var collections: [Pinboard]
     @State private var text = ""
     @State private var isConfirmingDiscard = false
+    @State private var isSaving = false
     @State private var textHandle = ClipTextHandle()
 
     var body: some View {
@@ -78,7 +79,7 @@ struct NewNoteView: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") { save() }
                         .keyboardShortcut("s", modifiers: .command)
-                        .disabled(ClipCapture.text(text) == nil)
+                        .disabled(isSaving || ClipCapture.text(text) == nil)
                 }
             }
             .onAppear { textHandle.focus() }
@@ -112,11 +113,15 @@ struct NewNoteView: View {
     }
 
     private func save() {
-        let capture = ClipCapture.text(text)?.with(captureMethod: .note)
+        guard !isSaving, let capture = ClipCapture.text(text)?.with(captureMethod: .note) else { return }
+        isSaving = true
         let savesToAll = library.noteSavesToAll
         let destination = savesToAll ? nil : library.targetCollectionID(in: collections)
         Task {
-            guard await appState.add(capture, into: destination, keepsSameText: true) else { return }
+            guard await appState.add(capture, into: destination, keepsSameText: true) else {
+                isSaving = false
+                return
+            }
             if savesToAll { library.filter.scope = .all }
             dismiss()
         }

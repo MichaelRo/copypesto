@@ -22,6 +22,8 @@ final class LibraryCollectionCoordinator: NSObject {
     var lastVelocitySampleY: CGFloat?
 
     var appliedIDs: [UUID] = []
+    private var lastSourceIDsBuffer: UnsafePointer<UUID>?
+    private var lastSourceIDsCount = -1
     private var lastScope: LibraryScope?
     private var lastScrollToTopToken = 0
     private var lastScrollToTopRequest = 0
@@ -31,6 +33,8 @@ final class LibraryCollectionCoordinator: NSObject {
 
     // Focus & horizontal drag-select state (managed by `+Gestures.swift`).
     var preferredFocusedIndexPath: IndexPath?
+    var pendingFocusIndexPath: IndexPath?
+    var activeFocusedID: UUID?
     var panGesture: UIPanGestureRecognizer?
     var anchorIndex: Int?
     var lastAppliedIndex: Int?
@@ -156,10 +160,15 @@ final class LibraryCollectionCoordinator: NSObject {
 
         let targetIDs = isLocked ? [] : config.ids
         let (deduped, idsChanged) = applySnapshotIfNeeded(ids: targetIDs, scopeChanged: scopeChanged)
+        if config.focusedClip != previousConfig.focusedClip {
+            activeFocusedID = config.focusedClip
+        }
         if isLockedOrEmpty || scopeChanged || idsChanged {
             resetDragSelect()
-            if isLockedOrEmpty || scopeChanged || (config.focusedClip.map { !deduped.contains($0) } ?? false) {
+            if isLockedOrEmpty || scopeChanged || (activeFocusedID.map { config.indexByID[$0] == nil } ?? false) {
                 preferredFocusedIndexPath = nil
+                pendingFocusIndexPath = nil
+                activeFocusedID = nil
             }
         }
         if !isLockedOrEmpty {
@@ -178,6 +187,7 @@ final class LibraryCollectionCoordinator: NSObject {
     }
 
     func teardown(collectionView: LibraryClipCollectionView) {
+        collectionView.cancelPendingLayoutNotifications()
         refreshToken &+= 1
         refreshTask?.cancel()
         refreshTask = nil
@@ -252,7 +262,13 @@ final class LibraryCollectionCoordinator: NSObject {
     }
 
     private func applySnapshotIfNeeded(ids: [UUID], scopeChanged: Bool) -> (ids: [UUID], changed: Bool) {
+        let bufferAddress = ids.withUnsafeBufferPointer { $0.baseAddress }
+        if bufferAddress != nil, bufferAddress == lastSourceIDsBuffer, ids.count == lastSourceIDsCount {
+            return (appliedIDs, false)
+        }
         let deduped = deduplicated(ids)
+        lastSourceIDsBuffer = bufferAddress
+        lastSourceIDsCount = ids.count
         guard deduped != appliedIDs else { return (deduped, false) }
         let shouldAnimate = config.animatesChange
             && !config.suppressNextMoveAnimation
@@ -470,6 +486,13 @@ extension LibraryCollectionCoordinator: UIScrollViewDelegate, UICollectionViewDa
 
     func scrollViewDidEndScrollingAnimation(_: UIScrollView) {
         endScrollTracking()
+        if let pending = pendingFocusIndexPath, let collectionView,
+           collectionView.cellForItem(at: pending) != nil
+        {
+            preferredFocusedIndexPath = pending
+            collectionView.setNeedsFocusUpdate()
+            collectionView.updateFocusIfNeeded()
+        }
     }
 
     func scrollViewDidScrollToTop(_: UIScrollView) {

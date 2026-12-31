@@ -42,15 +42,66 @@ extension ClipboardCard {
         isBlurredAsSensitive || isCoveredForPrivacy || item.sensitivityRaw != nil
     }
 
-    /// Asked when the menu opens: a covered card offers nothing, a masked secret only while it is shown (ADR 0016).
+    /// Asked while drawing and when opening the card menu: uses `item.byteSize > 0` instead of touching `item.blob`
+    /// so scrolling past thousands of text cards never triggers synchronous SwiftData blob faults on `@MainActor`.
     var offersTextEdit: Bool {
         TextEditPolicy.isOffered(
-            type: item.type, analysisPending: item.analysisPending, hasBlob: item.blob != nil,
+            type: item.type, analysisPending: item.analysisPending, hasBlob: item.byteSize > 0,
             byteSize: item.byteSize, concealment: concealment
         )
     }
 
     var isBlurredAsSensitive: Bool {
         item.isCoveredByContentFilter(in: nsfwMode) && !(isNSFWRevealed || revealedFromOutside)
+    }
+
+    var renameField: some View {
+        HStack(spacing: 6) {
+            TextField("Title", text: $renameText)
+                .focused($renameFieldFocused)
+                .onAppear {
+                    SearchFieldCaret.isRenamingCardTitle = true
+                    SearchFieldCaret.disarmAll()
+                }
+                .onDisappear {
+                    SearchFieldCaret.isRenamingCardTitle = false
+                }
+                // The context menu that started the rename is still closing, and hands the keyboard back to the shelf
+                // when it has gone, so the field asks for it a moment later.
+                .task {
+                    try? await Task.sleep(for: .milliseconds(200))
+                    renameFieldFocused = true
+                }
+                // Text size capped: fills a fixed-size card.
+                .scaledFont(size: bodySize(12), weight: .semibold, maxScale: 1.2)
+                .textFieldStyle(.plain)
+                .onSubmit(commitTitleRename)
+                .onChange(of: renameFieldFocused) { wasFocused, nowFocused in
+                    if wasFocused, !nowFocused {
+                        commitTitleRename()
+                    }
+                }
+                .onChange(of: isFocused) { wasFocused, nowFocused in
+                    if wasFocused, !nowFocused {
+                        commitTitleRename()
+                    }
+                }
+                .onExitCommand {
+                    isRenamingTitle = false
+                }
+            if !renameText.isEmpty || item.customTitle != nil {
+                Button {
+                    isRenamingTitle = false
+                    edit { $0.customTitle = nil }
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .pestoQuiet()
+                        .pestoHitTarget()
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Remove Title")
+                .help("Remove Title")
+            }
+        }
     }
 }

@@ -27,16 +27,28 @@ extension LibraryCollectionCoordinator: UICollectionViewDelegate, UICollectionVi
 {
     // MARK: - Cell Display Lifecycle (Stops Off-Screen GIF Playback & Drops Off-Screen State)
 
-    func collectionView(_: UICollectionView, willDisplay cell: UICollectionViewCell, forItemAt indexPath: IndexPath) {
+    func collectionView(
+        _ collectionView: UICollectionView,
+        willDisplay cell: UICollectionViewCell,
+        forItemAt indexPath: IndexPath
+    ) {
         guard let gridCell = cell as? LibraryGridCell else { return }
         if gridCell.cellState.item == nil, let id = dataSourceItemIdentifier(for: indexPath) {
             configureCell(gridCell, for: id)
         }
         gridCell.cellState.isDisplayed = gridCell.cellState.item != nil
+        if let pending = pendingFocusIndexPath, pending == indexPath {
+            preferredFocusedIndexPath = pending
+            collectionView.setNeedsFocusUpdate()
+            collectionView.updateFocusIfNeeded()
+        }
     }
 
     func collectionView(_: UICollectionView, didEndDisplaying cell: UICollectionViewCell, forItemAt _: IndexPath) {
-        (cell as? LibraryGridCell)?.cellState.clear()
+        // Mark off-screen to stop GIF animations while keeping prepared cells warm and preserving active drag/focus
+        // state; `prepareForReuse()`, `clearAllTrackedCells()`, and `clearOffscreenTrackedCells()` wipe clip state on
+        // recycle, History Lock, cover, scope, and teardown.
+        (cell as? LibraryGridCell)?.cellState.isDisplayed = false
     }
 
     // MARK: - Hardware Keyboard Focus & Navigation
@@ -51,14 +63,21 @@ extension LibraryCollectionCoordinator: UICollectionViewDelegate, UICollectionVi
         with _: UIFocusAnimationCoordinator
     ) {
         guard let nextIndexPath = context.nextFocusedIndexPath else {
-            if context.previouslyFocusedIndexPath != nil, config.focusedClip != nil {
+            // While stepping onto an offscreen row, UIKit can transiently report nil before the target cell displays.
+            if pendingFocusIndexPath != nil { return }
+            if context.previouslyFocusedIndexPath != nil, (activeFocusedID ?? config.focusedClip) != nil {
                 preferredFocusedIndexPath = nil
+                activeFocusedID = nil
                 config.onFocusChange(nil)
             }
             return
         }
         preferredFocusedIndexPath = nextIndexPath
+        if pendingFocusIndexPath == nextIndexPath {
+            pendingFocusIndexPath = nil
+        }
         guard let id = dataSourceItemIdentifier(for: nextIndexPath) else { return }
+        activeFocusedID = id
         if config.focusedClip != id {
             config.onFocusChange(id)
         }
@@ -77,12 +96,13 @@ extension LibraryCollectionCoordinator: UICollectionViewDelegate, UICollectionVi
             return moveFocus(direction)
         }
         if key.keyCode == .keyboardReturnOrEnter || key.keyCode == .keypadEnter {
-            guard let current = config.focusedClip, config.indexByID[current] != nil else { return false }
+            guard let current = activeFocusedID ?? config.focusedClip,
+                  config.indexByID[current] != nil else { return false }
             config.onCopyFocused(current)
             return true
         }
         if key.keyCode == .keyboardSpacebar {
-            guard let current = config.focusedClip,
+            guard let current = activeFocusedID ?? config.focusedClip,
                   config.indexByID[current] != nil,
                   !config.library.isSelecting else { return false }
             config.onOpenFocused(current)
@@ -102,7 +122,7 @@ extension LibraryCollectionCoordinator: UICollectionViewDelegate, UICollectionVi
     }
 
     private func moveFocus(_ direction: GridFocusMove.Direction) -> Bool {
-        guard let current = config.focusedClip,
+        guard let current = activeFocusedID ?? config.focusedClip,
               let index = config.indexByID[current],
               let collectionView else { return false }
         let columns = currentLayoutMetrics(in: collectionView).columns
@@ -111,11 +131,15 @@ extension LibraryCollectionCoordinator: UICollectionViewDelegate, UICollectionVi
         ) else { return false }
         let nextID = config.ids[next]
         let nextIndexPath = dataSourceIndexPath(for: nextID) ?? IndexPath(item: next, section: 0)
+        activeFocusedID = nextID
         preferredFocusedIndexPath = nextIndexPath
+        pendingFocusIndexPath = collectionView.cellForItem(at: nextIndexPath) == nil ? nextIndexPath : nil
         config.onFocusChange(nextID)
         scrollToFocusedIfNeeded(nextID, in: collectionView)
-        collectionView.setNeedsFocusUpdate()
-        collectionView.updateFocusIfNeeded()
+        if pendingFocusIndexPath == nil {
+            collectionView.setNeedsFocusUpdate()
+            collectionView.updateFocusIfNeeded()
+        }
         return true
     }
 

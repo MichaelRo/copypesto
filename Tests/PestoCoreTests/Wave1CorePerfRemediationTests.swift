@@ -196,6 +196,25 @@ struct Wave1CorePerfRemediationTests {
         )
     }
 
+    @Test("SealedFileEnvelope v2 maps corrupt bplist and empty plaintext under valid key/AAD to .damaged")
+    func whenV2EnvelopeHasCorruptOrEmptyPayload_thenMapsToDamaged() throws {
+        let key = SymmetricKey(size: .bits256)
+        let header = Data("PESTOWGT".utf8) + Data([2])
+        let aad = header + Data("pesto.widget-snapshot.v2".utf8)
+        let badPayload = try AES.GCM.seal(Data("not-a-bplist".utf8), using: key, authenticating: aad)
+        var corruptV2 = header
+        corruptV2.append(badPayload.combined ?? Data())
+        #expect(throws: SealedFileError.damaged) {
+            try SealedFileEnvelope.open(WidgetSnapshot.self, from: corruptV2, as: .widgetSnapshot, with: key)
+        }
+        let emptyPayload = try AES.GCM.seal(Data(), using: key, authenticating: aad)
+        var emptyV2 = header
+        emptyV2.append(emptyPayload.combined ?? Data())
+        #expect(throws: SealedFileError.damaged) {
+            try SealedFileEnvelope.open(WidgetSnapshot.self, from: emptyV2, as: .widgetSnapshot, with: key)
+        }
+    }
+
     // MARK: - P0-7: QuickInsertCleanTextCache Negative Verdicts & Pre-Decrypt Budget Guard
 
     @Test("QuickInsertCleanTextCache caches rejected secret verdicts so pass 2 never decrypts them again")

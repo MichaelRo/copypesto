@@ -23,6 +23,8 @@ final class ShelfCollectionCoordinator: NSObject, NSCollectionViewDelegate {
     var itemIDs: [UUID] = []
     var itemByID: [UUID: ClipboardItem] = [:]
     var indexByID: [UUID: Int] = [:]
+    var lastSourceBufferAddress: UnsafePointer<ClipboardItem>?
+    var lastSourceItemCount = -1
     var lastState: ShelfCollectionView.SnapshotState?
     var lastCardSize: CGSize = .zero
     var lastRTL = false
@@ -160,56 +162,105 @@ final class ShelfCollectionCoordinator: NSObject, NSCollectionViewDelegate {
         lastState = state
 
         let sizeChanged = applyChromeAndLayout(state: state, scrollView: scrollView, collectionView: collectionView)
-        let deduped = Self.deduplicatedItems(state.items)
-        let newIDs = deduped.ids
         let rtlChanged = lastRTL != state.isRTL
         lastRTL = state.isRTL
 
         if state.isHistoryLocked || state.isHidden || state.isPrivacyBlurred || !state.isHostVisible {
             cancelAllPrefetches()
         }
-        if state.isHistoryLocked || newIDs.isEmpty {
+        let resolved = resolveItemChanges(state: state, previousState: previousState)
+        if state.isHistoryLocked || resolved.newIDs.isEmpty {
             pendingScrollRequest = nil
             clearAllConfiguredCells()
         }
 
         let wasEmpty = itemIDs.isEmpty
-        items = deduped.items
-        if newIDs != itemIDs {
+        if resolved.itemsChanged {
             applyStructuralDiff(
-                newIDs: newIDs,
+                newIDs: resolved.newIDs,
                 wasEmpty: wasEmpty,
-                preservedRTLLeadingOffset: (state.isRTL && !wasEmpty && !newIDs.isEmpty) ? oldLeadingOffset : nil,
+                preservedRTLLeadingOffset: (state.isRTL && !wasEmpty && !resolved.newIDs.isEmpty) ? oldLeadingOffset :
+                    nil,
                 state: state
             )
         } else if needsVisibleReconfigure(from: previousState, to: state) || sizeChanged {
-            itemByID = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+            if !resolved.sameSourceBuffer {
+                itemByID = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+            }
             reconfigureVisibleCells(in: collectionView)
             if sizeChanged {
-                if state.isRTL, let oldLeadingOffset, !newIDs.isEmpty {
-                    restoreRTLLeadingOffset(oldLeadingOffset, scrollView: scrollView)
-                } else {
-                    clampScrollOffsetIfNeeded(scrollView: scrollView, isRTL: state.isRTL)
-                }
+                adjustScrollAfterResize(
+                    oldLeadingOffset: oldLeadingOffset, isEmpty: resolved.newIDs.isEmpty,
+                    isRTL: state.isRTL, scrollView: scrollView
+                )
             }
         }
 
         applyScrollCommands(
             state: state,
             rtlChanged: rtlChanged,
-            becameNonEmpty: wasEmpty && !newIDs.isEmpty,
+            becameNonEmpty: wasEmpty && !resolved.newIDs.isEmpty,
             scrollView: scrollView
         )
+    }
+
+    private struct ResolvedItems {
+        let newIDs: [UUID]
+        let sameSourceBuffer: Bool
+        let itemsChanged: Bool
+    }
+
+    private func resolveItemChanges(
+        state: ShelfCollectionView.SnapshotState,
+        previousState: ShelfCollectionView.SnapshotState?
+    )
+    -> ResolvedItems {
+        let sourceBuffer = state.items.withUnsafeBufferPointer { $0.baseAddress }
+        let sameSourceBuffer = sourceBuffer != nil
+            && sourceBuffer == lastSourceBufferAddress
+            && state.items.count == lastSourceItemCount
+            && previousState?.isHistoryLocked == state.isHistoryLocked
+        if sameSourceBuffer {
+            return ResolvedItems(newIDs: itemIDs, sameSourceBuffer: true, itemsChanged: false)
+        }
+        let deduped = Self.deduplicatedItems(state.items)
+        lastSourceBufferAddress = sourceBuffer
+        lastSourceItemCount = state.items.count
+        items = deduped.items
+        return ResolvedItems(newIDs: deduped.ids, sameSourceBuffer: false, itemsChanged: deduped.ids != itemIDs)
+    }
+
+    private func adjustScrollAfterResize(
+        oldLeadingOffset: CGFloat?, isEmpty: Bool, isRTL: Bool, scrollView: ShelfRailScrollView
+    ) {
+        if isRTL, let oldLeadingOffset, !isEmpty {
+            restoreRTLLeadingOffset(oldLeadingOffset, scrollView: scrollView)
+        } else {
+            clampScrollOffsetIfNeeded(scrollView: scrollView, isRTL: isRTL)
+        }
     }
 
     // MARK: - NSCollectionViewDelegate
 
     func collectionView(
         _: NSCollectionView,
-        didEndDisplaying item: NSCollectionViewItem,
+        willDisplay item: NSCollectionViewItem,
+        forRepresentedObjectAt indexPath: IndexPath
+    ) {
+        guard let cell = item as? ShelfCollectionItem,
+              let id = dataSource?.itemIdentifier(for: indexPath)
+              ?? (itemIDs.indices.contains(indexPath.item) ? itemIDs[indexPath.item] : nil),
+              let index = indexByID[id] else { return }
+        configure(cell: cell, id: id, index: index)
+    }
+
+    func collectionView(
+        _: NSCollectionView,
+        didEndDisplaying _: NSCollectionViewItem,
         forRepresentedObjectAt _: IndexPath
     ) {
-        (item as? ShelfCollectionItem)?.clear()
+        // Keep prepared offscreen cells warm across small scrolls; `prepareForReuse()` and `clearAllConfiguredCells()`
+        // wipe cell state on recycle, History Lock, empty, and teardown.
     }
 
     // MARK: - Apply helpers

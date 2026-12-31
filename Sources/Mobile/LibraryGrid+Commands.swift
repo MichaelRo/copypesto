@@ -6,6 +6,9 @@ extension LibraryGrid {
     var commandRouterSyncKey: [Int] {
         [
             listing.ids.prefix(LibraryQuickCopy.slots.upperBound).hashValue,
+            listing.ids.count,
+            store.revision,
+            library.filter.scope.hashValue,
             library.isSelecting ? 1 : 0,
             library.isSearching ? 1 : 0,
             library.openClipID?.hashValue ?? 0,

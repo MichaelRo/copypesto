@@ -121,6 +121,7 @@ extension AppDelegate {
         LockCachePurge.clearAll()
         ColorStringDetector.clearCache()
         MetaRowPlanner.clearCache()
+        AnimatedGIFClock.shared.clearFrames()
         // The file the CLI reads holds the latest clip's preview: an emptied history must not leave it behind.
         FileLastItemStore().clear()
         // Sealed under the lost key, so unreadable, but not left on the disk for good (ADR 0002).

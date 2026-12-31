@@ -88,6 +88,10 @@ public final class PreviewTextCache: Sendable {
         entries.withLock { $0.count }
     }
 
+    func cachedText(id: UUID, nonce: Data) -> String? {
+        entries.withLock { $0[Key(id: id, nonce: nonce)] }
+    }
+
     var foldedCount: Int {
         foldedEntries.withLock { $0.count }
     }

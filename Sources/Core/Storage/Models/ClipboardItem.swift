@@ -229,6 +229,23 @@ public extension ClipboardItem {
         sensitivityMaskedPreview ?? displayPreviewText
     }
 
+    /// Reads the decrypted preview without populating `PreviewTextCache.entries` on cache misses, so bulk index
+    /// scans over 5,000+ clips do not evict hot viewport entries.
+    var uncachedGridPreview: String {
+        sensitivityMaskedPreview ?? uncachedDisplayPreviewText
+    }
+
+    var uncachedDisplayPreviewText: String {
+        guard let ciphertext = previewCiphertext, let nonce = previewNonce else {
+            return previewText
+        }
+        if let hit = PreviewTextCache.shared.cachedText(id: id, nonce: nonce) { return hit }
+        let envelope = BlobEncryption.EncryptedEnvelope(ciphertext: ciphertext, nonce: nonce)
+        let decoded = (try? BlobEncryption().decrypt(envelope, associatedData: previewAssociatedData))
+            .flatMap { String(data: $0, encoding: .utf8) }
+        return decoded ?? previewText
+    }
+
     /// Returns the plaintext preview, decrypting `previewCiphertext` if present.
     /// Used everywhere that needs the actual human-readable preview — search, semantic
     /// embedding, Spotlight, AppleScript exposers, etc. For text/code items captured

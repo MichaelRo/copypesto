@@ -70,7 +70,7 @@ extension CommandBarView {
                                 proxy.scrollTo("filter-bar-tail", anchor: .trailing)
                             }
                         } label: {
-                            Image(systemName: "chevron.right")
+                            Image(systemName: "chevron.forward")
                                 .font(.caption2.weight(.semibold))
                                 .pestoQuiet()
                                 .frame(width: 20, height: 22)
@@ -165,7 +165,7 @@ extension CommandBarView {
         focusSearchTask = nil
         recentSearchesFocusTask?.cancel()
         recentSearchesFocusTask = nil
-        SearchFieldCaret.disarm()
+        SearchFieldCaret.disarm(for: host)
         searchFocused = false
         showsRecentSearches = false
         suppressRecentSearches = false
@@ -187,13 +187,13 @@ extension CommandBarView {
         appState.cancelAsk()
         appState.searchText = SearchTokenParser.applying(hint, to: appState.searchText)
         highlightedTokenHintIndex = 0
-        SearchFieldCaret.arm()
+        SearchFieldCaret.arm(for: host)
         searchFocused = true
         focusSearchTask?.cancel()
         focusSearchTask = Task {
             try? await Task.sleep(for: .milliseconds(40))
-            guard !Task.isCancelled, isSearchActiveHere, searchFocused else { return }
-            SearchFieldCaret.placeAtEnd(expectedText: appState.searchText)
+            guard !Task.isCancelled, isSearchActiveHere, searchFocused, !appState.isEditingCollection else { return }
+            SearchFieldCaret.placeAtEnd(for: host, expectedText: appState.searchText)
         }
     }
 

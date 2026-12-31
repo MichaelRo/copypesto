@@ -13,7 +13,7 @@ Your clips appear as cards in a responsive grid. On iPad, wider windows taller t
 
 - **Tap to copy:** tap any card to copy it. Secrets copy as device-only (`localOnly`) and clear from the clipboard after two minutes. Returning to *All* within two minutes keeps your scroll position; tap the active *All* chip or pull to refresh to jump back to the newest clip.
 - **Search and Ask Pesto:** searches the first 500 characters of each clip, titles, notes, tags, link titles, visible card labels and picture OCR. Filter chips narrow by kind, time, source app or *Other Devices*. Tap an active filter to clear it, or tap its arrow to pick another date or app. Tap **Ask** to turn plain-English questions into filters via Apple Intelligence or local rules.
-- **Card menu:** touch and hold a card for **Copy**, **Share** (or **Show**), **Pin** and **Delete**, followed by **Copy Recognized Text** (directly at the top level on pictures with OCR), **Copy As**, **Open With**, **Edit** (on text, code, link and color clips) or **Details** (on pictures, files and covered clips), **Color**, **Add to Collection**, **Set Expiry** and **Privacy**.
+- **Card menu:** touch and hold a card for **Copy**, **Share** (or **Show**), **Pin** and **Delete**, followed by **Open With**, **Copy As** (and **Copy Recognized Text** directly at the top level on pictures with OCR), **Add to Collection**, **Color**, **Edit** (on text, code, link and color clips) or **Details** (on pictures, files and covered clips), **Select Clips** and **Privacy** (which holds **Mark as Sensitive**, **Always Cover Clips from …**, **Treat as Secret** / **Not a Secret** and **Set Expiry**).
 - **Full-screen Preview & Edit/Details:** tap **Preview** (or tap the photo inside **Details**) for an edge-to-edge picture viewer with pinch-to-zoom (1×–5×), double-tap zoom, pan, tap-to-hide controls and a toolbar **Copy Recognized Text** button when OCR is available. GIFs play on touch-and-hold preview or full Preview (showing the first frame when Reduce Motion is on). Tap **Edit** (or **Details** on pictures, files and covered clips) to change title, text (tap inline to edit with auto-save and Undo banner, or **Edit Text** for very long text), collection, color, tags (`+ Tag` / tap to remove), note, expiry and privacy chips, or view the synced device name.
 - **Snippets:** snippet cards tint placeholders inline, list fill-ins under **When you copy**, and offer **Insert** for questions and automatic fills. Select changing words in any text clip and choose **Make Question** (or **Make Snippet…**) to convert it in place; touch and hold **+** for **New Note** (saves in *All* even from *Snippets*) or **New Snippet**. Removing the last question keeps the clip pinned with an Undo notice.
 - **Multi-select:** select multiple clips to batch copy, pin, color, file or delete. When active filters hide selected clips, the bar shows the off-screen count (*3 selected, 1 not shown*). When a selection mixes photos or files with text, *Copy All* stays visible dimmed and tapping it notes *"Copy All joins text clips only."* so nothing is silently dropped; text-only selections join single-line items with `\n` and multi-line items with `\n\n`.
@@ -25,7 +25,7 @@ Your clips appear as cards in a responsive grid. On iPad, wider windows taller t
 - **Shortcuts, Action Button, Back Tap & Control Center:** trigger **Add Clipboard to Pesto** hands-free ([Automation](automation.md)).
 - **Drag and drop:** drag text, links or pictures onto the grid from another app.
 - **Mac file clips:** show their filename and metadata on iPhone/iPad; open the actual file on your Mac.
-- **Universal Clipboard:** copies from your Mac or other Apple devices arrive automatically while *Keep copies from other devices* is on (under *Other Devices* / *Sync & Devices*, on by default). Duplicates arriving via both Universal Clipboard and sync merge into one clip.
+- **Universal Clipboard:** copies from your Mac or other Apple devices arrive automatically while *Keep copies from other devices* is on (under *Other Devices* on iPhone or *Sync & Devices* on iPad, on by default). Duplicates arriving via both Universal Clipboard and sync merge into one clip.
 
 ## Putting clips back in other apps
 
@@ -51,7 +51,7 @@ Add the keyboard in the iOS Settings app (*General → Keyboard → Keyboards �
 Add the **Recent Clips** widget to your Home Screen or Lock Screen and edit it for Recent, Pinned or a specific collection. While *Clips in widgets* is on and history is unlocked, newly placed widgets populate immediately. Tapping a short text, code, link or color tile (up to 4 KB) copies it in place without opening the app; tapping a longer clip, picture or file opens `pesto://clip/<id>` so Pesto copies or reveals it safely. Lock Screen widgets respect iOS *Face ID & Passcode → Allow Access When Locked*. Secrets, explicit clips and expiring clips never appear. Toggle *Clips in widgets* under *Extensions* (iPhone) or *Privacy* (iPad).
 
 ## Pesto's settings & iPad shortcuts
-Tap *Settings* in the library (sidebar on iPad, single list on iPhone: Appearance, History & Capture, Privacy, Sync & Devices, Keyboard & AutoFill, Snippets, Data and Support). Hold **⌘** on a hardware keyboard on iPad for shortcuts:
+Tap *Settings* in the library: iPad groups settings into eight sidebar pages (*Appearance*, *History & Capture*, *Privacy*, *Sync & Devices*, *Keyboard & AutoFill*, *Snippets*, *Data* and *Support*), while iPhone shows a single list (*Appearance*, *History & Capture*, *Privacy*, *Other Devices*, *Apple Intelligence*, *Extensions*, *Hidden Collections* when any collection is hidden, *Data* and *Support*). Hold **⌘** on a hardware keyboard on iPad for shortcuts:
 
 | Shortcut | What it does |
 |---|---|
@@ -70,11 +70,11 @@ Tap *Settings* in the library (sidebar on iPad, single list on iPhone: Appearanc
 - **Backup:** open *Settings → Data → Backup* for *Back Up Now…* or *Restore from Backup…*. Backups run only on demand on iOS, write encrypted `.pestobackup` files via Files (passphrase or recovery key), and restore across Mac, iPhone and iPad (Mac-specific settings are skipped).
 
 ## Expire a clip
-Touch and hold a clip → **Set Expiry** (1 hour, 24 hours or 1 week; **Clear Expiry** removes it). Pinned clips wait until unpinned. Deadlines sync across devices, and expiring clips stay out of AutoFill, keyboard and widgets. Clips marked *Burn After Paste* on Mac keep that mark.
+Touch and hold a clip → **Privacy → Set Expiry** (1 hour, 24 hours or 1 week; **Clear Expiry** removes it). Pinned clips wait until unpinned. Deadlines sync across devices, and expiring clips stay out of AutoFill, keyboard and widgets. Clips marked *Burn After Paste* on Mac keep that mark.
 
 ## Locking and privacy
 - **History Lock:** enable *Lock history with Face ID* (or Touch ID/passcode) under *Privacy*. Widgets and the keyboard hide clips while locked unless *Allow in Widgets and Keyboard while locked* is enabled.
-- **Privacy Cover & Screen sharing:** Pesto automatically covers your clips with its theme-matched jar canvas in the App Switcher (and during Control Center/alerts when locked), uniting cleanly with the Lock Screen. Enable *Hide clips while the screen is recorded or shared* or tap *Hide clip contents now* for screen shares.
+- **Privacy Cover & Screen sharing:** Pesto automatically covers your clips with its theme-matched jar canvas in the App Switcher (and during Control Center/alerts when locked), uniting cleanly with the Lock Screen. Enable *Hide clips while the screen is recorded or shared* (honored by the app and the Pesto keyboard) or tap *Hide clip contents now* for screen shares. Enable *Strip photo metadata when dragging out* under *Privacy* (off by default) to remove GPS, camera and date metadata from photos dragged into other apps.
 - **Clear History:** deletes unpinned clips outside collections (syncing across devices when sync is on).
 
 See [Privacy and security](privacy-and-security.md) for the full encryption and storage map.

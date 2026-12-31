@@ -113,7 +113,30 @@ struct GuideClaimsTests {
         }
         let faq = try guide("docs/guide/faq.md")
         #expect(faq.contains("5,000"))
+        #expect(faq.contains("group.net.copypesto.pesto"))
+        #expect(faq.contains("net.copypesto.pesto.syncDeviceKeys"))
+        #expect(faq.contains("net.copypesto.pesto.syncKey.*"))
         let settings = try guide("docs/guide/settings.md")
         #expect(settings.contains("5,000"))
+        #expect(!settings.contains("30 days on iPhone and iPad"), "iPhone and iPad onboarding sets 90-day retention")
+        #expect(settings.contains("Restart Now"), "GeneralSettings button is Restart Now")
+        #expect(settings.contains("Encrypted on this Mac"), "PrivacySettings header is Encrypted on this Mac")
+        #expect(settings.contains("Clear history when the screen locks"), "GeneralSettings toggle label")
+    }
+
+    @Test("Dec 30 literal-editor guide claims stay pinned to code (D8, D13, D14, D23)")
+    func literalEditorClaimsMatchCode() throws {
+        let iosGuide = try guide("docs/guide/iphone-and-ipad.md")
+        #expect(iosGuide.contains("**Privacy → Set Expiry**"), "iOS Set Expiry lives inside the Privacy submenu")
+        #expect(iosGuide.contains("Strip photo metadata when dragging out"))
+
+        let privacy = try guide("docs/guide/privacy-and-security.md")
+        #expect(!privacy.contains("offer *Decode JWT* under *Show*"), "Decode JWT is a top-level Open action")
+        #expect(privacy.contains("4 MB per clip"))
+
+        let moving = try guide("docs/guide/moving-from.md")
+        for token in ["{date}", "{time}", "{datetime}", "{cursor}", "{clipboard}", "{selection}", "{uuid}"] {
+            #expect(moving.contains(token), "moving-from.md must list converted Raycast placeholder \(token)")
+        }
     }
 }

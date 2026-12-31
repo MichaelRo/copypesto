@@ -79,7 +79,7 @@ public enum ShelfKeyReference {
             requiresSearch: true
         ),
         ShelfKey(
-            keys: ["⌥", "Return"], action: "In search, select the focused result", keyCodes: [36],
+            keys: ["⌥", "Return"], action: "In search, select the focused result (⌥Space does too)", keyCodes: [36],
             needsCommand: false, needsOption: true, requiresSearch: true
         ),
         ShelfKey(
@@ -107,7 +107,10 @@ public enum ShelfKeyReference {
         ShelfKey(keys: ["⌘", "K"], action: "Open the focused clip's actions", keyCodes: [40], needsCommand: true),
         ShelfKey(keys: ["⌘", "C"], action: "Copy the focused clip", keyCodes: [8], needsCommand: true),
         ShelfKey(keys: ["⌘", "Y"], action: "Quick Look the focused clip", keyCodes: [16], needsCommand: true),
-        ShelfKey(keys: ["⌘", "S"], action: "Save the focused picture to Downloads", keyCodes: [1], needsCommand: true),
+        ShelfKey(
+            keys: ["⌘", "S"], action: "Save the focused picture to Downloads or your chosen folder",
+            keyCodes: [1], needsCommand: true
+        ),
         ShelfKey(keys: ["⌘", "[", "]"], action: "Switch collections", keyCodes: [33, 30], needsCommand: true),
         ShelfKey(
             keys: ["⌥", "⌘", "[", "]"], action: "Switch app filter (⌥⌘← and ⌥⌘→ do too)",

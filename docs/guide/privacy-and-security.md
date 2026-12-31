@@ -75,7 +75,7 @@ Credit cards, API keys, JWTs, two-factor setup QR codes (`otpauth://`) and simil
 - **Your own call:** choose **Privacy ▸ Treat as Secret** on any text, code or picture clip to mask it and purge cached previews/OCR. **Not a Secret** unmasks false positives after authentication: heuristic matches (`password:`, `name = secret`, high-entropy strings) unmask and can be remembered locally; hard matches (cards, prefixed keys, JWTs, IDs, hashes) require explicit warning confirmation and fresh authentication, unmask only that exact clip locally, and never relax future detection. Temporary password-manager copies cannot be unmasked. **⌘Z** undoes either choice.
 - **Cover anything:** **Privacy ▸ Mark as Sensitive** blurs any clip regardless of content-filter mode (no Touch ID needed to reveal). **Privacy ▸ Always Cover Clips from** an app covers future copies from that app without dropping them.
 - **Learned choices:** stored locally, sealed under your history key, never synced or backed up, and manageable in *Settings → Privacy → Learned from your choices* (*Show* reads up to 500 characters from live history after authentication; *Add Rule…* covers matching history links immediately; *Clear Everything* wipes learned rules).
-- **Decode JWT:** masked JWTs offer *Decode JWT* under *Show* (authenticated) to inspect header, payload and expiry locally (*Not verified*; *Copy Payload* copies concealed; never stored or sent to AI).
+- **Decode JWT:** masked JWTs offer top-level *Decode JWT* in the Open group (authenticated) to inspect header, payload and expiry locally (*Not verified*; *Copy Payload* copies concealed; never stored or sent to AI).
 
 ## Locking your history
 ![The shelf blurred behind a "History locked" panel with an Unlock with Touch ID button.](../images/history-locked.png)
@@ -94,7 +94,7 @@ On iOS, Lock Screen widget previews follow *Settings app → Face ID & Passcode 
 
 ## Exports
 - **Export History (JSON):** writes an **unencrypted** JSON file of text, code, link and color clips (first 500 characters, omitting secrets, pictures, files and locked collections). Requires authentication when History Lock is on.
-- **Export Collection (`.pesto`):** writes a compressed **unencrypted** file with full text and pictures up to 4 MB each (up to 1,000 clips), excluding secrets, password-manager copies and file clips with a count. Opening a `.pesto` file always prompts (and authenticates if locked).
+- **Export Collection (`.pesto`):** writes a compressed **unencrypted** file with full text and pictures up to 4 MB per clip (up to 1,000 clips), excluding secrets, password-manager copies, clips still being checked, sensitive or explicit clips, and file clips with a count. Opening a `.pesto` file always prompts (and authenticates if locked).
 
 ## Local counts and deleting
 - **Local telemetry-free counts:** *Settings → Privacy* shows skipped-copy counts, and Pesto keeps 14-day local-only daily counts (skipped remote copies, menu-bar vs hotkey opens) solely for *Review Your Setup* tips. These never record content, app names or times, and are erased on *Clear History*, *Clear Everything*, *Reset Suggestions* or restore.

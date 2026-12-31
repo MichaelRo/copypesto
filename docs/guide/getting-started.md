@@ -7,7 +7,7 @@
 2. Drag Pesto onto Applications, then open it from there.
 3. If macOS asks whether to open Pesto, choose Open.
 
-Pesto lives in the menu bar. It appears in the Dock only while Settings, About or the welcome window is open.
+Pesto lives in the menu bar. It appears in the Dock only while a regular window is open (such as Settings, About, Welcome, the Clip window, Key Recovery or Clear History).
 
 ![The installer window headed Drag Pesto into Applications, with a dotted arrow from Pesto's icon to the Applications folder.](../images/installer.png)
 

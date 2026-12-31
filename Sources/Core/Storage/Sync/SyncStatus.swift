@@ -44,6 +44,10 @@ public extension SyncHighWaterStoring {
 }
 
 public struct SealedHighWaterStore: SyncHighWaterStoring {
+    public static var standardURL: URL {
+        AppPaths.supportDirectory.appendingPathComponent("sync-highwater.sealed")
+    }
+
     private let file: SealedFile
 
     public init(url: URL, encryption: BlobEncryption = BlobEncryption()) {

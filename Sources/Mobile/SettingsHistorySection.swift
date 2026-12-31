@@ -7,7 +7,6 @@ import UIKit
 struct SettingsHistorySection: View {
     @Environment(MobileAppState.self) private var appState
     @Environment(\.pestoAccent) private var accent
-    @Environment(\.dynamicTypeSize) private var typeSize
     @Query(sort: \Pinboard.sortOrder) private var collections: [Pinboard]
     @AppStorage(Setting.cardTapAction) private var cardTapActionRaw: String
     @AppStorage(Setting.addsCopiesOnOpen) private var addsCopiesOnOpen: Bool
@@ -18,13 +17,13 @@ struct SettingsHistorySection: View {
 
     var body: some View {
         Section {
-            cardTapRow
-            if cardTapChoice.wrappedValue == .open {
-                Text("Pictures open in Preview, other clips in Details. Each clip except a file gets a Copy button.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .listRowSeparator(.hidden, edges: .top)
-            }
+            ChoiceSwitchRow(
+                title: "When you tap a clip", selection: cardTapChoice, choices: [(.copy, "Copy"), (.open, "Open")],
+                identifier: MobileAccessibilityID.cardTapPicker,
+                caption: cardTapChoice.wrappedValue == .open
+                    ? "Each card gets a Copy button, except a file\u{2019}s."
+                    : "Touch and hold a card to see more."
+            )
             Toggle("Add copies when Pesto opens", isOn: $addsCopiesOnOpen)
                 .accessibilityIdentifier(MobileAccessibilityID.addsCopiesToggle)
                 .onChange(of: addsCopiesOnOpen) { _, on in
@@ -83,25 +82,6 @@ struct SettingsHistorySection: View {
                         "\(os) Settings."
                 )
             }
-        }
-    }
-
-    /// A switch, not a menu: iOS 27 adds Ask Siri to every menu and offers no way to leave it out.
-    private var cardTapRow: some View {
-        let row = typeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))
-        return row {
-            Text("When you tap a clip")
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityHidden(true)
-            Picker("When you tap a clip", selection: cardTapChoice) {
-                Text("Copy").tag(CardTapAction.copy)
-                Text("Open").tag(CardTapAction.open)
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .fixedSize()
-            .accessibilityIdentifier(MobileAccessibilityID.cardTapPicker)
         }
     }
 

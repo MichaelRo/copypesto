@@ -136,19 +136,6 @@ struct Wave4MobileTests {
         #expect(!MobileSnippetPlaceholders.suggestsSnippet(for: "{\"outer\":{\"inner\":1}}"))
     }
 
-    @Test("D13-iOS: openFromPreview with forTyping focuses the editor on presentPendingDetailIfNeeded")
-    func whenOpeningTextClipFromPreviewForTyping_thenSetsTextFocusRequest() {
-        let model = LibraryModel()
-        let id = UUID()
-        model.preview(id)
-        model.openFromPreview(id, forTyping: true)
-
-        #expect(model.previewClipID == nil)
-        model.presentPendingDetailIfNeeded()
-        #expect(model.openClipID == id)
-        #expect(model.textFocusRequest == id)
-    }
-
     @Test("D3-iOS: moveToCollection inserts at top of custom-ordered collection")
     func whenMovingClipToCustomOrderedCollection_thenInsertsAtTop() throws {
         let container = try ModelContainerSetup.makeInMemory()

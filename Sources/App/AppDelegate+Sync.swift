@@ -33,8 +33,7 @@ extension AppDelegate {
             container: container, storage: storage, folder: folder,
             keyStore: keyStore,
             deviceKeys: isUITest ? KeychainDeviceKeyStore(secrets: memory) : KeychainDeviceKeyStore(),
-            highWater: SealedHighWaterStore(url: AppPaths.supportDirectory
-                .appendingPathComponent("sync-highwater.sealed")),
+            highWater: SealedHighWaterStore(url: SealedHighWaterStore.standardURL),
             defaults: AppDefaults.store, deviceID: deviceID, deviceName: Host.current().localizedName ?? "This Mac"
         )
         environment.lacksFolder = location == .notChosen

@@ -43,6 +43,23 @@ struct MobileWelcomeTests {
         #expect(!state.showsWelcome)
     }
 
+    @Test("a new install opens clips on a tap; a device updated from an older version keeps copying")
+    func whenTheFirstWelcomeShows_thenOnlyANewInstallStartsOnOpen() {
+        let fresh = ThrowawayDefaults.make()
+        state(fresh).presentWelcomeOnFirstLaunch(defaults: fresh, isLive: true)
+        #expect(fresh.value(for: Setting.cardTapAction) == CardTapAction.open.rawValue)
+
+        let updated = ThrowawayDefaults.make()
+        updated.set(true, for: Setting.welcomeShown)
+        state(updated).presentWelcomeOnFirstLaunch(defaults: updated, isLive: true)
+        #expect(updated.value(for: Setting.cardTapAction) == CardTapAction.copy.rawValue)
+
+        let chosen = ThrowawayDefaults.make()
+        chosen.set(CardTapAction.copy.rawValue, for: Setting.cardTapAction)
+        state(chosen).presentWelcomeOnFirstLaunch(defaults: chosen, isLive: true)
+        #expect(chosen.value(for: Setting.cardTapAction) == CardTapAction.copy.rawValue)
+    }
+
     @Test("a test or UI-test launch shows nothing unless it asks for the welcome")
     func whenNotLive_thenNotShownUnlessAsked() {
         let defaults = ThrowawayDefaults.make()

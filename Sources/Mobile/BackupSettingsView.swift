@@ -62,6 +62,7 @@ struct BackupSettingsView: View {
             }
         }
         .navigationTitle("Backup")
+        .navigationBarTitleDisplayMode(.inline)
         .presentsInSettings(isBackingUp || isChoosingFile || restoring != nil || revealedKey != nil)
         .onAppear(perform: refresh)
         .sheet(isPresented: $isBackingUp, onDismiss: refresh) {
@@ -93,8 +94,12 @@ struct BackupSettingsView: View {
     }
 
     private var footer: String {
-        let lead = String(localized: "A backup is one encrypted file you keep in Files, such as iCloud Drive.") + " "
-            + String(localized: "Restore takes a backup from this device or from a Mac. Settings stay on each device.")
+        let lead = String(
+            localized: """
+            A backup is one encrypted file you keep in Files, such as iCloud Drive. Deleting Pesto deletes its clips, \
+            so save a backup or turn on Sync before you change devices.
+            """
+        )
         guard lastBackup > .distantPast else { return lead }
         let date = lastBackup.formatted(date: .abbreviated, time: .shortened)
         return lead + " " + String(localized: "Last saved \(date).")

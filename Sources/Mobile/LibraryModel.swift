@@ -22,9 +22,6 @@ final class LibraryModel {
         }
     }
 
-    var previewClipID: UUID?
-    var pendingOpenAfterPreview: UUID?
-    var pendingOpenForTypingAfterPreview = false
     /// The text editor open in the detail, kept here so a change of layout (the phone's sheet, the pad's inspector)
     /// does not lose what was typed. Memory only, never scene storage: it holds a clip's plaintext.
     var textEdit: TextEditSession?
@@ -142,7 +139,6 @@ final class LibraryModel {
 
     func open(_ id: UUID) {
         clearDrag()
-        previewClipID = nil
         openClipID = id
     }
 
@@ -151,37 +147,6 @@ final class LibraryModel {
     func openForTyping(_ id: UUID) {
         open(id)
         textFocusRequest = id
-    }
-
-    /// Opens a clip's detail from Quick Look Preview after the preview sheet finishes dismissing.
-    func openFromPreview(_ id: UUID, forTyping: Bool = false) {
-        pendingOpenAfterPreview = id
-        pendingOpenForTypingAfterPreview = forTyping
-        previewClipID = nil
-    }
-
-    func presentPendingDetailIfNeeded() {
-        guard let pending = pendingOpenAfterPreview else { return }
-        let focusTyping = pendingOpenForTypingAfterPreview
-        pendingOpenAfterPreview = nil
-        pendingOpenForTypingAfterPreview = false
-        if focusTyping {
-            openForTyping(pending)
-        } else {
-            openClipID = pending
-        }
-    }
-
-    func preview(_ id: UUID) {
-        previewClipID = id
-    }
-
-    /// A tap on a picture's card. The iPad's inspector, when it is open, follows to the same clip, so closing the
-    /// preview does not leave another clip's details beside the grid.
-    func previewFromCard(_ id: UUID) {
-        clearDrag()
-        if openClipID != nil { openClipID = id }
-        previewClipID = id
     }
 
     func beginRenaming(_ id: UUID, currentTitle: String?) {
@@ -389,9 +354,6 @@ final class LibraryModel {
         focusedPlaces = []
         textFocusRequest = nil
         openClipID = nil
-        previewClipID = nil
-        pendingOpenAfterPreview = nil
-        pendingOpenForTypingAfterPreview = false
         textEdit = nil
         snippetEditor = nil
         scrollAnchor = nil
@@ -437,9 +399,6 @@ final class LibraryModel {
         query = ""
         isSearching = false
         openClipID = nil
-        previewClipID = nil
-        pendingOpenAfterPreview = nil
-        pendingOpenForTypingAfterPreview = false
         resort()
         if opensDetail {
             open(id)

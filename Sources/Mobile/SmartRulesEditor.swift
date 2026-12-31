@@ -11,11 +11,11 @@ struct SmartRulesEditor: View {
     var body: some View {
         if draft.groupIDs.count > 1 {
             Section {
-                Picker("Match", selection: $draft.ruleSet.combinator) {
-                    Text("All groups").tag(PredicateRuleSet.Combinator.and)
-                    Text("Any group").tag(PredicateRuleSet.Combinator.or)
-                }
-                .accessibilityIdentifier(MobileAccessibilityID.smartGroupsMatch)
+                ChoiceSwitchRow(
+                    title: "Match", selection: $draft.ruleSet.combinator,
+                    choices: [(.and, "All groups"), (.or, "Any group")],
+                    identifier: MobileAccessibilityID.smartGroupsMatch
+                )
             }
         }
         ForEach(Array(draft.groupIDs.enumerated()), id: \.element) { position, group in
@@ -32,12 +32,14 @@ struct SmartRulesEditor: View {
         let rules = draft.ruleIDs(in: group)
         Section {
             if rules.count > 1 {
-                Picker("Match", selection: Binding(
-                    get: { draft.combinator(of: group) }, set: { draft.setCombinator(of: group, to: $0) }
-                )) {
-                    Text("All of these").tag(PredicateRuleSet.Combinator.and)
-                    Text("Any of these").tag(PredicateRuleSet.Combinator.or)
-                }
+                ChoiceSwitchRow(
+                    title: "Match",
+                    selection: Binding(
+                        get: { draft.combinator(of: group) }, set: { draft.setCombinator(of: group, to: $0) }
+                    ),
+                    choices: [(.and, "All of these"), (.or, "Any of these")],
+                    identifier: MobileAccessibilityID.smartRulesMatch
+                )
             }
             ForEach(rules, id: \.self) { id in
                 SmartRuleRow(

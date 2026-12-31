@@ -66,6 +66,8 @@ against overwriting a good backup with a damaged or shrunken history.
   folder bookmark. Writes `.partial` inside the temporary share folder (`ShareFile.reserve`, wiped on lock/clear/launch),
   exports via `UIDocumentPickerViewController(forExporting:asCopy:)`, and advances sequence only when Files completes.
   Restore coordinates iCloud Drive downloads via `fileImporter` under a background-task hold.
+- *Pesto can't unlock your history* offers the same restore (`MobileAppState+KeyRecovery`): the backup is opened and
+  confirmed first, only then are the unreadable clips removed and the backup restored in their place.
 
 ## Consequences
 - Tampered or truncated files fail authentication before touching local data; offline passphrase guessing pays 600,000

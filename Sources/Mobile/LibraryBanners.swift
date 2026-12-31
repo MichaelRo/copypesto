@@ -26,6 +26,10 @@ struct LibraryBanners: View {
                       !appState.isHistoryLocked
             {
                 AddCopiesTipBanner(count: count)
+            } else if !messagesOnly, !library.isSearching, let count = appState.clipsAtRiskCount,
+                      !appState.hidesSetupEvidence, appState.sync?.isEnabled != true
+            {
+                ClipsAtRiskBanner(count: count)
             } else if !messagesOnly, !library.isSearching,
                       let announcement = appState.activeAnnouncement(dismissedRaw: dismissedAnnouncementsRaw)
             {
@@ -35,6 +39,7 @@ struct LibraryBanners: View {
         .animation(Motion.animation(.pestoMove), value: appState.clipboardOfferCount)
         .animation(Motion.animation(.pestoMove), value: appState.offersAutoFillTip)
         .animation(Motion.animation(.pestoMove), value: appState.addCopiesTipCount)
+        .animation(Motion.animation(.pestoMove), value: appState.clipsAtRiskCount)
     }
 
     private func announcementBanner(_ announcement: AppAnnouncement) -> some View {

@@ -47,15 +47,6 @@ struct LibraryPresentations: ViewModifier {
                 .sheet(item: $library.editingCollection) { board in
                     CollectionEditorView(board: board).presentationDetents([.medium, .large])
                 }
-                .sheet(
-                    item: previewBinding,
-                    onDismiss: { library.presentPendingDetailIfNeeded() },
-                    content: { target in
-                        if let store = appState.historyStore {
-                            ClipPreviewView(store: store, itemID: target.id)
-                        }
-                    }
-                )
                 .confirmationDialog("Delete this clip?", isPresented: deleteBinding, titleVisibility: .visible) {
                     Button("Delete", role: .destructive) { deletePending() }
                 }
@@ -145,7 +136,7 @@ struct LibraryPresentations: ViewModifier {
         library.showsSettings || library.isComposing || library.snippetEditor != nil || library.isNamingCollection
             || library.editingCollection != nil || library.renamingClipID != nil || library.sharing != nil
             || appState.pendingFill != nil || appState.decodedJWT != nil || appState.showsAI
-            || library.previewClipID != nil || library.openClipID != nil && sizeClass == .compact
+            || library.openClipID != nil && sizeClass == .compact
     }
 
     private var approvalBinding: Binding<Bool> {
@@ -160,12 +151,11 @@ struct LibraryPresentations: ViewModifier {
         )
     }
 
-    /// A clip's detail sheet and its preview present their own fill sheet, since a sheet cannot present over a sheet
-    /// from below.
+    /// A clip's detail sheet presents its own fill sheet, since a sheet cannot present over a sheet from below.
     private var fillBinding: Binding<SnippetFillRequest?> {
         Binding(
             get: {
-                let isCovered = library.previewClipID != nil || library.openClipID != nil && sizeClass == .compact
+                let isCovered = library.openClipID != nil && sizeClass == .compact
                 return isCovered ? nil : appState.pendingFill
             },
             set: { appState.pendingFill = $0 }
@@ -183,23 +173,11 @@ struct LibraryPresentations: ViewModifier {
         Binding(get: { library.pendingDelete != nil }, set: { if !$0 { library.pendingDelete = nil } })
     }
 
-    private var previewBinding: Binding<PreviewTarget?> {
-        Binding(
-            get: { library.previewClipID.map(PreviewTarget.init) },
-            set: { library.previewClipID = $0?.id }
-        )
-    }
-
     private func deletePending() {
         guard let id = library.pendingDelete else { return }
         library.pendingDelete = nil
         if library.openClipID == id { library.openClipID = nil }
-        if library.previewClipID == id { library.previewClipID = nil }
         Task { await appState.delete([id]) }
-    }
-
-    private struct PreviewTarget: Identifiable {
-        let id: UUID
     }
 }
 

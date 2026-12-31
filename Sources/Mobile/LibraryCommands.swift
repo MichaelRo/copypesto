@@ -64,7 +64,7 @@ enum LibraryQuickCopy {
 
     @MainActor
     private static func hasLibrarySheetOrAlert(_ library: LibraryModel) -> Bool {
-        let hasInlineEdit = library.previewClipID != nil || library.textEdit != nil || library.renamingClipID != nil
+        let hasInlineEdit = library.textEdit != nil || library.renamingClipID != nil
         let hasSheet = library.showsSettings
             || library.showsQuickInsertSetup
             || library.isComposing

@@ -26,9 +26,10 @@ final class CardMediaState {
         linkIsAnimated
     }
 
-    init(picture: CardMedia.Picture? = nil, linkPicture: UIImage? = nil) {
+    init(picture: CardMedia.Picture? = nil, linkPicture: UIImage? = nil, revealedText: String? = nil) {
         self.picture = picture
         self.linkPicture = linkPicture
+        self.revealedText = revealedText
     }
 
     struct Key: Hashable {
@@ -198,6 +199,7 @@ final class CardMediaState {
         if linkPicture != nil { linkPicture = nil }
         if linkAnimation != nil { linkAnimation = nil }
         if linkIsAnimated { linkIsAnimated = false }
+        if revealedText != nil { revealedText = nil }
         loadedByteSize = nil
         loadedLinkContentHash = nil
     }

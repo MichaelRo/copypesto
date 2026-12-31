@@ -89,6 +89,8 @@ final class MobileScrollPerformanceTests: XCTestCase {
     }
 
     func mainGrid(in app: XCUIApplication) -> XCUIElement {
+        let collection = app.collectionViews[MobileAccessibilityID.clipGrid].firstMatch
+        if collection.exists { return collection }
         let vertical = app.scrollViews[MobileAccessibilityID.clipScrollView].firstMatch
         if vertical.exists { return vertical }
         return app.scrollViews.containing(.any, identifier: MobileAccessibilityID.clipGrid).firstMatch

@@ -240,11 +240,14 @@ final class LibraryEditingUITests: MobileUITestCase {
         )
 
         let grid = element(MobileAccessibilityID.clipGrid, in: app)
+        let cardLabelBeforeScroll = card0.label
         let cardYBeforeScroll = card0.frame.minY
         grid.swipeUp()
-        XCTAssertLessThan(
-            card0.frame.minY,
-            cardYBeforeScroll - 20,
+        let topCardAfter = cards(in: app).element(boundBy: 0)
+        let scrolledOffAndRecycled = topCardAfter.label != cardLabelBeforeScroll
+        let movedUpInViewport = topCardAfter.frame.minY < cardYBeforeScroll - 20
+        XCTAssertTrue(
+            scrolledOffAndRecycled || movedUpInViewport,
             "vertical scroll still moves cards in selection mode"
         )
     }

@@ -309,24 +309,30 @@ actor ScrollDecodeLimiter {
         private var lastOffset: CGFloat?
         private var lastInstant: ContinuousClock.Instant?
         var isActivelyScrolling = false
+        private(set) var lastVelocity: CGFloat = 0
 
         func sample(offset: CGFloat, now: ContinuousClock.Instant = .now) -> CGFloat? {
             guard isActivelyScrolling else { return nil }
-            defer {
+            guard let previousOffset = lastOffset, let previousInstant = lastInstant else {
                 lastOffset = offset
                 lastInstant = now
+                return nil
             }
-            guard let previousOffset = lastOffset, let previousInstant = lastInstant else { return 0 }
             let elapsed = previousInstant.duration(to: now)
             let dt = Double(elapsed.components.seconds) + Double(elapsed.components.attoseconds) * 1e-18
-            guard dt > 0.001 else { return 0 }
-            return abs(offset - previousOffset) / CGFloat(dt)
+            guard dt > 0.001 else { return nil }
+            lastOffset = offset
+            lastInstant = now
+            let velocity = abs(offset - previousOffset) / CGFloat(dt)
+            lastVelocity = velocity
+            return velocity
         }
 
         func reset() {
             isActivelyScrolling = false
             lastOffset = nil
             lastInstant = nil
+            lastVelocity = 0
         }
     }
 

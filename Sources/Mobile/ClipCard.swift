@@ -17,6 +17,9 @@ struct ClipCard: View {
     var nsfwMode: NSFWMode = .blur
     var appearance: Appearance = .current()
     var reorder: ReorderContext?
+    /// External viewport visibility driven by `UICollectionView` `willDisplay`/`didEndDisplaying` (P2-1). When nil,
+    /// falls back to SwiftUI's `onScrollVisibilityChange`.
+    var isDisplayed: Bool?
     /// A change saved by the storage actor (a pin, a sync) reaches this context's objects without telling the card,
     /// so the grid hands the fields the card draws from as a value; a new value redraws it.
     var revision: Revision?
@@ -171,7 +174,8 @@ struct ClipCard: View {
                 )
             }
             .modifier(ConditionalScrollVisibilityModifier(
-                tracks: media.isAnimated || media.isLinkAnimated || item.metadata.isAnimated == true,
+                tracks: isDisplayed == nil
+                    && (media.isAnimated || media.isLinkAnimated || item.metadata.isAnimated == true),
                 onChange: { visible in
                     isOnScreen = visible
                     if !visible {
@@ -179,6 +183,13 @@ struct ClipCard: View {
                     }
                 }
             ))
+            .onChange(of: isDisplayed, initial: true) { _, visible in
+                guard let visible else { return }
+                isOnScreen = visible
+                if !visible {
+                    media.dropAnimation()
+                }
+            }
             .onDisappear {
                 media.releaseMedia()
             }
@@ -484,6 +495,7 @@ extension ClipCard: Equatable {
             && lhs.nsfwMode == rhs.nsfwMode
             && lhs.appearance == rhs.appearance
             && lhs.reorder == rhs.reorder
+            && lhs.isDisplayed == rhs.isDisplayed
             && lhs.revision == rhs.revision
     }
 }

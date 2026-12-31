@@ -105,7 +105,8 @@ struct MultiSelectDragOverlay: UIViewRepresentable {
                         )
                         return SealedClipLoader.Policy(
                             lockedCollectionIDs: LockedCollections.current(),
-                            requiresNonSecret: !state.secretReveal.isShown(id),
+                            requiresNonSecret: !state.secretReveal.isShownNow(id, in: state.historyStore),
+                            shownContentHash: state.secretReveal.shown[id],
                             nsfwMode: selection.displayMode,
                             isNSFWRevealed: state.secretReveal.isNSFWShown(id),
                             rejectsCredentials: true

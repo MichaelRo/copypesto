@@ -24,6 +24,22 @@ struct LibraryModelHandoffTests {
         #expect(model.openClipID == clipID)
     }
 
+    @Test("a tapped picture's preview takes an open inspector along, and opens none when there is none")
+    func whenAPictureIsTapped_thenAnOpenInspectorFollows() {
+        let model = LibraryModel()
+        let picture = UUID()
+        model.previewFromCard(picture)
+        #expect(model.previewClipID == picture)
+        #expect(model.openClipID == nil)
+
+        let other = UUID()
+        model.previewClipID = nil
+        model.open(other)
+        model.previewFromCard(picture)
+        #expect(model.previewClipID == picture)
+        #expect(model.openClipID == picture)
+    }
+
     @Test("ending search clears Ask filters and query so all clips return immediately")
     func whenEndingAskSearch_thenQueryAndFiltersClear() {
         let model = LibraryModel()

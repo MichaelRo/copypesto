@@ -205,7 +205,7 @@ struct MobileSelectionBar: View {
                 isSensitive: $0.isCoveredByContentFilter(in: mode),
                 isCoveredByPrivacy: appState.secretReveal.isContentCovered,
                 isCoverShown: !appState.secretReveal.isCoveredForPrivacy($0.id),
-                isSecretShown: appState.secretReveal.isShown($0.id),
+                isSecretShown: appState.secretReveal.isShown($0),
                 isSensitiveShown: appState.secretReveal.isNSFWShown($0.id),
                 canAuthenticate: appState.secretReveal.canAuthenticate,
                 isPending: $0.analysisPending
@@ -310,7 +310,12 @@ struct MobileSelectionBar: View {
         Task {
             let reason = String(localized: "Show hidden clips")
             let allowedSecrets = plan.secretTargets.filter { listing.indexByID[$0] != nil }
-            let shown = await appState.secretReveal.show(allowedSecrets, reason: reason) {
+            let targets = Set(allowedSecrets)
+            let shownAs = Dictionary(
+                selected.filter { targets.contains($0.id) }.map { ($0.id, $0.contentHash) },
+                uniquingKeysWith: { first, _ in first }
+            )
+            let shown = await appState.secretReveal.show(shownAs, reason: reason) {
                 guard !appState.isHistoryLockedNow(), appState.isActivated else { return false }
                 let stillVisible = allowedSecrets.allSatisfy { listing.indexByID[$0] != nil }
                 guard stillVisible else { return false }

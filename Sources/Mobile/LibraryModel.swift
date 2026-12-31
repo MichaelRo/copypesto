@@ -176,6 +176,14 @@ final class LibraryModel {
         previewClipID = id
     }
 
+    /// A tap on a picture's card. The iPad's inspector, when it is open, follows to the same clip, so closing the
+    /// preview does not leave another clip's details beside the grid.
+    func previewFromCard(_ id: UUID) {
+        clearDrag()
+        if openClipID != nil { openClipID = id }
+        previewClipID = id
+    }
+
     func beginRenaming(_ id: UUID, currentTitle: String?) {
         renamingClipID = id
         renameDraft = currentTitle ?? ""

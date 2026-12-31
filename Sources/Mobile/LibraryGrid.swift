@@ -50,6 +50,7 @@ struct LibraryGrid: View {
     @AppStorage(Setting.appTheme) private var themeRaw: String
     @AppStorage(Setting.appThemeDark) private var darkThemeRaw: String
     @AppStorage(Setting.linkPreviews) private var linkPreviews: Bool
+    @AppStorage(Setting.cardTapAction) private var cardTapActionRaw: String
 
     var body: some View {
         let ids = listing.ids
@@ -220,7 +221,8 @@ struct LibraryGrid: View {
             badgesByID: visibleCollectionBadgesByID(for: displayedScope),
             nsfwMode: NSFWMode(rawValue: nsfwModeRaw) ?? .blur,
             appearance: ClipCard.Appearance(
-                themeRaw: themeRaw, darkThemeRaw: darkThemeRaw, linkPreviews: linkPreviews
+                themeRaw: themeRaw, darkThemeRaw: darkThemeRaw, linkPreviews: linkPreviews,
+                tapAction: CardTapAction(stored: cardTapActionRaw)
             ),
             minute: minute,
             collections: collections,

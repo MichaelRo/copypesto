@@ -48,7 +48,8 @@ struct CardDragSource: ViewModifier {
                         )
                         return SealedClipLoader.Policy(
                             lockedCollectionIDs: LockedCollections.current(),
-                            requiresNonSecret: !state.secretReveal.isShown(itemID),
+                            requiresNonSecret: !state.secretReveal.isShownNow(itemID, in: state.historyStore),
+                            shownContentHash: state.secretReveal.shown[itemID],
                             nsfwMode: selection.displayMode,
                             isNSFWRevealed: state.secretReveal.isNSFWShown(itemID),
                             rejectsCredentials: true
@@ -93,13 +94,8 @@ struct CardAccessibility: ViewModifier {
             )
             .accessibilityAddTraits(.isButton)
             .accessibilityAddTraits(selecting && card.isSelected ? .isSelected : [])
-            .accessibilityAction {
-                if selecting {
-                    card.library.toggleSelection(item.id)
-                } else {
-                    card.copy()
-                }
-            }
+            .accessibilityAction { card.tap() }
+            .modifier(OptionalAction(name: "Copy", isOffered: card.showsCopyButton) { card.copy() })
             .accessibilityAction(named: Text(card.appState.canEditTextLightweight(item) ? "Edit" : "Details")) {
                 if card.appState.canEditText(item) {
                     card.library.openForTyping(item.id)
@@ -155,7 +151,7 @@ struct CardAccessibility: ViewModifier {
     }
 
     private func canHide(_ item: ClipboardItem) -> Bool {
-        (item.sensitivityRaw != nil && card.appState.secretReveal.isShown(item.id))
+        (item.sensitivityRaw != nil && card.appState.secretReveal.isShown(item))
             || (item.isNSFW && card.appState.secretReveal.isNSFWShown(item.id))
     }
 
@@ -165,6 +161,7 @@ struct CardAccessibility: ViewModifier {
 
     private func hint(selecting: Bool) -> LocalizedStringKey {
         if selecting { return "Selects or deselects the clip." }
+        if card.appearance.tapAction == .open { return "Opens the clip." }
         return card.item.type == .file ? "Says where the file is." : "Copies the clip."
     }
 }

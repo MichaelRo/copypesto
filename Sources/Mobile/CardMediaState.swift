@@ -53,7 +53,10 @@ final class CardMediaState {
         waitUntilQuiet: () async -> Void = { await ActivityGate.shared.waitUntilQuiet() }
     ) async {
         if isShown, item.type != .image {
-            if let container, let data = await ClipContent.payload(itemID: item.id, container: container) {
+            if let container {
+                let data = await ClipContent.payload(
+                    itemID: item.id, contentHash: item.contentHash, container: container
+                )
                 revealedText = HiddenClipReveal.revealed(type: item.type, payload: data)?.text
             } else {
                 revealedText = HiddenClipReveal.revealed(type: item.type, payload: item.blob?.decryptedData())?.text

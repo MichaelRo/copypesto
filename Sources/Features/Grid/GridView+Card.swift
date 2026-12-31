@@ -129,7 +129,7 @@ extension GridView {
         }
     }
 
-    struct CardRowContext {
+    struct CardRowContext: Equatable {
         let collections: [CollectionRef]
         let showsFirstCopyTime: Bool
         let isBlurred: Bool
@@ -138,108 +138,171 @@ extension GridView {
         let acceptsReorderDrop: Bool
     }
 
-    /// One card. What it can ask the shelf to do arrives through `cardActions` in the environment, built once for the
-    /// whole row; only the values that differ per card are parameters.
-    func cardView(for item: ClipboardItem, at idx: Int, context: CardRowContext) -> some View {
-        FocusBoundCard(
-            focusState: focusState,
-            index: idx,
-            itemID: item.id
-        ) { isFocused, revealsDetail in
-            if detail.isLight {
-                LightCard(item: item, isFocused: isFocused)
-            } else {
-                fullCard(for: item, at: idx, isFocused: isFocused, revealsDetail: revealsDetail, context: context)
-            }
-        }
-    }
-
-    private func fullCard(
-        for item: ClipboardItem,
-        at idx: Int,
-        isFocused: Bool,
-        revealsDetail: Bool,
-        context: CardRowContext
-    )
-    -> some View {
-        let isSuggested = appState.shelfSuggestion?.targetClipID == item.id
-            && !context.isBlurred
-            && !appState.isHistoryLocked
-        return ClipboardCard(
-            item: item,
-            isFocused: isFocused,
-            focusAnchor: focusAnchor,
-            shortcutNumber: idx < 9 ? idx + 1 : nil,
-            revealsDetail: revealsDetail,
-            detailSuppressed: context.detailSuppressed,
-            scrollState: scrollState,
-            isSelected: selection.contains(item.id),
-            hasSelection: !selection.isEmpty,
-            showRequest: showRequest,
-            isFlashing: flashedID == item.id,
-            unavailableHotkeySlots: appState.hotkeyController.unavailableSlots,
-            isPrivacyBlurred: context.isBlurred,
-            availableCollections: context.collections,
-            revealedFromOutside: revealedIDs.contains(item.id),
-            secretRevealedFromOutside: appState.revealedSecretIDs.contains(item.id),
-            previewsAllowed: !appState.isHistoryLocked,
-            mayFetchPreview: { [weak appState] in appState?.isHistoryLockedNow() == false },
-            hideSecretsGeneration: hideSecretsGeneration,
-            canRevealHidden: appState.authenticationAvailability == .available,
-            isSuggested: isSuggested,
-            showsFirstCopyTime: context.showsFirstCopyTime,
-            inCollection: appState.selectedCollectionID != nil,
-            isPinned: item.isPinned, isRemote: item.isRemote || item.syncOrigin != nil,
-            analysisPending: item.analysisPending,
-            byteSize: item.byteSize,
-            detectedLanguage: item.detectedLanguage,
-            drawnStateHash: TextArrival.drawnHash(of: item),
-            settings: context.cardSettings
+    var cardRail: some View {
+        let mediaRevision = appState.historyStore?.mediaRevision ?? 0
+        let actions = cardActions
+        let editor = clipEditor
+        let rowContext = CardRowContext(
+            collections: cachedCollections,
+            showsFirstCopyTime: cachedIsStaticCollectionSelected,
+            isBlurred: isPrivacyBlurred,
+            detailSuppressed: detailSuppressed,
+            cardSettings: CardSettings(
+                cardSizeRaw: cardSizeRaw,
+                cardWidth: cardWidth,
+                nsfwModeRaw: nsfwModeRaw,
+                linkPreviews: linkPreviews
+            ),
+            acceptsReorderDrop: cachedIsStaticCollectionSelected && appState.draggingItemID != nil
         )
-        .equatable()
-        .modifier(CardDragSourceDimmer(itemID: item.id))
-        .overlay {
-            CardInsertionBarOverlay(itemID: item.id, model: cardInsertion)
+        let syncValues = makeSharedSyncValues(actions: actions, editor: editor, rowContext: rowContext)
+        let shared = ensureSharedContext(actions: actions, editor: editor, rowContext: rowContext, values: syncValues)
+        let isEmptyOrLocked = appState.isHistoryLocked || emptyState != nil
+        let railItems = isEmptyOrLocked ? [] : displayedItems
+        let suggestedID: UUID? = if !isEmptyOrLocked, !rowContext.isBlurred {
+            appState.shelfSuggestion?.targetClipID
+        } else {
+            nil
         }
-        .modifier(ConditionalCardDropModifier(
-            isActive: context.acceptsReorderDrop,
+        let visualRevision = syncValues.visualRevision(
+            mediaRevision: mediaRevision,
+            filterEditGeneration: filterEditGeneration,
+            selectedCollectionID: appState.selectedCollectionID
+        )
+        return ShelfRailHostView(
+            trigger: scrollTrigger,
+            items: railItems,
+            totalCount: cachedFilteredItems.count,
+            isHidden: appState.isHistoryLocked,
+            isHostVisible: isHostVisible,
+            isHistoryLocked: appState.isHistoryLocked,
+            isPrivacyBlurred: rowContext.isBlurred,
+            cardSize: cardDimensions,
+            isRTL: layoutDirection == .rightToLeft,
+            selection: selection,
+            flashedID: flashedID,
+            suggestedID: suggestedID,
+            revealedCoverIDs: revealedIDs,
+            revealedSecretIDs: appState.revealedSecretIDs,
+            shouldAnimateDiff: shouldAnimateNextRailDiff,
+            visualRevision: visualRevision,
+            syncValues: syncValues,
+            shared: shared,
+            modelContainer: modelContext.container,
+            onLiveScrollChanged: handleLiveScrollChanged,
+            onDiscreteScroll: handleDiscreteScroll,
+            onPointerMoved: handleRailPointerMoved,
+            onNeedsMoreItems: loadNextRailPage,
+            buildBackgroundMenu: buildBackgroundContextMenu
+        )
+    }
+
+    private func makeSharedSyncValues(
+        actions: CardActions,
+        editor: ClipEditor,
+        rowContext: CardRowContext
+    )
+    -> ShelfCardSharedContext.SyncValues {
+        ShelfCardSharedContext.SyncValues(
             appState: appState,
-            targetID: item.id,
-            cardWidth: cardDimensions.width,
-            canReorder: context.showsFirstCopyTime,
-            insertion: cardInsertion,
-            onReorder: { sourceID, side in
-                reorderItem(from: sourceID, relativeTo: item.id, side: side)
+            shelfActions: shelfActions,
+            modelContext: modelContext,
+            cardActions: actions,
+            clipEditor: editor,
+            showRequest: showRequest,
+            hideSecretsGeneration: hideSecretsGeneration,
+            unavailableHotkeySlots: appState.hotkeyController.unavailableSlots,
+            previewsAllowed: !appState.isHistoryLocked,
+            canRevealHidden: appState.authenticationAvailability == .available,
+            inCollection: appState.selectedCollectionID != nil,
+            cardDimensions: cardDimensions,
+            isLight: detail.isLight,
+            rowContext: rowContext,
+            displayedCount: displayedItems.count,
+            layoutDirection: layoutDirection,
+            differentiateWithoutColorOverride: differentiateWithoutColorOverride,
+            reduceTransparencyOverride: reduceTransparencyOverride,
+            copyOnly: copyOnly,
+            pasteImmediately: pasteImmediately,
+            onReorderItem: { sourceID, targetID, side in
+                reorderItem(from: sourceID, relativeTo: targetID, side: side)
+            },
+            onReorderAccessibilityMove: { itemID, delta in
+                reorderAccessibilityMove(itemID: itemID, delta: delta)
             }
-        ))
-        .accessibilityActions {
-            reorderAccessibilityActions(
-                for: item, at: idx, enabled: context.showsFirstCopyTime && !context.isBlurred
-            )
+        )
+    }
+
+    private func ensureSharedContext(
+        actions: CardActions,
+        editor: ClipEditor,
+        rowContext: CardRowContext,
+        values: ShelfCardSharedContext.SyncValues
+    )
+    -> ShelfCardSharedContext {
+        if let existing = railContextHolder.context { return existing }
+        let created = ShelfCardSharedContext(
+            appState: appState,
+            shelfActions: shelfActions,
+            modelContext: modelContext,
+            focusState: focusState,
+            focusAnchor: focusAnchor,
+            scrollState: scrollState,
+            cardInsertion: cardInsertion,
+            dragCoordinator: dragCoordinator,
+            cardActions: actions,
+            clipEditor: editor,
+            rowContext: rowContext,
+            onReorderItem: values.onReorderItem,
+            onReorderAccessibilityMove: values.onReorderAccessibilityMove
+        )
+        railContextHolder.context = created
+        return created
+    }
+
+    private func handleLiveScrollChanged(_ scrolling: Bool) {
+        setHostScrolling(scrolling)
+        if scrolling {
+            if keyboardRevealedID != nil { keyboardRevealedID = nil }
+            if pointerOrigin != nil { pointerOrigin = nil }
+            if scrollState.pointerHasMoved { scrollState.pointerHasMoved = false }
+        } else {
+            pointerOrigin = NSEvent.mouseLocation
         }
     }
 
-    @ViewBuilder
-    private func reorderAccessibilityActions(for item: ClipboardItem, at idx: Int, enabled: Bool) -> some View {
-        if enabled, displayedItems.count > 1 {
-            let itemID = item.id
-            if idx > 0 {
-                Button("Move Earlier") {
-                    guard let current = displayedItems.firstIndex(where: { $0.id == itemID }),
-                          current > 0 else { return }
-                    reorderItem(from: itemID, relativeTo: displayedItems[current - 1].id, side: .before)
-                    Announcer.announce(String(localized: "Moved earlier"))
-                }
-            }
-            if idx + 1 < displayedItems.count {
-                Button("Move Later") {
-                    guard let current = displayedItems.firstIndex(where: { $0.id == itemID }),
-                          current + 1 < displayedItems.count else { return }
-                    reorderItem(from: itemID, relativeTo: displayedItems[current + 1].id, side: .after)
-                    Announcer.announce(String(localized: "Moved later"))
-                }
-            }
+    private func handleDiscreteScroll() {
+        ActivityGate.shared.noteActivity()
+        if keyboardRevealedID != nil { keyboardRevealedID = nil }
+        pointerOrigin = NSEvent.mouseLocation
+        if scrollState.pointerHasMoved { scrollState.pointerHasMoved = false }
+    }
+
+    private func handleRailPointerMoved(_ point: NSPoint) {
+        guard !scrollState.pointerHasMoved else { return }
+        guard let origin = pointerOrigin else {
+            pointerOrigin = point
+            return
         }
+        if DetailPopoverPolicy.pointerMoved(from: origin, to: point) {
+            scrollState.pointerHasMoved = true
+        }
+    }
+
+    private func loadNextRailPage() {
+        let nextLimit = ShelfPagination.nextLimit(after: displayLimit, total: cachedFilteredItems.count)
+        guard nextLimit > displayLimit else { return }
+        shouldAnimateNextRailDiff = false
+        setDisplayLimit(nextLimit)
+    }
+
+    private func reorderAccessibilityMove(itemID: UUID, delta: Int) {
+        guard let current = displayedItems.firstIndex(where: { $0.id == itemID }) else { return }
+        let targetIndex = current + delta
+        guard displayedItems.indices.contains(targetIndex) else { return }
+        let side: CollectionReorder.Side = delta < 0 ? .before : .after
+        reorderItem(from: itemID, relativeTo: displayedItems[targetIndex].id, side: side)
+        Announcer.announce(delta < 0 ? String(localized: "Moved earlier") : String(localized: "Moved later"))
     }
 
     /// What every card on this shelf can do. Built once per update of the grid, not once per card.
@@ -418,51 +481,6 @@ extension GridView {
             learnedRules: appState.storageService?.learnedRules,
             isLocked: { appState.refusesHistoryChanges }
         )
-    }
-
-    var cardRow: some View {
-        // Subscribe only to in-place media state changes (`analysisPending`, `byteSize`), never broad metadata saves.
-        _ = appState.historyStore?.mediaRevision
-        let actions = cardActions
-        let editor = clipEditor
-        let rowContext = CardRowContext(
-            collections: cachedCollections,
-            showsFirstCopyTime: cachedIsStaticCollectionSelected,
-            isBlurred: isPrivacyBlurred,
-            detailSuppressed: detailSuppressed,
-            cardSettings: CardSettings(
-                cardSizeRaw: cardSizeRaw,
-                cardWidth: cardWidth,
-                nsfwModeRaw: nsfwModeRaw,
-                linkPreviews: linkPreviews
-            ),
-            acceptsReorderDrop: cachedIsStaticCollectionSelected && appState.draggingItemID != nil
-        )
-        let indexByID = displayedIndexByID
-        return LazyHStack(spacing: 8) {
-            ForEach(displayedItems, id: \.id) { item in
-                let idx = indexByID[item.id] ?? 0
-                cardView(for: item, at: idx, context: rowContext)
-            }
-            if cachedFilteredItems.count > displayedItems.count {
-                Color.clear
-                    .frame(width: 1, height: 1)
-                    .accessibilityHidden(true)
-                    .onAppear {
-                        let nextLimit = ShelfPagination.nextLimit(
-                            after: displayLimit,
-                            total: cachedFilteredItems.count
-                        )
-                        guard nextLimit > displayLimit else { return }
-                        setDisplayLimit(nextLimit)
-                    }
-            }
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("Clipboard cards")
-        .environment(\.cardActions, actions)
-        .environment(\.clipEditor, editor)
-        .environment(\.cardDragCoordinator, dragCoordinator)
     }
 
     func makeNativeDragSession(

@@ -57,6 +57,7 @@ extension AppDelegate {
         if range == .all { appState.clearShelfSuggestions() }
         QuickLookPreviewController.sweepStaleTempFiles()
         ColorStringDetector.clearCache()
+        MetaRowPlanner.clearCache()
         URLMetadataFetcher.shared.purgeMemoryCache()
         await rewriteWidgetAfterClear()
     }

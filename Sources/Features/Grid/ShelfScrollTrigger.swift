@@ -1,18 +1,18 @@
 // SPDX-License-Identifier: MIT
 import PestoCore
+import SwiftData
 import SwiftUI
 import Synchronization
 
-/// Holds programmatic scroll requests and `scrollPosition` outside `GridView`'s `@State`, so neither setting a
-/// target nor SwiftUI writing back `$scrollPosition` during a scroll re-runs `GridView.body`.
+/// Holds programmatic scroll requests outside `GridView`'s `@State`, so neither setting a target nor live scroll
+/// geometry updates ever invalidate `GridView.body`.
 @MainActor
 @Observable
 final class ShelfScrollTrigger {
     var request: ShelfScrollRequest?
     var scrollToStartToken = 0
     var leadingItemID: UUID?
-    /// Stored outside `@State` and `@Observable` so live scroll geometry updates never invalidate
-    /// `ShelfScrollContainer.body` or rebuild `cardRow`.
+    /// Stored outside `@State` and `@Observable` so live scroll geometry updates never invalidate SwiftUI views.
     @ObservationIgnored var scrolledPastStart = false
     @ObservationIgnored private let liveOffsetX = Mutex<CGFloat>(0)
 
@@ -48,110 +48,64 @@ struct ShelfCollectionTransitionView<Content: View>: View {
     }
 }
 
-struct ShelfScrollContainer<Content: View>: View {
-    private struct ScrollSample: Equatable {
-        let offsetX: CGFloat
-        let rawContentOffsetX: Double
-    }
-
+/// Isolates `@Observable ShelfScrollTrigger` reads from `GridView.body` so programmatic focus scrolls (arrow keys)
+/// update only `ShelfCollectionView` without re-evaluating `GridView.body` (P1-3, P2-2).
+struct ShelfRailHostView: View {
     let trigger: ShelfScrollTrigger
-    @ViewBuilder let content: () -> Content
-    @Environment(\.layoutDirection) private var layoutDirection
-    @State private var scrollPosition = ScrollPosition(edge: .leading)
-    /// Bumped only when resetting to start from a deep horizontal scroll: macOS `LazyHStack` can otherwise strand
-    /// a shorter collection's realized window past the end of its shrunk content width (Dec 18 #18).
-    @State private var deepResetToken = 0
-    @State private var scrollReport = ScrollReport()
-    private let isRecordingScroll: Bool = {
-        let configuration = RuntimeConfiguration.current
-        return configuration.recordsPerfTimeline || configuration.usesRealPasteboard
-    }()
-
-    private func leadingOffset(for geometry: ScrollGeometry) -> CGFloat {
-        if layoutDirection == .rightToLeft {
-            max(0, geometry.contentSize.width + geometry.contentInsets.leading - geometry.visibleRect.maxX)
-        } else {
-            max(0, geometry.visibleRect.minX + geometry.contentInsets.leading)
-        }
-    }
+    let items: [ClipboardItem]
+    let totalCount: Int
+    let isHidden: Bool
+    let isHostVisible: Bool
+    let isHistoryLocked: Bool
+    let isPrivacyBlurred: Bool
+    let cardSize: CGSize
+    let isRTL: Bool
+    let selection: GridSelection
+    let flashedID: UUID?
+    let suggestedID: UUID?
+    let revealedCoverIDs: Set<UUID>
+    let revealedSecretIDs: Set<UUID>
+    let shouldAnimateDiff: Bool
+    let visualRevision: Int
+    let syncValues: ShelfCardSharedContext.SyncValues
+    let shared: ShelfCardSharedContext
+    let modelContainer: ModelContainer
+    let onLiveScrollChanged: (Bool) -> Void
+    let onDiscreteScroll: () -> Void
+    let onPointerMoved: (NSPoint) -> Void
+    let onNeedsMoreItems: () -> Void
+    let buildBackgroundMenu: () -> NSMenu?
 
     var body: some View {
-        ScrollViewReader { proxy in
-            scrollView
-                .id(deepResetToken)
-                .scrollPosition($scrollPosition)
-                .reportsScrollPhase(isRecording: isRecordingScroll)
-                .onChange(of: trigger.scrollToStartToken) { _, _ in
-                    if trigger.scrolledPastStart {
-                        trigger.scrolledPastStart = false
-                        trigger.scrollOffsetX = 0
-                        scrollPosition = ScrollPosition(edge: .leading)
-                        deepResetToken &+= 1
-                    } else {
-                        scrollPosition.scrollTo(edge: .leading)
-                        if let firstID = trigger.leadingItemID {
-                            proxy.scrollTo(firstID, anchor: .leading)
-                        }
-                    }
-                }
-                .task(id: trigger.scrollToStartToken) {
-                    guard trigger.scrollToStartToken > 0 else { return }
-                    await Task.yield()
-                    guard !Task.isCancelled, trigger.request == nil else { return }
-                    scrollPosition.scrollTo(edge: .leading)
-                    if let firstID = trigger.leadingItemID {
-                        proxy.scrollTo(firstID, anchor: .leading)
-                    }
-                }
-                .onChange(of: trigger.request) { _, request in
-                    guard let request else { return }
-                    if request.animated {
-                        withAnimation(Motion.animation(.pestoMove)) {
-                            proxy.scrollTo(request.id, anchor: .center)
-                        }
-                    } else {
-                        proxy.scrollTo(request.id, anchor: .center)
-                    }
-                }
-        }
-    }
-
-    @ViewBuilder
-    private var scrollView: some View {
-        if isRecordingScroll {
-            ScrollView(.horizontal, showsIndicators: false) {
-                content()
-            }
-            .onScrollGeometryChange(
-                for: ScrollSample.self,
-                of: { geometry in
-                    ScrollSample(
-                        offsetX: leadingOffset(for: geometry),
-                        rawContentOffsetX: Double(geometry.contentOffset.x)
-                    )
-                },
-                action: { _, sample in
-                    trigger.scrollOffsetX = sample.offsetX
-                    trigger.scrolledPastStart = sample.offsetX > 200
-                    PerfSignposts.shelf.event("scrollFrame", ScrollReport.bodyTotals())
-                    scrollReport.note(sample.rawContentOffsetX)
-                }
-            )
-        } else {
-            ScrollView(.horizontal, showsIndicators: false) {
-                content()
-            }
-            .onScrollGeometryChange(
-                for: Bool.self,
-                of: { geometry in
-                    let offset = leadingOffset(for: geometry)
-                    trigger.scrollOffsetX = offset
-                    return offset > 200
-                },
-                action: { _, pastStart in
-                    trigger.scrolledPastStart = pastStart
-                }
-            )
-        }
+        ShelfCollectionView(
+            state: ShelfCollectionView.SnapshotState(
+                items: items,
+                totalCount: totalCount,
+                isHidden: isHidden,
+                isHostVisible: isHostVisible,
+                isHistoryLocked: isHistoryLocked,
+                isPrivacyBlurred: isPrivacyBlurred,
+                cardSize: cardSize,
+                isRTL: isRTL,
+                selection: selection,
+                flashedID: flashedID,
+                suggestedID: suggestedID,
+                revealedCoverIDs: revealedCoverIDs,
+                revealedSecretIDs: revealedSecretIDs,
+                shouldAnimateDiff: shouldAnimateDiff,
+                scrollToStartToken: trigger.scrollToStartToken,
+                scrollRequest: trigger.request,
+                visualRevision: visualRevision
+            ),
+            syncValues: syncValues,
+            shared: shared,
+            scrollTrigger: trigger,
+            modelContainer: modelContainer,
+            onLiveScrollChanged: onLiveScrollChanged,
+            onDiscreteScroll: onDiscreteScroll,
+            onPointerMoved: onPointerMoved,
+            onNeedsMoreItems: onNeedsMoreItems,
+            buildBackgroundMenu: buildBackgroundMenu
+        )
     }
 }

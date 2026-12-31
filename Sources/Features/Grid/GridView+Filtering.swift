@@ -252,19 +252,13 @@ extension GridView {
         let indexByID = Dictionary(
             sliced.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first }
         )
-        if isUpdate, !filtered.ids.isEmpty, ShelfMotion.shouldAnimateChange(from: cachedFilteredIDs, to: filtered.ids) {
-            withAnimation(Motion.animation(.pestoMove)) {
-                cachedFilteredItems = filtered.items
-                cachedFilteredIDs = filtered.ids
-                displayedItems = sliced
-                displayedIndexByID = indexByID
-            }
-        } else {
-            cachedFilteredItems = filtered.items
-            cachedFilteredIDs = filtered.ids
-            displayedItems = sliced
-            displayedIndexByID = indexByID
-        }
+        let shouldAnimate = isUpdate && !filtered.ids.isEmpty
+            && ShelfMotion.shouldAnimateChange(from: cachedFilteredIDs, to: filtered.ids)
+        shouldAnimateNextRailDiff = shouldAnimate
+        cachedFilteredItems = filtered.items
+        cachedFilteredIDs = filtered.ids
+        displayedItems = sliced
+        displayedIndexByID = indexByID
         selection.prune(where: isStillOffered)
         if let ids = pendingDelete, !ids.allSatisfy(isStillOffered) { pendingDelete = nil }
         guard isUpdate else { return }
@@ -365,5 +359,38 @@ extension GridView {
         Task {
             await focusAnchor.showActionsWhenReady(for: focusedID, atIndex: focusedIndex, context: place)
         }
+    }
+
+    func canOfferBackgroundMenuNow() -> Bool {
+        !appState.isHistoryLockedNow()
+            && !isConfirmingAction
+            && appState.shelfAuthentication == nil
+            && appState.historyContainer != nil
+    }
+
+    func buildBackgroundContextMenu() -> NSMenu? {
+        guard canOfferBackgroundMenuNow() else { return nil }
+        let session = CardMenuSession()
+        let menu = NSMenu()
+        menu.allowsContextMenuPlugIns = false
+        session.attach(to: menu)
+        let board = pinboards.first { $0.id == appState.selectedCollectionID }
+        if let board, board.isSnippetsSmartCollection {
+            menu.addItem(session.item(title: String(localized: "New Snippet\u{2026}")) {
+                guard canOfferBackgroundMenuNow() else { return }
+                appState.openNewSnippet?()
+            })
+        } else {
+            let targetID = board.flatMap { $0.isSmart ? nil : $0.id }
+            menu.addItem(session.item(title: String(localized: "New Clip\u{2026}")) {
+                guard canOfferBackgroundMenuNow() else { return }
+                appState.openNewClip?(targetID)
+            })
+            menu.addItem(session.item(title: String(localized: "New Snippet\u{2026}")) {
+                guard canOfferBackgroundMenuNow() else { return }
+                appState.openNewSnippet?()
+            })
+        }
+        return menu
     }
 }

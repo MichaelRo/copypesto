@@ -563,33 +563,28 @@ private extension KeyNavCoordinator {
         }
         return chars
     }
+}
 
+extension KeyNavCoordinator {
     func start() {
         guard monitor == nil else { return }
         let center = NotificationCenter.default
-        // Deliver synchronously (`queue: nil`): `NSMenu.popUp` runs in `NSEventTrackingRunLoopMode`, which defers
-        // `OperationQueue.main` blocks until after the menu closes.
+        // Synchronous (`queue: nil`): `NSMenu.popUp` defers `OperationQueue.main` during tracking.
         menuObservers = [
             center.addObserver(forName: NSMenu.didBeginTrackingNotification, object: nil, queue: nil) { [weak self] _ in
                 MainActor.assumeIsolated { self?.activeMenuDepth += 1 }
             },
             center.addObserver(forName: NSMenu.didEndTrackingNotification, object: nil, queue: nil) { [weak self] _ in
-                MainActor.assumeIsolated {
-                    guard let self else { return }
-                    self.activeMenuDepth = max(0, self.activeMenuDepth - 1)
-                }
+                MainActor.assumeIsolated { self?.activeMenuDepth = max(0, (self?.activeMenuDepth ?? 1) - 1) }
             }
         ]
         monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
-            guard let self else { return event }
-            return self.handle(event)
+            self?.handle(event) ?? event
         }
     }
 
     func stop() {
-        for observer in menuObservers {
-            NotificationCenter.default.removeObserver(observer)
-        }
+        menuObservers.forEach(NotificationCenter.default.removeObserver)
         menuObservers.removeAll()
         activeMenuDepth = 0
         guard let obs = monitor else { return }

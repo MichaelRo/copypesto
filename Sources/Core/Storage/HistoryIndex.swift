@@ -55,205 +55,6 @@ public struct HistoryCriteria: Sendable {
     }
 }
 
-/// One clip reduced to compact plain values, so filtering the history for a keystroke reads no SwiftData property at
-/// all: a `@Model` getter costs about 0.65 µs, and the shelf used to make some twenty per clip per keystroke.
-public struct HistoryRow: Sendable {
-    struct Flags: OptionSet, Equatable {
-        let rawValue: UInt8
-        static let nsfw = Flags(rawValue: 1 << 0)
-        static let secret = Flags(rawValue: 1 << 1)
-        static let remote = Flags(rawValue: 1 << 2)
-        static let pinned = Flags(rawValue: 1 << 3)
-        static let template = Flags(rawValue: 1 << 4)
-    }
-
-    public let id: UUID
-    public let modelID: PersistentIdentifier
-    let timestamp: Date
-    public let copiedAt: Date
-    let typeBit: UInt8
-    let flags: Flags
-    let expiresAt: Date?
-    let collectionID: UUID?
-    public let collectionOrder: Int?
-    let tagsLowercased: [String]
-    let mark: ClipMark?
-
-    /// Transient values populated in `init` and replaced by interned table indices when absorbed into `HistoryIndex`.
-    var pendingBundleID: String?
-    var pendingLanguage: String?
-    var bundleIDIndex: UInt16 = 0
-    var languageIndex: UInt16 = 0
-
-    /// Transient folded haystack bytes moved into `HistoryIndex.haystackArena` on insertion so 5,000 rows share one
-    /// contiguous byte buffer instead of 5,000 separate heap allocations.
-    var pendingHaystack: [UInt8]
-    var arenaOffset: Int32 = 0
-    var arenaLength: Int32 = 0
-
-    static let separator: UInt8 = 0x01
-
-    var isNSFW: Bool {
-        flags.contains(.nsfw)
-    }
-
-    var isSecret: Bool {
-        flags.contains(.secret)
-    }
-
-    var isRemote: Bool {
-        flags.contains(.remote)
-    }
-
-    var isPinned: Bool {
-        flags.contains(.pinned)
-    }
-
-    var isTemplate: Bool {
-        flags.contains(.template)
-    }
-
-    func hasSameFilterScope(as other: HistoryRow) -> Bool {
-        typeBit == other.typeBit
-            && bundleIDIndex == other.bundleIDIndex
-            && pendingBundleID == other.pendingBundleID
-            && flags == other.flags
-            && expiresAt == other.expiresAt
-            && collectionID == other.collectionID
-            && collectionOrder == other.collectionOrder
-            && copiedAt == other.copiedAt
-            && tagsLowercased == other.tagsLowercased
-            && mark == other.mark
-    }
-
-    static func typeBit(for raw: String) -> UInt8 {
-        switch raw {
-        case ClipboardType.text.rawValue: 1 << 0
-        case ClipboardType.url.rawValue: 1 << 1
-        case ClipboardType.image.rawValue: 1 << 2
-        case ClipboardType.file.rawValue: 1 << 3
-        case ClipboardType.color.rawValue: 1 << 4
-        case ClipboardType.code.rawValue: 1 << 5
-        default: 1 << 6
-        }
-    }
-
-    public init(_ item: ClipboardItem, includingText: Bool = true) {
-        id = item.id
-        modelID = item.persistentModelID
-        let ts = item.timestamp
-        timestamp = ts
-        let rawType = item.typeRaw
-        typeBit = Self.typeBit(for: rawType)
-        pendingBundleID = item.sourceBundleID
-        var rowFlags: Flags = []
-        if item.isNSFW { rowFlags.insert(.nsfw) }
-        if item.sensitivityRaw != nil { rowFlags.insert(.secret) }
-        if item.isRemote { rowFlags.insert(.remote) }
-        if item.isPinned { rowFlags.insert(.pinned) }
-        let isTemplate = item.isTemplate
-        if isTemplate { rowFlags.insert(.template) }
-        flags = rowFlags
-        expiresAt = item.expiresAt
-        collectionID = item.collectionID
-        let metadata = item.metadata
-        copiedAt = metadata.copiedAt ?? ts
-        collectionOrder = metadata.collectionOrder
-        mark = metadata.mark
-        let tags = metadata.tags
-        var loweredTags = tags.map { $0.lowercased() }
-        if isTemplate, !loweredTags.contains("snippets") {
-            loweredTags.append("snippets")
-        }
-        tagsLowercased = loweredTags
-        pendingLanguage = item.detectedLanguage?.lowercased()
-        guard includingText else {
-            pendingHaystack = []
-            return
-        }
-        pendingHaystack = Self.buildHaystack(
-            item: item, rawType: rawType, metadata: metadata, tags: tags, flags: rowFlags
-        )
-    }
-
-    /// Single-decrypt haystack builder: decrypts `gridPreview` once without populating `PreviewTextCache.foldedEntries`
-    /// (5,000 dead duplicate strings), matching `ClipboardItem.searchableGridPreview` semantics bit-for-bit.
-    private static func buildHaystack(
-        item: ClipboardItem,
-        rawType: String,
-        metadata: ItemMetadata,
-        tags: [String],
-        flags: Flags
-    )
-    -> [UInt8] {
-        let rawPreview = item.gridPreview
-        let foldedPreview: String = if let category = item.sensitivity, item.sensitivityMaskedPreview != nil {
-            SearchMatching.fold("\(rawPreview) \(category.searchName)")
-        } else {
-            SearchMatching.fold(rawPreview)
-        }
-        var bytes: [UInt8] = []
-        bytes.reserveCapacity(foldedPreview.utf8.count + 32)
-        bytes.append(contentsOf: foldedPreview.utf8)
-
-        @inline(__always)
-        func appendFolded(_ text: String?) {
-            bytes.append(Self.separator)
-            if let text, !text.isEmpty {
-                bytes.append(contentsOf: SearchMatching.fold(text).utf8)
-            }
-        }
-        appendFolded(metadata.customTitle)
-        appendFolded(metadata.userNote)
-        for tag in tags {
-            appendFolded(tag)
-        }
-        appendFolded(metadata.ogTitle)
-        appendFolded(metadata.ogSiteName)
-        if flags.contains(.template) {
-            bytes.append(Self.separator)
-            bytes.append(contentsOf: "snippets".utf8)
-        }
-        if !flags.contains(.secret), !flags.contains(.nsfw), metadata.alwaysCovered != true {
-            for label in searchableCardLabels(typeRaw: rawType, text: rawPreview) {
-                appendFolded(label)
-            }
-        }
-        return bytes
-    }
-
-    /// Synthesized display labels rendered on a non-secret card face (symbol name like "Em Dash", tracking carrier
-    /// like "UPS", or smart link provider like "YouTube" / "WhatsApp") so typing any word shown on the card finds it.
-    private static func searchableCardLabels(typeRaw: String, text: String) -> [String] {
-        switch typeRaw {
-        case ClipboardType.text.rawValue:
-            let utf8Count = text.utf8.count
-            guard utf8Count > 0, utf8Count <= 128 else { return [] }
-            let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !trimmed.isEmpty else { return [] }
-            if trimmed.utf8.count <= 32, let glyph = GlyphSpecimen.parse(trimmed),
-               case let .symbol(_, name) = glyph, let name
-            {
-                return [name]
-            }
-            // Tracking numbers are 10–34 ASCII alphanumerics without newlines; skip prose clips cheaply.
-            if (10...34).contains(trimmed.utf8.count), !trimmed.contains("\n"),
-               let entity = EntityCardSpecimen.parseInstant(trimmed),
-               case let .tracking(carrier, _, _) = entity
-            {
-                return [carrier]
-            }
-            return []
-        case ClipboardType.url.rawValue:
-            guard let display = LinkDisplay.parse(text) else { return [] }
-            let shape = CardSpecimen.linkShape(host: display.host, path: display.rest)
-            return shape.searchableProvider.map { [$0] } ?? []
-        default:
-            return []
-        }
-    }
-}
-
 /// The history as rows, newest first, kept up to date from what each save changed. It holds the decrypted, folded text
 /// of every clip in one contiguous byte arena, so it is dropped in O(1) whenever the history locks or is cleared.
 public struct HistoryIndex: Sendable {
@@ -503,6 +304,16 @@ public struct HistoryIndex: Sendable {
             rows[position].arenaOffset = 0
             rows[position].arenaLength = 0
             rows[position].pendingHaystack = []
+            rows[position].flags.remove(.containsDoubleBrace)
+            let shape = rows[position].contentShapeCode
+            let isShellCode = shape == HistoryRow.ContentShapeCode.code.rawValue
+                && languages[Int(rows[position].languageIndex)] == "shell"
+            if shape == HistoryRow.ContentShapeCode.curl.rawValue
+                || shape == HistoryRow.ContentShapeCode.text.rawValue
+                || isShellCode
+            {
+                rows[position].contentShapeCode = HistoryRow.ContentShapeCode.unknown.rawValue
+            }
         }
         hasSearchText = false
     }

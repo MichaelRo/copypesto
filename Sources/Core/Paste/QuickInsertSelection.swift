@@ -26,7 +26,8 @@ public enum QuickInsertSelection {
                 QuickInsertSelection.defaultSource(for: $0)
             },
             isAnimated: @escaping (ClipboardItem) -> Bool = {
-                $0.blob?.mimeType == "com.compuserve.gif" || $0.blob?.mimeType == "public.gif"
+                if let known = $0.uncachedMetadata.isAnimated { return known }
+                return $0.blob?.mimeType == "com.compuserve.gif" || $0.blob?.mimeType == "public.gif"
             },
             fieldMemory: @escaping (ClipboardItem) -> [String: String]? = {
                 $0.sensitivityRaw == nil ? $0.metadata.fieldMemory : nil
@@ -40,128 +41,6 @@ public enum QuickInsertSelection {
             self.isAnimated = isAnimated
             self.fieldMemory = fieldMemory
             self.sourceApp = sourceApp
-        }
-    }
-
-    /// Which collections the quick-insert set carries (ADR 0022).
-    public enum CollectionMode: Equatable, Sendable {
-        case all
-        case custom([UUID])
-    }
-
-    /// What the person chose in iOS Settings for the keyboard and AutoFill (ADR 0022).
-    public struct Options: Equatable, Sendable {
-        public var collectionMode: CollectionMode
-        public var hiddenCollectionIDs: Set<UUID>
-        /// Collections locked on this device (ADR 0003): neither their chips nor their clips are carried.
-        public var lockedCollectionIDs: Set<UUID>
-        public var returnsAfterInsert: Bool
-        public var keyboardSize: KeyboardSize
-        public var accent: WidgetSnapshot.Theme
-        public var keyboardEnabled: Bool
-        public var autoFillEnabled: Bool
-        public var rememberFillIns: Bool
-        /// What the keyboard does with a copy made while it is open (ADR 0022); off unless the keyboard is on.
-        public var capture: KeyboardCaptureSettings
-        /// Pesto's Apple Intelligence switch, carried for the keyboard's Ask (ADR 0022).
-        public var asksWithModel: Bool
-        /// Mirrors `Setting.screenSharingPrivacy` so the keyboard hides during screen capture only when enabled.
-        public var hidesWhileCaptured: Bool
-
-        public var collectionIDs: [UUID] {
-            if case let .custom(ids) = collectionMode { return ids }
-            return []
-        }
-
-        public init(
-            collectionIDs: [UUID] = [],
-            collectionMode: CollectionMode? = nil,
-            hiddenCollectionIDs: Set<UUID> = [],
-            lockedCollectionIDs: Set<UUID> = [],
-            returnsAfterInsert: Bool = true,
-            keyboardSize: KeyboardSize = .system,
-            accent: WidgetSnapshot.Theme = .brand,
-            keyboardEnabled: Bool = true,
-            autoFillEnabled: Bool = true,
-            rememberFillIns: Bool = true,
-            capture: KeyboardCaptureSettings = .off,
-            asksWithModel: Bool = false,
-            hidesWhileCaptured: Bool = false
-        ) {
-            self.collectionMode = collectionMode ?? .custom(collectionIDs)
-            self.hiddenCollectionIDs = hiddenCollectionIDs
-            self.lockedCollectionIDs = lockedCollectionIDs
-            self.returnsAfterInsert = returnsAfterInsert
-            self.keyboardSize = keyboardSize
-            self.accent = accent
-            self.keyboardEnabled = keyboardEnabled
-            self.autoFillEnabled = autoFillEnabled
-            self.rememberFillIns = rememberFillIns
-            self.capture = capture
-            self.asksWithModel = asksWithModel
-            self.hidesWhileCaptured = hidesWhileCaptured
-        }
-
-        /// As the settings hold them: `Setting.keyboardCollections` is `*` for all eligible collections, or ids
-        /// joined by commas; one that does not read as an id, or a repeat, is dropped.
-        public init(
-            storedCollections: String,
-            hiddenCollectionIDs: Set<UUID> = [],
-            lockedCollectionIDs: Set<UUID> = [],
-            returnsAfterInsert: Bool,
-            keyboardSize: KeyboardSize = .system,
-            accent: WidgetSnapshot.Theme = .brand,
-            keyboardEnabled: Bool = true,
-            autoFillEnabled: Bool = true,
-            rememberFillIns: Bool = true,
-            capture: KeyboardCaptureSettings = .off,
-            asksWithModel: Bool = false,
-            hidesWhileCaptured: Bool = false
-        ) {
-            let trimmed = storedCollections.trimmingCharacters(in: .whitespacesAndNewlines)
-            var seen: Set<UUID> = []
-            let mode: CollectionMode = trimmed == QuickInsertPolicy.allCollectionsToken ? .all : .custom(
-                trimmed.split(separator: ",").compactMap {
-                    UUID(uuidString: String($0).trimmingCharacters(in: .whitespacesAndNewlines))
-                }.filter { seen.insert($0).inserted }
-            )
-            self.init(
-                collectionMode: mode, hiddenCollectionIDs: hiddenCollectionIDs,
-                lockedCollectionIDs: lockedCollectionIDs, returnsAfterInsert: returnsAfterInsert,
-                keyboardSize: keyboardSize, accent: accent, keyboardEnabled: keyboardEnabled,
-                autoFillEnabled: autoFillEnabled, rememberFillIns: rememberFillIns, capture: capture,
-                asksWithModel: asksWithModel, hidesWhileCaptured: hidesWhileCaptured
-            )
-        }
-
-        /// The keyboard saves nothing while it is turned off.
-        public var keyboardCapture: KeyboardCaptureSettings {
-            keyboardEnabled ? capture : .off
-        }
-
-        public static func stored(_ ids: [UUID]) -> String {
-            ids.map(\.uuidString).joined(separator: ",")
-        }
-
-        /// Resolves eligible collections in display order, filtering out the auto-created `Snippets` smart collection,
-        /// mobile-hidden collections, and bounding to `QuickInsertPolicy.maxCollections`.
-        public func resolvedCollections(from boards: [Pinboard]) -> [Pinboard] {
-            let eligible: [Pinboard] = switch collectionMode {
-            case .all:
-                boards
-                    .sorted { $0.sortOrder < $1.sortOrder }
-                    .filter {
-                        !$0.isSnippetsSmartCollection && !hiddenCollectionIDs.contains($0.id)
-                            && !lockedCollectionIDs.contains($0.id)
-                    }
-            case let .custom(ids):
-                ids.compactMap { id in
-                    boards.first {
-                        $0.id == id && !hiddenCollectionIDs.contains($0.id) && !lockedCollectionIDs.contains($0.id)
-                    }
-                }
-            }
-            return Array(eligible.prefix(QuickInsertPolicy.maxCollections))
         }
     }
 
@@ -183,10 +62,11 @@ public enum QuickInsertSelection {
     ) throws
         -> QuickInsertSet
     {
+        let ocrKey = recognizedTexts.loadKey()
         let reader = Reader(
             text: text,
             recognizedText: { item in
-                RecognizedText.text(of: item, store: recognizedTexts)
+                RecognizedText.rawText(of: item, store: recognizedTexts, key: ocrKey)
             },
             source: source ?? { defaultSource(for: $0) },
             sourceApp: sourceApp
@@ -200,15 +80,17 @@ public enum QuickInsertSelection {
     ) throws
         -> QuickInsertSet
     {
+        let prefetchBlobs = cleanTextCache?.isEmpty ?? true
         let pinned = try WidgetSnapshotSelection.newestPinned(
-            in: context, locked: options.lockedCollectionIDs, limit: QuickInsertPolicy.scanLimit
+            in: context, locked: options.lockedCollectionIDs,
+            limit: QuickInsertPolicy.scanLimit, prefetchBlobs: prefetchBlobs
         )
         var recent = FetchDescriptor<ClipboardItem>(
             predicate: #Predicate { !$0.isPinned }, sortBy: [SortDescriptor(\.timestamp, order: .reverse)]
         )
         recent.fetchLimit = QuickInsertPolicy.scanLimit
-        recent.relationshipKeyPathsForPrefetching = [\.blob]
-        let chosen = try members(of: options, in: context)
+        if prefetchBlobs { recent.relationshipKeyPathsForPrefetching = [\.blob] }
+        let chosen = try members(of: options, in: context, prefetchBlobs: prefetchBlobs)
         let lists = try lists(
             pinned: pinned, recent: context.fetch(recent), collections: chosen, reader: reader,
             rememberFillIns: options.rememberFillIns, locked: options.lockedCollectionIDs,
@@ -224,10 +106,14 @@ public enum QuickInsertSelection {
         )
     }
 
-    public static func members(of options: Options, in context: ModelContext) throws -> [Members] {
+    public static func members(
+        of options: Options, in context: ModelContext, prefetchBlobs: Bool = true
+    ) throws
+    -> [Members] {
         let boards = try context.fetch(FetchDescriptor<Pinboard>(sortBy: [SortDescriptor(\.sortOrder)]))
         return try members(
-            ofBoards: options.resolvedCollections(from: boards), in: context, locked: options.lockedCollectionIDs
+            ofBoards: options.resolvedCollections(from: boards), in: context,
+            locked: options.lockedCollectionIDs, prefetchBlobs: prefetchBlobs
         )
     }
 
@@ -265,13 +151,15 @@ public enum QuickInsertSelection {
         cleanTextCache: CleanTextCache? = nil
     )
     -> (entries: [QuickInsertEntry], collections: [QuickInsertCollection]) {
+        let cacheGeneration = cleanTextCache?.currentGeneration
         var state = SelectionBuildState(
             budget: QuickInsertPolicy.maxTotalBytes,
             extras: ExtraBudgets(),
             rememberFillIns: rememberFillIns,
             locked: locked,
             reader: reader,
-            cleanTextCache: cleanTextCache
+            cleanTextCache: cleanTextCache,
+            cacheGeneration: cacheGeneration
         )
         // Pins outside a collection, then recent clips, then pins a collection holds: those have a place of their own.
         state.addPins(pinned.filter { $0.collectionID == nil })
@@ -287,7 +175,10 @@ public enum QuickInsertSelection {
         let (extra, carried) = collectCollections(
             collections, chosen: &chosen, makeEntry: { state.makeEntry($0, section: .collection) }
         )
-        cleanTextCache?.retain(only: chosen, keepingImages: state.inspectedImageIDs)
+        cleanTextCache?.retain(
+            only: chosen, keepingImages: state.inspectedImageIDs, keepingInspected: state.inspectedTextIDs,
+            expectedGeneration: cacheGeneration
+        )
         return (state.pins + state.snippets + state.latest + extra, carried)
     }
 
@@ -298,8 +189,10 @@ public enum QuickInsertSelection {
         let locked: Set<UUID>
         let reader: Reader
         let cleanTextCache: CleanTextCache?
+        let cacheGeneration: UInt64?
         var pins: [QuickInsertEntry] = []
         var inspectedImageIDs: Set<UUID> = []
+        var inspectedTextIDs: Set<UUID> = []
         var snippets: [QuickInsertEntry] = []
         var latest: [QuickInsertEntry] = []
         var chosen: Set<UUID> = []
@@ -327,7 +220,8 @@ public enum QuickInsertSelection {
                 ), extras.pictures < QuickInsertPolicy.maxPictures else { return nil }
                 inspectedImageIDs.insert(item.id)
                 return QuickInsertSelection.makeImageEntry(
-                    item, section: section, reader: reader, budgets: &extras, cleanTextCache: cleanTextCache
+                    item, section: section, reader: reader, budgets: &extras,
+                    cleanTextCache: cleanTextCache, cacheGeneration: cacheGeneration
                 )
             }
             if section != .pinned {
@@ -338,9 +232,11 @@ public enum QuickInsertSelection {
                 return nil
             }
             guard item.byteSize <= QuickInsertPolicy.maxEntryBytes,
-                  let body = QuickInsertSelection.cleanText(
-                      for: item, reader: reader, budget: budget, cache: cleanTextCache
-                  ) else { return nil }
+                  item.byteSize <= budget else { return nil }
+            inspectedTextIDs.insert(item.id)
+            guard let body = QuickInsertSelection.cleanText(
+                for: item, reader: reader, budget: budget, cache: cleanTextCache, cacheGeneration: cacheGeneration
+            ) else { return nil }
             let cost = EncodedText.bytes(body)
             let isSnippet = item.isPinned && TemplateExpander.containsPlaceholders(body)
             let targetSection: QuickInsertEntry.Section = (section == .pinned && isSnippet) ? .snippets : section
@@ -369,19 +265,31 @@ public enum QuickInsertSelection {
         for item: ClipboardItem,
         reader: Reader,
         budget: Int,
-        cache: CleanTextCache?
+        cache: CleanTextCache?,
+        cacheGeneration: UInt64?
     )
     -> String? {
-        if let cached = cache?.verifiedText(for: item) {
-            guard !cached.isEmpty, cached.utf8.count <= QuickInsertPolicy.maxEntryBytes,
-                  EncodedText.bytes(cached) <= budget else { return nil }
-            return cached
+        if let verdict = cache?.textVerdict(for: item) {
+            switch verdict {
+            case .rejected:
+                return nil
+            case let .clean(cached):
+                guard !cached.isEmpty, cached.utf8.count <= QuickInsertPolicy.maxEntryBytes,
+                      EncodedText.bytes(cached) <= budget else { return nil }
+                return cached
+            }
         }
-        guard let body = reader.text(item), !body.isEmpty,
-              body.utf8.count <= QuickInsertPolicy.maxEntryBytes else { return nil }
-        guard EncodedText.bytes(body) <= budget,
-              SensitiveContentDetector.detectAnywhere(in: body) == nil else { return nil }
-        cache?.store(body, for: item)
+        guard let body = reader.text(item) else { return nil }
+        guard !body.isEmpty, body.utf8.count <= QuickInsertPolicy.maxEntryBytes else {
+            cache?.storeRejected(for: item, expectedGeneration: cacheGeneration)
+            return nil
+        }
+        guard EncodedText.bytes(body) <= budget else { return nil }
+        guard SensitiveContentDetector.detectAnywhere(in: body) == nil else {
+            cache?.storeRejected(for: item, expectedGeneration: cacheGeneration)
+            return nil
+        }
+        cache?.store(body, for: item, expectedGeneration: cacheGeneration)
         return body
     }
 }
@@ -443,29 +351,47 @@ private extension QuickInsertSelection {
 
     private static func makeImageEntry(
         _ item: ClipboardItem, section: QuickInsertEntry.Section, reader: Reader, budgets: inout ExtraBudgets,
-        cleanTextCache: CleanTextCache? = nil
+        cleanTextCache: CleanTextCache? = nil, cacheGeneration: UInt64? = nil
     )
     -> QuickInsertEntry? {
         let previewText = item.displayPreviewText
         let previewLength = previewText.utf8.count
         let rawOCR: String?
-        if let cached = cleanTextCache?.verifiedImageOCR(for: item, previewLength: previewLength) {
+        let revision: String?
+        let animated: Bool
+        if let cached = cleanTextCache?.verifiedImage(for: item, previewLength: previewLength) {
             guard cached.isClean else { return nil }
             rawOCR = cached.ocrText
+            revision = cached.thumbnailRevision ?? reader.thumbnailRevision(item)
+            animated = cached.isAnimated ?? reader.isAnimated(item)
         } else {
             guard SensitiveContentDetector.detectAnywhere(in: previewText) == nil else {
-                cleanTextCache?.storeImageOCR(isClean: false, ocrText: nil, previewLength: previewLength, for: item)
+                cleanTextCache?.storeImage(
+                    verdict: .init(isClean: false, ocrText: nil, thumbnailRevision: nil, isAnimated: nil),
+                    previewLength: previewLength, for: item, expectedGeneration: cacheGeneration
+                )
                 return nil
             }
             let loadedOCR = reader.recognizedText(item)
             if let loadedOCR, SensitiveContentDetector.detectAnywhere(in: loadedOCR) != nil {
-                cleanTextCache?.storeImageOCR(isClean: false, ocrText: nil, previewLength: previewLength, for: item)
+                cleanTextCache?.storeImage(
+                    verdict: .init(isClean: false, ocrText: nil, thumbnailRevision: nil, isAnimated: nil),
+                    previewLength: previewLength, for: item, expectedGeneration: cacheGeneration
+                )
                 return nil
             }
-            cleanTextCache?.storeImageOCR(isClean: true, ocrText: loadedOCR, previewLength: previewLength, for: item)
+            let resolvedRevision = reader.thumbnailRevision(item)
+            let resolvedAnimated = reader.isAnimated(item)
+            cleanTextCache?.storeImage(
+                verdict: .init(
+                    isClean: true, ocrText: loadedOCR, thumbnailRevision: resolvedRevision, isAnimated: resolvedAnimated
+                ),
+                previewLength: previewLength, for: item, expectedGeneration: cacheGeneration
+            )
             rawOCR = loadedOCR
+            revision = resolvedRevision
+            animated = resolvedAnimated
         }
-        let revision = reader.thumbnailRevision(item)
         let trimmed = rawOCR?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let ocr = trimmed.isEmpty ? nil : budgets.boundedPictureText(trimmed)
         guard revision != nil || ocr != nil else { return nil }
@@ -478,7 +404,7 @@ private extension QuickInsertSelection {
             fromAnotherDevice: item.syncOrigin != nil || item.isRemote,
             customTitle: boundedTitle(item.customTitle), ogTitle: nil,
             date: item.timestamp, source: src.name, sourceIsThisDevice: src.isThisDevice,
-            recognizedText: ocr, isAnimated: reader.isAnimated(item),
+            recognizedText: ocr, isAnimated: animated,
             sourceBundleID: look.bundleID, sourceColorHex: look.colorHex, pictureSignals: item.metadata.pictureSignals,
             thumbnailRevision: revision
         )

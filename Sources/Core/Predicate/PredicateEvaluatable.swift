@@ -24,6 +24,8 @@ public protocol PredicateEvaluatable {
     var mark: ClipMark? { get }
     var timestamp: Date { get }
     var mimeType: String? { get }
+    /// Cached animation verdict from sealed metadata so image content-shape checks avoid faulting `ClipboardBlob`.
+    var knownIsAnimated: Bool? { get }
 }
 
 public extension PredicateEvaluatable {
@@ -36,6 +38,10 @@ public extension PredicateEvaluatable {
     }
 
     var mark: ClipMark? {
+        nil
+    }
+
+    var knownIsAnimated: Bool? {
         nil
     }
 }

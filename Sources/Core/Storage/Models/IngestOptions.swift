@@ -97,25 +97,35 @@ extension StorageService {
         let finish: () -> Void
     }
 
-    func applyMetadata(
-        _ item: ClipboardItem,
-        _ readings: PictureFingerprint.Readings,
-        _ judgedLater: Bool,
-        _ hasSensitivity: Bool,
-        _ text: String,
-        _ localURLTitle: String? = nil
-    ) {
-        if readings.describesPicture { item.updateMetadata(readings.store) }
-        if item.type == .url, !judgedLater, !hasSensitivity, !item.isAlwaysCovered, !item.isNSFW,
-           let localURLTitle,
+    struct MetadataApplication {
+        let readings: PictureFingerprint.Readings
+        let judgedLater: Bool
+        let hasSensitivity: Bool
+        let text: String
+        let localURLTitle: String?
+        let storedMimeType: String
+    }
+
+    func applyMetadata(_ item: ClipboardItem, _ input: MetadataApplication) {
+        let isImage = item.type == .image
+        let isAnimatedImage = isImage
+            && (input.storedMimeType == "com.compuserve.gif" || input.storedMimeType == "public.gif")
+        if input.readings.describesPicture || isImage {
+            item.updateMetadata { metadata in
+                if input.readings.describesPicture { input.readings.store(in: &metadata) }
+                if isImage { metadata.isAnimated = isAnimatedImage }
+            }
+        }
+        if item.type == .url, !input.judgedLater, !input.hasSensitivity, !item.isAlwaysCovered, !item.isNSFW,
+           let localURLTitle = input.localURLTitle,
            SensitiveContentDetector.detectAnywhere(in: localURLTitle) == nil
         {
             item.updateMetadata { metadata in
                 if metadata.ogTitle == nil { metadata.ogTitle = localURLTitle }
             }
         }
-        guard item.type == .text, !judgedLater, !hasSensitivity, !item.isAlwaysCovered,
-              let hint = CardEntityHintExtractor.extract(from: text) else { return }
+        guard item.type == .text, !input.judgedLater, !input.hasSensitivity, !item.isAlwaysCovered,
+              let hint = CardEntityHintExtractor.extract(from: input.text) else { return }
         item.updateMetadata { $0.entityHint = hint }
     }
 }

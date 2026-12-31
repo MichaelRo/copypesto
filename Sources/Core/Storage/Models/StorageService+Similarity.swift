@@ -166,35 +166,83 @@ public extension StorageService {
             sortBy: [SortDescriptor(\.timestamp, order: .reverse)]
         )
         descriptor.fetchLimit = batch
-        let items = try modelContext.fetch(descriptor)
-        var signed = 0
-        var lastExamined: Date?
-        var examinedAtLastTimestamp = cursor == nil ? Set<UUID>() : excluding
-        for item in items where !excluding.contains(item.id) {
-            if Task.isCancelled || epoch != similarityEpoch { break }
-            if item.timestamp != lastExamined {
-                lastExamined = item.timestamp
-                examinedAtLastTimestamp = item.timestamp == cursor ? excluding : []
-            }
-            examinedAtLastTimestamp.insert(item.id)
-            guard item.metadata.signature == nil, !item.metadataIsUnreadable,
-                  let data = item.blob?.decryptedData(), let text = String(data: data, encoding: .utf8),
-                  isSignable(item, text: text), let signature = TextSignature.make(from: text) else { continue }
-            item.updateMetadata { $0.signature = signature.values }
-            if epoch == similarityEpoch, !Task.isCancelled {
-                similarity.insert(signature, for: item.id)
-            }
-            signed += 1
-            if signed == limit { break }
+        // Scan in a read-only ephemeral context inside autoreleasepool so bulk scanning never retains hundreds of
+        // faulted ClipboardItem/ClipboardBlob objects in StorageService.modelContext, then persist only newly signed
+        // rows on `self.modelContext` so already-registered items stay coherent and never clobber signatures (P0-6).
+        let scan = try scanUnsignedClips(SigningScanRequest(
+            descriptor: descriptor, cursor: cursor, excluding: excluding, limit: limit, batch: batch, epoch: epoch
+        ))
+        if !scan.writes.isEmpty {
+            try persistSignatures(scan.writes, epoch: epoch)
         }
+        return SigningPass(nextCursor: scan.nextCursor, skippingIDs: scan.nextSkipping, isFinished: scan.finished)
+    }
+
+    private struct SigningScanRequest {
+        let descriptor: FetchDescriptor<ClipboardItem>
+        let cursor: Date?
+        let excluding: Set<UUID>
+        let limit: Int
+        let batch: Int
+        let epoch: UInt64
+    }
+
+    private struct SigningScanResult {
+        let writes: [(UUID, TextSignature)]
+        let nextCursor: Date?
+        let nextSkipping: Set<UUID>
+        let finished: Bool
+    }
+
+    private func scanUnsignedClips(_ request: SigningScanRequest) throws -> SigningScanResult {
+        try autoreleasepool {
+            let scanContext = ModelContext(modelContainer)
+            let items = try scanContext.fetch(request.descriptor)
+            var writes: [(UUID, TextSignature)] = []
+            var lastExamined: Date?
+            var examinedAtLastTimestamp = request.cursor == nil ? Set<UUID>() : request.excluding
+            for item in items where !request.excluding.contains(item.id) {
+                if Task.isCancelled || request.epoch != similarityEpoch { break }
+                if item.timestamp != lastExamined {
+                    lastExamined = item.timestamp
+                    examinedAtLastTimestamp = item.timestamp == request.cursor ? request.excluding : []
+                }
+                examinedAtLastTimestamp.insert(item.id)
+                guard let meta = item.uncachedMetadataIfReadable, meta.signature == nil,
+                      let data = item.blob?.decryptedData(), let text = String(data: data, encoding: .utf8),
+                      isSignable(item, text: text), let signature = TextSignature.make(from: text) else { continue }
+                writes.append((item.id, signature))
+                if writes.count == request.limit { break }
+            }
+            let nextCursor = lastExamined ?? request.cursor
+            let nextSkipping = nextCursor != nil ? examinedAtLastTimestamp : []
+            let finished = !Task.isCancelled && request.epoch == similarityEpoch
+                && items.count < request.batch && writes.count < request.limit
+            return SigningScanResult(
+                writes: writes, nextCursor: nextCursor, nextSkipping: nextSkipping, finished: finished
+            )
+        }
+    }
+
+    private func persistSignatures(_ writes: [(UUID, TextSignature)], epoch: UInt64) throws {
+        guard !Task.isCancelled, epoch == similarityEpoch else { return }
+        var committed: [(UUID, TextSignature)] = []
+        committed.reserveCapacity(writes.count)
+        for (clipID, signature) in writes {
+            if Task.isCancelled || epoch != similarityEpoch { break }
+            var fetchOne = FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.id == clipID })
+            fetchOne.fetchLimit = 1
+            guard let liveItem = try modelContext.fetch(fetchOne).first,
+                  let meta = liveItem.uncachedMetadataIfReadable, meta.signature == nil else { continue }
+            liveItem.updateMetadata { $0.signature = signature.values }
+            committed.append((clipID, signature))
+        }
+        guard !committed.isEmpty else { return }
         try saveOrRollback()
-        let nextCursor = lastExamined ?? cursor
-        let nextSkipping = nextCursor != nil ? examinedAtLastTimestamp : []
-        return SigningPass(
-            nextCursor: nextCursor,
-            skippingIDs: nextSkipping,
-            isFinished: !Task.isCancelled && epoch == similarityEpoch && items.count < batch && signed < limit
-        )
+        guard !Task.isCancelled, epoch == similarityEpoch else { return }
+        for (clipID, signature) in committed {
+            similarity.insert(signature, for: clipID)
+        }
     }
 
     /// Where the next idle step of signing starts, and whether every clip has been looked at.

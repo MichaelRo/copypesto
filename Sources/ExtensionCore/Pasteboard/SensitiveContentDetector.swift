@@ -34,6 +34,15 @@ public enum SensitiveContentDetector {
     /// `relaxingHeuristics` skips the three guesses a person can overrule with Not a Secret (the entropy check,
     /// `name = secret` assignments and `password:` lines, ADR 0003); every exact matcher still runs.
     public static func detect(in payload: String, relaxingHeuristics: Bool = false) -> Result? {
+        detect(in: payload, relaxingHeuristics: relaxingHeuristics, knownStructured: nil)
+    }
+
+    private static func detect(
+        in payload: String,
+        relaxingHeuristics: Bool,
+        knownStructured: Bool?
+    )
+    -> Result? {
         let trimmed = payload.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
         // Use utf8.count (bytes), not count (Unicode scalars) — emoji-dense strings pass the
@@ -41,19 +50,24 @@ public enum SensitiveContentDetector {
         guard trimmed.utf8.count <= maxWindowBytes else {
             return detectInWindows(of: trimmed, relaxingHeuristics: relaxingHeuristics)
         }
-        return match(in: trimmed, relaxingHeuristics: relaxingHeuristics)
+        return match(in: trimmed, relaxingHeuristics: relaxingHeuristics, knownStructured: knownStructured)
     }
 
     /// What Treat as Secret stores (ADR 0003): the whole preview is masked, since no matcher says what part is secret.
     public static let markedSecret = Result(category: .markedSecret, maskedPreview: dotsOnlyMask)
 
-    private static func match(in trimmed: String, relaxingHeuristics relaxed: Bool) -> Result? {
+    private static func match(
+        in trimmed: String,
+        relaxingHeuristics relaxed: Bool,
+        knownStructured: Bool? = nil
+    )
+    -> Result? {
         if let cc = creditCardMatch(trimmed) ?? embeddedCardMatch(trimmed) { return cc }
         if let priv = privateKeyMatch(trimmed) { return priv }
         if let jwt = jwtMatch(trimmed) { return jwt }
         if let oauth = oauthTokenMatch(trimmed) { return oauth }
         if let ssn = ssnMatch(trimmed) { return ssn }
-        if !isStructuredDocumentOrMarkdown(trimmed) {
+        if !(knownStructured ?? isStructuredDocumentOrMarkdown(trimmed)) {
             if !relaxed, let pw = passwordLineMatch(trimmed) { return pw }
             if let hash = passwordHashMatch(trimmed) { return hash }
             if !relaxed, let assigned = secretAssignmentMatch(trimmed) { return assigned }
@@ -62,32 +76,6 @@ public enum SensitiveContentDetector {
         if !relaxed, let key = apiKeyMatch(trimmed) { return key }
 
         return nil
-    }
-
-    private static func isStructuredDocumentOrMarkdown(_ text: String) -> Bool {
-        let lines = text.split(whereSeparator: \.isNewline)
-            .map { $0.trimmingCharacters(in: .whitespaces) }
-            .filter { !$0.isEmpty }
-        guard lines.count >= 3 else { return false }
-
-        let totalWords = text.split(whereSeparator: \.isWhitespace).count
-        guard totalWords >= 20 else { return false }
-
-        let hasHeading = text.range(of: #"(?m)^#{1,6}\s+\S+"#, options: .regularExpression) != nil
-        if hasHeading { return true }
-
-        let paragraphs = text.components(separatedBy: "\n\n")
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .filter { !$0.isEmpty }
-        if paragraphs.count >= 2 {
-            let proseParagraphs = paragraphs.filter { para in
-                para.split(whereSeparator: \.isWhitespace).count >= 6 &&
-                    (para.contains(".") || para.contains(","))
-            }
-            if proseParagraphs.count >= 2 { return true }
-        }
-
-        return false
     }
 
     private static func detectInWindows(of text: String, relaxingHeuristics: Bool) -> Result? {
@@ -143,20 +131,31 @@ public enum SensitiveContentDetector {
     /// that cannot possibly match any additional detector beyond the whole-text pass, preserving identical results at
     /// 10–50× lower CPU cost.
     public static func detectAnywhere(in text: String) -> Result? {
-        if let whole = detect(in: text) { return whole }
-        guard text.utf8.count <= maxLineScanBytes else { return nil }
         let trimmedWhole = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedWhole.isEmpty else { return nil }
-        let skippedStructuredRules = trimmedWhole.utf8.count > maxWindowBytes
-            || isStructuredDocumentOrMarkdown(trimmedWhole)
+        let withinWindow = trimmedWhole.utf8.count <= maxWindowBytes
+        let isStructured = withinWindow ? isStructuredDocumentOrMarkdown(trimmedWhole) : false
+        if let whole = detect(
+            in: trimmedWhole,
+            relaxingHeuristics: false,
+            knownStructured: withinWindow ? isStructured : nil
+        ) {
+            return whole
+        }
+        guard text.utf8.count <= maxLineScanBytes else { return nil }
+        let skippedStructuredRules = !withinWindow || isStructured
         for line in text.split(whereSeparator: \.isNewline) where lineMayMatchSecret(
             line, checkStructured: skippedStructuredRules
         ) {
-            if let found = detect(in: String(line)) { return found }
+            if let found = detect(in: String(line), relaxingHeuristics: false, knownStructured: false) {
+                return found
+            }
         }
         let tokens = text.split(whereSeparator: \.isWhitespace)
         for word in tokens where word.utf8.count >= 8 && tokenMayMatchSecret(word) {
-            if let found = detect(in: String(word)) { return found }
+            if let found = detect(in: String(word), relaxingHeuristics: false, knownStructured: false) {
+                return found
+            }
         }
         return splitCardMatch(in: tokens)
     }
@@ -475,59 +474,5 @@ public enum SensitiveContentDetector {
             let p = Double(count) / length
             return acc - p * log2(p)
         }
-    }
-
-    /// The card wears the category as a badge, so the mask is dots and, where there is one, a count: a label in the
-    /// text
-    /// said the same thing twice.
-    public static let dotsOnlyMask = "••••"
-
-    static func hiddenCountMask(_ count: Int) -> String {
-        "•••• (" + String(localized: "\(count) characters hidden") + ")"
-    }
-
-    /// Formats a mask for a sensitive clip category at render time, for a clip that stored none.
-    public static func localizedMask(for category: SensitivityCategory, count: Int? = nil) -> String {
-        switch category {
-        case .creditCard: "•••• •••• •••• ••••"
-        case .ssn: "•••-••-••••"
-        case .jwt, .apiKey:
-            if let count, count > 0 { hiddenCountMask(count) } else { dotsOnlyMask }
-        case .oauthToken, .privateKey, .password: dotsOnlyMask
-        case .credential: String(localized: "Hidden credential")
-        case .markedSecret: dotsOnlyMask
-        }
-    }
-
-    private static let oldCountMasks: [NSRegularExpression] = [
-        #"^API key •••• \((\d+) characters? hidden\)$"#,
-        #"^JWT \((\d+) characters?, 3 parts\)$"#,
-        #"^Password hash \((\d+) characters?\)$"#
-    ].compactMap { try? NSRegularExpression(pattern: $0) }
-
-    /// A mask stored by an older version, in the form the card shows now. A mask already in the new form, or one that
-    /// carries information the badge does not (a vendor, the last four digits, the app that hid it), comes back as it
-    /// was, so the rewrite is idempotent.
-    public static func modernisedMask(_ mask: String) -> String {
-        switch mask {
-        case "Password line (hidden)", "Secret assignment (hidden)", "Access token (hidden)",
-             "•••• (private key hidden)":
-            return dotsOnlyMask
-        case "•••-••-•••• (SSN)": return "•••-••-••••"
-        case _ where mask.hasPrefix("🔒 ") && mask.hasSuffix("PRIVATE KEY"): return dotsOnlyMask
-        default: break
-        }
-        if mask.hasSuffix(" (card number in text)") {
-            return String(mask.dropLast(" (card number in text)".count))
-        }
-        let range = NSRange(mask.startIndex..., in: mask)
-        for regex in oldCountMasks {
-            if let match = regex.firstMatch(in: mask, range: range),
-               let digits = Range(match.range(at: 1), in: mask), let count = Int(mask[digits])
-            {
-                return hiddenCountMask(count)
-            }
-        }
-        return mask
     }
 }

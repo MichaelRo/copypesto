@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+import CryptoKit
 import Foundation
 
 /// Copy Recognized Text on a picture (ADR 0009): how much of the text Pesto keeps, and which pictures offer it. The one
@@ -47,10 +48,24 @@ public enum RecognizedText {
     /// The text to write, nil when the picture does not offer it, its file will not open, or the text holds a secret.
     /// A file that will not open is not replaced by the preview.
     public static func text(of item: ClipboardItem, store: RecognizedTextStore = RecognizedTextStore()) -> String? {
+        guard let raw = rawText(of: item, store: store),
+              SensitiveContentDetector.detectAnywhere(in: raw) == nil else { return nil }
+        return raw
+    }
+
+    /// Loads eligible recognized text using an optional caller-hoisted key without running `SensitiveContentDetector`
+    /// (for callers like `QuickInsertSelection` that already run `detectAnywhere` on the returned string once).
+    static func rawText(
+        of item: ClipboardItem,
+        store: RecognizedTextStore = RecognizedTextStore(),
+        key: SymmetricKey? = nil
+    )
+    -> String? {
         guard isEligible(item) else { return nil }
-        let text = store.exists(for: item.id) ? store.load(for: item.id) : wholePreview(of: item)
-        guard let text, SensitiveContentDetector.detectAnywhere(in: text) == nil else { return nil }
-        return text
+        if store.exists(for: item.id) {
+            return key.map { store.load(for: item.id, using: $0) } ?? store.load(for: item.id)
+        }
+        return wholePreview(of: item)
     }
 
     private static func wholePreview(of item: ClipboardItem) -> String? {

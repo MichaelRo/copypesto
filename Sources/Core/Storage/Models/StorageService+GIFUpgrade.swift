@@ -197,6 +197,7 @@ extension StorageService {
             $0.pictureFingerprint = nil
             $0.pictureSignals = signals
             $0.pendingGIFSourceURL = nil
+            $0.isAnimated = true
         }
         if let dimensions {
             item.pixelWidth = dimensions.width

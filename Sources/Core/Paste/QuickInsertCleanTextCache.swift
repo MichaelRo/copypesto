@@ -2,93 +2,166 @@
 import Foundation
 import Synchronization
 
-/// Verified non-secret text carried across rebuilds so an unchanged clip is neither decrypted nor secret-scanned
-/// again (ADR 0022). Eligibility (sensitivity, lock, expiry, collection) is always checked fresh before any lookup.
+/// Verified non-secret text and negative verdicts carried across rebuilds so an unchanged clip is neither decrypted nor
+/// secret-scanned again (ADR 0022, P0-7). Eligibility (sensitivity, lock, expiry, collection) is always checked fresh
+/// before any lookup, and every entry is purged on History Lock and Clear History.
 public final class QuickInsertCleanTextCache: Sendable {
+    public enum TextVerdict: Sendable, Equatable {
+        case clean(String)
+        case rejected
+    }
+
+    public struct ImageVerdict: Sendable, Equatable {
+        public let isClean: Bool
+        public let ocrText: String?
+        public let thumbnailRevision: String?
+        public let isAnimated: Bool?
+    }
+
     private struct CachedText {
         let contentHash: String
         let byteSize: Int
         let textLength: Int
-        let text: String
+        let verdict: TextVerdict
     }
 
     private struct CachedImage {
         let contentHash: String
         let byteSize: Int
         let previewNonce: Data?
+        let metadataNonce: Data?
         let previewLength: Int
-        let ocrText: String?
-        let isClean: Bool
+        let verdict: ImageVerdict
     }
 
-    private let storage = Mutex<[UUID: CachedText]>([:])
-    private let imageStorage = Mutex<[UUID: CachedImage]>([:])
+    private struct State {
+        var generation: UInt64 = 0
+        var texts: [UUID: CachedText] = [:]
+        var images: [UUID: CachedImage] = [:]
+    }
+
+    private let state = Mutex(State())
 
     public init() {}
 
-    func verifiedText(for item: ClipboardItem) -> String? {
+    var currentGeneration: UInt64 {
+        state.withLock(\.generation)
+    }
+
+    func textVerdict(for item: ClipboardItem) -> TextVerdict? {
         guard !item.contentHash.isEmpty else { return nil }
-        return storage.withLock { map in
-            guard let hit = map[item.id],
+        return state.withLock { box in
+            guard let hit = box.texts[item.id],
                   hit.contentHash == item.contentHash,
                   hit.byteSize == item.byteSize,
                   hit.textLength == item.textLength else { return nil }
-            return hit.text
+            return hit.verdict
         }
     }
 
-    func store(_ text: String, for item: ClipboardItem) {
-        guard !item.contentHash.isEmpty else { return }
-        storage.withLock {
-            $0[item.id] = CachedText(
-                contentHash: item.contentHash,
-                byteSize: item.byteSize,
-                textLength: item.textLength,
-                text: text
+    func verifiedText(for item: ClipboardItem) -> String? {
+        guard case let .clean(text) = textVerdict(for: item) else { return nil }
+        return text
+    }
+
+    func store(_ text: String, for item: ClipboardItem, expectedGeneration: UInt64? = nil) {
+        storeVerdict(.clean(text), for: item, expectedGeneration: expectedGeneration)
+    }
+
+    func storeRejected(for item: ClipboardItem, expectedGeneration: UInt64? = nil) {
+        storeVerdict(.rejected, for: item, expectedGeneration: expectedGeneration)
+    }
+
+    func storePrewarmed(
+        _ verdict: TextVerdict,
+        id: UUID,
+        contentHash: String,
+        byteSize: Int,
+        textLength: Int,
+        expectedGeneration: UInt64? = nil
+    ) {
+        guard !contentHash.isEmpty else { return }
+        state.withLock { box in
+            if let expectedGeneration, box.generation != expectedGeneration { return }
+            box.texts[id] = CachedText(
+                contentHash: contentHash,
+                byteSize: byteSize,
+                textLength: textLength,
+                verdict: verdict
             )
         }
     }
 
-    func verifiedImageOCR(for item: ClipboardItem, previewLength: Int) -> (isClean: Bool, ocrText: String?)? {
+    private func storeVerdict(_ verdict: TextVerdict, for item: ClipboardItem, expectedGeneration: UInt64?) {
+        storePrewarmed(
+            verdict,
+            id: item.id,
+            contentHash: item.contentHash,
+            byteSize: item.byteSize,
+            textLength: item.textLength,
+            expectedGeneration: expectedGeneration
+        )
+    }
+
+    func verifiedImage(for item: ClipboardItem, previewLength: Int) -> ImageVerdict? {
         guard !item.contentHash.isEmpty else { return nil }
-        return imageStorage.withLock { map in
-            guard let hit = map[item.id],
+        return state.withLock { box in
+            guard let hit = box.images[item.id],
                   hit.contentHash == item.contentHash,
                   hit.byteSize == item.byteSize,
                   hit.previewNonce == item.previewNonce,
+                  hit.metadataNonce == item.metadataNonce,
                   hit.previewLength == previewLength else { return nil }
-            return (hit.isClean, hit.ocrText)
+            return hit.verdict
         }
     }
 
-    func storeImageOCR(isClean: Bool, ocrText: String?, previewLength: Int, for item: ClipboardItem) {
+    func storeImage(
+        verdict: ImageVerdict,
+        previewLength: Int,
+        for item: ClipboardItem,
+        expectedGeneration: UInt64? = nil
+    ) {
         guard !item.contentHash.isEmpty else { return }
         // Avoid caching a clean nil OCR when the preview is full-length: `finishAnalysis` commits the preview before
         // writing the full recognized-text file, so a concurrent rebuild must re-check once the file lands.
-        if isClean, ocrText == nil, previewLength >= CardPreviewText.previewLength { return }
-        imageStorage.withLock {
-            $0[item.id] = CachedImage(
+        if verdict.isClean, verdict.ocrText == nil, previewLength >= CardPreviewText.previewLength { return }
+        state.withLock { box in
+            if let expectedGeneration, box.generation != expectedGeneration { return }
+            box.images[item.id] = CachedImage(
                 contentHash: item.contentHash,
                 byteSize: item.byteSize,
                 previewNonce: item.previewNonce,
+                metadataNonce: item.metadataNonce,
                 previewLength: previewLength,
-                ocrText: ocrText,
-                isClean: isClean
+                verdict: verdict
             )
         }
     }
 
-    func retain(only ids: Set<UUID>, keepingImages imageIDs: Set<UUID> = []) {
-        storage.withLock { map in
-            map = map.filter { ids.contains($0.key) }
-        }
-        imageStorage.withLock { map in
-            map = map.filter { ids.contains($0.key) || imageIDs.contains($0.key) }
+    func retain(
+        only ids: Set<UUID>,
+        keepingImages imageIDs: Set<UUID> = [],
+        keepingInspected inspected: Set<UUID> = [],
+        expectedGeneration: UInt64? = nil
+    ) {
+        let keptText = ids.union(inspected)
+        state.withLock { box in
+            if let expectedGeneration, box.generation != expectedGeneration { return }
+            box.texts = box.texts.filter { keptText.contains($0.key) }
+            box.images = box.images.filter { ids.contains($0.key) || imageIDs.contains($0.key) }
         }
     }
 
+    public var isEmpty: Bool {
+        state.withLock { $0.texts.isEmpty && $0.images.isEmpty }
+    }
+
     public func removeAll() {
-        storage.withLock { $0.removeAll() }
-        imageStorage.withLock { $0.removeAll() }
+        state.withLock { box in
+            box.generation &+= 1
+            box.texts.removeAll()
+            box.images.removeAll()
+        }
     }
 }

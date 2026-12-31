@@ -170,10 +170,11 @@ extension GridView {
         }
         let query = appState.searchText.trimmingCharacters(in: .whitespaces)
         let filter = shelfFilter
+        let selectedRuleSet = selectedSmartRuleSet
         var smart: ((UUID) -> Bool)?
         var plainCollection: UUID?
-        if let rule = smartCollectionRule {
-            smart = { id in store.item(for: id).map(rule) ?? false }
+        if let ruleSet = selectedRuleSet {
+            smart = { id in store.item(for: id).map { ruleSet.matches($0) } ?? false }
         } else {
             plainCollection = appState.selectedCollectionID.flatMap { id in
                 pinboards.contains { $0.id == id } ? id : nil
@@ -183,7 +184,7 @@ extension GridView {
         let lock = CollectionLock(
             locked: LockedCollections.ids(from: lockedCollectionsStored), opened: appState.openedLockedCollections
         )
-        let lockScope = smart == nil ? plainCollection : nil
+        let lockScope = selectedRuleSet == nil ? plainCollection : nil
         var ids = index.matching(
             HistoryCriteria(
                 hidesSensitive: filter.hidesSensitive, appBundleIDs: filter.appBundleIDs,
@@ -193,7 +194,8 @@ extension GridView {
                 pinnedOnly: appState.showPinnedOnly, query: query,
                 now: now, collectionLock: lock
             ),
-            smartCollection: smart
+            smartRuleSet: selectedRuleSet,
+            fallback: smart
         )
         var result = ids.compactMap(store.item(for:))
         if !query.isEmpty, !query.hasPrefix("@"), !semanticSupplement.isEmpty {
@@ -288,11 +290,15 @@ extension GridView {
         )
     }
 
+    private var selectedSmartRuleSet: PredicateRuleSet? {
+        guard let pid = appState.selectedCollectionID,
+              let pinboard = pinboards.first(where: { $0.id == pid }) else { return nil }
+        return pinboard.compiledRuleSet
+    }
+
     /// The selected smart collection's rule, or nil for a plain collection or none.
     private var smartCollectionRule: ((ClipboardItem) -> Bool)? {
-        guard let pid = appState.selectedCollectionID,
-              let pinboard = pinboards.first(where: { $0.id == pid }),
-              let ruleSet = pinboard.compiledRuleSet else { return nil }
+        guard let ruleSet = selectedSmartRuleSet else { return nil }
         return { ruleSet.matches($0) }
     }
 

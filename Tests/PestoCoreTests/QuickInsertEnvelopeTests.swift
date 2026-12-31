@@ -97,7 +97,7 @@ struct QuickInsertEnvelopeTests {
         }
         #expect(throws: QuickInsertError.damaged) { try QuickInsertEnvelope.open(sealed.prefix(6), with: key) }
         var otherVersion = Data(sealed)
-        otherVersion[8] = 2
+        otherVersion[8] = 3
         #expect(throws: QuickInsertError.damaged) { try QuickInsertEnvelope.open(otherVersion, with: key) }
         var otherPurpose = Data(sealed)
         otherPurpose[0] = UInt8(ascii: "X")

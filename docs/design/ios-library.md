@@ -84,6 +84,9 @@ is not in the line: it sits above the content as a kicker (a link also shows the
 - **Tap** copies (a secret too, without showing it, `localOnly` and gone after two minutes), moves the clip to the
   front, flashes an accent ring, plays the success haptic, says "Copied" in a small toast and to VoiceOver. No Undo on
   a copy. Return copies the focused card.
+- **Tap, with *When you tap a clip* set to Open** (`CardTap`, ADR 0012): a picture opens in Preview, everything else and
+  anything hidden in Clip Details. Each card except a file's carries a Copy button at the end of its foot line
+  (`CardCopyButton`), which goes away while selecting.
 - **Long press** (one order, `CardMenuModel`, ADR 0015): a large preview and a top row of Copy, Share (Show on a hidden
   clip), Pin or Unpin and Delete (destructive, Undo offered), drawn as a palette of four icons (each has its VoiceOver
   label). Below it: Preview or Open, Copy As (the Mac's text transforms for text, code and links; a color's formats;
@@ -121,7 +124,7 @@ is not in the line: it sits above the content as a kicker (a link also shows the
   largest accessibility size on the narrowest iPhone (`SelectionLayoutUITests`).
 - **Keyboard** (iPad): ⌘N new note, ⌘F search, ⌘I details of the focused card, ⌘C copy selected textual clips (outside search/detail/editors), ⇧⌘C copy, ⇧⌘P pin (⌘P is Print), ⌘⌫ delete with a
   confirmation, ⌘Return Ask Pesto (while searching), all in the menu a held ⌘ shows.
-- **VoiceOver**: a card is one element ("Link, copypesto.net, Safari, 4 minutes ago, Pinned"); activating copies (or toggles selection during multi-select);
+- **VoiceOver**: a card is one element ("Link, copypesto.net, Safari, 4 minutes ago, Pinned"); activating copies, or opens with *When you tap a clip* on Open, which adds a named Copy action (or toggles selection during multi-select);
   actions Details, Pin, Share, Show (Hide once shown) and Delete. The detail's picture says its kind, its size and the start of any text read in it.
 
 ### A locked collection (ADR 0003)

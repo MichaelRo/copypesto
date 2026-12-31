@@ -125,7 +125,7 @@ struct MobileHistoryLockTests {
         let note = try await library.add("searchable note")
         try await library.service.ingest(#require(ClipCapture.text(secret)))
         let hidden = try await library.settle()
-        await library.state.secretReveal.show(hidden.id, reason: "test")
+        await library.state.secretReveal.show(hidden, reason: "test")
         library.state.secretReveal.isHiddenByHand = true
         library.state.secretReveal.showUnderCover(note.id)
         await library.state.delete([note.id])

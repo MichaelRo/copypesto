@@ -49,7 +49,7 @@ struct MobileTextEditTests {
         #expect(!library.state.canEditText(secret))
         #expect(await library.state.editText(of: secret, to: "4000 0000 0000 0002") == false)
 
-        await library.state.secretReveal.show(secret.id, reason: "test")
+        await library.state.secretReveal.show(secret, reason: "test")
         #expect(library.state.canEditText(secret))
     }
 
@@ -139,6 +139,26 @@ struct MobileTextEditTests {
         #expect(model.openClipID == item.id)
         #expect(model.textEdit == nil)
         #expect(library.store.item(for: item.id)?.displayPreviewText == "second draft")
+    }
+
+    @Test("Hide saves what was typed into a shown secret before it hides it")
+    func whenASecretIsHiddenWhileTyping_thenTheDraftIsSaved() async throws {
+        let library = try await MobileTestLibrary()
+        try await library.service.ingest(#require(ClipCapture.text("4111 1111 1111 1111")))
+        let secret = try await library.settle()
+        await library.state.secretReveal.show(secret, reason: "test")
+        let model = LibraryModel()
+        library.state.connectTextEdits(to: model)
+        model.open(secret.id)
+        model.type("4000 0000 0000 0002", in: secret.id, original: "4111 1111 1111 1111", revision: secret.contentHash)
+
+        await library.state.hideSecret(secret.id, savingDraftIn: model)
+        try await library.refreshed()
+
+        let saved = try #require(library.store.item(for: secret.id))
+        #expect(!library.state.secretReveal.isShown(saved))
+        let container = try #require(library.state.historyContainer)
+        #expect(await ClipContent.payload(itemID: secret.id, container: container) == Data("4000 0000 0000 0002".utf8))
     }
 
     @Test("the History Lock drops a draft instead of saving it")

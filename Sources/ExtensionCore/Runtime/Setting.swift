@@ -63,6 +63,8 @@ public enum Setting {
     /// iOS: read the clipboard and add what is new when Pesto opens. Off, what is new is offered with the Paste button,
     /// and the clipboard's content is never read.
     public static let addsCopiesOnOpen = SettingKey("addsCopiesOnOpen", default: false)
+    /// What a tap on a card does on iPhone and iPad (`CardTapAction`).
+    public static let cardTapAction = SettingKey("cardTapAction", default: CardTapAction.copy.rawValue)
     /// iOS: the last observed outcome of automatic capture ("working:<epoch>" or "blocked:<epoch>", never content).
     public static let automaticCaptureStatus = SettingKey("automaticCaptureStatus", default: "")
     /// iOS: the clipboard's change count last offered, added or written by Pesto, so one copy is offered once.
@@ -245,7 +247,8 @@ public enum Setting {
         skipSensitiveMedia.name, nsfwMode.name, learnsFromChoices.name, keepsRemoteCopies.name, syncEnabled.name,
         syncIncludesSecrets.name,
         syncFolderPath.name,
-        syncFolderBookmark.name, syncDeviceSerial.name, addsCopiesOnOpen.name, automaticCaptureStatus.name,
+        syncFolderBookmark.name, syncDeviceSerial.name, addsCopiesOnOpen.name, cardTapAction.name,
+        automaticCaptureStatus.name,
         lastSeenPasteboardChange.name, lastConsumedPasteboardChange.name,
         quickInsertEnabled.name, keyboardEnabled.name, autoFillEnabled.name, widgetsEnabled.name,
         showsClipsOutsideWhileLocked.name, keyboardCollections.name, defaultPasteCollectionID.name,

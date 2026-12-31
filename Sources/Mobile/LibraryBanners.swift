@@ -67,7 +67,8 @@ struct LibraryBanners: View {
 
     private var messages: some View {
         Group {
-            if let label = appState.undoOffer {
+            // A preview's own copy is said over an Undo from before, which comes back after it.
+            if let label = appState.undoOffer, !(messagesOnly && appState.notice != nil) {
                 banner {
                     Text(appState.undoOfferNote ?? UndoOfferText.action(label))
                     if !typeSize.isAccessibilitySize { Spacer(minLength: 8) }

@@ -324,7 +324,7 @@ extension MobilePasteboardGlobals {
             #expect(MobileAppState.isProtectedClipboardWrite(for: plain))
 
             #expect(await fixture.state.copyAsync(plain))
-            #expect(!fixture.state.secretReveal.isShown(plain.id))
+            #expect(!fixture.state.secretReveal.isShown(plain))
         }
 
         @Test("quick-copy slots map 1...9 cleanly and block on lock, privacy cover, locked scope, search, and modals")

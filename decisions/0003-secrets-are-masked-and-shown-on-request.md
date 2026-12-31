@@ -89,6 +89,9 @@ covers manually (menu, Shortcuts, Focus filter, optional global shortcut; not pe
   `ItemFootLineView(covered:)` shows age only.
 - Screen-share covered context menus offer only `CardMenuItem.coveredAllowed` (Paste, Paste as Plain Text, Copy, Delete;
   verified by `CoveredMenuWiringTests`) plus Show wired separately. Content-filter blurs keep full management menus.
+- On iPhone and iPad a Show belongs to the text it was asked for (`SecretReveal` keeps the content hash), so text that a
+  sync or an edit puts into a shown secret is hidden, also while no card of it is on screen. Clip Details
+  hides an unshown secret's note, as the Mac's clip window does, in the same words whether or not it has one.
 
 **Locked collections (per device).** `Setting.lockedCollections` stores locked plain-collection ids on this device only
 (never synced or backed up; smart collections cannot be locked). `CollectionLock` enforces:

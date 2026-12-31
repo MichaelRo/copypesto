@@ -160,10 +160,14 @@ struct LibraryPresentations: ViewModifier {
         )
     }
 
-    /// A clip's detail sheet presents its own fill sheet, since a sheet cannot present over a sheet from below.
+    /// A clip's detail sheet and its preview present their own fill sheet, since a sheet cannot present over a sheet
+    /// from below.
     private var fillBinding: Binding<SnippetFillRequest?> {
         Binding(
-            get: { library.openClipID != nil && sizeClass == .compact ? nil : appState.pendingFill },
+            get: {
+                let isCovered = library.previewClipID != nil || library.openClipID != nil && sizeClass == .compact
+                return isCovered ? nil : appState.pendingFill
+            },
             set: { appState.pendingFill = $0 }
         )
     }

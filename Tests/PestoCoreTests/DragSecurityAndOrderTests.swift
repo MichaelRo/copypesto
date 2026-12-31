@@ -142,6 +142,13 @@ struct DragSecurityAndOrderTests {
         )
         #expect(await SealedClipLoader
             .load(itemID: concealedAPIKey.id, container: container, policy: revealedPolicy) == nil)
+        // A sync can put new text into the store before the screen, and so the Show, hears of it.
+        var shownPolicy = revealedPolicy
+        shownPolicy.shownContentHash = secret.contentHash
+        #expect(await SealedClipLoader.load(itemID: secret.id, container: container, policy: shownPolicy) != nil)
+        shownPolicy.shownContentHash = "the text that was shown"
+        #expect(await SealedClipLoader.load(itemID: secret.id, container: container, policy: shownPolicy) == nil)
+        #expect(await SealedClipLoader.load(itemID: normal.id, container: container, policy: shownPolicy) != nil)
         #expect(await SealedClipLoader.load(itemID: nsfw.id, container: container, policy: policy) == nil)
         #expect(await SealedClipLoader.load(itemID: expired.id, container: container, policy: policy) == nil)
         #expect(Setting.stripMetadataOnDragOut.defaultValue == false)

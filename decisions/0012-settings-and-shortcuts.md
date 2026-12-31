@@ -91,10 +91,15 @@ and setup-review experience across Mac and iOS that helps users discover useful 
   shown once ever, with 8 s Undo on setting toggles) and `MobileHabitTips` (2 once-ever iOS library banners: *Add copies
   when Pesto opens* and the AutoFill tip).
 
+- **What a tap does on iPhone and iPad (`Setting.cardTapAction`, `CardTap`):** Copy by default, or Open, per device and
+  never exported. Open shows a picture in Preview, which is where a picture is looked at, and everything else in Clip
+  Details. A secret, shown or not, and any covered clip open in Details, because Preview never shows them (ADR 0003).
+  With Open, each card but a file's carries its own Copy button. Return still copies and Space still opens Details.
+
 ## Consequences
 - Every new searchable setting needs `SettingsIndex` + `.settingsRow`; every new shortcut is a `GlobalShortcut` case.
 - Existing installs keep their stored choices; new installs get 90-day retention and discoverable link previews/remote copies.
-- Tests: `SettingsIndexDriftTests`, `SettingsRegistryTests`, `SettingDefaultsAgreeTests`, `GlobalShortcutTests`,
+- Tests: `CardTapTests`, `CardTapUITests`, `SettingsIndexDriftTests`, `SettingsRegistryTests`, `SettingDefaultsAgreeTests`, `GlobalShortcutTests`,
   `HotkeyRecordingTests`, `OnboardingDefaultsTests`, `OnboardingProgressTests`, `PermissionCompanionTests`,
   `CompanionPlacementTests`, `WelcomePracticeTests`, `StepNavigationTests`, `SetupReviewTests`, `UsageEvidenceTests`,
   `MobileWelcomeTests`.

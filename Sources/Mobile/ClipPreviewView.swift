@@ -42,7 +42,12 @@ struct ClipPreviewView: View {
                 }
             }
             .navigationBarTitleDisplayMode(.inline)
+            .overlay(alignment: .bottom) { LibraryBanners(messagesOnly: true) }
+            .sheet(item: fillBinding) { request in
+                SnippetFillSheet(request: request).presentationDetents([.medium, .large])
+            }
         }
+        .presentationSizing(.page)
         .onChange(of: appState.isHistoryLocked) { _, locked in
             if locked {
                 loaded = nil
@@ -50,6 +55,11 @@ struct ClipPreviewView: View {
                 onDismiss?()
             }
         }
+    }
+
+    /// Copy on a snippet asks its questions here: the library and the detail are under this preview and cannot present.
+    private var fillBinding: Binding<SnippetFillRequest?> {
+        Binding(get: { appState.pendingFill }, set: { appState.pendingFill = $0 })
     }
 
     private func preview(for item: ClipboardItem) -> some View {
@@ -88,6 +98,7 @@ struct ClipPreviewView: View {
             }
         }
         .background((isImage && isChromeHidden ? Color.black : ground).ignoresSafeArea())
+        .accessibilityIdentifier(MobileAccessibilityID.clipPreview)
         .navigationTitle(isChromeHidden ? "" : item.type.presentation.label)
         .toolbar { toolbar(item, concealment: concealment, content: current?.content) }
         .toolbar(isImage && isChromeHidden ? .hidden : .visible, for: .navigationBar)
@@ -206,7 +217,9 @@ struct ClipPreviewView: View {
         ToolbarItemGroup(placement: .primaryAction) {
             Button("Copy", systemImage: "doc.on.doc") {
                 Task {
-                    if await appState.copyAsync(item) { library.didCopy(item.id) }
+                    guard await appState.copyAsync(item) else { return }
+                    library.didCopy(item.id)
+                    Announcer.announce(String(localized: "Copied"))
                 }
             }
             if item.type == .image, !concealment.isConcealed, isCollectionAllowed(for: item),

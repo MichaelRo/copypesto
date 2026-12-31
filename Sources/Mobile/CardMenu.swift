@@ -68,7 +68,7 @@ struct CardMenu: View {
             (item.sensitivityRaw != nil && card.concealment.isConcealed && card.appState.secretReveal
                 .canAuthenticate)
         if canShow { return .canShow }
-        let canHide = (item.sensitivityRaw != nil && card.appState.secretReveal.isShown(item.id))
+        let canHide = (item.sensitivityRaw != nil && card.appState.secretReveal.isShown(item))
             || (item.isNSFW && card.appState.secretReveal.isNSFWShown(item.id))
         return canHide ? .canHide : .none
     }

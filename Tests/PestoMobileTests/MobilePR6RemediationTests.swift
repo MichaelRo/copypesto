@@ -90,6 +90,10 @@ struct MobilePR6RemediationTests {
         )
         let baseAppearance = ClipCard.Appearance(themeRaw: "system", darkThemeRaw: "system", linkPreviews: true)
         let toggledPreviews = ClipCard.Appearance(themeRaw: "system", darkThemeRaw: "system", linkPreviews: false)
+        let openingTaps = ClipCard.Appearance(
+            themeRaw: "system", darkThemeRaw: "system", linkPreviews: true, tapAction: .open
+        )
+        #expect(baseAppearance != openingTaps, "a card on screen is drawn again when the tap setting changes")
         let collectionID = UUID()
         let neighborID = UUID()
 

@@ -4,8 +4,8 @@ import SwiftUI
 import UIKit
 
 /// One clip as a Pesto card: the content is the card, one quiet line of facts at its foot. A tap copies (a secret too,
-/// without showing it), a long press opens the menu, a drag hands the content to another app unless the card is
-/// covered (ADR 0003).
+/// without showing it) or, when the person chose Open, opens the clip (`CardTap`). A long press opens the menu, a drag
+/// hands the content to another app unless the card is covered (ADR 0003).
 struct ClipCard: View {
     let item: ClipboardItem
     let width: CGFloat
@@ -99,13 +99,7 @@ struct ClipCard: View {
             .contentShape(shape)
             .contentShape(.contextMenuPreview, shape)
             .contentShape(.dragPreview, shape)
-            .onTapGesture {
-                if library.isSelecting {
-                    library.toggleSelection(item.id)
-                } else {
-                    copy()
-                }
-            }
+            .onTapGesture { tap() }
             .onKeyPress(.return) {
                 if library.isSelecting {
                     library.toggleSelection(item.id)
@@ -135,7 +129,7 @@ struct ClipCard: View {
             .focusedValue(\.clipCommands, isFocused ? commands : nil)
             .task(id: CardMediaState.Key(
                 id: item.id,
-                isShown: appState.secretReveal.isShown(item.id),
+                isShown: appState.secretReveal.isShown(item),
                 byteSize: item.byteSize,
                 contentHash: item.contentHash,
                 isConcealed: concealment.isConcealed,
@@ -144,7 +138,7 @@ struct ClipCard: View {
                 allowsLinkPreview: item.type == .url && appearance.linkPreviews ? !appState.showsWelcome : true
             )) {
                 await media.load(
-                    item, container: appState.historyContainer, isShown: appState.secretReveal.isShown(item.id),
+                    item, container: appState.historyContainer, isShown: appState.secretReveal.isShown(item),
                     isConcealed: concealment.isConcealed,
                     fetchPreview: { hasImage in
                         await appState.loadLinkPreview(for: item, hasStoredImage: hasImage)
@@ -191,9 +185,7 @@ struct ClipCard: View {
                 }
             }
             .onChange(of: SecretResetKey(item)) { _, _ in
-                if appState.secretReveal.isShown(item.id) {
-                    appState.secretReveal.hide(item.id)
-                }
+                appState.secretReveal.hide(item.id)
                 if item.isNSFW || item.isAlwaysCovered {
                     appState.secretReveal.hideNSFW(item.id)
                 }
@@ -231,6 +223,7 @@ struct ClipCard: View {
                 )
                 .environment(\.clipRevision, revision ?? Revision(item))
                 .environment(\.cardShowsMarkDot, markStyle(face: face).showsDot)
+                .environment(\.cardFootReserve, showsCopyButton && !isMenuPreview ? CardCopyButton.footReserve : 0)
             }
             .clipShape(shape)
             .background { cardBackground(face: face) }
@@ -249,6 +242,11 @@ struct ClipCard: View {
                         .background(Circle().fill(isSelected ? Color.clear : Color.black.opacity(0.25)))
                         .padding(8)
                         .accessibilityHidden(true)
+                }
+            }
+            .overlay(alignment: .bottomTrailing) {
+                if showsCopyButton, !isMenuPreview {
+                    CardCopyButton(onPicture: face.reachesFoot, action: copy)
                 }
             }
             .overlay {
@@ -395,7 +393,7 @@ struct ClipCard: View {
             return
         }
         if item.sensitivityRaw != nil {
-            Task { await appState.secretReveal.show(id, reason: String(localized: "Show the hidden clip")) }
+            Task { await appState.secretReveal.show(item, reason: String(localized: "Show the hidden clip")) }
         }
     }
 
@@ -442,12 +440,14 @@ extension ClipCard {
         let themeRaw: String
         let darkThemeRaw: String
         let linkPreviews: Bool
+        var tapAction = CardTapAction.copy
 
         static func current(in defaults: UserDefaults = AppDefaults.store) -> Appearance {
             Appearance(
                 themeRaw: defaults.value(for: Setting.appTheme),
                 darkThemeRaw: defaults.value(for: Setting.appThemeDark),
-                linkPreviews: defaults.value(for: Setting.linkPreviews)
+                linkPreviews: defaults.value(for: Setting.linkPreviews),
+                tapAction: CardTapAction(stored: defaults.value(for: Setting.cardTapAction))
             )
         }
     }

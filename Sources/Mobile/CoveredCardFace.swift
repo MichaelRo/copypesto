@@ -120,8 +120,7 @@ struct CoveredCardFace: View {
     }
 
     private func show() {
-        let id = item.id
-        Task { await appState.secretReveal.show(id, reason: String(localized: "Show the hidden clip")) }
+        Task { await appState.secretReveal.show(item, reason: String(localized: "Show the hidden clip")) }
     }
 }
 

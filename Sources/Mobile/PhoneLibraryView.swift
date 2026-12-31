@@ -143,8 +143,13 @@ struct PhoneLibraryView: View {
             }
     }
 
+    /// An iPad window made narrow under an open preview waits with its details until the preview closes: one sheet at a
+    /// time.
     private var detailBinding: Binding<Bool> {
-        Binding(get: { library.openClipID != nil }, set: { if !$0 { library.openClipID = nil } })
+        Binding(
+            get: { library.openClipID != nil && library.previewClipID == nil },
+            set: { if !$0 { library.openClipID = nil } }
+        )
     }
 }
 

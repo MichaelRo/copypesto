@@ -17,6 +17,9 @@ struct VocabularyTests {
     /// macOS's own name for a System Settings pane.
     private static let systemTerms = ["Login Items"]
 
+    /// "Tap" is banned for the Mac, which is clicked. This setting exists only on iPhone and iPad (ADR 0012).
+    private static let touchTerms = ["When you tap a clip"]
+
     /// Paste's own word for its groups, spoken about Paste in the import sheet.
     private static let allowedFiles: Set<String> = ["PasteImportSheet.swift"]
 
@@ -32,7 +35,7 @@ struct VocabularyTests {
     func noOffVocabularyWords() throws {
         let offenders = try Self.spokenLiterals().filter { literal in
             var spoken = literal.spoken
-            for term in Self.systemTerms {
+            for term in Self.systemTerms + Self.touchTerms {
                 spoken = spoken.replacingOccurrences(of: term, with: "")
             }
             return Self.banned?.firstMatch(in: spoken, range: NSRange(spoken.startIndex..., in: spoken)) != nil

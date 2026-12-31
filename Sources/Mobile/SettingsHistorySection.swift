@@ -8,6 +8,7 @@ struct SettingsHistorySection: View {
     @Environment(MobileAppState.self) private var appState
     @Environment(\.pestoAccent) private var accent
     @Query(sort: \Pinboard.sortOrder) private var collections: [Pinboard]
+    @AppStorage(Setting.cardTapAction) private var cardTapActionRaw: String
     @AppStorage(Setting.addsCopiesOnOpen) private var addsCopiesOnOpen: Bool
     @AppStorage(Setting.defaultPasteCollectionID) private var defaultPasteCollectionID: String
     @AppStorage(Setting.retentionDays) private var retentionDays: Int
@@ -16,6 +17,19 @@ struct SettingsHistorySection: View {
 
     var body: some View {
         Section {
+            Picker("When you tap a clip", selection: cardTapChoice) {
+                Text("Copy").tag(CardTapAction.copy)
+                Text("Open").tag(CardTapAction.open)
+            }
+            .tint(accent)
+            .id(accent)
+            .accessibilityIdentifier(MobileAccessibilityID.cardTapPicker)
+            if cardTapChoice.wrappedValue == .open {
+                Text("Pictures open in Preview, other clips in Details. Each clip except a file gets a Copy button.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .listRowSeparator(.hidden, edges: .top)
+            }
             Toggle("Add copies when Pesto opens", isOn: $addsCopiesOnOpen)
                 .accessibilityIdentifier(MobileAccessibilityID.addsCopiesToggle)
                 .onChange(of: addsCopiesOnOpen) { _, on in
@@ -75,6 +89,10 @@ struct SettingsHistorySection: View {
                 )
             }
         }
+    }
+
+    private var cardTapChoice: Binding<CardTapAction> {
+        Binding(get: { CardTapAction(stored: cardTapActionRaw) }, set: { cardTapActionRaw = $0.rawValue })
     }
 
     private var manualCollections: [Pinboard] {

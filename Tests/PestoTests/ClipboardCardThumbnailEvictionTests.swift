@@ -141,6 +141,55 @@ extension HostedGlobals {
             #expect(afterEviction.blueComponent < 0.3)
         }
 
+        @Test("a picture whose load fails once is loaded again, so the card does not stay on its placeholder")
+        func whenPictureLoadFailsOnce_thenTheCardTriesAgain() async throws {
+            ThumbnailCache.shared.clear()
+            defer { ThumbnailCache.shared.clear() }
+            let container = try ModelContainerSetup.makeInMemory()
+            let context = ModelContext(container)
+            let (_, pngData) = try makeSolidRedImage()
+            let item = ClipboardItem(
+                type: .image, sourceAppName: "Preview", previewText: "Image", contentHash: UUID().uuidString,
+                byteSize: pngData.count, deviceID: "test-device", sequenceNumber: 1
+            )
+            context.insert(item)
+            try context.save()
+
+            let hosting = SafeHostingView(pesto: CardEvictionHostView(
+                item: item, container: container, model: CardEvictionHostModel()
+            ))
+            hosting.frame = NSRect(x: 0, y: 0, width: 220, height: 220)
+            let window = NSWindow(
+                contentRect: NSRect(x: 100, y: 100, width: 220, height: 220),
+                styleMask: [.borderless], backing: .buffered, defer: false
+            )
+            window.isReleasedWhenClosed = false
+            window.contentView = hosting
+            window.orderFront(nil)
+            defer { window.orderOut(nil) }
+            try await Task.sleep(for: .milliseconds(150))
+            let first = try centerColor(of: hosting)
+            #expect(first.redComponent - first.blueComponent < 0.2, "the first load finds no picture")
+
+            let sealed = try BlobEncryption().encrypt(
+                pngData, associatedData: BlobEncryption.associatedData(itemID: item.id, field: .blob)
+            )
+            let blob = ClipboardBlob(
+                encryptedData: sealed.ciphertext, nonceData: sealed.nonce, mimeType: "public.png"
+            )
+            blob.aadBound = true
+            item.blob = blob
+            try context.save()
+
+            var shown = first
+            for _ in 0..<60 where shown.redComponent - shown.blueComponent < 0.4 {
+                try await Task.sleep(for: .milliseconds(100))
+                shown = try centerColor(of: hosting)
+            }
+            #expect(shown.redComponent > 0.7)
+            #expect(shown.blueComponent < 0.3)
+        }
+
         @Test("when an image card goes off-screen, releaseOffscreenThumbnail clears its retained picture")
         func whenCardDisappears_thenOffscreenThumbnailIsReleased() throws {
             ThumbnailCache.shared.clear()

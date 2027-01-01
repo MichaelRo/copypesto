@@ -5,6 +5,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [Unreleased]
+
+### Fixed
+- **Picture cards on Mac, iPhone and iPad**: if a picture fails to load, its card tries again instead of staying gray until you switch views.
+
 ## [1.15.1] - 2027-01-01
 A small jar of fixes. Your pictures stay on their cards.
 

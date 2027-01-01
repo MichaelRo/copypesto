@@ -82,6 +82,21 @@ struct CardMediaCoverTests {
         #expect(state.revealedText == nil)
     }
 
+    @Test("a picture whose load fails once is loaded again, so the card does not stay on its placeholder")
+    func whenPictureLoadFailsOnce_thenTheCardTriesAgain() async {
+        let state = CardMediaState()
+        var loads = 0
+        await state.load(
+            picture(pending: false), container: nil, isShown: false, isConcealed: false,
+            loadPicture: { _, _ in
+                loads += 1
+                return loads == 1 ? nil : still()
+            }
+        )
+        #expect(loads == 2)
+        #expect(state.picture != nil)
+    }
+
     @Test("a secret picture that is not shown decodes nothing, even if nothing else covers it")
     func whenSecretPictureIsNotShown_thenNoPictureIsDecoded() async {
         let state = CardMediaState()

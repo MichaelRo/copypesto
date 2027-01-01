@@ -78,14 +78,17 @@ struct ClipPreviewView: View {
         loaded = nil
         isChromeHidden = false
         guard allowed, !appState.isHistoryLockedNow(), let container = appState.historyContainer else { return }
-        let picture = await CardMedia.picture(
-            itemID: key.id,
-            byteSize: item.byteSize,
-            container: container,
-            maxPixel: 4096,
-            frames: Motion.reduceMotion ? nil : .detail,
-            allowsBackdrop: false
-        )
+        let byteSize = item.byteSize
+        let picture = await PictureLoadRetry.load(mayRetry: { canPublish(key) }, attempt: {
+            await CardMedia.picture(
+                itemID: key.id,
+                byteSize: byteSize,
+                container: container,
+                maxPixel: 4096,
+                frames: Motion.reduceMotion ? nil : .detail,
+                allowsBackdrop: false
+            )
+        })
         guard canPublish(key) else { return }
         loaded = Loaded(key: key, picture: picture)
     }

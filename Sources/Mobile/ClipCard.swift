@@ -141,6 +141,7 @@ struct ClipCard: View {
                 await media.load(
                     item, container: appState.historyContainer, isShown: appState.secretReveal.isShown(item),
                     isConcealed: concealment.isConcealed,
+                    mayRetry: { !appState.isHistoryLockedNow() },
                     fetchPreview: { hasImage in
                         await appState.loadLinkPreview(for: item, hasStoredImage: hasImage)
                     }

@@ -426,10 +426,15 @@ struct ClipThumbnail: View {
         }
         .modifier(PictureAccessibility(text: accessibilityText))
         .task(id: "\(itemID.uuidString):\(byteSize)") {
-            picture = await CardMedia.picture(
-                itemID: itemID, byteSize: byteSize, container: appState.historyContainer, maxPixel: maxPixel,
-                frames: Motion.reduceMotion ? nil : .detail
-            )
+            let loaded = await PictureLoadRetry.load(mayRetry: { !appState.isHistoryLockedNow() }, attempt: {
+                await CardMedia.picture(
+                    itemID: itemID, byteSize: byteSize, container: appState.historyContainer, maxPixel: maxPixel,
+                    frames: Motion.reduceMotion ? nil : .detail
+                )
+            })
+            // A load replaced by a newer one may end after it, and would take the newer picture away.
+            guard !Task.isCancelled else { return }
+            picture = loaded
         }
     }
 }

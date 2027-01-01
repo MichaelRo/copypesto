@@ -257,6 +257,38 @@ struct ThumbnailCacheTests {
         }
     }
 
+    @Test("a card whose clip changed while its picture was being made gets the picture on the next try")
+    func whenInvalidationRacesACardsLoad_thenTheRetryGetsThePicture() async throws {
+        let container = try ModelContainerSetup.makeInMemory()
+        let service = StorageService(modelContainer: container, environment: .testing())
+        let png = try #require(ImageDownsampler.thumbnailPNG(from: SeedFixtures.animatedGIFData(side: 8), maxPixel: 8))
+        let id = UUID()
+        try await service.ingest(
+            PasteboardCapture(
+                typeIdentifier: "public.png", payload: png, timestamp: .now, contentHash: png.sha256Hex
+            ),
+            preferredItemID: id
+        )
+        await service.waitForBackgroundWork()
+
+        let decoder = GatedDecoder(secondCallResult: png)
+        let thumbService = ThumbnailService(modelContainer: container)
+        await ThumbnailService.$taskScope.withValue(.init()) {
+            await MediaDecoding.$taskOverride.withValue(decoder) {
+                let card = Task {
+                    await PictureLoadRetry.load(delays: [.milliseconds(1)]) {
+                        await thumbService.thumbnail(for: id, maxPixel: 480)
+                    }
+                }
+                await decoder.waitUntilStarted()
+                ThumbnailService.invalidate(id: id)
+                decoder.finish(with: png)
+                #expect(await card.value?.data == png)
+                #expect(decoder.calls == 2)
+            }
+        }
+    }
+
     @Test("a lock purge clearAll during an in-flight decode never retries or refills the cache")
     func whenLockPurgeClearAllRacesDecode_thenDoesNotRetryOrRefillCache() async throws {
         let container = try ModelContainerSetup.makeInMemory()

@@ -250,12 +250,23 @@ struct ClipInspectorPreview: View {
             recognizedText = nil
         }
         let service = await ThumbnailServices.shared.service(for: modelContext.container)
-        guard !Task.isCancelled,
-              let result = await service.thumbnail(for: id, maxPixel: Self.pictureMaxPixel),
-              let image = await PreparedImage.image(from: result.data, animated: result.isAnimated),
-              !Task.isCancelled else { return }
-        picture = image
-        pictureIsAnimated = result.isAnimated
+        guard !Task.isCancelled else { return }
+        let loaded = await PictureLoadRetry.load(
+            mayRetry: { !appState.isHistoryLockedNow() },
+            attempt: { await Self.decodedPicture(for: id, from: service) }
+        )
+        guard let loaded, !Task.isCancelled else { return }
+        picture = loaded.image
+        pictureIsAnimated = loaded.isAnimated
+    }
+
+    private static func decodedPicture(
+        for id: UUID, from service: ThumbnailService
+    ) async
+    -> (image: NSImage, isAnimated: Bool)? {
+        guard let result = await service.thumbnail(for: id, maxPixel: pictureMaxPixel),
+              let image = await PreparedImage.image(from: result.data, animated: result.isAnimated) else { return nil }
+        return (image, result.isAnimated)
     }
 
     /// Read off the main thread: a file on a stalled volume must not freeze the window.

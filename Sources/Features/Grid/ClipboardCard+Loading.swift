@@ -110,21 +110,18 @@ extension ClipboardCard {
             return
         }
         defer { PerfSignposts.shelf.event("cardThumbnail", item.id.uuidString) }
-        guard await MacScrollDecodeLimiter.shared.acquire() else { return }
-        defer { Task { await MacScrollDecodeLimiter.shared.release() } }
-        guard !Task.isCancelled else { return }
         let id = item.id
         let allowBackdrop = item.sensitivityRaw == nil && !item.isNSFW && !item.isAlwaysCovered && !item.analysisPending
-        let service = await ThumbnailServices.shared.service(for: modelContext.container)
-        guard !Task.isCancelled else { return }
+        let container = modelContext.container
         // Quantize to the active card size at 2x Retina (320 Small, 400 Medium, 480 Large) so Medium cards do not
         // allocate 44% larger offscreen bitmaps than they can display.
         let targetPixel = min(480, max(320, Int((cardDimensions.width * 2).rounded())))
-        guard let result = await service.thumbnail(for: id, maxPixel: targetPixel),
-              let prepared = await PreparedImage.imageAndBackdrop(
-                  from: result.data, animated: result.isAnimated, includeBackdrop: allowBackdrop
-              ),
-              !Task.isCancelled else { return }
+        let loaded = await PictureLoadRetry.load(mayRetry: mayFetchPreview, attempt: {
+            await Self.decodedThumbnail(
+                for: id, container: container, maxPixel: targetPixel, includeBackdrop: allowBackdrop
+            )
+        })
+        guard let (result, prepared) = loaded, !Task.isCancelled else { return }
         ThumbnailCache.shared.store(
             .init(
                 image: prepared.image,
@@ -139,6 +136,23 @@ extension ClipboardCard {
         thumbnailBackdrop = prepared.backdrop
         thumbnailIsAnimated = result.isAnimated
         thumbnailByteSize = byteSize
+    }
+
+    /// One try, holding a decode permit only while it runs: a card waiting to try again does not hold up the others.
+    private static func decodedThumbnail(
+        for id: UUID, container: ModelContainer, maxPixel: Int, includeBackdrop: Bool
+    ) async
+    -> (ThumbnailService.Thumbnail, (image: NSImage, backdrop: NSImage?))? {
+        guard await MacScrollDecodeLimiter.shared.acquire() else { return nil }
+        defer { Task { await MacScrollDecodeLimiter.shared.release() } }
+        guard !Task.isCancelled else { return nil }
+        let service = await ThumbnailServices.shared.service(for: container)
+        guard !Task.isCancelled,
+              let result = await service.thumbnail(for: id, maxPixel: maxPixel),
+              let prepared = await PreparedImage.imageAndBackdrop(
+                  from: result.data, animated: result.isAnimated, includeBackdrop: includeBackdrop
+              ) else { return nil }
+        return (result, prepared)
     }
 
     func storeFetchedMetadata(_ result: URLPreviewResult) {

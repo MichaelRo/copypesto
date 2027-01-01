@@ -2,6 +2,7 @@
 import PestoCore
 import SwiftData
 import SwiftUI
+import Synchronization
 import UIKit
 
 /// A picture clip's picture (or a link's stored preview picture), made off the main thread by the store's one
@@ -227,6 +228,9 @@ actor ScrollDecodeLimiter {
     static let settleVelocityThreshold: CGFloat = 1800
 
     private let settleDelay: Duration
+    private let sequenceCounter = Mutex<UInt64>(0)
+    private var lastScrollingSequence: UInt64 = 0
+    private var lastVelocitySequence: UInt64 = 0
     private var isScrolling = false
     private var isHighVelocity = false
     private var settleGeneration: UInt64 = 0
@@ -248,19 +252,33 @@ actor ScrollDecodeLimiter {
         return isScrolling ? 2 : 6
     }
 
+    private nonisolated func nextSequence() -> UInt64 {
+        sequenceCounter.withLock { value in
+            value &+= 1
+            return value
+        }
+    }
+
     nonisolated func setScrolling(_ scrolling: Bool) {
-        Task { await updateScrolling(scrolling) }
+        let seq = nextSequence()
+        Task { await updateScrolling(scrolling, sequence: seq) }
     }
 
     nonisolated func setScrollVelocity(_ pointsPerSecond: CGFloat) {
-        Task { await updateScrollVelocity(pointsPerSecond) }
+        let seq = nextSequence()
+        Task { await updateScrollVelocity(pointsPerSecond, sequence: seq) }
     }
 
     nonisolated func releaseSoon() {
         Task { await release() }
     }
 
-    func updateScrolling(_ scrolling: Bool) {
+    func updateScrolling(_ scrolling: Bool, sequence: UInt64? = nil) {
+        if let sequence {
+            guard sequence >= lastScrollingSequence else { return }
+            lastScrollingSequence = sequence
+            lastVelocitySequence = max(lastVelocitySequence, sequence)
+        }
         isScrolling = scrolling
         if !scrolling {
             isHighVelocity = false
@@ -271,7 +289,11 @@ actor ScrollDecodeLimiter {
         drainWaiters()
     }
 
-    func updateScrollVelocity(_ pointsPerSecond: CGFloat) {
+    func updateScrollVelocity(_ pointsPerSecond: CGFloat, sequence: UInt64? = nil) {
+        if let sequence {
+            guard sequence >= lastVelocitySequence else { return }
+            lastVelocitySequence = sequence
+        }
         guard isScrolling else { return }
         let speed = abs(pointsPerSecond)
         guard speed.isFinite else { return }

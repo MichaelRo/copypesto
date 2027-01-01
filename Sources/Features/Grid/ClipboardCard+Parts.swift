@@ -12,15 +12,18 @@ extension ClipboardCard {
         if isSelected {
             Image(systemName: "checkmark.circle.fill")
                 .font(.system(size: 16, weight: .semibold))
-                .foregroundStyle(.white, accent)
+                .foregroundStyle(accentLabel, accent)
                 .padding(7)
                 .allowsHitTesting(false)
                 .transition(.scale.combined(with: .opacity))
         } else if hasSelection {
+            let unselectedStroke = contrast == .increased
+                ? Color.primary.opacity(0.85)
+                : Color.secondary.opacity(0.65)
             Image(systemName: "circle")
                 .font(.system(size: 16, weight: .medium))
-                .foregroundStyle(isPointed || isFocused ? accent : Color.secondary.opacity(0.65))
-                .background(Circle().fill(Color.opaqueSurface.opacity(0.75)).padding(2))
+                .foregroundStyle(isPointed || isFocused ? accent : unselectedStroke)
+                .background(Circle().fill(surface.opacity(0.75)).padding(2))
                 .padding(7)
                 .allowsHitTesting(false)
                 .transition(.opacity)
@@ -92,9 +95,13 @@ extension ClipboardCard {
         showsTopTitleKicker || isRenamingTitle
     }
 
+    var isRenamingInStandardCard: Bool {
+        isRenamingTitle && !isBlurredAsSensitive
+    }
+
     @ViewBuilder
     var classicTitleSlot: some View {
-        if isRenamingTitle {
+        if isRenamingInStandardCard {
             renameOverlay
         } else if showsTopTitleKicker, let title = trimmedCustomTitle {
             titleKicker(title)
@@ -106,6 +113,7 @@ extension ClipboardCard {
     }
 
     func beginRenamingTitle() {
+        guard !isCoveredForPrivacy, previewsAllowed else { return }
         renameText = item.customTitle ?? ""
         isRenamingTitle = true
         renameFieldFocused = true
@@ -162,6 +170,10 @@ extension ClipboardCard {
 
     func commitTitleRename() {
         guard isRenamingTitle else { return }
+        guard !isCoveredForPrivacy else {
+            isRenamingTitle = false
+            return
+        }
         let trimmed = renameText.trimmingCharacters(in: .whitespacesAndNewlines)
         edit { $0.customTitle = trimmed.isEmpty ? nil : trimmed }
         isRenamingTitle = false
@@ -176,49 +188,6 @@ extension ClipboardCard {
             .hidden()
             .frame(maxWidth: .infinity, alignment: .leading)
             .overlay(alignment: .leading) { renameField }
-    }
-
-    private var renameField: some View {
-        HStack(spacing: 6) {
-            TextField("Title", text: $renameText)
-                .focused($renameFieldFocused)
-                // The context menu that started the rename is still closing, and hands the keyboard back to the shelf
-                // when it has gone, so the field asks for it a moment later.
-                .task {
-                    try? await Task.sleep(for: .milliseconds(200))
-                    renameFieldFocused = true
-                }
-                // Text size capped: fills a fixed-size card.
-                .scaledFont(size: bodySize(12), weight: .semibold, maxScale: 1.2)
-                .textFieldStyle(.plain)
-                .onSubmit(commitTitleRename)
-                .onChange(of: renameFieldFocused) { wasFocused, nowFocused in
-                    if wasFocused, !nowFocused {
-                        commitTitleRename()
-                    }
-                }
-                .onChange(of: isFocused) { wasFocused, nowFocused in
-                    if wasFocused, !nowFocused {
-                        commitTitleRename()
-                    }
-                }
-                .onExitCommand {
-                    isRenamingTitle = false
-                }
-            if !renameText.isEmpty || item.customTitle != nil {
-                Button {
-                    isRenamingTitle = false
-                    edit { $0.customTitle = nil }
-                } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .pestoQuiet()
-                        .pestoHitTarget()
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Remove Title")
-                .help("Remove Title")
-            }
-        }
     }
 
     /// Top to bottom: favicon and host, the page title, then the path. Under the person's kicker (drawn by
@@ -410,7 +379,7 @@ extension ClipboardCard {
     }
 
     func hideSecret(notify: Bool = true) {
-        let wasShown = revealedSecret != nil
+        let wasShown = revealedSecret != nil || secretRevealedFromOutside
         revealedSecret = nil
         if case .jwt = activePopover { activePopover = nil }
         if thumbnail != nil, item.type == .image, item.sensitivity != nil {

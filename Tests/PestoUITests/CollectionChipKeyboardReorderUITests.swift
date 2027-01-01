@@ -4,9 +4,7 @@ import XCTest
 final class CollectionChipKeyboardReorderUITests: PestoUITestCase {
     private func createCollection(named name: String) -> XCUIElement {
         element(AccessibilityID.newCollectionButton).click()
-        let field = element(AccessibilityID.collectionNameField)
-        XCTAssertTrue(field.waitUntilExists(timeout: 5))
-        field.typeText("\(name)\r")
+        nameNewCollection(name)
         let chip = element(AccessibilityID.collectionChip(name))
         XCTAssertTrue(chip.waitUntilExists(timeout: 5), "collection \(name) was not created")
         return chip

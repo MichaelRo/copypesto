@@ -15,7 +15,8 @@ extension GridView {
             isRTL: layoutDirection == .rightToLeft,
             itemCount: { displayedItems.count },
             itemIDAt: { displayedItems.indices.contains($0) ? displayedItems[$0].id : nil },
-            indexOfItem: { displayedIndexByID[$0] }
+            indexOfItem: { displayedIndexByID[$0] },
+            buildBackgroundMenu: { buildBackgroundContextMenu() }
         )
     }
 
@@ -139,7 +140,9 @@ extension GridView {
     }
 
     var cardRail: some View {
-        let mediaRevision = appState.historyStore?.mediaRevision ?? 0
+        let mediaRevision = isHostVisible ? (appState.historyStore?.mediaRevision ?? 0) : 0
+        let storeRevision = isHostVisible ? (appState.historyStore?.revision ?? 0) : 0
+        let isFilterPending = isHostVisible && !appState.isHistoryLocked && filterKey != appliedFilterKey
         let actions = cardActions
         let editor = clipEditor
         let rowContext = CardRowContext(
@@ -167,10 +170,13 @@ extension GridView {
         let visualRevision = syncValues.visualRevision(
             mediaRevision: mediaRevision,
             filterEditGeneration: filterEditGeneration,
+            storeRevision: storeRevision,
             selectedCollectionID: appState.selectedCollectionID
         )
+        let totalLibraryCount = appState.historyStore?.items.count ?? cachedFilteredItems.count
         return ShelfRailHostView(
             trigger: scrollTrigger,
+            usesPooledRail: totalLibraryCount > ShelfRailCollectionView.fullPrepareLimit,
             items: railItems,
             totalCount: cachedFilteredItems.count,
             isHidden: appState.isHistoryLocked,
@@ -186,6 +192,8 @@ extension GridView {
             revealedSecretIDs: appState.revealedSecretIDs,
             shouldAnimateDiff: shouldAnimateNextRailDiff,
             visualRevision: visualRevision,
+            listingVersion: displayedItemsVersion,
+            isFilterPending: isFilterPending,
             syncValues: syncValues,
             shared: shared,
             modelContainer: modelContext.container,

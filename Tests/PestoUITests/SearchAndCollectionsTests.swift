@@ -25,10 +25,7 @@ final class SearchAndCollectionsTests: PestoUITestCase {
         launch()
         showOverlay()
         element(AccessibilityID.newCollectionButton).click()
-        let name = element(AccessibilityID.collectionNameField)
-        XCTAssertTrue(name.waitUntilExists(timeout: 5))
-        name.click()
-        name.typeText("Work\r")
+        nameNewCollection("Work")
         let chip = element(AccessibilityID.collectionChip("Work"))
         XCTAssertTrue(chip.waitUntilExists(timeout: 5))
         parkPointer()
@@ -67,10 +64,7 @@ final class SearchAndCollectionsTests: PestoUITestCase {
         showOverlay()
 
         element(AccessibilityID.newCollectionButton).click()
-        let name = element(AccessibilityID.collectionNameField)
-        XCTAssertTrue(name.waitUntilExists(timeout: 5), "inline creator did not appear")
-        name.click()
-        name.typeText("Work\r")
+        nameNewCollection("Work")
 
         XCTAssertTrue(element(AccessibilityID.collectionChip("Work")).waitUntilExists(timeout: 5))
         capture("collection-created")
@@ -83,6 +77,7 @@ final class SearchAndCollectionsTests: PestoUITestCase {
 
         element(AccessibilityID.newCollectionButton).click()
         XCTAssertTrue(element(AccessibilityID.collectionNameField).waitUntilExists(timeout: 5))
+        waitForAutoFillToSettle()
         app.typeText("Work\r")
 
         XCTAssertTrue(element(AccessibilityID.collectionChip("Work")).waitUntilExists(timeout: 5))
@@ -94,9 +89,7 @@ final class SearchAndCollectionsTests: PestoUITestCase {
         showOverlay()
         for _ in 0..<2 {
             element(AccessibilityID.newCollectionButton).click()
-            let field = element(AccessibilityID.collectionNameField)
-            XCTAssertTrue(field.waitUntilExists(timeout: 5))
-            field.typeText("Work\r")
+            nameNewCollection("Work")
             XCTAssertTrue(element(AccessibilityID.collectionChip("Work")).waitUntilExists(timeout: 5))
         }
 
@@ -110,6 +103,7 @@ final class SearchAndCollectionsTests: PestoUITestCase {
         showOverlay()
         element(AccessibilityID.newCollectionButton).click()
         XCTAssertTrue(element(AccessibilityID.collectionNameField).waitUntilExists(timeout: 5))
+        waitForAutoFillToSettle()
         app.typeText("Work\r")
         let chip = element(AccessibilityID.collectionChip("Work"))
         XCTAssertTrue(chip.waitUntilExists(timeout: 5))
@@ -171,10 +165,7 @@ final class SearchAndCollectionsTests: PestoUITestCase {
         // Move one clip into a fresh 1-clip collection via Move to Collection → New Collection….
         firstCard.rightClick()
         chooseMenuItem("Move to Collection", "New Collection\u{2026}")
-        let nameField = element(AccessibilityID.collectionNameField)
-        XCTAssertTrue(nameField.waitUntilExists(timeout: 5))
-        nameField.click()
-        nameField.typeText("Solo\r")
+        nameNewCollection("Solo")
         let soloChip = element(AccessibilityID.collectionChip("Solo"))
         XCTAssertTrue(soloChip.waitUntilExists(timeout: 5))
         soloChip.click()

@@ -17,6 +17,7 @@ struct KeyboardNavigationWrapper<Content: View>: View {
     var onReturn: (() -> Void)?
     var onSpace: (() -> Void)?
     var onCharacterTyped: ((String) -> Void)?
+    var onBackspaceInSearch: (() -> Void)?
     var onEscapeFromSearch: (() -> Void)?
     var onArrowKey: ((Bool) -> Void)?
     /// End goes to the last clip there is, and only so many of them are laid out (`itemCount`).
@@ -38,6 +39,7 @@ struct KeyboardNavigationWrapper<Content: View>: View {
     var onUndo: (() -> Void)?
     var onRedo: (() -> Void)?
     var searchTextIsEmpty: (() -> Bool)?
+    var hasActiveSearchFilters: (() -> Bool)?
     var searchText: (() -> String)?
     var onPasteNth: ((Int) -> Void)?
     var onShowActions: (() -> Void)?
@@ -119,6 +121,7 @@ struct KeyboardNavigationWrapper<Content: View>: View {
     }
 
     private func refreshCoordinator() {
+        coordinator.hostKind = host
         coordinator.isSearchActive = isSearchActive
         coordinator.isOverlayVisible = isOverlayVisible
         coordinator.isEditingCollection = isEditingCollection
@@ -130,6 +133,7 @@ struct KeyboardNavigationWrapper<Content: View>: View {
         coordinator.onReturn = onReturn
         coordinator.onSpace = onSpace
         coordinator.onCharacterTyped = onCharacterTyped
+        coordinator.onBackspaceInSearch = onBackspaceInSearch
         coordinator.onEscapeFromSearch = onEscapeFromSearch
         coordinator.onPrevPinboard = onPrevPinboard
         coordinator.onNextPinboard = onNextPinboard
@@ -148,6 +152,7 @@ struct KeyboardNavigationWrapper<Content: View>: View {
         coordinator.onUndo = onUndo
         coordinator.onRedo = onRedo
         coordinator.searchTextIsEmpty = searchTextIsEmpty
+        coordinator.hasActiveSearchFilters = hasActiveSearchFilters
         coordinator.searchText = searchText
         coordinator.onPasteNth = onPasteNth
         coordinator.onShowActions = onShowActions

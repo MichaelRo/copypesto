@@ -47,4 +47,41 @@ final class OwnSensitivityUITests: MobileUITestCase {
         }
         capture("\(idiom)-cover-no-app")
     }
+
+    func test_whenSensitiveCardIsBlurred_thenCardMenuAddsTitleAndMarksNotSensitiveWithoutShowing() {
+        let app = launch(environment: ["PESTO_UITEST_DEFAULT_nsfwMode": "show"])
+        waitForSeededClips(in: app)
+        let target = card(containing: "Packing list", in: app)
+        XCTAssertTrue(target.waitForExistence(timeout: timeout))
+
+        chooseContextMenuItem("Privacy", "Mark as Sensitive", on: target, in: app)
+        let show = element(MobileAccessibilityID.showSensitiveButton, in: app)
+        XCTAssertTrue(show.waitForExistence(timeout: timeout), "the marked clip is blurred")
+        XCTAssertFalse(card(containing: "Packing list", in: app).exists, "content stays hidden while blurred")
+
+        let blurredCard = cards(in: app).matching(NSPredicate(format: "label CONTAINS[c] 'Hidden'")).firstMatch
+        XCTAssertTrue(blurredCard.waitForExistence(timeout: timeout))
+
+        chooseContextMenuItem("Add Title", on: blurredCard, in: app)
+        let titleField = app.alerts.textFields["Title"].firstMatch
+        XCTAssertTrue(titleField.waitForExistence(timeout: timeout), "Add Title alert opens for a blurred clip")
+        titleField.typeText("Travel checklist")
+        app.alerts.buttons["Save"].firstMatch.tap()
+
+        let titledBlurred = card(containing: "Travel checklist", in: app)
+        XCTAssertTrue(
+            titledBlurred.waitForExistence(timeout: timeout),
+            "user-added title appears on the blurred sensitive card"
+        )
+        XCTAssertFalse(card(containing: "Packing list", in: app).exists, "content remains hidden after adding title")
+
+        chooseContextMenuItem("Privacy", "Mark as Not Sensitive", on: titledBlurred, in: app)
+        XCTAssertTrue(
+            show.waitForNonExistence(timeout: timeout),
+            "Mark as Not Sensitive removes the sensitive cover directly without showing first"
+        )
+        let unblurred = card(containing: "Travel checklist", in: app)
+        XCTAssertTrue(unblurred.waitForExistence(timeout: timeout), "user-added title stays on the unblurred card")
+        XCTAssertFalse(unblurred.label.localizedCaseInsensitiveContains("Hidden"), "card is no longer hidden")
+    }
 }

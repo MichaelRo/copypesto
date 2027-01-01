@@ -88,13 +88,25 @@ and setup-review experience across Mac and iOS that helps users discover useful 
   `UsageEvidence` (14 days of per-day counts only under `Setting.usageEvidence` — zero content, apps or device names,
   never synced/backed up, wiped with `SuggestionWipe`, hidden while locked/covered).
 - **One-time usage suggestions & habit tips:** `UsageSuggestionPolicy` (7 Mac shelf capsule suggestions, ≥ 7 days apart,
-  shown once ever, with 8 s Undo on setting toggles) and `MobileHabitTips` (2 once-ever iOS library banners: *Add copies
-  when Pesto opens* and the AutoFill tip).
+  shown once ever, with 8 s Undo on setting toggles) and `MobileHabitTips` (3 once-ever iOS library banners: *Add copies
+  when Pesto opens*, the AutoFill tip, and the reminder that 100 clips or more have neither sync nor a backup saved or
+  restored in the last 30 days). The reminder counts as shown only once it was on screen, never appears while the history
+  is locked or covered, and its buttons open Sync and Backup; it turns nothing on by itself.
+- **Two choices are a switch, not a menu, in the iOS settings (`ChoiceSwitchRow`):** both are in view, and iOS 27 adds
+  Ask Siri to every menu with no way to leave it out. A yes-or-no choice is a plain toggle.
+
+- **What a tap does on iPhone and iPad (`Setting.cardTapAction`, `CardTap`):** Open or Copy, per device and never
+  exported. The default is Open, for a new install and for a device updated from a version that always copied; a stored
+  Copy stays. With Open a stray tap no longer replaces the clipboard, and each card but a
+  file's carries its own Copy button. Return still copies and Space opens Details.
+- **Clip Details is the one place a clip opens on iPhone and iPad.** There is no separate Preview of a card: a tap,
+  Space and the menu all lead to Details, whose picture opens full screen with zoom (`ClipPreviewView`), the only way to
+  read a dense screenshot. The Mac is unchanged: a click focuses, a double click pastes (ADR 0009), Space is Quick Look.
 
 ## Consequences
 - Every new searchable setting needs `SettingsIndex` + `.settingsRow`; every new shortcut is a `GlobalShortcut` case.
 - Existing installs keep their stored choices; new installs get 90-day retention and discoverable link previews/remote copies.
-- Tests: `SettingsIndexDriftTests`, `SettingsRegistryTests`, `SettingDefaultsAgreeTests`, `GlobalShortcutTests`,
+- Tests: `CardTapTests`, `CardTapUITests`, `SettingsIndexDriftTests`, `SettingsRegistryTests`, `SettingDefaultsAgreeTests`, `GlobalShortcutTests`,
   `HotkeyRecordingTests`, `OnboardingDefaultsTests`, `OnboardingProgressTests`, `PermissionCompanionTests`,
   `CompanionPlacementTests`, `WelcomePracticeTests`, `StepNavigationTests`, `SetupReviewTests`, `UsageEvidenceTests`,
   `MobileWelcomeTests`.

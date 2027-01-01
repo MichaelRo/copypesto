@@ -4,26 +4,9 @@ import Testing
 @testable import PestoCore
 @testable import PestoMobile
 
-@Suite("LibraryModel sheet handoff and Ask search reset")
+@Suite("LibraryModel Ask search reset")
 @MainActor
 struct LibraryModelHandoffTests {
-    @Test("opening details from preview queues the detail until the preview sheet dismisses")
-    func whenOpeningDetailsFromPreview_thenWaitsForDismiss() {
-        let model = LibraryModel()
-        let clipID = UUID()
-        model.preview(clipID)
-        #expect(model.previewClipID == clipID)
-
-        model.openFromPreview(clipID)
-        #expect(model.previewClipID == nil)
-        #expect(model.openClipID == nil)
-        #expect(model.pendingOpenAfterPreview == clipID)
-
-        model.presentPendingDetailIfNeeded()
-        #expect(model.pendingOpenAfterPreview == nil)
-        #expect(model.openClipID == clipID)
-    }
-
     @Test("ending search clears Ask filters and query so all clips return immediately")
     func whenEndingAskSearch_thenQueryAndFiltersClear() {
         let model = LibraryModel()

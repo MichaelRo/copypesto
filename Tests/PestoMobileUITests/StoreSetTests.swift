@@ -57,7 +57,7 @@ final class StoreSetTests: StoreSetCase {
         for _ in 0..<5 where !snippet.isHittable {
             app.swipeUp()
         }
-        snippet.tap()
+        snippet.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.9)).tap()
         XCTAssertTrue(element(MobileAccessibilityID.snippetFillSheet, in: app).waitForExistence(timeout: timeout))
         sleep(2)
         capture("snippet-empty")

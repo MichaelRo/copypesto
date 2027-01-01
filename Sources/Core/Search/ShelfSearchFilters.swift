@@ -35,6 +35,12 @@ public struct ShelfSearchFilters: Equatable, Sendable {
         types.isEmpty && date == .all && sources.isEmpty && !showHiddenNSFW && !sensitiveOnly && !remoteOnly
     }
 
+    /// True when a chip is narrowing which clips are listed. `showHiddenNSFW` widens the results rather than
+    /// narrowing them, so it does not count.
+    public var narrowsResults: Bool {
+        !(types.isEmpty && date == .all && sources.isEmpty && !sensitiveOnly && !remoteOnly)
+    }
+
     public mutating func apply(_ query: AskPestoQuery) {
         types = Set(query.types.map(\.rawValue))
         date = query.range

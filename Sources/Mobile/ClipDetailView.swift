@@ -58,8 +58,7 @@ struct ClipDetailView: View {
                 ClipPreviewView(
                     store: store,
                     itemID: itemID,
-                    onDismiss: { showsImagePreview = false },
-                    showsOpenDetail: false
+                    onDismiss: { showsImagePreview = false }
                 )
             }
         }
@@ -75,7 +74,10 @@ struct ClipDetailView: View {
     }
 
     private var fillBinding: Binding<SnippetFillRequest?> {
-        Binding(get: { isSheet ? appState.pendingFill : nil }, set: { appState.pendingFill = $0 })
+        Binding(
+            get: { isSheet && !showsImagePreview ? appState.pendingFill : nil },
+            set: { appState.pendingFill = $0 }
+        )
     }
 
     private var snippetEditorBinding: Binding<LibraryModel.SnippetEditorTarget?> {
@@ -91,11 +93,14 @@ struct ClipDetailView: View {
     private func detail(_ item: ClipboardItem) -> some View {
         let concealment = appState.secretReveal.concealment(for: item)
         let collectionAllowed = isCollectionAllowed(for: item)
+        let coveredForPrivacy = appState.secretReveal.isCoveredForPrivacy(item.id)
         return Group {
-            if collectionAllowed {
-                detailScroll(item, concealment: concealment)
-            } else {
+            if !collectionAllowed {
                 ContentUnavailableView("Collection Locked", systemImage: "lock")
+            } else if coveredForPrivacy {
+                privacyCover(item)
+            } else {
+                detailScroll(item, concealment: concealment)
             }
         }
         .background(ground.ignoresSafeArea())
@@ -105,6 +110,10 @@ struct ClipDetailView: View {
         .onChange(of: collectionAllowed) { _, allowed in
             if !allowed { clearSensitiveDetailState() }
         }
+        .onChange(of: coveredForPrivacy) { _, covered in
+            if covered { clearSensitiveDetailState() }
+        }
+        .onChange(of: SecretResetKey(item)) { _, _ in resetShownState(for: item) }
         .task(id: TaskKey(
             id: item.id,
             covered: concealment.isConcealed,
@@ -116,13 +125,15 @@ struct ClipDetailView: View {
         )) {
             await reloadDetail(for: item, concealment: concealment, collectionAllowed: collectionAllowed)
         }
-        .onChange(of: appState.secretReveal.isShown(item.id)) { _, shown in
+        .onChange(of: appState.secretReveal.isShown(item)) { _, shown in
             if !shown { library.endTextEdit() }
             guard let container = appState.historyContainer else { return }
             let id = item.id
             Task {
                 let loaded = await revealed(id, type: item.type, isShown: shown, container: container)
-                guard !Task.isCancelled, self.itemID == id, appState.secretReveal.isShown(id) == shown else {
+                guard !Task.isCancelled, self.itemID == id, appState.secretReveal.isShownNow(id, in: store) == shown,
+                      !appState.secretReveal.isCoveredForPrivacy(id) else
+                {
                     return
                 }
                 revealedText = loaded
@@ -137,7 +148,10 @@ struct ClipDetailView: View {
     private func detailScroll(_ item: ClipboardItem, concealment: CardConcealment) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
-                ClipDetailFields(item: item, collections: collections, isConcealed: concealment.isConcealed) {
+                ClipDetailFields(
+                    item: item, collections: collections, isConcealed: concealment.isConcealed,
+                    hidesNote: item.sensitivityRaw != nil && !appState.secretReveal.isShown(item)
+                ) {
                     VStack(alignment: .leading, spacing: 10) {
                         ClipDetailCard(
                             item: item, isShown: !concealment.isConcealed, isActive: textIsActive,
@@ -260,7 +274,7 @@ struct ClipDetailView: View {
             recognizedText = nil
         }
         revealedText = await revealed(
-            id, type: item.type, isShown: appState.secretReveal.isShown(id), container: container
+            id, type: item.type, isShown: appState.secretReveal.isShownNow(id, in: store), container: container
         )
         await loadSimilarClips(for: item)
     }
@@ -269,7 +283,9 @@ struct ClipDetailView: View {
         guard isShown, type != .image else { return nil }
         return await HiddenClipReveal.revealed(
             type: type,
-            payload: ClipContent.payload(itemID: id, container: container)
+            payload: ClipContent.payload(
+                itemID: id, contentHash: appState.secretReveal.shown[id], container: container
+            )
         )?.text
     }
 
@@ -286,12 +302,13 @@ struct ClipDetailView: View {
     @ViewBuilder
     private func revealControl(_ item: ClipboardItem, concealment: CardConcealment) -> some View {
         if item.sensitivityRaw != nil {
-            if appState.secretReveal.isShown(item.id) {
-                Button("Hide", systemImage: "eye.slash") { appState.secretReveal.hide(item.id) }
+            if appState.secretReveal.isShown(item) {
+                Button("Hide", systemImage: "eye.slash") {
+                    Task { await appState.hideSecret(item.id, savingDraftIn: library) }
+                }
             } else if appState.secretReveal.canAuthenticate {
                 Button("Show", systemImage: "eye") {
-                    let id = item.id
-                    Task { await appState.secretReveal.show(id, reason: String(localized: "Show the hidden clip")) }
+                    Task { await appState.secretReveal.show(item, reason: String(localized: "Show the hidden clip")) }
                 }
             } else {
                 Text("Set a passcode on this device to show hidden clips. Copy still works.")
@@ -336,7 +353,9 @@ struct ClipDetailView: View {
         ToolbarItemGroup(placement: .primaryAction) {
             Button("Copy", systemImage: "doc.on.doc") {
                 Task {
-                    if await appState.copyAsync(item) { library.didCopy(item.id) }
+                    guard await appState.copyAsync(item) else { return }
+                    library.didCopy(item.id)
+                    Announcer.announce(String(localized: "Copied"))
                 }
             }
             .accessibilityIdentifier(MobileAccessibilityID.copyButton)
@@ -355,17 +374,22 @@ struct ClipDetailView: View {
             Button("Open Link", systemImage: "safari") { openExternallyIfAllowed(url, for: item) }
         }
         entityActionsMenu(for: item, concealment: concealment)
-        Button(item.isPinned ? "Unpin" : "Pin", systemImage: item.isPinned ? "pin.slash" : "pin") {
-            let id = item.id
-            Task { await appState.togglePin(id) }
+        if !appState.secretReveal.isCoveredForPrivacy(item.id) {
+            Button(item.isPinned ? "Unpin" : "Pin", systemImage: item.isPinned ? "pin.slash" : "pin") {
+                let id = item.id
+                Task { await appState.togglePin(id) }
+            }
         }
         CopyActionsMenu(item: item)
         BarcodeActionsMenu(item: item, isConcealed: concealment.isConcealed)
         AIActionsMenu(item: item)
-        if appState.canSetTimedExpiry(of: item) {
+        if appState.canSetTimedExpiry(of: item), !appState.secretReveal.isCoveredForPrivacy(item.id) {
             ClipExpiryMenu(item: item)
         }
-        if !concealment.isConcealed, item.sensitivityRaw == nil {
+        if CardMenuModel.canMarkSensitive(
+            isHiddenSecret: item.sensitivityRaw != nil,
+            isCovered: appState.secretReveal.isCoveredForPrivacy(item.id), isPending: item.analysisPending
+        ) {
             let covered = item.isCoveredByContentFilter(in: NSFWMode.current())
             Button(
                 covered ? "Mark as Not Sensitive" : "Mark as Sensitive",
@@ -396,9 +420,54 @@ struct ClipDetailView: View {
             Task { await appState.delete([id]) }
         }
     }
+}
+
+private extension ClipDetailView {
+    struct SecretResetKey: Equatable {
+        let contentHash: String
+        let sensitivityRaw: String?
+        let isNSFW: Bool
+        let isAlwaysCovered: Bool
+
+        init(_ item: ClipboardItem) {
+            contentHash = item.contentHash
+            sensitivityRaw = item.sensitivityRaw
+            isNSFW = item.isNSFW
+            isAlwaysCovered = item.isAlwaysCovered
+        }
+    }
+
+    /// An edit or a sync that changes what a Shown clip holds, or how it is marked, hides it again (ADR 0003).
+    func resetShownState(for item: ClipboardItem) {
+        appState.secretReveal.hide(item.id)
+        if item.isNSFW || item.isAlwaysCovered {
+            appState.secretReveal.hideNSFW(item.id)
+        }
+        if appState.decodedJWT != nil, appState.decodedJWTClipID == item.id {
+            appState.decodedJWT = nil
+        }
+    }
+
+    func privacyCover(_ item: ClipboardItem) -> some View {
+        VStack(spacing: 12) {
+            Image(systemName: "eye.slash.fill")
+                .font(.largeTitle)
+                .pestoQuiet()
+            Text(CoverFacts(item: item, number: nil, inCollection: false, now: .now).kind)
+                .font(.headline)
+            Text("Clip contents are covered.")
+                .font(.subheadline)
+                .pestoQuiet()
+            Button("Show") { appState.secretReveal.showUnderCover(item.id) }
+                .buttonStyle(.pestoProminent)
+                .accessibilityIdentifier(MobileAccessibilityID.showUnderCoverButton)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(24)
+    }
 
     @ViewBuilder
-    private func entityActionsMenu(for item: ClipboardItem, concealment: CardConcealment) -> some View {
+    func entityActionsMenu(for item: ClipboardItem, concealment: CardConcealment) -> some View {
         if !concealment.isConcealed, item.sensitivityRaw == nil, !item.analysisPending,
            item.type == .text || item.type == .code
         {
@@ -421,13 +490,11 @@ struct ClipDetailView: View {
         }
     }
 
-    private func openExternallyIfAllowed(_ url: URL, for item: ClipboardItem) {
+    func openExternallyIfAllowed(_ url: URL, for item: ClipboardItem) {
         guard !appState.isHistoryLockedNow(), appState.canUseBeforeExpiry(item) else { return }
         appState.openExternally(url)
     }
-}
 
-private extension ClipDetailView {
     func recognizedTextCard(_ text: String, item: ClipboardItem) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .center, spacing: 8) {

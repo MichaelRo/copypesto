@@ -25,6 +25,7 @@ extension HistoryStore {
     /// delegates directly to `HistoryIndex.matching`.
     public func matching(
         _ criteria: HistoryCriteria,
+        smartRuleSet: PredicateRuleSet? = nil,
         smartCollection: ((UUID) -> Bool)? = nil
     )
     -> [UUID]? {
@@ -32,12 +33,12 @@ extension HistoryStore {
         let trimmedQuery = criteria.query.trimmingCharacters(in: .whitespaces)
         if let index {
             if !trimmedQuery.isEmpty, !index.hasSearchText {
-                return searchIndex()?.matching(criteria, smartCollection: smartCollection)
+                return searchIndex()?.matching(criteria, smartRuleSet: smartRuleSet, fallback: smartCollection)
             }
-            return index.matching(criteria, smartCollection: smartCollection)
+            return index.matching(criteria, smartRuleSet: smartRuleSet, fallback: smartCollection)
         }
         guard trimmedQuery.isEmpty else {
-            return searchIndex()?.matching(criteria, smartCollection: smartCollection)
+            return searchIndex()?.matching(criteria, smartRuleSet: smartRuleSet, fallback: smartCollection)
         }
         guard fetchCount > 0 else { return nil }
         return filterItemsWithoutSearchText(criteria, smartCollection: smartCollection)

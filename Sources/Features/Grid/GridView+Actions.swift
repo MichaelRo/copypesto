@@ -67,6 +67,7 @@ extension GridView {
             shouldAnimateNextRailDiff = false
             let next = Array(cachedFilteredItems.prefix(limit))
             displayedItems = next
+            displayedItemsVersion &+= 1
             displayedIndexByID = Dictionary(
                 next.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first }
             )
@@ -155,7 +156,7 @@ extension GridView {
         let hasFilters = !appState.searchTypeFilter.isEmpty || appState.searchDateFilter != .all
             || appState.searchSensitiveOnly || appState.searchRemoteOnly
         // A sentence that finds nothing is a request, not a term: Return asks (⌘Return asks whatever it finds).
-        if appState.offersAsk,
+        if offersAskOnNoResults,
            AskHeuristic.returnAsks(text: appState.searchText, resultCount: cachedFilteredItems.count)
         {
             Task { await appState.askPesto() }

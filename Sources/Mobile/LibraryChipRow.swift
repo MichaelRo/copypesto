@@ -416,7 +416,7 @@ private extension LibraryChipRow {
         return Button {
             draggingCollectionID = nil
             library.cancelAsk()
-            if active, chip.isScopeChip {
+            if active, chip == .all {
                 library.resortAndScrollToTop()
             } else {
                 withAnimation(Motion.animation(.pestoQuick)) { library.filter.choose(chip) }

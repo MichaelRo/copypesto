@@ -56,6 +56,7 @@ extension CommandBarView {
     }
 
     var showsPinnedChip: Bool {
+        guard !appState.refusesHistoryChanges else { return false }
         if appState.showPinnedOnly { return true }
         guard let store = appState.historyStore else { return false }
         _ = store.structuralRevision

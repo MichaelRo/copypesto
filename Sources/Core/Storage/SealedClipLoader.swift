@@ -9,6 +9,8 @@ public enum SealedClipLoader {
     public struct Policy: Sendable {
         public var lockedCollectionIDs: Set<UUID>
         public var requiresNonSecret: Bool
+        /// The content hash a shown secret had when it was shown. The store can hold newer text than the screen does.
+        public var shownContentHash: String?
         public var nsfwMode: NSFWMode
         public var isNSFWRevealed: Bool
         public var rejectsCredentials: Bool
@@ -16,12 +18,14 @@ public enum SealedClipLoader {
         public init(
             lockedCollectionIDs: Set<UUID>,
             requiresNonSecret: Bool = false,
+            shownContentHash: String? = nil,
             nsfwMode: NSFWMode = .blur,
             isNSFWRevealed: Bool = false,
             rejectsCredentials: Bool = true
         ) {
             self.lockedCollectionIDs = lockedCollectionIDs
             self.requiresNonSecret = requiresNonSecret
+            self.shownContentHash = shownContentHash
             self.nsfwMode = nsfwMode
             self.isNSFWRevealed = isNSFWRevealed
             self.rejectsCredentials = rejectsCredentials
@@ -120,8 +124,9 @@ public enum SealedClipLoader {
         if policy.rejectsCredentials, item.isKeptConcealedCopy {
             return false
         }
-        if policy.requiresNonSecret, item.sensitivityRaw != nil {
-            return false
+        if item.sensitivityRaw != nil {
+            if policy.requiresNonSecret { return false }
+            if let shown = policy.shownContentHash, item.contentHash != shown { return false }
         }
         if item.isCoveredByContentFilter(in: policy.nsfwMode), !policy.isNSFWRevealed {
             return false

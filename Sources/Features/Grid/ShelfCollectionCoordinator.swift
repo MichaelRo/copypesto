@@ -23,7 +23,16 @@ final class ShelfCollectionCoordinator: NSObject, NSCollectionViewDelegate {
     var itemIDs: [UUID] = []
     var itemByID: [UUID: ClipboardItem] = [:]
     var indexByID: [UUID: Int] = [:]
+    var lastListingVersion: UInt64?
+    var lastItemCount = -1
     var lastState: ShelfCollectionView.SnapshotState?
+    var configuredInCurrentPass: Set<ObjectIdentifier> = []
+    /// True only inside `applyStructuralDiff`, so `willDisplay` is skipped for the cells that pass already configured
+    /// and never for a later scroll-in.
+    var isApplyingStructuralPass = false
+    /// The last state a reconfigure or structural diff ran for, so a pass skipped while a filter relist is pending is
+    /// caught up by the next one instead of being lost.
+    var lastReconfiguredState: ShelfCollectionView.SnapshotState?
     var lastCardSize: CGSize = .zero
     var lastRTL = false
     var lastScrollToStartToken = -1
@@ -130,7 +139,12 @@ final class ShelfCollectionCoordinator: NSObject, NSCollectionViewDelegate {
         itemIDs = []
         itemByID = [:]
         indexByID = [:]
+        lastListingVersion = nil
+        lastItemCount = -1
         lastState = nil
+        configuredInCurrentPass.removeAll()
+        isApplyingStructuralPass = false
+        lastReconfiguredState = nil
         pendingScrollRequest = nil
         pendingScrollToStart = false
         shared.clearClosures()
@@ -160,56 +174,108 @@ final class ShelfCollectionCoordinator: NSObject, NSCollectionViewDelegate {
         lastState = state
 
         let sizeChanged = applyChromeAndLayout(state: state, scrollView: scrollView, collectionView: collectionView)
-        let deduped = Self.deduplicatedItems(state.items)
-        let newIDs = deduped.ids
         let rtlChanged = lastRTL != state.isRTL
         lastRTL = state.isRTL
 
         if state.isHistoryLocked || state.isHidden || state.isPrivacyBlurred || !state.isHostVisible {
             cancelAllPrefetches()
         }
-        if state.isHistoryLocked || newIDs.isEmpty {
+        let resolved = resolveItemChanges(state: state, previousState: previousState)
+        if state.isHistoryLocked || resolved.newIDs.isEmpty {
             pendingScrollRequest = nil
             clearAllConfiguredCells()
         }
 
         let wasEmpty = itemIDs.isEmpty
-        items = deduped.items
-        if newIDs != itemIDs {
+        if resolved.itemsChanged {
             applyStructuralDiff(
-                newIDs: newIDs,
+                newIDs: resolved.newIDs,
                 wasEmpty: wasEmpty,
-                preservedRTLLeadingOffset: (state.isRTL && !wasEmpty && !newIDs.isEmpty) ? oldLeadingOffset : nil,
+                preservedRTLLeadingOffset: (state.isRTL && !wasEmpty && !resolved.newIDs.isEmpty) ? oldLeadingOffset :
+                    nil,
                 state: state
             )
-        } else if needsVisibleReconfigure(from: previousState, to: state) || sizeChanged {
-            itemByID = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        } else if !state.isFilterPending,
+                  needsVisibleReconfigure(from: lastReconfiguredState, to: state) || sizeChanged
+        {
+            lastReconfiguredState = state
+            if !resolved.sameListing {
+                itemByID = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+            }
             reconfigureVisibleCells(in: collectionView)
             if sizeChanged {
-                if state.isRTL, let oldLeadingOffset, !newIDs.isEmpty {
-                    restoreRTLLeadingOffset(oldLeadingOffset, scrollView: scrollView)
-                } else {
-                    clampScrollOffsetIfNeeded(scrollView: scrollView, isRTL: state.isRTL)
-                }
+                adjustScrollAfterResize(
+                    oldLeadingOffset: oldLeadingOffset, isEmpty: resolved.newIDs.isEmpty,
+                    isRTL: state.isRTL, scrollView: scrollView
+                )
             }
         }
 
         applyScrollCommands(
             state: state,
             rtlChanged: rtlChanged,
-            becameNonEmpty: wasEmpty && !newIDs.isEmpty,
+            becameNonEmpty: wasEmpty && !resolved.newIDs.isEmpty,
             scrollView: scrollView
         )
+    }
+
+    private struct ResolvedItems {
+        let newIDs: [UUID]
+        let sameListing: Bool
+        let itemsChanged: Bool
+    }
+
+    private func resolveItemChanges(
+        state: ShelfCollectionView.SnapshotState,
+        previousState: ShelfCollectionView.SnapshotState?
+    )
+    -> ResolvedItems {
+        let sameListing = state.listingVersion != 0
+            && state.listingVersion == lastListingVersion
+            && state.items.count == lastItemCount
+            && previousState?.isHistoryLocked == state.isHistoryLocked
+        if sameListing {
+            return ResolvedItems(newIDs: itemIDs, sameListing: true, itemsChanged: false)
+        }
+        let deduped = Self.deduplicatedItems(state.items)
+        lastListingVersion = state.listingVersion
+        lastItemCount = state.items.count
+        items = deduped.items
+        return ResolvedItems(newIDs: deduped.ids, sameListing: false, itemsChanged: deduped.ids != itemIDs)
+    }
+
+    private func adjustScrollAfterResize(
+        oldLeadingOffset: CGFloat?, isEmpty: Bool, isRTL: Bool, scrollView: ShelfRailScrollView
+    ) {
+        if isRTL, let oldLeadingOffset, !isEmpty {
+            restoreRTLLeadingOffset(oldLeadingOffset, scrollView: scrollView)
+        } else {
+            clampScrollOffsetIfNeeded(scrollView: scrollView, isRTL: isRTL)
+        }
     }
 
     // MARK: - NSCollectionViewDelegate
 
     func collectionView(
         _: NSCollectionView,
-        didEndDisplaying item: NSCollectionViewItem,
+        willDisplay item: NSCollectionViewItem,
+        forRepresentedObjectAt indexPath: IndexPath
+    ) {
+        guard let cell = item as? ShelfCollectionItem,
+              !configuredInCurrentPass.contains(ObjectIdentifier(cell)),
+              let id = dataSource?.itemIdentifier(for: indexPath)
+              ?? (itemIDs.indices.contains(indexPath.item) ? itemIDs[indexPath.item] : nil),
+              let index = indexByID[id] else { return }
+        configure(cell: cell, id: id, index: index)
+    }
+
+    func collectionView(
+        _: NSCollectionView,
+        didEndDisplaying _: NSCollectionViewItem,
         forRepresentedObjectAt _: IndexPath
     ) {
-        (item as? ShelfCollectionItem)?.clear()
+        // Keep prepared offscreen cells warm across small scrolls; `prepareForReuse()` and `clearAllConfiguredCells()`
+        // wipe cell state on recycle, History Lock, empty, and teardown.
     }
 
     // MARK: - Apply helpers
@@ -285,10 +351,15 @@ final class ShelfCollectionCoordinator: NSObject, NSCollectionViewDelegate {
         snapshot.appendItems(newIDs, toSection: 0)
         let animate = state.shouldAnimateDiff && !wasEmpty && !newIDs.isEmpty
             && Motion.animation(.pestoMove) != nil
+        configuredInCurrentPass.removeAll(keepingCapacity: true)
+        isApplyingStructuralPass = true
         dataSource?.apply(snapshot, animatingDifferences: animate)
         if !newIDs.isEmpty {
-            reconfigureVisibleCells(in: collectionView)
+            reconfigureVisibleCells(in: collectionView, skipping: configuredInCurrentPass)
         }
+        isApplyingStructuralPass = false
+        configuredInCurrentPass.removeAll(keepingCapacity: true)
+        lastReconfiguredState = state
         if let preservedRTLLeadingOffset {
             restoreRTLLeadingOffset(preservedRTLLeadingOffset, scrollView: scrollView)
         } else {
@@ -312,19 +383,35 @@ final class ShelfCollectionCoordinator: NSObject, NSCollectionViewDelegate {
             || old.isPrivacyBlurred != new.isPrivacyBlurred
     }
 
-    func reconfigureVisibleCells(in collectionView: ShelfRailCollectionView) {
+    func reconfigureVisibleCells(
+        in collectionView: ShelfRailCollectionView,
+        skipping alreadyConfigured: Set<ObjectIdentifier> = []
+    ) {
+        var reconfigured = alreadyConfigured
         for indexPath in collectionView.indexPathsForVisibleItems() {
             let id = dataSource?.itemIdentifier(for: indexPath)
                 ?? (itemIDs.indices.contains(indexPath.item) ? itemIDs[indexPath.item] : nil)
             guard let id,
                   let index = indexByID[id],
                   let cell = collectionView.item(at: indexPath) as? ShelfCollectionItem else { continue }
+            let key = ObjectIdentifier(cell)
+            guard !reconfigured.contains(key) else { continue }
+            reconfigured.insert(key)
             configure(cell: cell, id: id, index: index)
+        }
+        // In small rails (<= 30 items, prepared across the full strip for VoiceOver and UI tests), keep prepared
+        // offscreen cells in sync when clips are pinned, marked, edited, or treated as secret.
+        if itemIDs.count <= ShelfRailCollectionView.fullPrepareLimit {
+            for cell in configuredCells.allObjects where !reconfigured.contains(ObjectIdentifier(cell)) {
+                guard let id = cell.cellModel?.item?.id, let index = indexByID[id] else { continue }
+                configure(cell: cell, id: id, index: index)
+            }
         }
     }
 
     func configure(cell: ShelfCollectionItem, id: UUID, index: Int) {
         configuredCells.add(cell)
+        if isApplyingStructuralPass { configuredInCurrentPass.insert(ObjectIdentifier(cell)) }
         guard let state = lastState, !state.isHistoryLocked, let item = itemByID[id] else {
             cell.clear()
             return
@@ -337,7 +424,8 @@ final class ShelfCollectionCoordinator: NSObject, NSCollectionViewDelegate {
             isFlashing: state.flashedID == id,
             isSuggested: state.suggestedID == id,
             revealedFromOutside: state.revealedCoverIDs.contains(id),
-            secretRevealedFromOutside: state.revealedSecretIDs.contains(id)
+            secretRevealedFromOutside: state.revealedSecretIDs.contains(id),
+            drawnStateHash: ShelfCardCellModel.cellDrawnHash(of: item)
         )
         cell.configure(with: config, shared: shared)
     }

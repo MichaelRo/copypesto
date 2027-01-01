@@ -32,7 +32,9 @@ extension MobileAppState {
                 }
             }
         }
-        return finishCopy(item, content: .text(text))
+        guard finishCopy(item, content: .text(text)) else { return false }
+        Announcer.announce(String(localized: "Copied"))
+        return true
     }
 
     /// Whether a clip offers Make Snippet… (ADR 0016): visible text or code, not a secret, not still being judged and

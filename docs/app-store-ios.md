@@ -57,14 +57,16 @@ Check each line against the build being submitted: a feature that is not in it c
 
 **What's New (4000):**
 
-> A lighter jar on iPhone and iPad, with every clip wearing its own label and every preview sealed on disk.
+> The library slides better, and the lid closes tighter.
 >
-> • Tailored clip cards across the library, keyboard, and widgets: smart links (GitHub, YouTube, Spotify, Apple Music, Zoom, Figma, Maps, and more), JSON tables with {} headers, diffs, error traces, CLI commands, and YAML, XML, Dockerfile, GraphQL, CSS, and TOML code clips, Markdown checklists, TSV/CSV tables, calendar tiles, addresses, tracking numbers, translucent color swatches, and big emoji glyphs
-> • Pick a collection right inside the Share sheet when saving a clip from another app, and act on phone numbers, emails, addresses, dates, coordinates, and tracking numbers with Open With
-> • Sidebar navigation in iPad Settings, hardware keyboard shortcuts active right from launch on iPad, improved Accessibility large-text layouts, and every pinned clip shown under Pinned
-> • Lighter app footprint, faster PestoKeyboard launch and scrolling, full-size keyboard pictures in light and dark mode, clearer tinted widgets, and newly added widgets that load your clips automatically
-> • Concurrent synced text edits are kept as conflict copies instead of overwriting each other, and Clear History and re-copies stay in sync across devices
-> • Stronger privacy and hardening: color values and masked secret previews are now encrypted on disk like every other preview, Pesto covers its screen before the app switcher takes a snapshot, purges decrypted caches on lock or clear, hardens link, JSON, and bidi parsing, and lets you Show or Hide multiple sensitive clips at once
+> • Smoother scrolling through long histories on iPhone and iPad, with less memory used by pictures and GIFs
+> • Faster updates for the Pesto keyboard, AutoFill, and widgets after you copy or unlock
+> • Link cards for GitHub Enterprise and self-hosted GitLab, recognized from the link alone with no network request
+> • New Snippet is now a button in the New Note toolbar
+> • One or two lines of code wrap on the card instead of being cut off
+> • Opening the keyboard in landscape no longer closes the iPad sidebar, and the library keeps its place when a window changes size
+> • Cards and the sidebar fit the largest text sizes
+> • When Pesto covers your clips, every secret you had shown is hidden again, and a secret changed by an edit or by sync is hidden until you show it
 
 Going forward, write What's New following the "Release notes" section of `docs/copy-guide.md`: one subtle Pesto opener or closer, plain scannable bullets, no em dashes, and plain wording for security or privacy changes.
 

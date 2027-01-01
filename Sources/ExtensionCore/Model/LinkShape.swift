@@ -80,8 +80,10 @@ public enum LinkShape: Equatable, Sendable {
         let lowerHost = sanitizeDisplay(safeHostRaw).lowercased()
         let (bareHost, port) = splitHostAndPort(lowerHost)
 
-        let pathWithoutQuery = path.split(whereSeparator: { $0 == "?" || $0 == "#" }).first.map(String.init) ?? ""
-        let segments = pathWithoutQuery.split(separator: "/").map { sanitizeDisplay(String($0)) }.filter { !$0.isEmpty }
+        let pathWithoutQuery = path.prefix(512).split(whereSeparator: { $0 == "?" || $0 == "#" }).first
+            .map(String.init) ?? ""
+        let segments = pathWithoutQuery.split(separator: "/", maxSplits: 12).prefix(12)
+            .map { sanitizeDisplay(String($0)) }.filter { !$0.isEmpty }
 
         // 1. Local development hosts (`localhost:5173`, `127.0.0.1:8080`, `[::1]:3000`, `*.local`).
         if bareHost == "localhost" || bareHost == "127.0.0.1" || bareHost == "0.0.0.0"
@@ -345,6 +347,7 @@ public enum LinkShape: Equatable, Sendable {
                 pendingSpace = false
             }
             scalars.append(scalar)
+            if scalars.count > maxCharacters { break }
         }
         let cleaned = String(scalars)
         guard cleaned.count > maxCharacters else { return cleaned }

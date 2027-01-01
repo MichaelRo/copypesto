@@ -34,10 +34,6 @@ struct SettingsAppearanceSection: View {
             MobileAppIconToggle()
         } header: {
             SettingsSectionHeader(title: "Appearance", symbol: "paintpalette")
-        } footer: {
-            Text(
-                "When Match App Icon is on, \(MobileOSName.current) asks you to confirm each Home Screen icon change."
-            )
         }
     }
 

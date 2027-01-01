@@ -144,7 +144,10 @@ struct PhoneLibraryView: View {
     }
 
     private var detailBinding: Binding<Bool> {
-        Binding(get: { library.openClipID != nil }, set: { if !$0 { library.openClipID = nil } })
+        Binding(
+            get: { library.openClipID != nil },
+            set: { if !$0 { library.openClipID = nil } }
+        )
     }
 }
 

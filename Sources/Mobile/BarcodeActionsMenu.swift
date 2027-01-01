@@ -16,7 +16,7 @@ struct BarcodeActionsMenu: View {
             && !isConcealed
             && item.sensitivityRaw == nil
             && !item.analysisPending
-            && !appState.isHistoryLockedNow()
+            && !appState.isHistoryLocked
     }
 
     private var totalActionCount: Int {
@@ -42,7 +42,7 @@ struct BarcodeActionsMenu: View {
             }
         }
         .task(id: "\(item.id.uuidString)-\(isEligible)") {
-            guard isEligible else {
+            guard isEligible, !appState.isHistoryLockedNow() else {
                 payloads = []
                 return
             }

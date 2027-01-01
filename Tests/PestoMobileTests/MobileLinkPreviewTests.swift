@@ -22,26 +22,6 @@ struct MobileLinkPreviewTests {
         let folder: URL
     }
 
-    @Test("a saved preview is unavailable after the same clip's URL is edited")
-    func whenTheURLRevisionChanges_thenPreviewDropsTheOldActions() async throws {
-        let fixture = try await fixture(enabled: false)
-        defer { try? FileManager.default.removeItem(at: fixture.folder) }
-        let item = try await fixture.library.add("https://example.com/original")
-        let original = ClipPreviewView.LoadKey(item: item, allowed: true, linkPreviews: false)
-        let content = try #require(ClipContent.of(item))
-        let preview = ClipPreviewView.Loaded(key: original, content: content)
-        #expect(preview.matching(original)?.content != nil)
-
-        let id = item.id
-        let updatedURL = "https://example.com/edited"
-        #expect(await fixture.library.state.editText(of: item, to: updatedURL))
-        try await fixture.library.refreshed()
-        let updated = try #require(fixture.library.store.item(for: id))
-        let edited = ClipPreviewView.LoadKey(item: updated, allowed: true, linkPreviews: false)
-        #expect(preview.matching(edited) == nil)
-        #expect(ClipContent.of(updated)?.plainText == updatedURL)
-    }
-
     private func fixture(enabled: Bool) async throws -> Fixture {
         let library = try await MobileTestLibrary()
         let calls = Calls()
@@ -159,23 +139,20 @@ struct MobileLinkPreviewTests {
         #expect(item.ogTitle == "Recovered")
     }
 
-    @Test("a legacy poisoned link clip recovers once to v2 and updates ClipPreviewView.LoadKey")
-    func whenPoisonedV1ClipIsLoaded_thenUpgradesToV2AndUpdatesPreviewKey() async throws {
+    @Test("a legacy poisoned link clip recovers once to v2")
+    func whenPoisonedV1ClipIsLoaded_thenUpgradesToV2() async throws {
         let fixture = try await fixture(enabled: true)
         defer { try? FileManager.default.removeItem(at: fixture.folder) }
         let item = try await fixture.library.add("https://copypesto.net")
         item.linkPreviewFetched = true
         #expect(item.linkPreviewVersion == 0)
 
-        let beforeKey = ClipPreviewView.LoadKey(item: item, allowed: true, linkPreviews: true)
         let stored = await fixture.library.state.loadLinkPreview(for: item)
-        let afterKey = ClipPreviewView.LoadKey(item: item, allowed: true, linkPreviews: true)
 
         #expect(stored)
         #expect(fixture.calls.urls.count == 1)
         #expect(item.ogTitle == "Basil, grown at home")
         #expect(item.linkPreviewVersion == ClipboardItem.currentLinkPreviewVersion)
-        #expect(beforeKey != afterKey)
     }
 
     @Test("CardMediaState waits for scroll settle before hitting disk or network and releases media on disappear")

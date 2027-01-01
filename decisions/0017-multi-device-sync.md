@@ -119,6 +119,11 @@ exposing an attackable device-management surface.
   old install's clips, flushes them to its own log, writes a signed `left/<oldID>` departure marker, and removes
   `devices/<oldID>/`. When Keychain keys were also wiped, no departure is forged; `SyncDeviceEntry.footer` surfaces a
   contextual Reset Sync hint whenever two entries share a name.
+- **A device without the history key starts fresh (`SyncFreshStart`):** an iCloud backup, a transfer or Migration Assistant
+  carries the preferences (`deviceID` included) and the sealed marks to a new device but not its keys. Discarding the unreadable
+  history there, or a first launch that finds sync's state and no key, removes the marks, takes a new `deviceID` and
+  turns sync off, so the person joins again as a new device.
+  The old device's folder is never touched: it may still be in use, and one log must have one writer.
 
 ## Consequences
 - The folder provider sees only existence of sync, device count, file sizes and timing — never clip content, names or

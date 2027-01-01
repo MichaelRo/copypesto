@@ -263,10 +263,34 @@ struct MacPR3KeyboardAndOverlayTests {
         state.activateSearch(for: .pinnedWindow)
         state.searchText = "secret"
         state.searchSensitiveOnly = true
+        state.noResultsAdvice = NoResultsAdvice.make(query: "secret")
         state.pinnedWindowDidHide()
         #expect(!state.isSearchActive)
         #expect(state.searchText.isEmpty)
         #expect(!state.searchSensitiveOnly)
+        #expect(state.noResultsAdvice == nil)
+    }
+
+    @Test("Backspace during M2 pre-focus search window drops last char instead of appending ASCII DEL (0x7F)")
+    func whenBackspacePressedBeforeSearchFieldFocuses_thenDropsLastCharWithoutDEL() throws {
+        var typed = "ab"
+        let nav = KeyNavCoordinator()
+        nav.isOverlayVisible = true
+        nav.isSearchActive = true
+        nav.onCharacterTyped = { typed += $0 }
+        nav.onBackspaceInSearch = { if !typed.isEmpty { typed.removeLast() } }
+
+        let win = Self.makeWindow()
+        nav.hostWindow = win
+        let event = try #require(NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+            windowNumber: win.windowNumber, context: nil,
+            characters: "\u{7F}", charactersIgnoringModifiers: "\u{7F}", isARepeat: false, keyCode: 51
+        ))
+        let result = nav.handle(event)
+        #expect(result == nil)
+        #expect(typed == "a")
+        #expect(!typed.contains("\u{7F}"))
     }
 
     @Test("SearchFieldCaret never touches a non-search field editor or NSSecureTextField (Security)")

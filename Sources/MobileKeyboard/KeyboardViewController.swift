@@ -376,13 +376,11 @@ final class KeyboardViewController: UIInputViewController {
                 }
             } else {
                 await pendingWrite?.value
-                let detached = Task.detached(priority: .high) {
-                    file.flatMap { Self.open($0, benchRoot: benchRoot) }
-                }
-                opened = await withTaskCancellationHandler {
-                    await detached.value
-                } onCancel: {
-                    detached.cancel()
+                guard !Task.isCancelled else { return }
+                opened = if let file {
+                    await Self.openOnInteractiveQueue(file, benchRoot: benchRoot)
+                } else {
+                    nil
                 }
             }
             guard !Task.isCancelled, let self else { return }

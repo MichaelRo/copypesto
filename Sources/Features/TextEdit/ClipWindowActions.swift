@@ -71,10 +71,14 @@ struct ClipWindowActions {
 
     /// Mark as Sensitive, or Mark as Not Sensitive on a clip that is; nothing where the shelf offers neither.
     var sensitiveItems: [PopUpMenuItem] {
+        let covered = appState.isContentCovered(
+            screenSharingPrivacy: AppDefaults.store.value(for: Setting.screenSharingPrivacy)
+        )
         let plan = ShelfBulk.sensitivityPlan(
             [ShelfBulk.SensitivityCandidate(
                 id: item.id, type: item.type, isNSFW: isSensitive,
-                isHiddenSecret: item.sensitivityRaw != nil, isCovered: false, isConcealed: false
+                isHiddenSecret: item.sensitivityRaw != nil, isCovered: covered, isConcealed: false,
+                isPending: item.analysisPending
             )],
             platform: .mac
         )
@@ -123,7 +127,10 @@ struct ClipWindowActions {
     }
 
     private func setSensitive(_ sensitive: Bool) {
-        guard canSave else { return }
+        let covered = appState.isContentCovered(
+            screenSharingPrivacy: AppDefaults.store.value(for: Setting.screenSharingPrivacy)
+        )
+        guard canSave, !covered, !item.analysisPending else { return }
         editor.setSensitive([item], to: sensitive)
     }
 }

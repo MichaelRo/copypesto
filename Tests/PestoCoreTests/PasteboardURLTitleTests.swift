@@ -139,6 +139,59 @@ struct PasteboardURLTitleTests {
         #expect(board.contentReads == 0)
     }
 
+    @Test(
+        "rejects URLs with embedded credentials, URL/authority titles, and falls back when public.url-name is trivial"
+    )
+    func whenURLHasCredentialsOrTrivialName_thenRejectsLeakAndFallsBackToHTML() {
+        let credURL = "https://alice:hunter2@github.corp.example.com/org/repo/pull/42?tab=files"
+        #expect(
+            PasteboardURLTitle.extract(
+                urlString: credURL,
+                urlName: "alice:hunter2@github.corp.example.com",
+                webURLsWithTitle: nil,
+                htmlData: Data("<a href=\"\(credURL)\">Real PR Title</a>".utf8)
+            ) == nil
+        )
+        let resetURL = "https://app.example.com/reset?token=abc123&next=/"
+        #expect(
+            PasteboardURLTitle.extract(
+                urlString: resetURL,
+                urlName: "https://app.example.com/reset?token=abc123",
+                webURLsWithTitle: nil,
+                htmlData: nil
+            ) == nil
+        )
+
+        // When `public.url-name` is a trivial echo, pasteboard extraction must fall back to HTML anchor title.
+        let board = FakePasteboard()
+        let urlNameType = NSPasteboard.PasteboardType("public.url-name")
+        let prURL = "https://github.corp.example.com/org/repo/pull/42"
+        let html = Data("<a href=\"\(prURL)\">Fix auth race</a>".utf8)
+        board.write(
+            types: [.URL, urlNameType, .html],
+            data: [.URL: Data(prURL.utf8), urlNameType: Data(prURL.utf8), .html: html]
+        )
+        #expect(
+            PasteboardURLTitle.extract(
+                for: .URL, string: prURL, richHTML: html, types: [.URL, urlNameType, .html], on: board
+            ) == "Fix auth race"
+        )
+
+        // LinkShape+Repository rejects pull/0 and loose non-numeric/non-hex forge paths.
+        #expect(
+            LinkShape.parse(host: "git.corp.internal", path: "/org/repo/pull/0")
+                == .breadcrumb(host: "git.corp.internal", segments: ["org", "repo", "pull"])
+        )
+        #expect(
+            LinkShape.parse(host: "acme.ghe.com", path: "/org/repo/pull/new")
+                == .repository(host: "acme.ghe.com", owner: "org", repo: "repo", detail: "pull/new")
+        )
+        #expect(
+            LinkShape.parse(host: "acme.ghe.com", path: "/org/repo/commit/nothex")
+                == .repository(host: "acme.ghe.com", owner: "org", repo: "repo", detail: "commit/nothex")
+        )
+    }
+
     @Test("PasteboardWatcher captures local URL title from public.url-name without extra reads on plain text")
     func whenWatcherSeesURLWithURLName_thenCapturesPasteboardTitle() async {
         let board = FakePasteboard()

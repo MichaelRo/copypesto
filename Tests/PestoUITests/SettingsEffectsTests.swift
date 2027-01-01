@@ -129,7 +129,7 @@ final class SettingsEffectsTests: PestoUITestCase {
         }
         XCTAssertTrue(cardMenu.waitUntilExists(timeout: 5), "the card's context menu did not open")
         let named = cardMenu.menuItems.allElementsBoundByIndex.map(\.title).filter { !$0.isEmpty }
-        let pasteIdx = named.firstIndex(of: "Paste")
+        let pasteIdx = named.firstIndex { $0 == "Paste" || $0.hasPrefix("Paste, ") }
         let plainIdx = named.firstIndex(of: "Paste as Plain Text")
         let copyIdx = named.firstIndex(of: "Copy")
         let pasteAsIdx = named.firstIndex(of: "Paste As")
@@ -143,7 +143,9 @@ final class SettingsEffectsTests: PestoUITestCase {
             XCTAssertLessThan(copyIdx, pasteAsIdx)
         }
         XCTAssertTrue(named.contains("Quick Look"), "Quick Look stays in the card menu (ADR 0015)")
-        cardMenu.menuItems["Paste"].firstMatch.click()
+        cardMenu.menuItems.matching(
+            NSPredicate(format: "title == 'Paste' OR title BEGINSWITH 'Paste, '")
+        ).firstMatch.click()
 
         XCTAssertEqual(
             waitForPaste(count: 1), ["Team lunch is at 12:30 on Thursday, booked under Alex."]
@@ -214,7 +216,12 @@ final class SettingsEffectsTests: PestoUITestCase {
             target.rightClick()
         }
         XCTAssertTrue(cardMenu.waitUntilExists(timeout: 5), "the card's context menu did not open")
-        XCTAssertFalse(cardMenu.menuItems["Paste"].exists, "a copy-only floating window must not offer Paste")
+        XCTAssertFalse(
+            cardMenu.menuItems.matching(
+                NSPredicate(format: "title == 'Paste' OR title BEGINSWITH 'Paste, '")
+            ).firstMatch.exists,
+            "a copy-only floating window must not offer Paste"
+        )
         XCTAssertTrue(cardMenu.menuItems["Copy"].exists)
     }
 
@@ -232,7 +239,9 @@ final class SettingsEffectsTests: PestoUITestCase {
         third.rightClick()
         let cardMenu = app.menus.containing(.menuItem, identifier: "Mark as Sensitive").firstMatch
         XCTAssertTrue(cardMenu.waitUntilExists(timeout: 5))
-        cardMenu.menuItems["Paste"].firstMatch.click()
+        cardMenu.menuItems.matching(
+            NSPredicate(format: "title == 'Paste' OR title BEGINSWITH 'Paste, '")
+        ).firstMatch.click()
 
         XCTAssertEqual(
             waitForPaste(count: 1),

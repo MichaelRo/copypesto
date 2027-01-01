@@ -22,9 +22,6 @@ final class LibraryModel {
         }
     }
 
-    var previewClipID: UUID?
-    var pendingOpenAfterPreview: UUID?
-    var pendingOpenForTypingAfterPreview = false
     /// The text editor open in the detail, kept here so a change of layout (the phone's sheet, the pad's inspector)
     /// does not lose what was typed. Memory only, never scene storage: it holds a clip's plaintext.
     var textEdit: TextEditSession?
@@ -87,6 +84,8 @@ final class LibraryModel {
     var pendingCollectionClipIDs: [UUID] = []
     var isImportingCollection = false
     var editingCollection: Pinboard?
+    var renamingClipID: UUID?
+    var renameDraft = ""
     var pendingDelete: UUID?
     var draggingClipID: UUID?
     var draggingClipIDs: Set<UUID> = []
@@ -140,7 +139,6 @@ final class LibraryModel {
 
     func open(_ id: UUID) {
         clearDrag()
-        previewClipID = nil
         openClipID = id
     }
 
@@ -151,27 +149,14 @@ final class LibraryModel {
         textFocusRequest = id
     }
 
-    /// Opens a clip's detail from Quick Look Preview after the preview sheet finishes dismissing.
-    func openFromPreview(_ id: UUID, forTyping: Bool = false) {
-        pendingOpenAfterPreview = id
-        pendingOpenForTypingAfterPreview = forTyping
-        previewClipID = nil
+    func beginRenaming(_ id: UUID, currentTitle: String?) {
+        renamingClipID = id
+        renameDraft = currentTitle ?? ""
     }
 
-    func presentPendingDetailIfNeeded() {
-        guard let pending = pendingOpenAfterPreview else { return }
-        let focusTyping = pendingOpenForTypingAfterPreview
-        pendingOpenAfterPreview = nil
-        pendingOpenForTypingAfterPreview = false
-        if focusTyping {
-            openForTyping(pending)
-        } else {
-            openClipID = pending
-        }
-    }
-
-    func preview(_ id: UUID) {
-        previewClipID = id
+    func cancelRenaming() {
+        renamingClipID = nil
+        renameDraft = ""
     }
 
     func beginTextEdit(of id: UUID, text: String, revision: String) {
@@ -369,9 +354,6 @@ final class LibraryModel {
         focusedPlaces = []
         textFocusRequest = nil
         openClipID = nil
-        previewClipID = nil
-        pendingOpenAfterPreview = nil
-        pendingOpenForTypingAfterPreview = false
         textEdit = nil
         snippetEditor = nil
         scrollAnchor = nil
@@ -387,6 +369,8 @@ final class LibraryModel {
         pendingCollectionClipIDs = []
         isImportingCollection = false
         editingCollection = nil
+        renamingClipID = nil
+        renameDraft = ""
         pendingDelete = nil
         clearDrag()
         sharing = nil
@@ -415,9 +399,6 @@ final class LibraryModel {
         query = ""
         isSearching = false
         openClipID = nil
-        previewClipID = nil
-        pendingOpenAfterPreview = nil
-        pendingOpenForTypingAfterPreview = false
         resort()
         if opensDetail {
             open(id)

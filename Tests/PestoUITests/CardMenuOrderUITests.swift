@@ -42,10 +42,7 @@ final class CardMenuOrderUITests: PestoUITestCase {
         XCTAssertTrue(target.waitUntilExists(timeout: 30))
         target.rightClick()
         chooseMenuItem("Move to Collection", "New Collection\u{2026}")
-        let field = element(AccessibilityID.collectionNameField)
-        XCTAssertTrue(field.waitUntilExists(timeout: 5), "the inline creator opens")
-        field.click()
-        field.typeText("Renewals\r")
+        nameNewCollection("Renewals")
         let chip = element(AccessibilityID.collectionChip("Renewals"))
         XCTAssertTrue(chip.waitUntilExists(timeout: 10), "the new collection has a chip")
         chip.click()
@@ -113,7 +110,10 @@ final class CardMenuOrderUITests: PestoUITestCase {
         let titles = menu.children(matching: .menuItem).allElementsBoundByIndex.map(\.title).filter { !$0.isEmpty }
         XCTAssertEqual(titles.first, "2 clips", "\(titles)")
         XCTAssertTrue(titles.contains("Paste All") && titles.contains("Paste One by One"), "\(titles)")
-        XCTAssertFalse(titles.contains { $0.hasPrefix("Rename") || $0 == "Paste" }, "\(titles)")
+        XCTAssertFalse(
+            titles.contains { $0.hasPrefix("Rename") || $0 == "Paste" || $0.hasPrefix("Paste, ") },
+            "\(titles)"
+        )
         XCTAssertEqual(titles.last, "Delete")
         capture("selection-card-menu")
         app.typeKey(.escape, modifierFlags: [])

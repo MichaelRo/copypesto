@@ -39,6 +39,11 @@ extension AppDelegate {
             }
         }
         guard decision == .keyMissingWithExistingData || decision == .keyDoesNotOpenHistory else {
+            do {
+                try SyncFreshStart.beginIfCarriedOver(after: decision, marks: SealedHighWaterStore.standardURL)
+            } catch {
+                Self.logger.error("Sync did not start fresh: \(error.localizedDescription, privacy: .public)")
+            }
             BlobEncryption.setMintingLocked(false)
             return then()
         }
@@ -112,6 +117,8 @@ extension AppDelegate {
     /// and,
     /// once a backup has been verified and confirmed, by Restore from Backup.
     func discardUnreadableHistory(in context: ModelContext) throws {
+        // First: if a later step fails, the alert comes back with the clips intact and sync off.
+        try SyncFreshStart.begin(marks: SealedHighWaterStore.standardURL)
         try BlobEncryption.startOver()
         try UnreadableHistory.discard(in: context)
         storageService?.undoHistory.clear()
@@ -121,6 +128,7 @@ extension AppDelegate {
         LockCachePurge.clearAll()
         ColorStringDetector.clearCache()
         MetaRowPlanner.clearCache()
+        AnimatedGIFClock.shared.clearFrames()
         // The file the CLI reads holds the latest clip's preview: an emptied history must not leave it behind.
         FileLastItemStore().clear()
         // Sealed under the lost key, so unreadable, but not left on the disk for good (ADR 0002).

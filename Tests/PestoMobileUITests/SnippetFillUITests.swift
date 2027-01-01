@@ -34,7 +34,7 @@ final class SnippetFillUITests: MobileUITestCase {
 
     func test_whenMadeSnippetIsFilledAndReturnIsPressed_thenTheSheetCopiesAndCloses() {
         arrangePadInspectorSideBySideIfNeeded()
-        let app = launch()
+        let app = launch(environment: Self.copiesOnTap)
         waitForSeededClips(in: app)
         let newNote = element(MobileAccessibilityID.newNoteButton, in: app)
         XCTAssertTrue(newNote.waitForExistence(timeout: timeout))

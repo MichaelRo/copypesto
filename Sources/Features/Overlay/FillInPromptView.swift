@@ -93,6 +93,7 @@ struct FillInPromptView: View {
                     if on { model.fills.included.insert(field.label) } else { model.fills.included.remove(field.label) }
                 }
             ))
+            .pestoCheckboxToggleStyle()
             .tint(accent)
         }
     }

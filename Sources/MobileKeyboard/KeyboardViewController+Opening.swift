@@ -127,14 +127,24 @@ extension KeyboardViewController {
         guard hasFullAccess, let file = candidate else { return }
         let stamp = file.modificationDate
         preloadStamp = .some(stamp)
-        preloadTask = Task.detached(priority: .high) {
-            Self.open(file, benchRoot: benchRoot)
+        preloadTask = Task {
+            await Self.openOnInteractiveQueue(file, benchRoot: benchRoot)
         }
         preloadWatchdog?.cancel()
         preloadWatchdog = Task { [weak self] in
             try? await Task.sleep(for: .seconds(2))
             guard !Task.isCancelled, let self, !isAppearing else { return }
             cancelPreload()
+        }
+    }
+
+    /// Runs synchronous Keychain + quick-insert decrypt/decode on `QOS_CLASS_USER_INTERACTIVE` so warm keyboard wakes
+    /// execute on P-cores rather than Swift Concurrency's `.high`/`.userInitiated` E-core pool (P1-4).
+    nonisolated static func openOnInteractiveQueue(_ file: QuickInsertFile, benchRoot: URL?) async -> Opened? {
+        await withCheckedContinuation { continuation in
+            DispatchQueue.global(qos: .userInteractive).async {
+                continuation.resume(returning: Self.open(file, benchRoot: benchRoot))
+            }
         }
     }
 

@@ -63,6 +63,8 @@ public enum Setting {
     /// iOS: read the clipboard and add what is new when Pesto opens. Off, what is new is offered with the Paste button,
     /// and the clipboard's content is never read.
     public static let addsCopiesOnOpen = SettingKey("addsCopiesOnOpen", default: false)
+    /// What a tap on a card does on iPhone and iPad (`CardTapAction`).
+    public static let cardTapAction = SettingKey("cardTapAction", default: CardTapAction.open.rawValue)
     /// iOS: the last observed outcome of automatic capture ("working:<epoch>" or "blocked:<epoch>", never content).
     public static let automaticCaptureStatus = SettingKey("automaticCaptureStatus", default: "")
     /// iOS: the clipboard's change count last offered, added or written by Pesto, so one copy is offered once.
@@ -116,6 +118,8 @@ public enum Setting {
     public static let historyLockSwitchedOnAt = SettingKey("historyLockSwitchedOnAt", default: Date.distantPast)
     /// When the person last saved a backup from the iPhone or iPad by hand (ADR 0010); distant past until then.
     public static let lastManualBackup = SettingKey("lastManualBackup", default: Date.distantPast)
+    /// iOS: when the newest backup restored here was made, so a device just filled from it is not told to back up.
+    public static let lastRestoredBackup = SettingKey("lastRestoredBackup", default: Date.distantPast)
     public static let authenticationGraceMinutes = SettingKey(
         "authenticationGraceMinutes", default: 5
     )
@@ -191,6 +195,10 @@ public enum Setting {
     public static let autoFillTipShown = SettingKey("autoFillTipShown", default: false)
     /// Whether the one-time "Add copies when Pesto opens" banner has been shown on iPhone and iPad (ADR 0012).
     public static let addCopiesTipShown = SettingKey("addCopiesTipShown", default: false)
+    /// iOS: a restore in place of an unreadable history began and has not returned, so the next launch says so.
+    public static let recoveryRestoreUnfinished = SettingKey("recoveryRestoreUnfinished", default: false)
+    /// Whether the one-time reminder about clips with neither sync nor a recent backup was on screen (ADR 0012).
+    public static let clipsAtRiskShown = SettingKey("clipsAtRiskShown", default: false)
     /// Ids of snippet suggestions (a starter's id, or a clip's UUID) the person dismissed, one per line.
     public static let dismissedSnippetSuggestions = SettingKey("dismissedSnippetSuggestions", default: "")
     /// Ids of collection suggestions the person dismissed, one per line.
@@ -233,6 +241,7 @@ public enum Setting {
     public static let uitestForcesSceneCapture = SettingKey("uitestForcesSceneCapture", default: false)
     public static let uitestShowsWelcome = SettingKey("uitestShowsWelcome", default: false)
     public static let uitestShowsAutoFillTip = SettingKey("uitestShowsAutoFillTip", default: false)
+    public static let uitestShowsClipsAtRisk = SettingKey("uitestShowsClipsAtRisk", default: false)
 
     /// Every key's name, for the tests that keep the list honest.
     public static let allNames: [String] = [
@@ -245,7 +254,8 @@ public enum Setting {
         skipSensitiveMedia.name, nsfwMode.name, learnsFromChoices.name, keepsRemoteCopies.name, syncEnabled.name,
         syncIncludesSecrets.name,
         syncFolderPath.name,
-        syncFolderBookmark.name, syncDeviceSerial.name, addsCopiesOnOpen.name, automaticCaptureStatus.name,
+        syncFolderBookmark.name, syncDeviceSerial.name, addsCopiesOnOpen.name, cardTapAction.name,
+        automaticCaptureStatus.name,
         lastSeenPasteboardChange.name, lastConsumedPasteboardChange.name,
         quickInsertEnabled.name, keyboardEnabled.name, autoFillEnabled.name, widgetsEnabled.name,
         showsClipsOutsideWhileLocked.name, keyboardCollections.name, defaultPasteCollectionID.name,
@@ -256,7 +266,7 @@ public enum Setting {
         screenSharingPrivacy.name,
         stripMetadataOnDragOut.name,
         biometricLockEnabled.name,
-        biometricLockTimeoutMinutes.name, historyLockSwitchedOnAt.name, lastManualBackup.name,
+        biometricLockTimeoutMinutes.name, historyLockSwitchedOnAt.name, lastManualBackup.name, lastRestoredBackup.name,
         autoBackupEnabled.name, autoBackupFolder.name, autoBackupHeader.name, autoBackupLastDate.name,
         autoBackupLastBytes.name, autoBackupIncludesSecrets.name, autoBackupSkippedLarge.name,
         autoBackupLastClipCount.name, autoBackupPausedAfterClear.name, autoBackupDeleteFailed.name,
@@ -278,7 +288,8 @@ public enum Setting {
         settingsWindowFrame.name, lastSettingsPane.name, declinedAutoPaste.name, hadAccessibility.name,
         pinnedWindowFrame.name,
         samplesSeeded.name, importOffered.name, loginItemOffered.name, onboardingDefaultsOffered.name,
-        welcomeShown.name, autoFillTipShown.name, addCopiesTipShown.name,
+        welcomeShown.name, autoFillTipShown.name, addCopiesTipShown.name, clipsAtRiskShown.name,
+        recoveryRestoreUnfinished.name,
         dismissedSnippetSuggestions.name,
         dismissedCollectionSuggestions.name,
         dismissedSnippetHint.name,
@@ -295,6 +306,6 @@ public enum Setting {
         shelfSuggestionDeclines.name,
         shelfSuggestionLedger.name, usageEvidence.name, clickHintShownCount.name, doubleClickPasted.name,
         uitestAuthenticationGranted.name, uitestAuthenticationUnavailable.name, uitestForcesSceneCapture.name,
-        uitestShowsWelcome.name, uitestShowsAutoFillTip.name
+        uitestShowsWelcome.name, uitestShowsAutoFillTip.name, uitestShowsClipsAtRisk.name
     ]
 }

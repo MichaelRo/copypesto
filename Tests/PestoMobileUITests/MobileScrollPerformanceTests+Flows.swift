@@ -152,7 +152,7 @@ extension MobileScrollPerformanceTests {
     }
 
     func test_13_whenFillingSnippetSheet_thenPlaceholderExpansionIsMeasured() {
-        let app = launchBenchApp()
+        let app = launchBenchApp(extraEnv: MobileUITestCase.copiesOnTap)
         let searchField = app.searchFields.firstMatch
         XCTAssertTrue(searchField.waitForExistence(timeout: 10))
         searchField.tap()

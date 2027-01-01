@@ -217,17 +217,33 @@ public actor ThumbnailService {
     -> Thumbnail? {
         let active = Self.scope
         let stillKey = "\(itemID.uuidString):\(maxPixel)" as NSString
+        guard !Task.isCancelled else { return nil }
         if let cached = active.animatedPreviews.object(forKey: itemID as NSUUID) {
             return Thumbnail(data: cached as Data, isAnimated: true)
         }
         if let cached = active.stillPreviews.object(forKey: stillKey) {
             return Thumbnail(data: cached as Data, isAnimated: false)
         }
+        guard !Task.isCancelled else { return nil }
+        let dto = fetchSealedBlobDTO(for: itemID)
+        guard let dto, !Task.isCancelled else { return nil }
+        let envelope = BlobEncryption.EncryptedEnvelope(ciphertext: dto.ciphertext, nonce: dto.nonce)
+        guard let imageData = try? BlobEncryption().decrypt(envelope, associatedData: dto.aad),
+              !Task.isCancelled else { return nil }
+        let isAnimated = dto.mimeType == "com.compuserve.gif" || dto.mimeType == "public.gif" || imageData.isGIF
+        return await decodeThumbnail(
+            from: imageData, isAnimated: isAnimated, maxPixel: maxPixel, stillKey: stillKey,
+            token: token, itemID: itemID, active: active
+        )
+    }
+
+    private func fetchSealedBlobDTO(for itemID: UUID) -> SealedBlobDTO? {
         // Phase A (serialized with destructive deletes via StoreMutationGate): open an ephemeral ModelContext,
         // prefetch `\.blob`, and eagerly copy `_PFExternalReferenceData` into contiguous Data inside autoreleasepool
         // so releasing the gate (and any concurrent delete) cannot SIGTRAP during Phase-B decryption/decode.
-        let dto: SealedBlobDTO? = StoreMutationGate.withReadLock(for: modelContainer) {
+        StoreMutationGate.withReadLock(for: modelContainer) {
             autoreleasepool { () -> SealedBlobDTO? in
+                guard !Task.isCancelled else { return nil }
                 let context = ModelContext(modelContainer)
                 var descriptor = FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.id == itemID })
                 descriptor.fetchLimit = 1
@@ -241,35 +257,35 @@ public actor ThumbnailService {
                 )
             }
         }
-        guard let dto else { return nil }
+    }
 
-        let isMimeAnimated = dto.mimeType == "com.compuserve.gif" || dto.mimeType == "public.gif"
-        let envelope = BlobEncryption.EncryptedEnvelope(ciphertext: dto.ciphertext, nonce: dto.nonce)
-        guard let imageData = try? BlobEncryption().decrypt(envelope, associatedData: dto.aad) else { return nil }
-        let isAnimated = isMimeAnimated || imageData.isGIF
+    // swiftlint:disable:next function_parameter_count
+    private func decodeThumbnail(
+        from imageData: Data, isAnimated: Bool, maxPixel: Int, stillKey: NSString,
+        token: InvalidationGenerations.Token, itemID: UUID, active: CacheScope
+    ) async
+    -> Thumbnail? {
         if isAnimated {
             active.stillPreviews.removeObject(forKey: stillKey)
             if let cached = active.animatedPreviews.object(forKey: itemID as NSUUID) {
                 return Thumbnail(data: cached as Data, isAnimated: true)
             }
+            guard !Task.isCancelled else { return nil }
+            let tiers = [(maxPixel, Self.maxAnimatedFrames), (min(maxPixel, 360), 60), (min(maxPixel, 280), 40)]
             if let gif = await MediaDecoding.current.boundedAnimatedGIF(
-                from: imageData,
-                maxBytes: Self.maxCardAnimatedBytes,
-                tiers: [
-                    (maxPixel, Self.maxAnimatedFrames),
-                    (min(maxPixel, 360), 60),
-                    (min(maxPixel, 280), 40)
-                ]
+                from: imageData, maxBytes: Self.maxCardAnimatedBytes, tiers: tiers
             ) {
                 guard Self.storeAnimatedIfCurrent(gif, token: token, id: itemID) else { return nil }
                 return Thumbnail(data: gif, isAnimated: true)
             }
         }
+        guard !Task.isCancelled else { return nil }
         if let png = await MediaDecoding.current.thumbnailPNG(from: imageData, maxPixel: maxPixel) {
             guard Self.storeStillIfCurrent(png, forKey: stillKey, token: token, id: itemID) else { return nil }
             return Thumbnail(data: png, isAnimated: false)
         }
-        guard let svg = await MediaDecoding.current.svgThumbnailPNG(from: imageData, maxPixel: maxPixel),
+        guard !Task.isCancelled,
+              let svg = await MediaDecoding.current.svgThumbnailPNG(from: imageData, maxPixel: maxPixel),
               Self.isCurrent(token, for: itemID) else
         {
             return nil

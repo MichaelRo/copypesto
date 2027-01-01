@@ -149,7 +149,7 @@ extension ClipboardCard {
             .frame(height: trimmedCustomTitle == nil && !isRenamingTitle ? 104 : 128)
             .frame(maxHeight: .infinity, alignment: .bottom)
             VStack(alignment: .leading, spacing: 2) {
-                if isRenamingTitle {
+                if isRenamingInStandardCard {
                     renameOverlay
                         .foregroundStyle(over.ink)
                 } else if let kicker = trimmedCustomTitle {

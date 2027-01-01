@@ -9,6 +9,9 @@
 #   scripts/verify.sh --fast    lint + Core tests + build only (no Release build, no hosted or UI tests)
 #   scripts/verify.sh --no-ui   everything except the UI tests (what CI runs; hosted PestoTests still run)
 #   scripts/verify.sh --scoped  changeset-scoped dev/PR run (lint + targeted Core/hosted/iOS tests from git diff)
+#   scripts/verify.sh --since-pass
+#                               the whole gate, minus the steps that nothing changed since the last whole pass can
+#                               reach (scripts/verify_delta.py). lint, both builds and the Core tests always run.
 #   scripts/verify.sh --stage=core|app|mobile
 #                               one part of the gate, combinable with --no-ui (what each CI job runs, so a part
 #                               re-runs alone): core = lint + Core tests, app = Debug build, Release build check
@@ -33,6 +36,10 @@ LOCAL_ONLY=0
 FAIL_FAST=1
 VERBOSE="${VERIFY_VERBOSE:-0}"
 RESUME_DIR=""
+SINCE_PASS=0
+CARRIED_BASE=""
+CARRIED_STEPS=""
+RESULTS_FROM=""
 STAGE=""
 while [[ $# -gt 0 ]]; do
   argument="$1"
@@ -40,6 +47,7 @@ while [[ $# -gt 0 ]]; do
     --fast) FAST=1 ;;
     --no-ui) SKIP_UI=1 ;;
     --scoped) SCOPED=1 ;;
+    --since-pass) SINCE_PASS=1 ;;
     --local-only) LOCAL_ONLY=1 ;;
     --keep-going) FAIL_FAST=0 ;;
     --fail-fast) FAIL_FAST=1 ;;
@@ -73,6 +81,26 @@ fi
 if [[ -n "$RESUME_DIR" && ($FAST -eq 1 || $SCOPED -eq 1 || -n "$STAGE") ]]; then
   echo "verify.sh: --resume cannot be combined with --fast, --scoped or --stage" >&2
   exit 2
+fi
+if [[ $SINCE_PASS -eq 1 && ($FAST -eq 1 || $SKIP_UI -eq 1 || $SCOPED -eq 1 || $LOCAL_ONLY -eq 1 || -n "$RESUME_DIR" || -n "$STAGE") ]]; then
+  echo "verify.sh: --since-pass runs the whole gate and cannot be combined with a flag that runs part of it" >&2
+  exit 2
+fi
+if [[ $SINCE_PASS -eq 1 ]]; then
+  if [[ -n "$(git status --porcelain 2>/dev/null)" ]]; then
+    echo "verify.sh: --since-pass requires a clean working tree, new files included" >&2
+    exit 2
+  fi
+  CARRIED_BASE="$(python3 scripts/verify_delta.py find-base)" || exit 2
+  # A carried receipt written here would replace the note of the very gate it cites.
+  if [[ "$(git rev-parse "$CARRIED_BASE^{tree}")" == "$(git rev-parse 'HEAD^{tree}')" ]]; then
+    echo "verify.sh: the whole gate already passed on these files (${CARRIED_BASE:0:12}); nothing to run"
+    exit 0
+  fi
+  delta_plan="$(python3 scripts/verify_delta.py plan --base "$CARRIED_BASE")" || exit 2
+  CARRIED_STEPS="$(python3 -c 'import json,sys; print(" ".join(json.loads(sys.argv[1])["carried"]))' "$delta_plan")" || exit 2
+  echo "since the whole gate on ${CARRIED_BASE:0:12}: carrying over ${CARRIED_STEPS:-nothing}"
+  python3 -c 'import json,sys; [print(f"  runs {step}: {path}") for step, path in json.loads(sys.argv[1])["causes"].items()]' "$delta_plan"
 fi
 RUNS_SNAPSHOTS=0
 
@@ -111,6 +139,7 @@ if [[ -n "${VERIFY_PRINT_PLAN:-}" ]]; then
   exit 0
 fi
 wants() { [[ " $PLAN " == *" $1 "* ]]; }
+carried_over() { [[ " $CARRIED_STEPS " == *" $1 "* ]]; }
 
 RESUME_PASSED_FILE=""
 if [[ -n "$RESUME_DIR" ]]; then
@@ -146,6 +175,14 @@ PY
     rm -f "$RESUME_PASSED_FILE"
     exit 2
   fi
+  # What the resumed run carried over or measured earlier stays said, or this receipt would pass for a whole, new gate.
+  IFS=$'\t' read -r CARRIED_BASE CARRIED_STEPS RESULTS_FROM < <(python3 scripts/verify_delta.py origin --meta "$RESUME_DIR/run-meta.json") || true
+  if [[ -z "$RESULTS_FROM" ]]; then
+    echo "verify.sh: cannot read when '$RESUME_DIR' ran" >&2
+    exit 2
+  fi
+  [[ "$CARRIED_BASE" == "-" ]] && CARRIED_BASE=""
+  [[ "$CARRIED_STEPS" == "-" ]] && CARRIED_STEPS=""
 fi
 
 step_label_for_resume() {
@@ -490,6 +527,7 @@ step_mobile() {
         -skip-testing:PestoMobileUITests/AppStorePreviewTests
         -skip-testing:PestoMobileUITests/KeyboardMovieUITests
         -skip-testing:PestoMobileUITests/CrossPlatformSyncUITests
+        -skip-testing:PestoMobileUITests/MobileScrollPerformanceTests # 5,000-clip stress runs: make bench-ios-device
         -skip-testing:PestoMobileUITests/StoreFilmTests
         -skip-testing:PestoMobileUITests/StoreSetTests
       )
@@ -811,6 +849,8 @@ else
             [[ -f "$RESUME_DIR/$artifact" && ! -f "$LOGS/$artifact" ]] && cp "$RESUME_DIR/$artifact" "$LOGS/$artifact"
           done
           record "$(step_label_for_resume "$local_step")" "PASS" "resumed from $RESUME_DIR"
+        elif carried_over "$local_step"; then
+          record "$(step_label_for_resume "$local_step")" "PASS" "carried from ${CARRIED_BASE:0:12}: nothing changed that it runs on"
         else
           [[ "$local_step" == "memory_pictures" ]] && export PESTO_SKIP_PROFILE_BUILD=1
           "$local_fn"
@@ -850,6 +890,10 @@ write_receipt() {
   local meta="$LOGS/run-meta.json"
   local full_gate="false"
   [[ $FAST -eq 0 && $SKIP_UI -eq 0 && $SCOPED -eq 0 && $LOCAL_ONLY -eq 0 && -z "$STAGE" ]] && full_gate="true"
+  local i
+  for i in "${!NAMES[@]}"; do
+    [[ "${STATUS[$i]}" == "SKIP" && "${NAMES[$i]}" != "snapshots" ]] && full_gate="false"
+  done
   local local_gate="false"
   [[ $LOCAL_ONLY -eq 1 && $FAST -eq 0 && $SKIP_UI -eq 0 && $SCOPED -eq 0 && -z "$STAGE" ]] && local_gate="true"
   local scoped_str="false"
@@ -871,7 +915,7 @@ write_receipt() {
   for i in "${!NAMES[@]}"; do
     printf '%s\t%s\n' "${NAMES[$i]}" "${STATUS[$i]}" >>"$steps_tsv"
   done
-  python3 - "$receipt" "$meta" "$steps_tsv" "$tree" "$commit" "$dirty" "$full_gate" "$local_gate" "$scoped_str" "$skip_ui_str" "$snapshots_str" "$result_str" "$RUN" "$timestamp" <<'PY'
+  python3 - "$receipt" "$meta" "$steps_tsv" "$tree" "$commit" "$dirty" "$full_gate" "$local_gate" "$scoped_str" "$skip_ui_str" "$snapshots_str" "$result_str" "$RUN" "$timestamp" "$CARRIED_BASE" "$CARRIED_STEPS" "${RESULTS_FROM:-$timestamp}" <<'PY'
 import json, pathlib, sys
 (
     path,
@@ -888,7 +932,11 @@ import json, pathlib, sys
     result,
     run,
     ts,
-) = sys.argv[1:15]
+    carried_base,
+    carried_steps,
+    results_from,
+) = sys.argv[1:18]
+carried = {"commit": carried_base, "steps": carried_steps.split()} if carried_steps else None
 payload = {
     "tree": tree,
     "commit": commit,
@@ -897,11 +945,14 @@ payload = {
     "result": result,
     "run": run,
     "timestamp": ts,
+    "results_from": results_from,
 }
 if local_gate == "true":
     payload["local_gate"] = True
 if scoped == "true":
     payload["scoped"] = True
+if carried:
+    payload["carried"] = carried
 with open(path, "w") as f:
     json.dump(payload, f, indent=2)
     f.write("\n")
@@ -923,7 +974,10 @@ meta_payload = {
     "runs_snapshots": runs_snapshots == "true",
     "steps": steps,
     "timestamp": ts,
+    "results_from": results_from,
 }
+if carried:
+    meta_payload["carried"] = carried
 with open(meta_path, "w") as f:
     json.dump(meta_payload, f, indent=2)
     f.write("\n")

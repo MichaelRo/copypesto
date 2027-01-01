@@ -129,7 +129,11 @@ extension MobileAppState {
         writeShareCollections()
         writeOutsideSurfaces()
         startSimilarityWork()
-        Task { await clipboardDidBecomeActive() }
+        Task {
+            await clipboardDidBecomeActive()
+            tellOfUnfinishedRestore()
+            await noteClipsAtRisk()
+        }
         if let link = heldLink {
             heldLink = nil
             let priorScoped = heldSecurityScopedURL

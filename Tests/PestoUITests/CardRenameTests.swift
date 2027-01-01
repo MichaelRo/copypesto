@@ -23,6 +23,7 @@ final class CardRenameTests: PestoUITestCase {
     func test_renamingFromTheContextMenu_showsTheTitleOnTheCard() {
         startRename()
 
+        waitForAutoFillToSettle()
         app.typeText("Quarterly figures\r")
 
         let renamed = cardsTitled("Quarterly figures").firstMatch
@@ -35,6 +36,7 @@ final class CardRenameTests: PestoUITestCase {
     func test_escapeLeavesTheTitleAlone() {
         startRename()
 
+        waitForAutoFillToSettle()
         app.typeText("Never saved")
         app.typeKey(.escape, modifierFlags: [])
         waitForNonExistence(overlay.textFields.firstMatch, timeout: 5, "Escape should close the rename field")
@@ -54,6 +56,7 @@ final class CardRenameTests: PestoUITestCase {
         capture("card-actions-from-keyboard")
         rename.click()
         RunLoop.current.run(until: Date().addingTimeInterval(0.6))
+        waitForAutoFillToSettle()
         app.typeText("From the keyboard\r")
 
         XCTAssertTrue(cardsTitled("From the keyboard").firstMatch.waitUntilExists(timeout: 5), "no new title")

@@ -28,8 +28,12 @@ final class SearchEditShortcutsUITests: PestoUITestCase {
         assertFieldValue(field, equals: "hello world pesto")
 
         // ⌥← moves back one word ("pesto"), ⌥⌫ deletes "world "
-        overlay.typeKey(.leftArrow, modifierFlags: .option)
-        overlay.typeKey(.delete, modifierFlags: .option)
+        // One hold of ⌥ for both: two quick taps of it open whatever another app put on a double tap, over the shelf.
+        XCUIElement.perform(withKeyModifiers: .option) {
+            // Named again here: with no flags, XCTest sends the key without the ⌥ that is held.
+            overlay.typeKey(.leftArrow, modifierFlags: .option)
+            overlay.typeKey(.delete, modifierFlags: .option)
+        }
         assertFieldValue(field, equals: "hello pesto")
         XCTAssertTrue(overlay.exists, "shelf closed during ⌥← / ⌥⌫")
 

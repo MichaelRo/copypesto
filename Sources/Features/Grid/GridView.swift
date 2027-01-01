@@ -97,6 +97,7 @@ struct GridView: View {
     @State var pendingDelete: [UUID]?
     /// Visible slice of `cachedFilteredItems` up to `displayLimit`, stored so focus changes do not re-slice the array.
     @State var displayedItems: [ClipboardItem] = []
+    @State var displayedItemsVersion: UInt64 = 0
     @State var displayedIndexByID: [UUID: Int] = [:]
     /// Bumped when a clip is edited in a way the filter reads (sensitive mark, collection, tags), which the other
     /// inputs of `FilterKey` do not show.
@@ -302,6 +303,9 @@ struct GridView: View {
                 onReturn: handleReturn,
                 onSpace: handleSpace,
                 onCharacterTyped: { appState.typeIntoSearch($0, host: hostKind) },
+                onBackspaceInSearch: {
+                    if !appState.searchText.isEmpty { appState.searchText.removeLast() }
+                },
                 onEscapeFromSearch: {
                     appState.deactivateSearch(clearingText: true)
                 },
@@ -324,6 +328,7 @@ struct GridView: View {
                 onUndo: { appState.performUndo() },
                 onRedo: { appState.performRedo() },
                 searchTextIsEmpty: { appState.searchText.isEmpty },
+                hasActiveSearchFilters: { appState.searchFilters.narrowsResults },
                 searchText: { appState.searchText },
                 onPasteNth: pasteNth,
                 onShowActions: showActionsForFocused,

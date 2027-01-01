@@ -58,6 +58,7 @@ extension MobileAppState {
             .map(JWTDecodeResult.decoded)
             ?? .unreadable
         decodedJWT = result
+        decodedJWTClipID = item.id
         return result
     }
 

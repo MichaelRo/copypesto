@@ -268,6 +268,26 @@ struct MacPR5CollectionRailTests {
         harness.coordinator.apply(state: locked, scrollView: harness.scrollView, collectionView: harness.collectionView)
         #expect(harness.scrollView.isHidden == true)
         #expect(harness.collectionView.numberOfItems(inSection: 0) == 0)
+
+        // Expert #8 regression: `willDisplay` must reconcile a previously-cleared offscreen cell against current state.
+        let unlocked = makeSnapshotState(
+            items: harness.items,
+            cardSize: harness.cardSize,
+            scrollToStartToken: 1,
+            revision: 3
+        )
+        harness.coordinator.apply(
+            state: unlocked,
+            scrollView: harness.scrollView,
+            collectionView: harness.collectionView
+        )
+        let offscreenCell = ShelfCollectionItem()
+        offscreenCell.loadView()
+        offscreenCell.clear()
+        harness.coordinator.collectionView(
+            harness.collectionView, willDisplay: offscreenCell, forRepresentedObjectAt: IndexPath(item: 5, section: 0)
+        )
+        #expect(offscreenCell.cellModel?.item?.id == harness.items[5].id)
     }
 
     // MARK: - Helpers

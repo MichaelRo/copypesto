@@ -337,7 +337,6 @@ extension WidgetSnapshotSelection {
             sortBy: [SortDescriptor(\.timestamp, order: .reverse)]
         )
         descriptor.fetchLimit = windowLimit
-        descriptor.relationshipKeyPathsForPrefetching = [\.blob]
         let fetched = try context.fetch(descriptor)
 
         var rawCounts: [UUID: Int] = [:]

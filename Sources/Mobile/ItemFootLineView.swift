@@ -22,6 +22,7 @@ struct ItemFootLineView: View {
     @Environment(\.differentiateWithoutColorOverride) private var differentiateWithoutColorOverride
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.cardShowsMarkDot) private var showsMarkDot
+    @Environment(\.cardFootReserve) private var footReserve
 
     var body: some View {
         let sourceApp = covered ? nil : sourceApps?.entry(for: item.sourceAppLook.bundleID)
@@ -34,7 +35,9 @@ struct ItemFootLineView: View {
                     peerDeviceNames: peerDeviceNames, sourceApp: sourceApp
                 ),
             isPinned: !covered && (revision?.isPinned ?? item.isPinned),
-            collectionBadge: Self.visibleCollectionBadge(collectionBadge, covered: covered),
+            // Beside the Copy button a narrow GIF card has no room for both glyphs and its age.
+            collectionBadge: footReserve > 0 && showsGIF
+                ? nil : Self.visibleCollectionBadge(collectionBadge, covered: covered),
             onPicture: onPicture,
             ink: ink,
             showsGIF: !covered && showsGIF,
@@ -47,6 +50,7 @@ struct ItemFootLineView: View {
                 increaseContrast: contrast == .increased
             )
         )
+        .padding(.trailing, footReserve)
     }
 }
 
@@ -117,4 +121,6 @@ extension EnvironmentValues {
     @Entry var sourceAppCatalog: SourceAppCatalogStore?
     /// False where the card's tab and tint both show its mark (`MarkStyle.showsDot`, ADR 0015).
     @Entry var cardShowsMarkDot = true
+    /// Room the foot line leaves at its end for the card's Copy button (`CardCopyButton`).
+    @Entry var cardFootReserve: CGFloat = 0
 }

@@ -143,6 +143,7 @@ extension GridView {
             quickLookController.close()
             displayLimit = Self.initialDisplayLimit
             displayedItems = []
+            displayedItemsVersion &+= 1
             displayedIndexByID = [:]
             cachedFilteredItems = []
             cachedFilteredIDs = []
@@ -258,6 +259,7 @@ extension GridView {
         cachedFilteredItems = filtered.items
         cachedFilteredIDs = filtered.ids
         displayedItems = sliced
+        displayedItemsVersion &+= 1
         displayedIndexByID = indexByID
         selection.prune(where: isStillOffered)
         if let ids = pendingDelete, !ids.allSatisfy(isStillOffered) { pendingDelete = nil }
@@ -273,6 +275,7 @@ extension GridView {
         guard let item = appState.historyStore?.item(for: id) else { return false }
         let hasExpired = item.timedExpiry.map { $0 <= .now } ?? false
         guard !hasExpired else { return false }
+        guard !(hidesSensitiveClips && item.isNSFW) else { return false }
         let lockScope: UUID? = smartCollectionRule == nil ? appState.selectedCollectionID : nil
         return appState.collectionLock.admits(collectionID: item.collectionID, in: lockScope)
     }

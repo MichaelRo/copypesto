@@ -174,7 +174,7 @@ public enum CardMenuModel {
 
     private static func iOSOrganize(_ facts: CardMenuFacts) -> [CardMenuEntry] {
         guard !facts.isCovered else { return [.selectClips] }
-        return [.moveToCollection, .mark, .showDetails, .selectClips]
+        return [.moveToCollection, .mark, .rename, .showDetails, .selectClips]
     }
 
     // MARK: Rules shared by both
@@ -186,27 +186,21 @@ public enum CardMenuModel {
             && facts.canEditText && !facts.isConcealed
     }
 
-    /// Mark as Sensitive and Mark as Not Sensitive cover a clip in every filter mode (ADR 0003). A covered clip and a
-    /// clip hidden as a secret (it has Treat as Secret and Not a Secret) do not offer it; on iOS a concealed one does
-    /// not either. Every clip type can be marked.
-    public static func canMarkSensitive(
-        platform: CardMenuFacts.Platform, type _: ClipboardType, isHiddenSecret: Bool, isCovered: Bool,
-        isConcealed: Bool
-    )
-    -> Bool {
-        guard !isCovered, !isHiddenSecret else { return false }
-        switch platform {
-        case .mac: return true
-        case .iOS: return !isConcealed
-        }
+    /// Mark as Sensitive and Mark as Not Sensitive cover a clip in every filter mode (ADR 0003). A covered clip
+    /// (screen share / Hide Clip Contents), a clip hidden as a secret (it has Treat as Secret and Not a Secret), and a
+    /// clip still awaiting analysis do not offer it; a blurred sensitive-content clip does on both platforms so false
+    /// positives and manual marks can be reversed directly from Privacy. Every clip type can be marked.
+    public static func canMarkSensitive(isHiddenSecret: Bool, isCovered: Bool, isPending: Bool) -> Bool {
+        !isCovered && !isHiddenSecret && !isPending
     }
 
     public static func privacyEntries(_ facts: CardMenuFacts) -> [CardPrivacyEntry] {
         var entries: [CardPrivacyEntry] = []
         if facts.selectionCount > 1 { return selectionPrivacyEntries(facts) }
         if canMarkSensitive(
-            platform: facts.platform, type: facts.type, isHiddenSecret: facts.isHiddenSecret,
-            isCovered: facts.isCovered, isConcealed: facts.isConcealed
+            isHiddenSecret: facts.isHiddenSecret,
+            isCovered: facts.isCovered,
+            isPending: facts.isPending
         ) {
             entries.append(.markSensitive)
         }

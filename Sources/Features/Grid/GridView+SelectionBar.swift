@@ -104,6 +104,7 @@ extension GridView {
 
     /// ⌘C with several clips selected copies them the way Paste All pastes them: joined together.
     func copySelectedJoined() {
+        guard !appState.isHistoryLockedNow() else { return }
         let chosen = selectedItems
         guard let joined = ClipJoin.join(chosen) else {
             if chosen.count > 1 {
@@ -155,6 +156,7 @@ extension GridView {
     // MARK: - Paste One by One
 
     func pasteSelectedOneByOne() {
+        guard !appState.isHistoryLockedNow() else { return }
         let (chosen, leftOut) = PasteStack.limited(selectedItems, byteSize: \.byteSize)
         if leftOut > 0 {
             appState.showUserMessage(
@@ -178,7 +180,8 @@ extension GridView {
             if !appState.isOverlayVisible {
                 appState.pasteCoordinator.focusRestoration.capture()
             }
-            guard let ready = await appState.expandedStackItems(stackItems, sources: sources) else { return }
+            guard let ready = await appState.expandedStackItems(stackItems, sources: sources),
+                  !appState.isHistoryLockedNow() else { return }
             let stack = PasteStack(items: ready)
             selection.clear()
 

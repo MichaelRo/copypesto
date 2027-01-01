@@ -8,6 +8,9 @@ import XCTest
 /// `idleAnimationWaitEnabled` is temporarily suspended for those context-menu interactions.
 @MainActor
 class MobileUITestCase: XCTestCase {
+    /// A tap opens a clip unless the person chose Copy.
+    static let copiesOnTap = ["PESTO_UITEST_DEFAULT_cardTapAction": "copy"]
+
     let timeout: TimeInterval = 15
     let session = "mobile-\(UUID().uuidString)"
 

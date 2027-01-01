@@ -60,6 +60,7 @@ step and the summary. Reading the logs is what costs time and tokens, so don't.
 - A test that fails only because the test host died ("Test crashed with signal …") is re-run once, alone; if every failure of the run was such a crash and each passes on its own, the gate passes and its summary names them, and `concurrent.log` in the run folder lists the build and test processes sampled every 5 s so the cause can be matched (do not run `make bench-latency` or another build during the gate). An assertion failure or a second crash fails the gate.
 - A hosted Swift Testing suite nested in `HostedGlobals` is selected by function, `-only-testing:'PestoTests/HostedGlobals/<Suite>/<test>()'`; the suite name alone matches nothing and the run still says `TEST SUCCEEDED`. Read the `Test run with N tests` line for the count that ran.
 - `scripts/verify.sh --stage=core`, `--stage=app` or `--stage=mobile` (with `--no-ui` as CI passes it) runs one third of the gate, the way each CI job does. It is not the gate: the receipt it writes is not a full-gate receipt, and a release still needs a full run. `VERIFY_PRINT_PLAN=1 scripts/verify.sh <flags>` prints the steps a run would take and exits.
+- `scripts/verify.sh --since-pass` (`make verify-since-pass`) is the whole gate minus the steps that no file changed since the last whole pass can reach. lint, both builds and the Core tests always run. An iPhone-only change carries the Mac's tests and measurements over, a Mac-only change carries the simulators over, and a change to shared code (`Core`, `ExtensionCore`, `Shared`, `Widget`, resources, build files, `scripts/`) or to a file no rule names runs everything. The rules are in `scripts/verify_delta.py`. It starts from an ancestor whose whole gate passed in the last 14 days (`refs/notes/verify`), never from another carried run, and a release accepts its receipt only after working the carried steps out again.
 - `scripts/verify.sh --fast` (lint, Core tests, Debug build) is enough between commits; the git hooks run no tests.
 
 Logs are in `.build/verify/<run>/`. Screenshots are in `.build/ui-screenshots/<run>/<Test>/<step>.png`; a failing
@@ -311,6 +312,8 @@ share routing).
 - `make bench-latency open 7` three times, `make bench-latency all 7`, `make bench-scroll`, `make bench-undo`, `make bench-sync`, `make bench-ios-device` (on a plugged-in iPhone or iPad, see below), and `scripts/soak-memory.sh` (steady-state `footprint` under 150 MB).
 
 ### Physical iPhone and iPad smoothness (`make bench-ios-device`)
+`scripts/verify.sh` skips `MobileScrollPerformanceTests` in its simulator Debug runs (they take over 40 minutes and Debug timings mean nothing for smoothness); this on-device run is where they are checked.
+
 Simulator hides real 120 Hz ProMotion frame drops and GPU blur cost. `make bench-ios-device` (`scripts/bench-ios-device.sh`) builds `PestoMobile` in **`Profile`** (`-O`, whole-module optimization) and runs `MobileScrollPerformanceTests` on a plugged-in, unlocked iPhone or iPad against the 1,200-clip `RealisticSeed` history (`-UITestMotion`), covering ballistic fast flicks, aggressive interrupted high-velocity flicks, continuous thumb drag, tap-to-copy burst, collection switching, live search + scroll, Ask Pesto, multi-select, Clip Details, Edit Clip, on-device AI Actions, Delete + Undo, Snippet fill-in, warm/cold launch, orientation reflow, and the isolated near-cap `PestoKeyboard` stage breakdown.
 
 - **Data and iCloud isolation:** Runs in `-UITestMode` with a fresh temporary directory (`PESTO_UITEST_SESSION`), isolated `UserDefaults`, in-memory secret keys, disabled link-preview fetches, and zero iCloud Drive sync folder access. Your personal clips and sync folder are never read or modified.
@@ -456,7 +459,7 @@ On a signed device build, with a pinned clip, a snippet with a date placeholder 
 - **Word search**: in Notes type `basil`, switch to Pesto: a `"basil"` chip leads and only matches show; pick one:
   `basil` is replaced by the clip. Type `zzq`: the chip dims and the clips show unfiltered; × drops it. With the caret
   inside a word, no chip. Repeat the replace in a Safari web page's text field (each Delete must remove one
-  character there too), and with "Stay in Pesto" tap a second match: the first clip is not touched.
+  character there too), and with *Return to my keyboard after inserting* off tap a second match: the first clip is not touched.
 - **Search page** (ADR 0022): tap the magnifying glass: the field, a row of clips and the letters show and the keyboard
   grows; type `bas`: the row narrows and nothing appears in the app's field; 123 types digits into the search; pick a
   clip: it is inserted and the page closes; Done closes it without inserting.
@@ -500,7 +503,7 @@ On a signed device build, with a pinned clip, a snippet with a date placeholder 
   times in a minute and note whether a press ever stops turning the page (the reload budget).
 - Copy something new on the Mac or in Pesto: the widget goes back to the first page; leave one on page two for ten
   minutes: it goes back by itself. Tinted and clear Home Screen modes: the controls take the tint and stay legible.
-- **After inserting**: with "Stay in Pesto" chosen, a tap stays and a long press returns; the default is the reverse.
+- **After inserting**: with *Return to my keyboard after inserting* off, a tap stays and a long press returns; the default is the reverse.
 - **Bottom row**: Space, Return and Delete act in the field, Space and Delete repeat while held, 123 opens the pad and
   its other face brings the clips back. The globe key
   shows on a device without a system switch key; a tap moves to the next keyboard, a long press lists them.
@@ -532,12 +535,18 @@ Backup by hand (ADR 0010) is unit-tested in `MobileBackupTests` (a backup made o
 - **A longer line of text in the setup window can fail the accessibility audit on a label you did not touch** (2026-10-16): the audit samples pixels at each element's frame, and a callout that wrapped to two lines moved the encryption-key label to a position it flagged, as a two-line toggle caption did on the last step. After any copy change in `OnboardingView`, run `test_onboardingSteps_passTheAccessibilityAudit`.
 
 - **Audits judge what is in front.** A launched Pesto can sit behind the app the run started from, so an audit once measured another app's pixels. Every audit runs once per appearance (`auditInBothAppearances`) and calls `app.activate()` first; `PestoUITestCase.capture` photographs the screen under the window, so activate before it, and read the pictures from a `-resultBundlePath` bundle with `xcrun xcresulttool export attachments --path <bundle> --output-path <dir>` (needs `DEVELOPER_DIR` set to Xcode).
-- **The audit's panel list is explicit.** The floating window and the quick menu are panels that `app.windows` does not list, so "inside Pesto" comes from the windows plus the three panel identifiers. `KnownAuditFinding` matches type, description, element type, identifier and label with a ceiling on how many may appear; lowering a ceiling by one makes the run fail, which proves the check.
+- **The audit's panel list is explicit.** The floating window and the quick menu are panels that `app.windows` does not list, so "inside Pesto" comes from the windows plus the three panel identifiers. `KnownAuditFinding` matches type, description, element type, identifier and label with a ceiling on how many may appear; lowering a ceiling by one makes the run fail, which proves the check. A contrast finding on text that is plainly readable gets `measuredContrast`: `ScreenContrast` reads the label's own pixels and the finding is allowed only when they pass (2026-12-31, "14 clips selected" at 14:1).
 - **A hand-run UI test with signing off fails with "PestoUITests-Runner is damaged".** Use the flags in `scripts/verify-rerun-failed.sh` (`-derivedDataPath .build/xcode CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=YES CODE_SIGNING_REQUIRED=YES CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=`).
 - **Check the executed-test count of a narrow run.** A wrong `-only-testing` name runs zero tests and reports success. Swift Testing takes the suite name (`PestoTests/AutoBackupServiceTests`); a suite nested in `HostedGlobals` needs the function, `PestoTests/HostedGlobals/<Suite>/<test>()`. A new test file is invisible to `xcodebuild` until `make generate`.
+- **The first text field a launched Pesto focuses can lose a key to macOS** (2026-12-31): AutoFill's helper starts for
+  it and, about 170 ms later, holds the keyboard for up to 70 ms. Two gates lost the Return after a collection's name;
+  the sign is a typing step that takes 5 s. Name a collection with `nameNewCollection`, and call
+  `waitForAutoFillToSettle` before `app.typeText` right after a field opens. `log show` for those seconds names the
+  process that got the key (`destinations for Keyboard event`).
 - **State set in `.task` is not on the first frame**, so a screenshot taken straight away misses it; set it in `init`.
 - **Look at the screenshots after a layout change**, not only at the assertions: a pane header with `.fixedSize` shifted the whole Settings window 48 pt up and nothing failed. Four visible defects once passed every test and showed only in the gate's pictures.
 - **A test that lists a shared directory races every parallel test.** Give it a private directory (`PasteLibraryReader` takes a `FileManager` for this).
+- **A Swift Testing test that waits for work on another thread starts that thread itself** (`Thread.detachNewThread`), never `DispatchQueue.global()`: beside thousands of parallel tests the global queue can have no free thread for ten seconds, and the wait times out though nothing is wrong (`KeychainPermissionTests`, `AutoBackupServiceTests`).
 - **A test that touches the Keychain writes one real item under a unique service and deletes it.**
 - **Swift Testing: a mutating call cannot sit inside `#expect`.**
 - **"Timed out while enabling automation mode" is a macOS stall**, not a test failure; a re-run clears it. If `automationmodetool` says the device requires user authentication, repeat the one-time setup above after an OS update.

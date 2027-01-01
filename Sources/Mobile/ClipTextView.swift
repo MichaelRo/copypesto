@@ -112,14 +112,7 @@ struct ClipTextView: UIViewRepresentable {
         view.isScrollEnabled = scrolls
         view.smartQuotesType = (isLiteral || disablesSmartTypography) ? .no : .default
         view.smartDashesType = (isLiteral || disablesSmartTypography) ? .no : .default
-        if view.text != text, view.markedTextRange == nil {
-            let selection = view.selectedRange
-            view.text = text
-            // The typing undo would replay edits over text it never saw (Insert, Make Question, sync, Undo).
-            view.undoManager?.removeAllActions()
-            let length = (text as NSString).length
-            view.selectedRange = NSRange(location: min(selection.location, length), length: 0)
-        }
+        context.coordinator.show(text, in: view)
         context.coordinator.highlight(view, accent: accent(context))
         handle?.applyPending()
         handle?.applyPendingFocus()
@@ -155,12 +148,42 @@ struct ClipTextView: UIViewRepresentable {
     final class Coordinator: NSObject, UITextViewDelegate {
         var parent: ClipTextView
         private var drawn: ClipTextDrawing?
+        /// What the person typed that no refresh has shown back yet. A refresh can carry text one keystroke old: put
+        /// back, it leaves the cursor a letter short, and what is typed next lands inside the word.
+        private var typedAhead: String?
 
         init(_ parent: ClipTextView) {
             self.parent = parent
         }
 
+        /// Shows a refresh's text. One that differs while typing is ahead of it is settled a turn later, against what
+        /// the binding holds by then: an older refresh is ignored, a change made elsewhere is shown.
+        func show(_ text: String, in view: UITextView) {
+            guard view.text != text else {
+                typedAhead = nil
+                return
+            }
+            guard typedAhead == view.text else { return replace(with: text, in: view) }
+            DispatchQueue.main.async { [weak self, weak view] in
+                guard let self, let view, view.text != self.parent.text else { return }
+                self.replace(with: self.parent.text, in: view)
+                self.highlight(view, accent: self.drawn?.accent ?? .tintColor)
+                self.parent.handle?.applyPending()
+            }
+        }
+
+        private func replace(with text: String, in view: UITextView) {
+            guard view.markedTextRange == nil else { return }
+            typedAhead = nil
+            let selection = view.selectedRange
+            view.text = text
+            // The typing undo would replay edits over text it never saw (Insert, Make Question, sync, Undo).
+            view.undoManager?.removeAllActions()
+            view.selectedRange = NSRange(location: min(selection.location, (text as NSString).length), length: 0)
+        }
+
         func textViewDidChange(_ view: UITextView) {
+            typedAhead = view.text
             parent.text = view.text
             highlight(view, accent: drawn?.accent ?? .tintColor)
         }

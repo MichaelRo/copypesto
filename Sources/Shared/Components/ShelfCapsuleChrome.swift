@@ -22,9 +22,7 @@ struct ShelfCapsuleChrome: ViewModifier {
 
     private var background: some View {
         ZStack {
-            if scheme == .dark {
-                Capsule(style: .circular).fill(Color.black.opacity(0.85))
-            }
+            Capsule(style: .circular).fill(scheme == .dark ? Color.black.opacity(0.85) : Color.white.opacity(0.88))
             Capsule(style: .circular).adaptiveMaterialFill()
             Capsule(style: .circular).fill(accent.opacity(0.12))
         }

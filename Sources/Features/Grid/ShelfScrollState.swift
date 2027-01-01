@@ -28,8 +28,8 @@ final class ShelfScrollState {
     /// remaining 14+ visible cards never attach SwiftUI `.onChange` observers to `isScrolling`, `pointerHasMoved`, or
     /// `menuOpenings` (P0-5).
     @ObservationIgnored private var hoverListeners: [UUID: HoverListener] = [:]
-    /// Monotonic sequence for ordered `MacScrollDecodeLimiter` updates from `@MainActor`.
-    @ObservationIgnored private var scrollSequence: UInt64 = 0
+    /// Process-wide monotonic sequence for ordered `MacScrollDecodeLimiter` updates across window recreation.
+    private static var scrollSequence: UInt64 = 0
 
     var isScrolling = false {
         didSet {
@@ -55,8 +55,8 @@ final class ShelfScrollState {
     private(set) var menuOpenings = 0
 
     func nextScrollSequence() -> UInt64 {
-        scrollSequence &+= 1
-        return scrollSequence
+        Self.scrollSequence &+= 1
+        return Self.scrollSequence
     }
 
     func registerHoverListener(id: UUID, _ listener: HoverListener) {

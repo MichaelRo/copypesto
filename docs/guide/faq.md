@@ -54,8 +54,13 @@ By default Pesto keeps 90 days of clips on new installs, up to 5,000 clips (*Set
 ### Can I import from another clipboard manager?
 Yes. After setup, Pesto offers once to import from any supported manager it detects. Dedicated importers cover Paste, Maccy, Alfred, CleanClip, PasteNow, CopyClip, PastePal, Pastebot, Clipy, Flycut and Unclutter, and *Other File…* reads CSV, JSON or plain text. See [Moving from another app](moving-from.md).
 
+### How do I move my clips to a new iPhone?
+Save a backup on the old iPhone or sync both devices before you erase it. An iCloud backup of the iPhone is not enough. See [Move to a new iPhone or iPad](iphone-and-ipad.md#move-to-a-new-iphone-or-ipad).
+
 ### How do I uninstall Pesto?
-Quit Pesto, move it to the Trash, and optionally remove `~/Library/Application Support/net.copypesto.pesto/`, `~/Library/Preferences/net.copypesto.pesto.plist` and `~/Library/Group Containers/group.net.copypesto.pesto/` (if present). With Homebrew, `brew uninstall --cask pesto` keeps data; add `--zap` to delete it too (Keychain items remain). To clear Keychain items, search Keychain Access for `net.copypesto.pesto` and remove `net.copypesto.pesto.blobKey` (and any numbered variants), `net.copypesto.pesto.deviceID`, `net.copypesto.pesto.backupKey`, `net.copypesto.pesto.widgetKey`, `net.copypesto.pesto.syncDeviceKeys`, `net.copypesto.pesto.syncDevicePQKeys`, `net.copypesto.pesto.syncKey.*` and any `sync-key.*` items (choose *Leave Sync* or *Reset Sync* first if sync used iCloud Keychain). Backup files stay where you saved them until you delete them.
+**On iPhone or iPad:** deleting the app deletes its clips. Save a backup first if you want to keep them.
+
+**On Mac:** Quit Pesto, move it to the Trash, and optionally remove `~/Library/Application Support/net.copypesto.pesto/`, `~/Library/Preferences/net.copypesto.pesto.plist` and `~/Library/Group Containers/group.net.copypesto.pesto/` (if present). With Homebrew, `brew uninstall --cask pesto` keeps data; add `--zap` to delete it too (Keychain items remain). To clear Keychain items, search Keychain Access for `net.copypesto.pesto` and remove `net.copypesto.pesto.blobKey` (and any numbered variants), `net.copypesto.pesto.deviceID`, `net.copypesto.pesto.backupKey`, `net.copypesto.pesto.widgetKey`, `net.copypesto.pesto.syncDeviceKeys`, `net.copypesto.pesto.syncDevicePQKeys`, `net.copypesto.pesto.syncKey.*` and any `sync-key.*` items (choose *Leave Sync* or *Reset Sync* first if sync used iCloud Keychain). Backup files stay where you saved them until you delete them.
 
 ---
 

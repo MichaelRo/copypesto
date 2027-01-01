@@ -71,14 +71,32 @@ enum LibraryCollectionLayout {
 final class LibraryClipCollectionView: UICollectionView {
     var onLayoutWidthChange: ((CGFloat) -> Void)?
     var onKeyPressEvent: ((UIKey) -> Bool)?
-    private var lastReportedWidth: CGFloat = 0
+    private var lastReportedEffectiveWidth: CGFloat = 0
+    private var layoutNotifyTask: Task<Void, Never>?
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        let width = bounds.width
-        if abs(width - lastReportedWidth) >= 0.5, width > 0 {
-            lastReportedWidth = width
-            onLayoutWidthChange?(width)
+        notifyEffectiveWidthIfChanged()
+    }
+
+    override func adjustedContentInsetDidChange() {
+        super.adjustedContentInsetDidChange()
+        notifyEffectiveWidthIfChanged()
+    }
+
+    func cancelPendingLayoutNotifications() {
+        layoutNotifyTask?.cancel()
+        layoutNotifyTask = nil
+    }
+
+    private func notifyEffectiveWidthIfChanged() {
+        let effectiveWidth = bounds.width - adjustedContentInset.left - adjustedContentInset.right
+        guard effectiveWidth > 0, abs(effectiveWidth - lastReportedEffectiveWidth) >= 0.5 else { return }
+        lastReportedEffectiveWidth = effectiveWidth
+        layoutNotifyTask?.cancel()
+        layoutNotifyTask = Task { @MainActor [weak self] in
+            guard let self, !Task.isCancelled else { return }
+            self.onLayoutWidthChange?(effectiveWidth)
         }
     }
 
@@ -135,6 +153,7 @@ struct LibraryCollectionView: UIViewRepresentable {
     struct Configuration {
         let ids: [UUID]
         let indexByID: [UUID: Int]
+        var listingVersion: UInt64 = 0
         let animatesChange: Bool
         let suppressNextMoveAnimation: Bool
         let displayedScope: LibraryScope

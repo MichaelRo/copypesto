@@ -30,7 +30,7 @@ extension LinkShape {
     }
 
     private static func isNumericID(_ raw: String) -> Bool {
-        (1...9).contains(raw.count) && raw.allSatisfy { $0.isASCII && $0.isNumber }
+        (1...9).contains(raw.count) && raw.first != "0" && raw.allSatisfy { $0.isASCII && $0.isNumber }
     }
 
     private static func isCommitSHA(_ raw: String) -> Bool {
@@ -110,13 +110,24 @@ extension LinkShape {
         case "pull":
             let validPull = isNumericID(segments[3])
                 && (segments.count == 4 || (segments.count == 5 && pullSubpages.contains(segments[4].lowercased())))
-            return (validPull || allowLooseDetails) ? "PR #\(segments[3])" : nil
+            if validPull { return "PR #\(segments[3])" }
+            if allowLooseDetails {
+                return isNumericID(segments[3]) ? "PR #\(segments[3])" : segments.dropFirst(2).prefix(2)
+                    .joined(separator: "/")
+            }
+            return nil
         case "issues":
-            let validIssue = isNumericID(segments[3]) && segments.count == 4 && isSelfHostedForgeLabel(displayHost)
-            return (allowLooseDetails || validIssue) ? "Issue #\(segments[3])" : nil
+            if isNumericID(segments[3]) &&
+                (allowLooseDetails || (segments.count == 4 && isSelfHostedForgeLabel(displayHost)))
+            {
+                return "Issue #\(segments[3])"
+            }
+            return allowLooseDetails ? segments.dropFirst(2).prefix(2).joined(separator: "/") : nil
         case "commit":
-            let validCommit = isCommitSHA(segments[3]) && segments.count == 4
-            return (validCommit || allowLooseDetails) ? "Commit \(segments[3].prefix(7))" : nil
+            if isCommitSHA(segments[3]) && (allowLooseDetails || segments.count == 4) {
+                return "Commit \(segments[3].prefix(7))"
+            }
+            return allowLooseDetails ? segments.dropFirst(2).prefix(2).joined(separator: "/") : nil
         case "releases" where segments[3].lowercased() == "tag"
             && (allowLooseDetails ? segments.count >= 5 : segments.count == 5):
             let tag = allowLooseDetails ? segments.dropFirst(4).joined(separator: "/") : segments[4]

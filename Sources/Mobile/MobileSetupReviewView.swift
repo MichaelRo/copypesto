@@ -27,8 +27,7 @@ struct MobileSetupReviewView: View {
     }
 
     private var lastBackup: Date? {
-        AppDefaults.store.hasValue(for: Setting.lastManualBackup)
-            ? AppDefaults.store.value(for: Setting.lastManualBackup) : nil
+        MobileAppState.lastKnownBackup(in: AppDefaults.store)
     }
 
     var body: some View {
@@ -77,7 +76,7 @@ struct MobileSetupReviewView: View {
         facts.addsCopiesOnOpen = addsCopiesOnOpen
         if case .blocked = appState.automaticCaptureStatus { facts.addCopiesBlocked = true }
         facts.keyboardIsSetUp = keyboardIsSetUp
-        facts.backupIsSetUp = lastBackup.map { Date.now.timeIntervalSince($0) < 30 * 86_400 } ?? false
+        facts.backupIsSetUp = MobileHabitTips.isRecentBackup(lastBackup, now: .now)
         facts.contentIsHidden = appState.hidesSetupEvidence
         if !facts.contentIsHidden, let counts = try? await appState.storageService?.setupReviewCounts() {
             facts.pinnedAndSnippets = counts.pinned

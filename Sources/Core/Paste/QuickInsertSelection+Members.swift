@@ -38,9 +38,10 @@ public extension QuickInsertSelection {
             source: source ?? { defaultSource(for: $0) },
             sourceApp: sourceApp
         )
-        let phaseA = try collectOrBuildWarm(
-            in: container, now: now, options: options, reader: reader, cache: effectiveCache
+        let phaseAContext = PhaseAContext(
+            now: now, options: options, reader: reader, cache: effectiveCache, expectedGeneration: startGeneration
         )
+        let phaseA = try collectOrBuildWarm(in: container, context: phaseAContext)
         if let warmSet = phaseA.builtSet {
             return warmSet
         }
@@ -52,9 +53,13 @@ public extension QuickInsertSelection {
         }
         return try StoreMutationGate.withReadLock(for: container) {
             try autoreleasepool {
+                guard !Task.isCancelled, effectiveCache.currentGeneration == startGeneration else {
+                    throw CancellationError()
+                }
                 let context = ModelContext(container)
                 return try set(
-                    in: context, now: now, options: options, reader: reader, cleanTextCache: effectiveCache
+                    in: context, now: now, options: options, reader: reader,
+                    cleanTextCache: effectiveCache, expectedCacheGeneration: startGeneration
                 )
             }
         }
@@ -75,40 +80,55 @@ private extension QuickInsertSelection {
         let misses: [SealedTextCandidate]
     }
 
+    struct PhaseAContext {
+        let now: Date
+        let options: Options
+        let reader: Reader
+        let cache: CleanTextCache
+        let expectedGeneration: UInt64
+    }
+
     static func collectOrBuildWarm(
         in container: ModelContainer,
-        now: Date,
-        options: Options,
-        reader: Reader,
-        cache: CleanTextCache
+        context params: PhaseAContext
     ) throws
     -> PhaseAResult {
-        try StoreMutationGate.withReadLock(for: container) {
+        let now = params.now
+        let options = params.options
+        let reader = params.reader
+        let cache = params.cache
+        let expectedGeneration = params.expectedGeneration
+        return try StoreMutationGate.withReadLock(for: container) {
             try autoreleasepool {
+                guard !Task.isCancelled, cache.currentGeneration == expectedGeneration else {
+                    throw CancellationError()
+                }
                 let context = ModelContext(container)
-                let prefetchBlobs = cache.isEmpty
+                // Avoid blanket `\.blob` prefetching across up to 5,000 rows; only winning misses fault their blobs.
                 let pinned = try WidgetSnapshotSelection.newestPinned(
                     in: context, locked: options.lockedCollectionIDs,
-                    limit: QuickInsertPolicy.scanLimit, prefetchBlobs: prefetchBlobs
+                    limit: QuickInsertPolicy.scanLimit, prefetchBlobs: false
                 )
                 var recentDesc = FetchDescriptor<ClipboardItem>(
                     predicate: #Predicate { !$0.isPinned },
                     sortBy: [SortDescriptor(\.timestamp, order: .reverse)]
                 )
                 recentDesc.fetchLimit = QuickInsertPolicy.scanLimit
-                if prefetchBlobs { recentDesc.relationshipKeyPathsForPrefetching = [\.blob] }
                 let recent = try context.fetch(recentDesc)
-                let chosen = try members(of: options, in: context, prefetchBlobs: prefetchBlobs)
+                let chosen = try members(of: options, in: context, prefetchBlobs: false)
                 let misses = extractTextMisses(
                     pinned: pinned, recent: recent, collections: chosen,
                     locked: options.lockedCollectionIDs, cache: cache
                 )
                 // Warm path: zero text misses, so build the set directly on the fetched rows without a second pass.
                 if misses.isEmpty {
+                    guard !Task.isCancelled, cache.currentGeneration == expectedGeneration else {
+                        throw CancellationError()
+                    }
                     let builtLists = lists(
                         pinned: pinned, recent: recent, collections: chosen, reader: reader,
                         rememberFillIns: options.rememberFillIns, locked: options.lockedCollectionIDs,
-                        cleanTextCache: cache
+                        cleanTextCache: cache, expectedCacheGeneration: expectedGeneration
                     )
                     let warmSet = QuickInsertSet(
                         createdAt: now, entries: builtLists.entries, collections: builtLists.collections,

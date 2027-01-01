@@ -178,7 +178,8 @@ struct AutoBackupServiceTests {
 
         let written = DispatchSemaphore(value: 0)
         nonisolated(unsafe) let writer = defaults
-        DispatchQueue.global().async {
+        // A thread of its own: the global queue's threads can all be taken by the tests that run beside this one.
+        Thread.detachNewThread {
             writer.set(UUID().uuidString, forKey: "pesto.test.offMainWrite")
             written.signal()
         }

@@ -59,6 +59,7 @@ struct ImportPreviewSheet: View {
                     "Also import clipboard history (\(CountText.clips(preview.historyCount)))",
                     isOn: $includeHistory
                 )
+                .pestoCheckboxToggleStyle()
                 .accessibilityIdentifier(AccessibilityID.importPreviewHistoryToggle)
             } else {
                 Text("Found \(CountText.clips(preview.historyCount)) of clipboard history.")

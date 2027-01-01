@@ -246,9 +246,12 @@ def main(argv=None):
         "result": "PASS",
         "run": str(meta.get("run", "")),
         "timestamp": timestamp,
+        "results_from": meta.get("results_from") or meta.get("timestamp") or "",
     }
     if local_gate:
         payload["local_gate"] = True
+    if meta.get("carried"):
+        payload["carried"] = meta["carried"]
     receipt_path.write_text(json.dumps(payload, indent=2) + "\n")
     if (full_gate or local_gate) and current_commit:
         subprocess.run(

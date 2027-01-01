@@ -151,6 +151,8 @@ final class ShelfRailScrollView: NSScrollView {
 /// when right-clicking empty rail space outside any card.
 @MainActor
 final class ShelfRailCollectionView: NSCollectionView {
+    static let fullPrepareLimit = 30
+
     var buildBackgroundMenu: (() -> NSMenu?)?
 
     override func acceptsFirstMouse(for _: NSEvent?) -> Bool {
@@ -187,6 +189,10 @@ struct ShelfCollectionView: NSViewRepresentable {
         /// Monotonic revision bumped whenever non-structural inputs (`rowContext`, `isLight`, `hideSecretsGeneration`,
         /// `showRequest`, `unavailableHotkeySlots`, `mediaRevision`, `filterEditGeneration`, etc.) change.
         let visualRevision: Int
+        /// Monotonic counter bumped whenever `items` is replaced (eliminates raw buffer-pointer ABA hazards).
+        var listingVersion: UInt64 = 0
+        /// True during Pass 1 of `GridView.body` while an `.onChange` catch-up relist is pending.
+        var isFilterPending = false
     }
 
     let state: SnapshotState

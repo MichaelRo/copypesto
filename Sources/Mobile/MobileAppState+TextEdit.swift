@@ -8,6 +8,17 @@ import PestoCore
 extension MobileAppState {
     private static let editLogger = Logger(subsystem: AppIdentity.logSubsystem, category: "MobileTextEdit")
 
+    /// Lightweight card-render/accessibility check that avoids faulting `item.blob` during scrolling.
+    func canEditTextLightweight(_ item: ClipboardItem) -> Bool {
+        TextEditPolicy.isOffered(
+            type: item.type,
+            analysisPending: item.analysisPending,
+            hasBlob: item.byteSize > 0,
+            byteSize: item.byteSize,
+            concealment: secretReveal.concealment(for: item)
+        )
+    }
+
     func canEditText(_ item: ClipboardItem) -> Bool {
         TextEditPolicy.isOffered(
             type: item.type,
@@ -42,6 +53,15 @@ extension MobileAppState {
         }
     }
 
+    /// Hide in Details: what was typed into the shown secret is saved first, since a hidden clip takes no edit.
+    func hideSecret(_ id: UUID, savingDraftIn library: LibraryModel) async {
+        if library.isEditingText(of: id) {
+            library.finishTextEdit()
+            await pendingTextEditSave?.value
+        }
+        secretReveal.hide(id)
+    }
+
     /// Saves `text` as the clip's, only over `revision` when one is given, and offers Undo.
     @discardableResult
     func editText(of item: ClipboardItem, to text: String, ifStillAt revision: String? = nil, note: String? = nil)
@@ -58,6 +78,7 @@ extension MobileAppState {
             }
             switch result {
             case .saved:
+                secretReveal.hide(item.id)
                 await drawAgain(item, after: before)
                 offerUndo(since: mark, note: note)
                 return true

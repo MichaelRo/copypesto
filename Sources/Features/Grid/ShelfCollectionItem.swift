@@ -35,7 +35,7 @@ final class ShelfCardItemContainerView: NSView {
 final class ShelfCollectionItem: NSCollectionViewItem {
     static let reuseIdentifier = NSUserInterfaceItemIdentifier("ShelfCardItem")
 
-    private var cellModel: ShelfCardCellModel?
+    private(set) var cellModel: ShelfCardCellModel?
     private var hostingView: SafeHostingView?
 
     override func loadView() {

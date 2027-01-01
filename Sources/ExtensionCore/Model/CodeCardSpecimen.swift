@@ -73,7 +73,13 @@ public enum CodeCardSpecimen: Equatable, Sendable {
     public static let maxLines = 10
 
     public static func parse(_ raw: String, language: String? = nil) -> CodeCardSpecimen {
-        let cleaned = DisplayTextSanitizer.stripBidiOverrides(raw)
+        // Bound raw input before stripping bidi overrides so 500 KB single-line inputs never do O(N) work.
+        let rawPrefix = String(raw.prefix(4096))
+        let cleaned = DisplayTextSanitizer.stripBidiOverrides(rawPrefix)
+        let hitPreviewCap = rawPrefix.count > CardPreviewText.previewLength
+            || cleaned.count >= CardPreviewText.previewLength
+        let trailingWhitespaceAtCap = hitPreviewCap &&
+            (cleaned.prefix(CardPreviewText.previewLength).last?.isWhitespace == true)
         let bounded = cleaned.count > CardPreviewText.previewLength
             ? String(cleaned.prefix(CardPreviewText.previewLength)) : cleaned
         let trimmed = bounded.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -82,7 +88,12 @@ public enum CodeCardSpecimen: Equatable, Sendable {
         if let json = parseJSON(trimmed) { return json }
         if let diff = parseDiff(trimmed) { return diff }
         if let trace = parseErrorTrace(trimmed) { return trace }
-        if let http = parseHTTPRequest(trimmed) { return http }
+        if !trailingWhitespaceAtCap,
+           let http = parseHTTPRequest(cleaned.count > CardPreviewText.previewLength ? cleaned
+               .trimmingCharacters(in: .whitespacesAndNewlines) : trimmed)
+        {
+            return http
+        }
         if let cli = parseCLI(trimmed, language: language) { return cli }
 
         let dedented = dedent(trimmed)
@@ -408,24 +419,6 @@ private extension CodeCardSpecimen {
         "-d", "--data", "--data-raw", "--data-binary", "--data-urlencode", "-F", "--form"
     ]
     static let validHTTPMethods: Set<String> = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"]
-
-    static func joinContinuations(_ trimmed: String) -> [String] {
-        var joined: [String] = []
-        var buffer = ""
-        for raw in trimmed.components(separatedBy: "\n") {
-            let line = raw.trimmingCharacters(in: .whitespaces)
-            guard !line.isEmpty, !line.hasPrefix("#") else { continue }
-            let trailingSlashes = line.reversed().prefix { $0 == "\\" }.count
-            if trailingSlashes % 2 == 1 {
-                buffer += String(line.dropLast()).trimmingCharacters(in: .whitespaces) + " "
-            } else {
-                joined.append((buffer + line).trimmingCharacters(in: .whitespaces))
-                buffer = ""
-            }
-        }
-        if !buffer.isEmpty { joined.append(buffer.trimmingCharacters(in: .whitespaces)) }
-        return joined
-    }
 
     static func parseHTTPRequest(_ trimmed: String) -> CodeCardSpecimen? {
         let unwrapped = unwrapOuterBackticks(trimmed)

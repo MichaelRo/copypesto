@@ -30,7 +30,8 @@ struct CardMenu: View {
         if item.type == .file { facts.unavailable.insert(.share) }
         if !offer.offersDecodeJWT { facts.unavailable.insert(.decodeJWT) }
         if !card.appState.canSetTimedExpiry(of: item) { facts.unavailable.insert(.setExpiry) }
-        if !Self.benefitsFromPreview(item: item) { facts.unavailable.insert(.preview) }
+        // The Mac's Quick Look: here Details shows the whole clip, and its picture opens full screen.
+        facts.unavailable.insert(.preview)
         if card.appState.aiOffer(for: item).isEmpty { facts.unavailable.insert(.aiActions) }
         if offer.structured.isEmpty, offer.transforms.isEmpty, offer.colorFormats.isEmpty,
            !offer.offersRecognizedText, !hasLinkParts
@@ -68,7 +69,7 @@ struct CardMenu: View {
             (item.sensitivityRaw != nil && card.concealment.isConcealed && card.appState.secretReveal
                 .canAuthenticate)
         if canShow { return .canShow }
-        let canHide = (item.sensitivityRaw != nil && card.appState.secretReveal.isShown(item.id))
+        let canHide = (item.sensitivityRaw != nil && card.appState.secretReveal.isShown(item))
             || (item.isNSFW && card.appState.secretReveal.isNSFWShown(item.id))
         return canHide ? .canHide : .none
     }
@@ -115,7 +116,7 @@ struct CardMenu: View {
     @ViewBuilder
     private func row(_ entry: CardMenuEntry, facts: CardMenuFacts) -> some View {
         switch entry {
-        case .preview, .openLink, .openWith, .barcode, .copyAs, .decodeJWT, .aiActions, .saveToPhotos:
+        case .openLink, .openWith, .barcode, .copyAs, .decodeJWT, .aiActions, .saveToPhotos:
             openRow(entry)
         case .privacy:
             privacyMenu(facts)
@@ -128,11 +129,6 @@ struct CardMenu: View {
     private func openRow(_ entry: CardMenuEntry) -> some View {
         let item = card.item
         switch entry {
-        case .preview:
-            Button("Preview", systemImage: "eye") {
-                let id = item.id
-                card.library.presentAfterMenu { card.library.preview(id) }
-            }
         case .openLink:
             if case let .openInBrowser(url) = LinkOpenPolicy.action(for: item.displayPreviewText) {
                 Button("Open Link", systemImage: "safari") {
@@ -171,6 +167,19 @@ struct CardMenu: View {
             )
         case .mark:
             MarkMenu(item: item)
+        case .rename:
+            Button(
+                CardTitles.clean(item.customTitle) == nil ? "Add Title" : "Rename",
+                systemImage: "pencil.line"
+            ) {
+                let id = item.id
+                let currentTitle = item.customTitle
+                card.library.presentAfterMenu {
+                    guard !card.appState.isHistoryLockedNow(),
+                          !card.appState.secretReveal.isContentCovered else { return }
+                    card.library.beginRenaming(id, currentTitle: currentTitle)
+                }
+            }
         case .showDetails:
             if CardMenuModel.textEditable(facts) {
                 Button("Edit", systemImage: "pencil") {
@@ -275,21 +284,6 @@ struct CardMenu: View {
                     }
                 }
             }
-        }
-    }
-
-    static func canPreview(item: ClipboardItem, isConcealed: Bool) -> Bool {
-        item.sensitivityRaw == nil && !isConcealed
-    }
-
-    /// Colors and short single-line clips already display 100% of their content inside `ClipCardMenuPreview`;
-    /// full-screen Preview is reserved for pictures, files, and longer or multi-line clips.
-    static func benefitsFromPreview(item: ClipboardItem) -> Bool {
-        switch item.type {
-        case .image, .file: true
-        case .color: false
-        case .text, .code, .url:
-            item.cardText.count > 120 || item.cardText.filter(\.isNewline).count >= 3
         }
     }
 }

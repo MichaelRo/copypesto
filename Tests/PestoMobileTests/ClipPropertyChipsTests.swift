@@ -77,13 +77,15 @@ struct ClipPropertyChipsTests {
         #expect(shared.privacy == .init(kind: .secret, reversal: nil))
     }
 
-    @Test("a sensitive clip shown on screen offers Mark as Not Sensitive; while it is blurred it must be shown first")
-    func whenSensitive_thenTheChipReversesItOnceShown() {
+    @Test("a sensitive clip offers Mark as Not Sensitive both when shown and while blurred, aligned with macOS")
+    func whenSensitive_thenTheChipOffersMarkNotSensitiveWhetherShownOrBlurred() {
         let shown = chips(isCoveredByFilter: true)
         let blurred = chips(isCoveredByFilter: true, isConcealed: true)
+        let screenShared = chips(isCoveredByFilter: true, isConcealed: true, isCoveredForPrivacy: true)
 
         #expect(shown.privacy == .init(kind: .sensitive, reversal: .markNotSensitive))
-        #expect(blurred.privacy == .init(kind: .sensitive, reversal: nil))
+        #expect(blurred.privacy == .init(kind: .sensitive, reversal: .markNotSensitive))
+        #expect(screenShared.privacy == .init(kind: .sensitive, reversal: nil))
     }
 
     @Test("a secret that is also sensitive shows the Secret chip alone")

@@ -42,7 +42,8 @@ struct DefaultsChangeObserverTests {
     func whenAWriteHappensOnAnotherThread_thenItNeverWaitsForTheMainThread() {
         let observer = DefaultsChangeObserver(delay: .milliseconds(40)) {}
         let posted = DispatchSemaphore(value: 0)
-        DispatchQueue.global().async {
+        // A thread of its own: the global queue's threads can all be taken by the tests that run beside this one.
+        Thread.detachNewThread {
             NotificationCenter.default.post(name: UserDefaults.didChangeNotification, object: nil)
             posted.signal()
         }

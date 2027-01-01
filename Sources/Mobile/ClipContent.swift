@@ -47,10 +47,11 @@ enum ClipContent: Equatable {
         return make(type: dto.type, payload: payload, mimeType: dto.mimeType)
     }
 
-    /// The clip's decrypted bytes, for the text a shown secret reveals.
+    /// The clip's decrypted bytes, for the text a shown secret reveals: only while the store still holds the text that
+    /// was shown (`contentHash`), which a sync may have replaced before this context hears of it.
     @concurrent
-    static func payload(itemID: UUID, container: ModelContainer) async -> Data? {
-        guard let dto = fetchSealedClipDTO(itemID, in: container) else { return nil }
+    static func payload(itemID: UUID, contentHash: String? = nil, container: ModelContainer) async -> Data? {
+        guard let dto = fetchSealedClipDTO(itemID, contentHash: contentHash, in: container) else { return nil }
         return try? BlobEncryption().decrypt(
             .init(ciphertext: dto.ciphertext, nonce: dto.nonce),
             associatedData: dto.aad
@@ -65,7 +66,10 @@ enum ClipContent: Equatable {
         let aad: Data?
     }
 
-    private nonisolated static func fetchSealedClipDTO(_ id: UUID, in container: ModelContainer) -> SealedClipDTO? {
+    private nonisolated static func fetchSealedClipDTO(
+        _ id: UUID, contentHash: String? = nil, in container: ModelContainer
+    )
+    -> SealedClipDTO? {
         StoreMutationGate.withReadLock(for: container) {
             autoreleasepool {
                 let context = ModelContext(container)
@@ -74,6 +78,7 @@ enum ClipContent: Equatable {
                 descriptor.relationshipKeyPathsForPrefetching = [\.blob]
                 guard let item = try? context.fetch(descriptor).first,
                       item.timedExpiry.map({ $0 > .now }) != false,
+                      contentHash == nil || item.contentHash == contentHash,
                       let blob = item.blob,
                       !blob.aadBound || blob.item != nil else { return nil }
                 return SealedClipDTO(

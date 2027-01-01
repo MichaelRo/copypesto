@@ -13,6 +13,8 @@ struct KnownAuditFinding {
     let identifierPrefix: String?
     let label: String
     let allowed: Int
+    /// When set, the finding is allowed only if the element's pixels on the screen reach this contrast.
+    let measuredContrast: Double?
 
     init(
         _ auditType: XCUIAccessibilityAuditType,
@@ -21,7 +23,8 @@ struct KnownAuditFinding {
         identifier: String = "",
         identifierPrefix: String? = nil,
         label: String = "",
-        allowed: Int = 1
+        allowed: Int = 1,
+        measuredContrast: Double? = nil
     ) {
         self.auditType = auditType
         self.description = description
@@ -30,6 +33,7 @@ struct KnownAuditFinding {
         self.identifierPrefix = identifierPrefix
         self.label = label
         self.allowed = allowed
+        self.measuredContrast = measuredContrast
     }
 
     @MainActor
@@ -37,7 +41,9 @@ struct KnownAuditFinding {
         guard issue.auditType == auditType, issue.compactDescription == description else { return false }
         guard let element = issue.element else { return elementType == nil }
         let named = identifierPrefix.map { element.identifier.hasPrefix($0) } ?? (element.identifier == identifier)
-        return element.elementType == elementType && named && element.label == label
+        guard element.elementType == elementType, named, element.label == label else { return false }
+        guard let measuredContrast else { return true }
+        return ScreenContrast.ratio(at: element.frame).map { $0 >= measuredContrast } ?? false
     }
 }
 
@@ -194,7 +200,12 @@ final class AccessibilityAuditTests: PestoUITestCase {
         }, reset: {})
 
         try auditSubState("selection bar", knownFindings: [
-            KnownAuditFinding(.contrast, "Contrast failed", on: .staticText, allowed: 1)
+            // The audit fails this near-black label on the pale capsule in some runs, where the screen shows about
+            // 14:1, so the pixels decide.
+            KnownAuditFinding(
+                .contrast, "Contrast failed", on: .staticText, label: "14 clips selected",
+                measuredContrast: ScreenContrast.smallText
+            )
         ], prepare: {
             overlay.typeKey("a", modifierFlags: .command)
             XCTAssertTrue(element(AccessibilityID.pasteOneByOneButton).waitUntilExists(timeout: 5))

@@ -32,6 +32,7 @@ struct LibraryGrid: View {
     @State private var minute = Date.now
     @State private var byMeaning: [UUID] = []
     @State var listing = LibraryListing.Result(ids: [], animates: false)
+    @State private var listingVersion: UInt64 = 0
     @State private var hasListed = false
     @State private var handledSyncRevision = 0
     @State private var suppressNextMoveAnimation = false
@@ -49,6 +50,7 @@ struct LibraryGrid: View {
     @AppStorage(Setting.appTheme) private var themeRaw: String
     @AppStorage(Setting.appThemeDark) private var darkThemeRaw: String
     @AppStorage(Setting.linkPreviews) private var linkPreviews: Bool
+    @AppStorage(Setting.cardTapAction) private var cardTapActionRaw: String
 
     var body: some View {
         let ids = listing.ids
@@ -211,6 +213,7 @@ struct LibraryGrid: View {
         LibraryCollectionView.Configuration(
             ids: ids,
             indexByID: listing.indexByID,
+            listingVersion: listingVersion,
             animatesChange: listing.animates,
             suppressNextMoveAnimation: suppressNextMoveAnimation,
             displayedScope: displayedScope,
@@ -218,7 +221,8 @@ struct LibraryGrid: View {
             badgesByID: visibleCollectionBadgesByID(for: displayedScope),
             nsfwMode: NSFWMode(rawValue: nsfwModeRaw) ?? .blur,
             appearance: ClipCard.Appearance(
-                themeRaw: themeRaw, darkThemeRaw: darkThemeRaw, linkPreviews: linkPreviews
+                themeRaw: themeRaw, darkThemeRaw: darkThemeRaw, linkPreviews: linkPreviews,
+                tapAction: CardTapAction(stored: cardTapActionRaw)
             ),
             minute: minute,
             collections: collections,
@@ -253,7 +257,7 @@ struct LibraryGrid: View {
                 copyFocusedClip(id)
             },
             onOpenFocused: { id in
-                guard admittedFocusedItem(id) != nil else { return }
+                guard admittedFocusedItem(id, checkLockNow: true) != nil else { return }
                 library.open(id)
             }
         )
@@ -316,9 +320,14 @@ struct LibraryGrid: View {
         suppressNextMoveAnimation = syncRev != handledSyncRevision
         handledSyncRevision = syncRev
         let previousFirst = listing.ids.first
+        let activeSmartRuleSet = smartBoard(for: key.filter.scope)?.compiledRuleSet
         listing = HangDiagnostics.measure("libraryRelist") {
-            LibraryListing.list(key, in: store, order: library.order, smartRule: smartRule)
+            LibraryListing.list(
+                key, in: store, order: library.order,
+                smartRuleSet: activeSmartRuleSet, smartRule: smartRule
+            )
         }
+        listingVersion &+= 1
         library.visibleResultCount = listing.ids.count
         library.visibleResultIDs = listing.ids
         hasListed = true
@@ -345,7 +354,7 @@ struct LibraryGrid: View {
 
 private extension LibraryGrid {
     func copyFocusedClip(_ id: UUID) {
-        guard let item = admittedFocusedItem(id) else { return }
+        guard let item = admittedFocusedItem(id, checkLockNow: true) else { return }
         if library.isSelecting {
             library.toggleSelection(id)
         } else {
@@ -362,6 +371,7 @@ private extension LibraryGrid {
         let activeCollectionID: UUID? = if case let .collection(id) = key.filter.scope { id } else { nil }
         let kept = library.selectedClipIDs.filter { id in
             guard let item = store.item(for: id), !item.isDeleted else { return false }
+            guard !(key.hidesSensitive && item.isNSFW), appState.canUseBeforeExpiry(item) else { return false }
             return key.collectionLock.admits(collectionID: item.collectionID, in: activeCollectionID)
         }
         if kept.count != library.selectedClipIDs.count { library.selectedClipIDs = kept }

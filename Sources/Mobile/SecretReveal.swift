@@ -8,7 +8,9 @@ import PestoCore
 @MainActor
 @Observable
 final class SecretReveal {
-    private(set) var shown: Set<UUID> = []
+    /// Each shown clip with the content hash it had when it was shown: text that a sync or an edit put in its place was
+    /// never shown, also while its card is off screen and cannot hide it.
+    private(set) var shown: [UUID: String] = [:]
     /// The Mac's screen-share cover (ADR 0003, ADR 0020): `ContentCover` over a recording, mirroring or AirPlay that
     /// iOS reports for the scene, with the Mac's setting; Hide Clip Contents covers by hand and is not saved.
     var isScreenCaptured = false {
@@ -67,37 +69,60 @@ final class SecretReveal {
     /// Told when the person explicitly reveals a blurred sensitive clip, so a deferred GIF can upgrade on demand.
     @ObservationIgnored var onShowNSFW: (@MainActor (UUID) -> Void)?
 
+    /// Whether the content cover was up at the last change, so only the moment it goes up forgets what was shown.
+    @ObservationIgnored private var wasCovered = false
+
+    /// What was Shown before a cover went up stays hidden when the cover's own Show (no authentication) opens the
+    /// clip: that Show is for a covered clip, not a secret (ADR 0003: a Show lasts until Hide, the card off-screen,
+    /// the History Lock or a cover).
     private func forgetShowsUnlessCovered() {
-        if isContentCovered { coverWasRaised?() }
-        if !isContentCovered, !shownUnderCover.isEmpty { shownUnderCover = [] }
+        let covered = isContentCovered
+        if covered, !wasCovered {
+            shown = [:]
+            shownNSFW = []
+            hideGeneration &+= 1
+        }
+        wasCovered = covered
+        if covered { coverWasRaised?() }
+        if !covered, !shownUnderCover.isEmpty { shownUnderCover = [] }
     }
 
     var canAuthenticate: Bool {
         authenticator.canAuthenticate()
     }
 
-    func isShown(_ id: UUID) -> Bool {
-        shown.contains(id)
+    func isShown(_ item: ClipboardItem) -> Bool {
+        isShown(item.id, contentHash: item.contentHash)
+    }
+
+    func isShown(_ id: UUID, contentHash: String) -> Bool {
+        shown[id] == contentHash
+    }
+
+    /// For an answer given later (a drop, a load), when the clip may have changed since the question.
+    func isShownNow(_ id: UUID, in store: HistoryStore?) -> Bool {
+        store?.item(for: id).map(isShown) ?? false
     }
 
     @discardableResult
-    func show(_ id: UUID, reason: String) async -> Bool {
-        let permitted = await HiddenClipReveal.permitted(
-            isHidden: true, using: authenticator, reason: reason, grace: grace
-        )
-        if permitted { shown.insert(id) }
-        return permitted
+    func show(_ item: ClipboardItem, reason: String) async -> Bool {
+        await show(item.id, contentHash: item.contentHash, reason: reason)
     }
 
     @discardableResult
-    func show(_ ids: [UUID], reason: String, allowReveal: @MainActor () -> Bool = { true }) async -> Bool {
-        guard !ids.isEmpty else { return false }
+    func show(_ id: UUID, contentHash: String, reason: String) async -> Bool {
+        await show([id: contentHash], reason: reason)
+    }
+
+    @discardableResult
+    func show(_ clips: [UUID: String], reason: String, allowReveal: @MainActor () -> Bool = { true }) async -> Bool {
+        guard !clips.isEmpty else { return false }
         let generation = hideGeneration
         let permitted = await HiddenClipReveal.permitted(
             isHidden: true, using: authenticator, reason: reason, grace: grace
         )
         guard permitted, hideGeneration == generation, allowReveal() else { return false }
-        shown.formUnion(ids)
+        shown.merge(clips) { _, new in new }
         return true
     }
 
@@ -150,17 +175,17 @@ final class SecretReveal {
     }
 
     func hide(_ id: UUID) {
-        shown.remove(id)
+        if shown[id] != nil { shown[id] = nil }
     }
 
     func hide(_ ids: [UUID]) {
-        shown.subtract(ids)
+        ids.forEach(hide)
     }
 
     func hideAll() {
         hideGeneration += 1
         openedCollections = []
-        if !shown.isEmpty { shown = [] }
+        if !shown.isEmpty { shown = [:] }
         if !shownUnderCover.isEmpty { shownUnderCover = [] }
         if !shownNSFW.isEmpty { shownNSFW = [] }
     }
@@ -173,7 +198,7 @@ final class SecretReveal {
             nsfwMode: nsfwMode,
             screenShare: isCoveredForPrivacy(item.id),
             nsfwShown: isNSFWShown(item.id),
-            secretShown: isShown(item.id)
+            secretShown: isShown(item)
         )
     }
 }

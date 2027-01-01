@@ -11,7 +11,7 @@ final class LibraryCollectionCoordinator: NSObject {
     let sharedContext: LibraryCellSharedContext
 
     weak var collectionView: LibraryClipCollectionView?
-    private var dataSource: UICollectionViewDiffableDataSource<Int, UUID>?
+    var dataSource: UICollectionViewDiffableDataSource<Int, UUID>?
     private var refreshControl: UIRefreshControl?
     private var refreshTask: Task<Void, Never>?
     private var refreshToken: UInt64 = 0
@@ -22,15 +22,19 @@ final class LibraryCollectionCoordinator: NSObject {
     var lastVelocitySampleY: CGFloat?
 
     var appliedIDs: [UUID] = []
+    private var lastListingVersion: UInt64?
+    private var lastSourceIDsCount = -1
     private var lastScope: LibraryScope?
     private var lastScrollToTopToken = 0
     private var lastScrollToTopRequest = 0
     private var lastTypeSize: DynamicTypeSize
-    private var hasRestoredAnchor = false
+    var hasRestoredAnchor = false
     var isScrolledDownCached = false
 
     // Focus & horizontal drag-select state (managed by `+Gestures.swift`).
     var preferredFocusedIndexPath: IndexPath?
+    var pendingFocusIndexPath: IndexPath?
+    var activeFocusedID: UUID?
     var panGesture: UIPanGestureRecognizer?
     var anchorIndex: Int?
     var lastAppliedIndex: Int?
@@ -116,7 +120,7 @@ final class LibraryCollectionCoordinator: NSObject {
         self.config = config
         self.collectionView = collectionView
 
-        let isLocked = config.appState.isHistoryLockedNow() || isCurrentScopeLocked()
+        let isLocked = config.appState.isHistoryLocked || isCurrentScopeLocked()
         let isCovered = config.appState.secretReveal.isContentCovered
         let isLockedOrEmpty = isLocked || config.ids.isEmpty
         let scopeChanged = lastScope.map { $0 != config.displayedScope } ?? false
@@ -156,10 +160,15 @@ final class LibraryCollectionCoordinator: NSObject {
 
         let targetIDs = isLocked ? [] : config.ids
         let (deduped, idsChanged) = applySnapshotIfNeeded(ids: targetIDs, scopeChanged: scopeChanged)
+        if config.focusedClip != previousConfig.focusedClip {
+            activeFocusedID = config.focusedClip
+        }
         if isLockedOrEmpty || scopeChanged || idsChanged {
             resetDragSelect()
-            if isLockedOrEmpty || scopeChanged || (config.focusedClip.map { !deduped.contains($0) } ?? false) {
+            if isLockedOrEmpty || scopeChanged || (activeFocusedID.map { config.indexByID[$0] == nil } ?? false) {
                 preferredFocusedIndexPath = nil
+                pendingFocusIndexPath = nil
+                activeFocusedID = nil
             }
         }
         if !isLockedOrEmpty {
@@ -178,6 +187,8 @@ final class LibraryCollectionCoordinator: NSObject {
     }
 
     func teardown(collectionView: LibraryClipCollectionView) {
+        captureScrollAnchor(in: collectionView)
+        collectionView.cancelPendingLayoutNotifications()
         refreshToken &+= 1
         refreshTask?.cancel()
         refreshTask = nil
@@ -252,7 +263,12 @@ final class LibraryCollectionCoordinator: NSObject {
     }
 
     private func applySnapshotIfNeeded(ids: [UUID], scopeChanged: Bool) -> (ids: [UUID], changed: Bool) {
+        if config.listingVersion != 0, config.listingVersion == lastListingVersion, ids.count == lastSourceIDsCount {
+            return (appliedIDs, false)
+        }
         let deduped = deduplicated(ids)
+        lastListingVersion = config.listingVersion
+        lastSourceIDsCount = ids.count
         guard deduped != appliedIDs else { return (deduped, false) }
         let shouldAnimate = config.animatesChange
             && !config.suppressNextMoveAnimation
@@ -373,33 +389,6 @@ final class LibraryCollectionCoordinator: NSObject {
         }
     }
 
-    private func restoreScrollAnchorIfNeeded(in collectionView: UICollectionView) {
-        guard !hasRestoredAnchor else { return }
-        hasRestoredAnchor = true
-        guard let anchor = config.library.scrollAnchor,
-              let indexPath = dataSource?.indexPath(for: anchor.id) else { return }
-        let targetScope = config.displayedScope
-        Task { @MainActor [weak self, weak collectionView] in
-            await Task.yield()
-            guard let self, let collectionView,
-                  self.config.displayedScope == targetScope,
-                  self.config.library.scrollAnchor == anchor else { return }
-            collectionView.layoutIfNeeded()
-            if let attrs = collectionView.layoutAttributesForItem(at: indexPath) {
-                let topInset = collectionView.adjustedContentInset.top
-                let minY = -topInset
-                let maxY = max(
-                    minY,
-                    collectionView.contentSize.height - collectionView.bounds.height
-                        + collectionView.adjustedContentInset.bottom
-                )
-                let clampedY = min(max(attrs.frame.minY - topInset - 8, minY), maxY)
-                let clampedX = -collectionView.adjustedContentInset.left
-                collectionView.setContentOffset(CGPoint(x: clampedX, y: clampedY), animated: false)
-            }
-        }
-    }
-
     func scrollToFocusedIfNeeded(_ id: UUID, in collectionView: UICollectionView) {
         guard let indexPath = dataSource?.indexPath(for: id),
               let attrs = collectionView.layoutAttributesForItem(at: indexPath) else { return }
@@ -470,6 +459,13 @@ extension LibraryCollectionCoordinator: UIScrollViewDelegate, UICollectionViewDa
 
     func scrollViewDidEndScrollingAnimation(_: UIScrollView) {
         endScrollTracking()
+        if let pending = pendingFocusIndexPath, let collectionView,
+           collectionView.cellForItem(at: pending) != nil
+        {
+            preferredFocusedIndexPath = pending
+            collectionView.setNeedsFocusUpdate()
+            collectionView.updateFocusIfNeeded()
+        }
     }
 
     func scrollViewDidScrollToTop(_: UIScrollView) {

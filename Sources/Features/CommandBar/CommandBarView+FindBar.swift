@@ -57,7 +57,8 @@ extension CommandBarView {
         }
     }
 
-    /// Search filter bar with trailing scroll chevron when chips overflow past the trailing edge (UX-4).
+    /// Search filter bar with a non-blocking trailing scroll affordance chevron when chips overflow past the trailing
+    /// edge (UX-4). Auto-scrolls active Format / From chips into view when the search box widens for `Ask ⌘↩`.
     var filterBarWithAffordance: some View {
         ScrollViewReader { proxy in
             filterBar
@@ -65,20 +66,25 @@ extension CommandBarView {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .overlay(alignment: .trailing) {
                     if filterBarHasTrailingOverflow {
-                        Button {
-                            withAnimation(Motion.animation(.pestoQuick)) {
-                                proxy.scrollTo("filter-bar-tail", anchor: .trailing)
-                            }
-                        } label: {
-                            Image(systemName: "chevron.right")
-                                .font(.caption2.weight(.semibold))
-                                .pestoQuiet()
-                                .frame(width: 20, height: 22)
-                                .adaptiveMaterialBackground(in: Capsule())
-                        }
-                        .buttonStyle(.plain)
-                        .help("More filters")
-                        .accessibilityLabel("More filters")
+                        Image(systemName: "chevron.forward")
+                            .font(.caption2.weight(.semibold))
+                            .pestoQuiet()
+                            .frame(width: 18, height: 22)
+                            .adaptiveMaterialBackground(in: Capsule())
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+                    }
+                }
+                .onChange(of: selectedTag) { _, tag in
+                    if tag != nil {
+                        proxy.scrollTo(Self.formatID, anchor: .center)
+                    } else if let firstID = allFilterEntries.first?.id {
+                        proxy.scrollTo(firstID, anchor: .leading)
+                    }
+                }
+                .onChange(of: appState.searchSourceFilter) { _, sources in
+                    if !sources.isEmpty {
+                        proxy.scrollTo(Self.fromID, anchor: .center)
                     }
                 }
         }
@@ -165,7 +171,7 @@ extension CommandBarView {
         focusSearchTask = nil
         recentSearchesFocusTask?.cancel()
         recentSearchesFocusTask = nil
-        SearchFieldCaret.disarm()
+        SearchFieldCaret.disarm(for: host)
         searchFocused = false
         showsRecentSearches = false
         suppressRecentSearches = false
@@ -187,13 +193,13 @@ extension CommandBarView {
         appState.cancelAsk()
         appState.searchText = SearchTokenParser.applying(hint, to: appState.searchText)
         highlightedTokenHintIndex = 0
-        SearchFieldCaret.arm()
+        SearchFieldCaret.arm(for: host)
         searchFocused = true
         focusSearchTask?.cancel()
         focusSearchTask = Task {
             try? await Task.sleep(for: .milliseconds(40))
-            guard !Task.isCancelled, isSearchActiveHere, searchFocused else { return }
-            SearchFieldCaret.placeAtEnd(expectedText: appState.searchText)
+            guard !Task.isCancelled, isSearchActiveHere, searchFocused, !appState.isEditingCollection else { return }
+            SearchFieldCaret.placeAtEnd(for: host, expectedText: appState.searchText)
         }
     }
 

@@ -45,7 +45,7 @@ enum LibraryQuickCopy {
 
     @MainActor
     private static func hasSecurityBlock(_ appState: MobileAppState) -> Bool {
-        appState.isHistoryLockedNow()
+        appState.isHistoryLocked
             || appState.keyRecoveryState != nil
             || appState.secretReveal.isContentCovered
     }
@@ -64,7 +64,7 @@ enum LibraryQuickCopy {
 
     @MainActor
     private static func hasLibrarySheetOrAlert(_ library: LibraryModel) -> Bool {
-        let hasInlineEdit = library.previewClipID != nil || library.textEdit != nil
+        let hasInlineEdit = library.textEdit != nil || library.renamingClipID != nil
         let hasSheet = library.showsSettings
             || library.showsQuickInsertSetup
             || library.isComposing

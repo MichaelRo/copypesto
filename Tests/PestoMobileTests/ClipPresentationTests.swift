@@ -95,7 +95,7 @@ struct ClipPresentationTests {
         let secret = try await library.settle()
         #expect(library.state.secretReveal.concealment(for: secret).isConcealed)
         #expect(library.state.copy(secret))
-        #expect(!library.state.secretReveal.isShown(secret.id))
+        #expect(!library.state.secretReveal.isShown(secret))
         #expect(library.state.secretReveal.concealment(for: secret).isConcealed)
     }
 }

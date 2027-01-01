@@ -312,6 +312,84 @@ struct CardFirstIngestTests {
         #expect(refusals.left == 7)
     }
 
+    /// Every try for the first picture is refused, so its verdict is owed.
+    private func refusing(_ refusals: Refusals, delays: [Duration] = []) -> StorageService {
+        let spy = lastItem
+        return StorageService(modelContainer: container, environment: .testing {
+            $0.lastItemStore = spy
+            $0.textRecognizer = HeldRecognizer(gate: .opened, text: "kept")
+            $0.imageScreener = HeldScreener(gate: .opened, verdict: false)
+            $0.nsfwMode = { .blur }
+            $0.verdictSaving.beforeSave = { try refusals.refuse() }
+            $0.verdictSaving.retryDelays = delays
+        })
+    }
+
+    private func pendingCount() throws -> Int {
+        try ModelContext(container).fetchCount(
+            FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.analysisPending })
+        )
+    }
+
+    @Test("a clip whose every try was refused is judged when the next copy is saved, without a relaunch")
+    func whenTheStoreWorksAgain_thenTheNextCopyUncoversTheClip() async throws {
+        let service = refusing(Refusals(1))
+        try await service.ingest(pictureCapture())
+        await service.waitForBackgroundWork()
+        #expect(try pendingCount() == 1)
+
+        try await service.ingest(textCapture("the disk has room again"))
+        await service.waitForBackgroundWork()
+        #expect(try pendingCount() == 0)
+    }
+
+    @Test("clips that wait for another try do not keep other clips from being judged")
+    func whenTwoVerdictsWait_thenAThirdClipIsStillJudged() async throws {
+        let service = refusing(Refusals(2), delays: [.seconds(600)])
+        for _ in 0..<2 {
+            try await service.ingest(pictureCapture())
+        }
+        let third = try pictureCapture()
+        let limit = ContinuousClock.now + .seconds(20)
+        while await service.pendingAnalyses.isEmpty == false, try pendingCount() > 2, ContinuousClock.now < limit {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        try await service.ingest(third)
+        while try pendingCount() > 2, ContinuousClock.now < limit {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(try pendingCount() == 2)
+        let ids = try ModelContext(container).fetch(FetchDescriptor<ClipboardItem>()).map(\.id)
+        await service.cancelBackgroundTasks(for: ids)
+        await service.waitForBackgroundWork()
+    }
+
+    @Test("a verdict that comes after a newer copy does not put the older clip in the last-item file")
+    func whenTheVerdictIsLate_thenTheLastItemFileKeepsTheNewerClip() async throws {
+        let gate = Gate()
+        let service = held(gate, text: "older", verdict: false)
+        try await service.ingest(pictureCapture())
+        let picture = try onlyItem().id
+        try await service.ingest(textCapture("newer"))
+        gate.open()
+        await service.waitForBackgroundWork()
+        #expect(try pendingCount() == 0)
+        #expect(!lastItem.ids.contains(picture))
+        #expect(lastItem.ids.count == 1)
+    }
+
+    @Test("a clip that is being judged is not judged twice when pending clips are resumed")
+    func whenResumedWhileJudging_thenItIsJudgedOnce() async throws {
+        let gate = Gate()
+        let service = held(gate, text: "once", verdict: false)
+        try await service.ingest(pictureCapture())
+        await service.resumePendingAnalysis()
+        #expect(await service.pendingAnalyses.count == 1)
+        gate.open()
+        await service.waitForBackgroundWork()
+        #expect(try pendingCount() == 0)
+    }
+
     @Test("a clip still pending when the app quit is judged the next time it starts")
     func whenLeftPending_thenResumedAtLaunch() async throws {
         let gate = Gate()

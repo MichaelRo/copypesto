@@ -164,10 +164,13 @@ extension StorageService {
                 SyncJournal.stampPayloadChange(item, in: modelContext)
                 ThumbnailService.invalidate(id: itemID)
                 BarcodeDetector.invalidate(id: itemID)
+                try verdictSaving.beforeSave?()
                 try saveOrRollback()
             }
         } catch {
             Self.analysisLogger.error("GIF not stored: \(error.localizedDescription, privacy: .public)")
+            modelContext.rollback()
+            await handleFailedGIFUpgrade(itemID, exceededLimit: false)
         }
     }
 

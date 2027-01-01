@@ -5,7 +5,7 @@ import SwiftUI
 import UIKit
 
 /// One clip on the keyboard: Pesto's card (`QuickInsertCardFace`) with what only the keyboard adds, the feedback
-/// after an insert or a copy. It has no copy mark: on a card that is the Pesto app's Copy button (`CardCopyButton`).
+/// after an insert or a copy, and a copy mark on a picture, which a tap can only copy.
 struct KeyboardClipKey: View, Equatable {
     enum Feedback: Equatable {
         case inserted
@@ -42,7 +42,8 @@ struct KeyboardClipKey: View, Equatable {
         let picture = KeyboardThumbnails.shared.cachedPicture(for: entry.id) ?? loadedPicture
         QuickInsertCardFace(
             entry: entry, size: cardSize, theme: theme, appIcon: appIcon,
-            picture: picture?.image, backdrop: picture?.backdrop, animatedGIF: loadedGIF
+            picture: picture?.image, backdrop: picture?.backdrop, animatedGIF: loadedGIF,
+            copyMark: entry.kind != .image ? .none : feedback == nil ? .shown : .hidden
         )
         .equatable()
         .task(id: "\(entry.id.uuidString)-gif-\(mediaRevision)") {

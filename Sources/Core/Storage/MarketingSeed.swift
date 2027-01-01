@@ -95,8 +95,8 @@ public enum MarketingSeed {
                 )
             case .secrets:
                 (
-                    [.secret, .jwtSample, .apiKey, .wifi, .token, .hotel, .leaf, .guide, .groceries, .pass],
-                    [2, 12, 25, 95, 130, 190, 215, 250, 310, 430]
+                    [.secret, .jwtSample, .apiKey, .wifi, .hotel, .leaf, .guide, .groceries, .pass],
+                    [2, 12, 25, 95, 190, 215, 250, 310, 430]
                 )
             // The booking an event is named after.
             case .booking:
@@ -116,11 +116,11 @@ public enum MarketingSeed {
                     [.pass, .clay, .groceries, .secret, .leaf, .guide, .json, .hotel],
                     [180, 185, 190, 240, 310, 370, 430, 560]
                 )
-            // The same clips as on the Mac behind the iPhone. A hidden clip stays on the device that copied it.
+            // The same clips as on the Mac behind the iPhone. A hidden clip stays on the device that copied it, and a
+            // clip that names a day would show the day it is now.
             case .synced:
                 (
                     [
-                        .invitation,
                         .leaf,
                         .json,
                         .pounding,
@@ -132,14 +132,16 @@ public enum MarketingSeed {
                         .swift,
                         .packing
                     ],
-                    [10_200, 10_260, 10_500, 11_600, 11_900, 12_400, 13_100, 13_900, 14_600, 15_900, 17_400]
+                    [10_200, 10_500, 11_600, 11_900, 12_400, 13_100, 13_900, 14_600, 15_900, 17_400]
                 )
             }
         }
 
         func entries(now: Date) -> [Entry] {
             let (lead, minutes) = clips
-            let leftOut: Set<Clip> = self == .synced ? [.gate, .wifi, .apiKey, .token, .jwtSample, .secret] : [
+            let leftOut: Set<Clip> = self == .synced ? [
+                .gate, .wifi, .apiKey, .token, .jwtSample, .secret, .invitation, .hotel, .standup
+            ] : [
                 .gate,
                 .wifi,
                 .apiKey,

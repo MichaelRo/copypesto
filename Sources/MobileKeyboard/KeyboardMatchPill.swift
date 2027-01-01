@@ -30,6 +30,12 @@ struct KeyboardMatchPill: View {
                 .multilineTextAlignment(.leading)
                 .frame(maxWidth: isStrip ? 176 : 156, alignment: .leading)
                 .fixedSize(horizontal: !isStrip, vertical: false)
+            if entry.kind == .image {
+                Image(systemName: "doc.on.doc")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+            }
         }
         .padding(.leading, entry.kind == .image ? 4 : 10)
         .padding(.trailing, 10)

@@ -21,6 +21,13 @@ public struct QuickInsertCardFace: View, Equatable {
     public var backdrop: UIImage?
     public var animatedGIF: Data?
     public var hasShadow = false
+    /// The keyboard can only copy a picture, where it inserts a text: the mark says so before the tap.
+    public var copyMark = CopyMark.none
+
+    /// `hidden` keeps the mark's room while the keyboard says what a tap did.
+    public enum CopyMark: Sendable {
+        case none, shown, hidden
+    }
 
     public init(
         entry: QuickInsertEntry,
@@ -31,7 +38,8 @@ public struct QuickInsertCardFace: View, Equatable {
         picture: UIImage? = nil,
         backdrop: UIImage? = nil,
         animatedGIF: Data? = nil,
-        hasShadow: Bool = false
+        hasShadow: Bool = false,
+        copyMark: CopyMark = .none
     ) {
         self.entry = entry
         self.size = size
@@ -42,6 +50,7 @@ public struct QuickInsertCardFace: View, Equatable {
         self.backdrop = backdrop
         self.animatedGIF = animatedGIF
         self.hasShadow = hasShadow
+        self.copyMark = copyMark
     }
 
     public nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
@@ -50,6 +59,7 @@ public struct QuickInsertCardFace: View, Equatable {
             && lhs.theme == rhs.theme
             && lhs.inCollection == rhs.inCollection
             && lhs.hasShadow == rhs.hasShadow
+            && lhs.copyMark == rhs.copyMark
             && lhs.picture === rhs.picture
             && lhs.backdrop === rhs.backdrop
             && lhs.appIcon?.count == rhs.appIcon?.count
@@ -63,6 +73,7 @@ public struct QuickInsertCardFace: View, Equatable {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.pestoSurface) private var surface
     @Environment(\.pestoAccent) private var accent
     @Environment(\.pestoCardFill) private var themeCardFill
@@ -333,7 +344,7 @@ public struct QuickInsertCardFace: View, Equatable {
                                         .scaledToFill()
                                 }
                                 .clipped()
-                                .overlay(Color.black.opacity(0.35))
+                                .overlay(Color.black.opacity(colorScheme == .dark ? 0.35 : 0.1))
                         case .cardGround:
                             surface
                         }
@@ -359,12 +370,33 @@ public struct QuickInsertCardFace: View, Equatable {
                         .padding(.vertical, 3)
                         .background(surface.opacity(PictureScrim.pillOpacity), in: .capsule)
                         .overlay(Capsule().strokeBorder(Color.primary.opacity(0.14), lineWidth: 0.5))
+                        .padding(.trailing, copyMark == .none ? 0 : 24)
                 }
                 footLine(onPicture: true, showsTitleOnFace: showsTitleOnFace)
             }
             .padding(.horizontal, 8)
             .padding(.bottom, 6)
         }
+        .overlay(alignment: .topTrailing) {
+            if copyMark != .none { copyMarkView.opacity(copyMark == .shown ? 1 : 0) }
+        }
+    }
+
+    /// A mark, not a button: the whole card copies, and `KeyboardClipKey` speaks it as its hint.
+    private var copyMarkView: some View {
+        Image(systemName: "doc.on.doc")
+            .scaledFont(size: 10, weight: .semibold, maxScale: 1.2)
+            .foregroundStyle(.primary)
+            .frame(width: 20, height: 20)
+            .background(surface.opacity(reduceTransparency ? 1 : PictureScrim.pillOpacity), in: .circle)
+            .overlay(Circle().strokeBorder(
+                Color.primary.opacity(contrast == .increased ? 0.32 : 0.14),
+                lineWidth: contrast == .increased ? 1 : 0.5
+            ))
+            .padding(.top, 6)
+            .padding(.trailing, 8)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 
     @ViewBuilder

@@ -28,7 +28,7 @@ class StoreSetCase: MobileUITestCase {
     @discardableResult
     func launchLibrary(
         _ scene: String, handsClipsToKeyboard: Bool = false, moves: Bool = false, copied: String? = nil,
-        copiesForReal: Bool = false
+        copiesForReal: Bool = false, showsCopyButtons: Bool = true
     )
     -> XCUIApplication {
         var environment = [
@@ -41,6 +41,8 @@ class StoreSetCase: MobileUITestCase {
         ]
         environment["PESTO_UITEST_CLIPBOARD"] = copied
         if copiesForReal { environment["PESTO_UITEST_REAL_PASTE"] = "1" }
+        // A card has no Copy button while a tap copies.
+        if !showsCopyButtons { environment["PESTO_UITEST_DEFAULT_cardTapAction"] = "copy" }
         let app = launch(environment: environment, arguments: moves ? ["-UITestMotion"] : [], seed: "marketing")
         waitForSeededClips(in: app, atLeast: 6)
         sleep(4)

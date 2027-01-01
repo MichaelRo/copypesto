@@ -54,8 +54,14 @@ final class StoreSetTests: StoreSetCase {
         capture("synced")
     }
 
+    /// The two cards of the website's share picture.
+    func test_share() {
+        _ = launchLibrary("synced", showsCopyButtons: false)
+        capture("share")
+    }
+
     func test_artwork() {
-        let app = launchLibrary("artwork")
+        let app = launchLibrary("artwork", showsCopyButtons: false)
         waitUntilPicturesAreDrawn(in: app)
         sleep(2)
         capture("artwork")

@@ -87,7 +87,7 @@ public actor StorageService: ModelActor {
 
     /// Seals a preview with the given associated data; nil seals with the install's key.
     let previewSealer: (@Sendable (Data, Data) throws -> BlobEncryption.EncryptedEnvelope)?
-    let verdictSaving: VerdictSaving
+    var verdictSaving: VerdictSaving
 
     /// Decides whether a captured picture is sensitive.
     let imageScreener: any ImageSensitivityScreening

@@ -100,8 +100,11 @@ public actor ThumbnailService {
         scope.generations.withLock { $0.token(for: id) }
     }
 
-    private nonisolated static func shouldRetryAfterGlobalClear(since prior: InvalidationGenerations.Token) -> Bool {
-        scope.generations.withLock { $0.shouldRetryAfterGlobalClear(since: prior) }
+    private nonisolated static func shouldRetryAfterGlobalClear(
+        of id: UUID, since prior: InvalidationGenerations.Token
+    )
+    -> Bool {
+        scope.generations.withLock { $0.shouldRetryAfterGlobalClear(of: id, since: prior) }
     }
 
     private nonisolated static func isCurrent(_ token: InvalidationGenerations.Token, for id: UUID) -> Bool {
@@ -197,7 +200,7 @@ public actor ThumbnailService {
             }
             // Retry once only if a retryable clear (Clear History keeping pinned clips) raced the decode. History Lock,
             // Clear Everything, and per-item invalidations never retry.
-            guard attempt == 0, !Task.isCancelled, Self.shouldRetryAfterGlobalClear(since: token) else {
+            guard attempt == 0, !Task.isCancelled, Self.shouldRetryAfterGlobalClear(of: itemID, since: token) else {
                 return nil
             }
         }

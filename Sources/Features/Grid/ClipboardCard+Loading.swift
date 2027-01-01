@@ -147,6 +147,29 @@ extension ClipboardCard {
         if item.ogImageThumbnail != nil { item.ogImageThumbnail = nil }
     }
 
+    /// A card that left the screen keeps the picture it had.
+    private func showLinkPicture(_ data: Data) async {
+        let prepared = await PreparedImage.image(from: data, animated: data.isGIF)
+        guard !Task.isCancelled else { return }
+        urlOGImage = prepared
+        urlOGImageIsAnimated = data.isGIF
+    }
+
+    /// Decodes the picture kept from an earlier fetch and returns what the image store holds. Rows saved before that
+    /// store existed carry it inline until the launch-time migration moves it.
+    private func showStoredLinkPicture() async -> Data? {
+        let itemID = item.id
+        let stored = await Task.detached(priority: .utility) { LinkPreviewImageStore().load(for: itemID) }.value
+        guard !Task.isCancelled else { return stored }
+        if let data = item.ogImageThumbnail ?? stored {
+            await showLinkPicture(data)
+        } else {
+            urlOGImage = nil
+            urlOGImageIsAnimated = false
+        }
+        return stored
+    }
+
     func loadURLMetadataIfNeeded() async {
         guard item.type == .url, LinkPreviewPolicy.isEnabled(), previewsAllowed, mayFetchPreview(),
               item.sensitivityRaw == nil,
@@ -160,18 +183,9 @@ extension ClipboardCard {
             }
             return
         }
-        // Decode the stored OG image (persisted from a previous fetch). Rows saved before the image store
-        // existed still carry it inline until the launch-time migration moves it.
         let itemID = item.id
-        let stored = await Task.detached(priority: .utility) { LinkPreviewImageStore().load(for: itemID) }.value
+        let stored = await showStoredLinkPicture()
         guard !Task.isCancelled else { return }
-        if let data = item.ogImageThumbnail ?? stored {
-            urlOGImage = await PreparedImage.image(from: data, animated: data.isGIF)
-            urlOGImageIsAnimated = data.isGIF
-        } else {
-            urlOGImage = nil
-            urlOGImageIsAnimated = false
-        }
         let hasStoredImage = (item.ogImageThumbnail ?? stored) != nil
         if !item.linkPreviewFetched, item.ogTitle != nil || item.ogSiteName != nil || hasStoredImage {
             derive {
@@ -256,8 +270,8 @@ extension ClipboardCard {
         }
         saving.end()
         if let data = result.ogImageData, data != stored || urlOGImage == nil {
-            urlOGImage = await PreparedImage.image(from: data, animated: data.isGIF)
-            urlOGImageIsAnimated = data.isGIF
+            await showLinkPicture(data)
+            guard !Task.isCancelled else { return }
         }
         if urlFavicon == nil, let data = result.faviconData { urlFavicon = await PreparedImage.image(from: data) }
     }

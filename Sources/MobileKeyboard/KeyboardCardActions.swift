@@ -23,8 +23,10 @@ struct KeyboardCardActions: ViewModifier {
                     }
                 }
                 .accessibilityAction { choose(false) }
-                .accessibilityAction(named: Text("Insert Text")) {
-                    if let ocr = recognizedText { useRecognizedText(ocr) }
+                .accessibilityActions {
+                    if let ocr = recognizedText {
+                        Button("Insert Text") { useRecognizedText(ocr) }
+                    }
                 }
         } else {
             content

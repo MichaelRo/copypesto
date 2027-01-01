@@ -117,7 +117,8 @@ public struct KeyboardSizePreview: View {
                         QuickInsertCardFace(
                             entry: entry, size: card, theme: theme,
                             appIcon: entry.sourceBundleID.flatMap { appIcons[$0] },
-                            picture: shown?.image, backdrop: shown?.backdrop
+                            picture: shown?.image, backdrop: shown?.backdrop,
+                            copyMark: entry.kind == .image ? .shown : .none
                         )
                     }
                 }

@@ -71,7 +71,8 @@ private key or make network requests (ADRs 0002, 0005, 0011, 0021).
   (opening Keyboard Settings, which opens Pesto via plain responder-chain `UIApplication.open` only on tap with Full
   Access, never a string selector), and iOS bottom row. Three sizes (`Small`, **`System`** default matching iOS keyboard
   height, `Large`; legacy `medium` decodes as `.system`).
-- **Pictures & screen capture:** tapping an animated GIF card copies its full sealed GIF from `QuickInsertGIFStore`
+- **Pictures & screen capture:** a picture's card and search pill carry a `doc.on.doc` mark, because a tap can only
+  copy it; the whole card is the target, and no other extension's card has the mark. Tapping an animated GIF card copies its full sealed GIF from `QuickInsertGIFStore`
   (≤ 6 MB) to `UIPasteboard.general`, and a still copies its picture from `QuickInsertPictureStore`
   (`localOnly: true`, 120 s expiry, `"Copied, paste it"`). A picture that is not kept (beyond the 24 or the
   24 MB, or saved by the keyboard since Pesto was last open) copies its thumbnail and says so:

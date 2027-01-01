@@ -24,7 +24,7 @@ const READY_STATES = new Set(["UPLOAD_COMPLETE", "PREPARE_FOR_SUBMISSION", "APPR
 export const PREVIEW_SPECS = [
   {
     id: "iphone",
-    fileName: "pesto-preview-iphone.mp4",
+    fileName: "pesto-preview-iphone.mov",
     label: "iPhone preview",
     deviceFamily: "IPHONE",
     screens: ["6.9"],
@@ -34,7 +34,7 @@ export const PREVIEW_SPECS = [
   },
   {
     id: "ipad",
-    fileName: "pesto-preview-ipad.mp4",
+    fileName: "pesto-preview-ipad.mov",
     label: "iPad preview",
     deviceFamily: "IPAD",
     screens: ["13", "12.9"],
@@ -84,14 +84,16 @@ export function previewProblems(spec, info) {
   const rate = frames / (seconds || 1);
   const duration = Number(info.format.duration);
   const problems = [];
-  if (video.codec_name !== "h264") problems.push(`it is ${video.codec_name}, not h264`);
+  if (video.codec_name !== "prores" || video.profile !== "HQ") {
+    problems.push(`it is ${video.codec_name} ${video.profile ?? ""}, not ProRes 422 HQ`);
+  }
   if (video.width !== spec.width || video.height !== spec.height) {
     problems.push(`it is ${video.width}x${video.height}, not ${spec.width}x${spec.height}`);
   }
   if (!(rate >= 23 && rate <= 30)) problems.push(`it runs at ${rate} frames a second, not 23 to 30`);
   if (!(duration >= 15 && duration <= 30)) problems.push(`it is ${duration} s long, not 15 to 30`);
   if (!(spec.poster < duration)) problems.push(`its poster at ${spec.poster} s is past its end`);
-  if (audio?.codec_name !== "aac" || audio.channels !== 2) problems.push("it has no stereo AAC sound");
+  if (audio?.codec_name !== "pcm_s16le" || audio.channels !== 2) problems.push("it has no stereo PCM sound");
   if (Number(info.format.size) > MAX_BYTES) problems.push(`it is ${info.format.size} bytes, over 500 MB`);
   return problems;
 }

@@ -214,8 +214,9 @@ private struct SidebarRowDropDelegate: DropDelegate {
         if accepts { onHoverChange(true) }
     }
 
+    /// A `List` row refuses a card's drag that proposes `.move`: the clip flies back and `performDrop` never runs.
     func dropUpdated(info _: DropInfo) -> DropProposal? {
-        DropProposal(operation: accepts ? .move : .forbidden)
+        DropProposal(operation: accepts ? .copy : .forbidden)
     }
 
     func dropExited(info _: DropInfo) {

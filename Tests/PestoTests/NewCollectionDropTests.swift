@@ -166,7 +166,7 @@ extension HostedGlobals {
             #expect(!state.isDragging)
         }
 
-        @Test("dropping a clip from an opened locked collection onto Pinned refuses extraction")
+        @Test("dropping a clip from an opened locked collection onto Pinned refuses extraction", .isolatedDefaults)
         func whenClipInOpenedLockedCollectionDroppedOnPinned_thenRefused() throws {
             let container = try ModelContainerSetup.makeInMemory()
             let context = container.mainContext
@@ -184,9 +184,7 @@ extension HostedGlobals {
             context.insert(item)
             try context.save()
 
-            let previousLocked = AppDefaults.store.value(for: Setting.lockedCollections)
             AppDefaults.store.set(LockedCollections.encode([lockedBoard.id]), for: Setting.lockedCollections)
-            defer { AppDefaults.store.set(previousLocked, for: Setting.lockedCollections) }
 
             let state = AppState()
             state.historyContainer = container

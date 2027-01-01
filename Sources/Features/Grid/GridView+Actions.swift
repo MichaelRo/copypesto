@@ -411,8 +411,8 @@ extension GridView {
     /// ⌘Return: Show or Hide the focused clip when it is covered.
     func showFocusedHidden() {
         // Nothing of the selection to show or hide on the shelf (a search can hide all of it): the focused clip.
-        if selection.count > 1, !revealPlan(orderedSelection).isEmpty {
-            toggleReveal(orderedSelection)
+        if selection.count > 1, !revealPlan(selection.inPickOrder).isEmpty {
+            toggleReveal(selection.inPickOrder)
             return
         }
         guard displayedItems.indices.contains(focusedIndex) else { return }

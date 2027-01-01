@@ -77,8 +77,7 @@ struct MultiSelectDragOverlay: UIViewRepresentable {
             let lock = appState.secretReveal.collectionLock(locked: storedLocked)
             let orderedIDs = Self.orderedDragIDs(
                 lead: leadItemID,
-                selected: library.selectedClipIDs,
-                visibleOrder: library.visibleResultIDs
+                selection: library.selection
             )
             var dragItems: [UIDragItem] = []
             var startedIDs: Set<UUID> = []
@@ -231,13 +230,10 @@ struct MultiSelectDragOverlay: UIViewRepresentable {
             return container
         }
 
-        static func orderedDragIDs(lead: UUID, selected: Set<UUID>, visibleOrder: [UUID]) -> [UUID] {
-            guard selected.contains(lead), selected.count > 1 else { return [lead] }
-            let ordered = visibleOrder.filter { selected.contains($0) }
-            let extras = selected.subtracting(ordered).sorted { $0.uuidString < $1.uuidString }
-            let all = ordered + extras
+        static func orderedDragIDs(lead: UUID, selection: GridSelection) -> [UUID] {
+            guard selection.contains(lead) else { return [lead] }
             // Put the lead card first so UIKit uses it as the top platter of the stack.
-            return [lead] + all.filter { $0 != lead }
+            return [lead] + selection.inPickOrder.filter { $0 != lead }
         }
     }
 }

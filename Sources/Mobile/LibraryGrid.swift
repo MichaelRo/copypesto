@@ -372,12 +372,11 @@ private extension LibraryGrid {
     func pruneSelection(for key: LibraryListing.Key) {
         guard !library.selectedClipIDs.isEmpty else { return }
         let activeCollectionID: UUID? = if case let .collection(id) = key.filter.scope { id } else { nil }
-        let kept = library.selectedClipIDs.filter { id in
+        library.selection.prune { id in
             guard let item = store.item(for: id), !item.isDeleted else { return false }
             guard !(key.hidesSensitive && item.isNSFW), appState.canUseBeforeExpiry(item) else { return false }
             return key.collectionLock.admits(collectionID: item.collectionID, in: activeCollectionID)
         }
-        if kept.count != library.selectedClipIDs.count { library.selectedClipIDs = kept }
     }
 
     func updateMeaningMatches() async {

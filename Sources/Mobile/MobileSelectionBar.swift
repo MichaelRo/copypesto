@@ -15,30 +15,14 @@ struct MobileSelectionBar: View {
         library.selectedClipIDs.count
     }
 
-    /// Resolves all selected clips across scopes (D2): currently visible clips come first in grid order, followed by
-    /// selected clips from other scopes ordered newest-first.
-    static func orderedSelection(
-        ids: Set<UUID>,
-        in store: HistoryStore?,
-        indexByID: [UUID: Int]
-    )
-    -> [ClipboardItem] {
-        guard let store, !ids.isEmpty else { return [] }
-        let items = ids.compactMap { store.item(for: $0) }.filter { !$0.isDeleted }
-        return items.sorted { lhs, rhs in
-            let leftRank = indexByID[lhs.id]
-            let rightRank = indexByID[rhs.id]
-            switch (leftRank, rightRank) {
-            case let (left?, right?): return left < right
-            case (_?, nil): return true
-            case (nil, _?): return false
-            case (nil, nil): return lhs.timestamp > rhs.timestamp
-            }
-        }
+    /// Every selected clip in the order it was picked, also those the current scope or search hides.
+    static func selectedItems(_ selection: GridSelection, in store: HistoryStore?) -> [ClipboardItem] {
+        guard let store else { return [] }
+        return selection.inPickOrder.compactMap { store.item(for: $0) }.filter { !$0.isDeleted }
     }
 
     private func orderedSelectedItems(in store: HistoryStore?) -> [ClipboardItem] {
-        Self.orderedSelection(ids: library.selectedClipIDs, in: store, indexByID: listing.indexByID)
+        Self.selectedItems(library.selection, in: store)
     }
 
     var body: some View {
@@ -336,7 +320,7 @@ struct MobileSelectionBar: View {
     }
 
     private func deleteSelected() {
-        let ids = Array(library.selectedClipIDs)
+        let ids = library.selection.inPickOrder
         library.endSelection()
         Task { await appState.delete(ids) }
     }

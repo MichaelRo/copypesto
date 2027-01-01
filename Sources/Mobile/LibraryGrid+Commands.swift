@@ -158,7 +158,6 @@ extension LibraryGrid {
               library.openClipID == nil,
               library.textEdit == nil,
               library.snippetEditor == nil else { return nil }
-        let listing = listing
         let activeCollectionID: UUID? = if case let .collection(id) = library.filter.scope { id } else { nil }
         return {
             guard !appState.isHistoryLockedNow(),
@@ -167,9 +166,10 @@ extension LibraryGrid {
                   lockedScope == nil,
                   !library.selectedClipIDs.isEmpty else { return }
             let lock = appState.secretReveal.collectionLock(locked: lockedCollectionsStored)
-            let selected = MobileSelectionBar.orderedSelection(
-                ids: library.selectedClipIDs, in: store, indexByID: listing.indexByID
-            ).filter { lock.admits(collectionID: $0.collectionID, in: activeCollectionID) }
+            let selected = MobileSelectionBar.selectedItems(library.selection, in: store).filter { lock.admits(
+                collectionID: $0.collectionID,
+                in: activeCollectionID
+            ) }
             let hasNonTextual = selected.contains { $0.type != .text && $0.type != .code }
             let textual = selected.filter { $0.type == .text || $0.type == .code }
             if hasNonTextual, selected.count >= 2 {

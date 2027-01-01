@@ -94,7 +94,7 @@ struct MobileSelectionTests {
         ) == nil)
     }
 
-    @Test("index-based drag selection and O(K log K) ordering stay under 50 ms over 2,000 clips")
+    @Test("index-based drag selection in pick order stays under 50 ms over 2,000 clips")
     func whenSelectingAndOrderingOver2000Clips_thenStaysFast() {
         let ids = (0..<2000).map { _ in UUID() }
         let result = LibraryListing.Result(ids: ids, animates: false)
@@ -109,13 +109,11 @@ struct MobileSelectionTests {
                     fromIndex: 0,
                     toIndex: offset,
                     in: result.ids,
-                    baseSelection: [ids[0]],
+                    baseSelection: GridSelection([ids[0]]),
                     selecting: true
                 )
             }
-            let ordered = model.selectedClipIDs.sorted {
-                (result.indexByID[$0] ?? .max) < (result.indexByID[$1] ?? .max)
-            }
+            let ordered = model.selection.inPickOrder
             #expect(ordered.count == 100)
             #expect(ordered.first == ids[0])
             #expect(ordered.last == ids[99])

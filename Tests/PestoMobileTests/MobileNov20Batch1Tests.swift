@@ -53,12 +53,12 @@ extension MobilePasteboardGlobals {
             model.beginSelection()
 
             model.applyDragSelection(
-                from: ids[1], to: ids[3], in: ids, baseSelection: [], selecting: true
+                from: ids[1], to: ids[3], in: ids, baseSelection: GridSelection(), selecting: true
             )
             #expect(model.selectedClipIDs == Set([ids[1], ids[2], ids[3]]))
 
             model.applyDragSelection(
-                from: ids[3], to: ids[2], in: ids, baseSelection: Set([ids[1], ids[2], ids[3]]), selecting: false
+                from: ids[3], to: ids[2], in: ids, baseSelection: model.selection, selecting: false
             )
             #expect(model.selectedClipIDs == Set([ids[1]]))
         }

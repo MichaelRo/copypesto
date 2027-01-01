@@ -229,11 +229,10 @@ struct ClipDragTests {
         #expect(second.collectionID == work.id)
         #expect(lockedClip.collectionID == vault.id)
 
-        // Ordering puts the lead clip first while preserving visible grid order for the rest.
+        // Ordering puts the lead clip first while keeping the order of the picks for the rest.
         let ordered = MultiSelectDragOverlay.Coordinator.orderedDragIDs(
             lead: second.id,
-            selected: [first.id, second.id, lockedClip.id],
-            visibleOrder: [lockedClip.id, first.id, second.id]
+            selection: GridSelection([lockedClip.id, second.id, first.id])
         )
         #expect(ordered == [second.id, lockedClip.id, first.id])
     }

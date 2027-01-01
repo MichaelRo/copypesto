@@ -6,13 +6,6 @@ import SwiftUI
 /// What a card's menu and the selection bar do to a selection: the same functions, so a menu on one of several
 /// selected cards and the bar agree. Each is one Undo step (ADR 0008).
 extension GridView {
-    /// Every selected clip, also those a search or a filter hides now; the bar and the delete question say how many.
-    var orderedSelection: [UUID] {
-        selection.ordered(shown: cachedFilteredIDs) { hidden in
-            clips(hidden).sorted { $0.timestamp > $1.timestamp }.map(\.id)
-        }
-    }
-
     func clips(_ ids: [UUID]) -> [ClipboardItem] {
         guard let store = appState.historyStore else { return [] }
         return ids.compactMap(store.item(for:))
@@ -31,7 +24,7 @@ extension GridView {
     }
 
     func targets(ofCard id: UUID) -> [UUID] {
-        ShelfBulk.targets(selection: orderedSelection, requestedFor: id)
+        ShelfBulk.targets(selection: selection.inPickOrder, requestedFor: id)
     }
 
     // MARK: Move

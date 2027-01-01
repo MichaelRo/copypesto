@@ -8,6 +8,7 @@ import UIKit
 @MainActor
 struct ClipTextViewTypingTests {
     /// The model behind the binding, and the older value a refresh that is one keystroke behind still draws.
+    @MainActor
     private final class Model {
         var text = ""
         var refreshedWith: String?
@@ -17,6 +18,7 @@ struct ClipTextViewTypingTests {
         }
     }
 
+    @MainActor
     private struct Editor {
         let model: Model
         let host: UIHostingController<ClipTextView>

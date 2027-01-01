@@ -30,9 +30,12 @@ so the watcher never re-ingests Pesto's own writes. Pasted secrets use `AppState
 - Delete removes the selection (or focused card) behind an in-shelf confirmation (`ShelfDeleteConfirmation`); ⌘K opens
   the focused card's context menu via `FocusedCardAnchor`; Esc unwinds one layer (prompt → Quick Look → hover card →
   selection → shelf). ⌘Y, Space and Esc each close Quick Look and leave the shelf open. ⌘K brings the focused card on screen first and clicks inside the part of it that shows.
-- **The selection outlives a search or a filter** (`GridSelection.prune`): the bar says how many it hides, its actions and
+- **The selection outlives a search, a filter and a collection switch** (`GridSelection.prune`): the bar says how many it hides, its actions and
   Delete cover them, and the question names them (`ShelfDeletion.name`: the title or what the card shows, never a covered
-  clip). Show acts only on clips on the shelf. A collection or Pinned switch, the History Lock and Esc end it.
+  clip). Show acts only on clips on the shelf. The History Lock, a cover and Esc end it.
+- **Clips keep the order they were picked in** (`GridSelection.inPickOrder`), wherever they stand on the shelf: Paste One
+  by One, Paste All and Copy follow it. ⌘A adds the rest in the shelf's order; a clip picked again goes last.
+  iPhone and iPad keep the same order, and a finger that drags over cards picks them in the order it touched them.
 - **One capsule at a time under the cards (`ShelfBottomSlot`):** Undo, then a suggestion, a notice, the click hint. While
   the selection bar shows, only Undo stays, at the leading edge.
 - **Three-zone Find bar** (one 28 pt row inside the 46 pt command block, moving zero cards:

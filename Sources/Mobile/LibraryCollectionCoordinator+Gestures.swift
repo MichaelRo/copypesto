@@ -288,7 +288,7 @@ extension LibraryCollectionCoordinator: UICollectionViewDelegate, UICollectionVi
             }
             anchorIndex = startIndex
             lastAppliedIndex = startIndex
-            baseSelection = config.library.selectedClipIDs
+            baseSelection = config.library.selection
             dragSelecting = !baseSelection.contains(appliedIDs[startIndex])
             selectionFeedback.prepare()
             config.library.applyDragSelection(
@@ -319,7 +319,7 @@ extension LibraryCollectionCoordinator: UICollectionViewDelegate, UICollectionVi
         lastViewportPoint = nil
         anchorIndex = nil
         lastAppliedIndex = nil
-        baseSelection = []
+        baseSelection.clear()
     }
 
     private func stopDragSelectAutoScroll() {

@@ -59,9 +59,10 @@ struct LibraryToolbar: ToolbarContent {
                 || (library.visibleResultIDs.isEmpty && !library.selectedClipIDs.isEmpty)
             Button(showsDeselect ? "Deselect All" : "Select All") {
                 if everythingIsSelected {
-                    library.selectedClipIDs.subtract(library.visibleResultIDs)
+                    let shown = Set(library.visibleResultIDs)
+                    library.selection.prune { !shown.contains($0) }
                 } else if library.visibleResultIDs.isEmpty {
-                    library.selectedClipIDs = []
+                    library.selection.clear()
                 } else {
                     library.selectAll(library.visibleResultIDs)
                 }

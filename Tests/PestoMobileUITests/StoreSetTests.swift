@@ -54,6 +54,13 @@ final class StoreSetTests: StoreSetCase {
         capture("synced")
     }
 
+    func test_artwork() {
+        let app = launchLibrary("artwork")
+        waitUntilPicturesAreDrawn(in: app)
+        sleep(2)
+        capture("artwork")
+    }
+
     func test_snippet() {
         let app = launchLibrary("everyday")
         let snippet = card(containing: "Dinner invite", in: app)

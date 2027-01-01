@@ -80,7 +80,7 @@ public enum MarketingSeed {
 
     /// What an iPhone picture for the App Store is about (`PESTO_UITEST_MARKETING_SCENE`).
     enum StoreScene: String {
-        case everyday, secrets, synced, sorting, booking
+        case everyday, secrets, synced, sorting, booking, artwork
 
         /// The newest clips and how many minutes ago each one was saved.
         var clips: ([Clip], [Double]) {
@@ -109,6 +109,12 @@ public enum MarketingSeed {
                 (
                     [.hotel, .pass, .pounding, .groceries, .clay, .recipeFile, .guide, .json, .secret, .leaf, .packing],
                     [2, 190, 205, 215, 250, 310, 370, 430, 560, 620, 800]
+                )
+            // The four clips in the bowl of the App Store artwork and its moving header.
+            case .artwork:
+                (
+                    [.pass, .clay, .groceries, .secret, .leaf, .guide, .json, .hotel],
+                    [180, 185, 190, 240, 310, 370, 430, 560]
                 )
             // The same clips as on the Mac behind the iPhone. A hidden clip stays on the device that copied it.
             case .synced:

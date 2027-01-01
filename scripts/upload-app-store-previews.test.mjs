@@ -85,7 +85,9 @@ function store({ videos = [], placements = [], states = ["PREPARE_FOR_SUBMISSION
       }
       const video = url.match(/appAssetLibraryVideos\/(\w+)\/placements/)?.[1];
       if (video) return { data: placements.filter((p) => p.video === video) };
-      if (url.includes("/placements?")) return { data: placements.filter((p) => url.includes(`=${p.group}&`)) };
+      if (url.includes("/placements?")) {
+        return { data: placements.map((p) => ({ ...p, attributes: { placementGroup: p.group } })) };
+      }
       return { data: { attributes: { state: left.length > 1 ? left.shift() : left[0] } } };
     },
   };
@@ -146,6 +148,28 @@ test("placementGroupFor finds the device's place and never guesses one", () => {
   assert.equal(placementGroupFor(iphone, refData), "G_PHONE");
   assert.equal(placementGroupFor(ipad, refData), "G_PAD");
   assert.throws(() => placementGroupFor(ipad, { ...refData, videoSpecs: [] }), /found none/);
+});
+
+test("placementGroupFor reads screens listed in pixels, where two iPads share a size", () => {
+  const displayClasses = [
+    { displayClassId: "PHONE_LARGE", deviceFamily: "IPHONE", screenDimensions: ["2736x1260", "2796x1290", "2868x1320"] },
+    { displayClassId: "PHONE_SMALL", deviceFamily: "IPHONE", screenDimensions: ["2556x1179", "2622x1206"] },
+    { displayClassId: "PAD_LARGE", deviceFamily: "IPAD", screenDimensions: ["2732x2048", "2752x2064"] },
+    { displayClassId: "PAD_OLD", deviceFamily: "IPAD", screenDimensions: ["2732x2048"] },
+  ];
+  assert.equal(placementGroupFor(iphone, { ...refData, displayClasses }), "G_PHONE");
+  assert.equal(placementGroupFor(ipad, { ...refData, displayClasses }), "G_PAD");
+});
+
+test("uploadPreviews takes an earlier preview out of the device's other places, and leaves the other device's", async () => {
+  const asc = store({
+    placements: [
+      { id: "small", video: "v-old", group: "G_SMALL" },
+      { id: "pad", video: "v-pad", group: "G_PAD" },
+    ],
+  });
+  await run([item(iphone)], asc);
+  assert.deepEqual(asc.placements.map((p) => p.group), ["G_PAD", "G_PHONE"]);
 });
 
 test("uploadPreviews sends, commits, and places both videos", async () => {

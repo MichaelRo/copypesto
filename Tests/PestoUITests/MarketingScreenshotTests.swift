@@ -14,7 +14,7 @@ final class MarketingScreenshotTests: PestoUITestCase {
 
     /// Launches over the backdrop in each appearance, runs the shot, and relaunches clean for the next one.
     private func inBothAppearances(
-        defaults: [String: String] = [:], _ shot: (String) throws -> Void
+        defaults: [String: String] = [:], environment: [String: String] = [:], _ shot: (String) throws -> Void
     ) throws {
         for mode in ["light", "dark"] {
             if mode == "dark" { app.terminate() }
@@ -23,7 +23,7 @@ final class MarketingScreenshotTests: PestoUITestCase {
                 "linkPreviewsEnabled": "true", "appearanceMode": mode
             ]
             launchDefaults.merge(defaults) { _, new in new }
-            launch(seed: "marketing", defaults: launchDefaults, backdrop: "plain")
+            launch(seed: "marketing", defaults: launchDefaults, backdrop: "plain", extraEnvironment: environment)
             XCTAssertTrue(backdropWindow.waitUntilExists(timeout: 10), "the backdrop window never appeared")
             try shot(mode)
         }
@@ -77,6 +77,37 @@ final class MarketingScreenshotTests: PestoUITestCase {
             let crop = bottomStrip(size, originX: origin)
             XCTAssertTrue(crop.contains(secret.frame))
             capture("05-secrets", mode: mode, region: crop)
+        }
+    }
+
+    func test_hiddenContents() throws {
+        try inBothAppearances { mode in
+            showOverlay()
+            parkPointer()
+            let sample = card(containing: "recipes")
+            XCTAssertTrue(sample.waitUntilExists(timeout: 10))
+            send(.toggleHideContents)
+            waitForNonExistence(sample, timeout: 5, "hiding contents must cover the clips before the picture")
+            settle(1.4)
+            let size = CGSize(width: min(620, backdropWindow.frame.width), height: max(overlay.frame.height, 292))
+            capture("06-hidden", mode: mode, region: bottomStrip(size))
+        }
+    }
+
+    func test_search() throws {
+        try inBothAppearances(environment: ["PESTO_UITEST_READ_PICTURES": "1"]) { mode in
+            showOverlay()
+            app.typeKey("f", modifierFlags: .command)
+            app.typeText("gate")
+            XCTAssertTrue(card(containing: "Gate B7").waitUntilExists(timeout: 10))
+            XCTAssertTrue(
+                card(containing: "GATE B7").waitUntilExists(timeout: 20),
+                "the words in the picture are not read"
+            )
+            parkPointer()
+            settle(1.4)
+            let size = CGSize(width: min(620, backdropWindow.frame.width), height: max(overlay.frame.height, 292))
+            capture("07-search", mode: mode, region: bottomStrip(size))
         }
     }
 

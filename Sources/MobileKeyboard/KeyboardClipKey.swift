@@ -5,7 +5,7 @@ import SwiftUI
 import UIKit
 
 /// One clip on the keyboard: Pesto's card (`QuickInsertCardFace`) with what only the keyboard adds, the feedback
-/// after an insert or a copy and the copy mark on a picture.
+/// after an insert or a copy. It has no copy mark: on a card that is the Pesto app's Copy button (`CardCopyButton`).
 struct KeyboardClipKey: View, Equatable {
     enum Feedback: Equatable {
         case inserted
@@ -89,16 +89,6 @@ struct KeyboardClipKey: View, Equatable {
         .overlay {
             if feedback != nil {
                 QuickInsertCardFace.shape.strokeBorder(accent, lineWidth: 2)
-            }
-        }
-        .overlay(alignment: .topTrailing) {
-            if entry.kind == .image, feedback == nil {
-                Image(systemName: "doc.on.clipboard")
-                    .font(.caption2.weight(.semibold))
-                    .padding(5)
-                    .background(.ultraThinMaterial, in: Capsule())
-                    .padding(6)
-                    .accessibilityHidden(true)
             }
         }
         .overlay(alignment: .center) {

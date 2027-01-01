@@ -111,7 +111,7 @@ final class StoreFilmTests: StoreSetCase {
         let covered = card(containing: "4242", in: app)
         XCTAssertTrue(covered.waitForExistence(timeout: timeout), app.debugDescription)
         film("secrets", in: app) {
-            touch(copyButton(of: covered))
+            touchCopyButton(of: covered)
             XCTAssertTrue(app.staticTexts["Copied"].firstMatch.waitForExistence(timeout: 3), app.debugDescription)
             Thread.sleep(forTimeInterval: 2)
             let shown = app.staticTexts.matching(NSPredicate(format: "label CONTAINS '4242 4242'")).firstMatch
@@ -131,7 +131,7 @@ final class StoreFilmTests: StoreSetCase {
         XCTAssertTrue(snippet.waitForExistence(timeout: timeout), app.debugDescription)
         sleep(2)
         film("snippet", in: app) {
-            touch(copyButton(of: snippet))
+            touchCopyButton(of: snippet)
             let guest = app.textFields["Guest"].firstMatch
             XCTAssertTrue(guest.waitForExistence(timeout: timeout), app.debugDescription)
             touch(guest)
@@ -184,14 +184,15 @@ final class StoreFilmTests: StoreSetCase {
         Thread.sleep(forTimeInterval: 0.6)
     }
 
-    /// A tap on a card opens it. A card speaks as one element, so its button is touched where it is drawn.
-    private func copyButton(of card: XCUIElement) -> XCUICoordinate {
-        card.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.9))
-    }
-
-    private func touch(_ point: XCUICoordinate) {
-        say("touch", CGRect(origin: point.screenPoint, size: .zero))
-        point.tap()
+    /// A tap on a card opens it. A card speaks as one element, so its button is touched where it is drawn. The place
+    /// comes from the card's frame: a coordinate's `screenPoint` stays upright on an iPad held sideways.
+    private func touchCopyButton(of card: XCUIElement) {
+        XCTAssertTrue(card.waitForExistence(timeout: timeout))
+        let corner = CGVector(dx: 0.9, dy: 0.9)
+        let frame = card.frame
+        let origin = CGPoint(x: frame.minX + frame.width * corner.dx, y: frame.minY + frame.height * corner.dy)
+        say("touch", CGRect(origin: origin, size: .zero))
+        card.coordinate(withNormalizedOffset: corner).tap()
         Thread.sleep(forTimeInterval: 0.6)
     }
 

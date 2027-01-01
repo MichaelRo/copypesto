@@ -146,8 +146,8 @@ struct RecycledCardPictureTests {
         defer { window.isHidden = true }
         try await settle(window, steps: 60)
         #expect(blankPictures(in: window) == 0)
-        weak var held = ThumbnailCache.shared.entry(for: item.id, byteSize: item.byteSize)?.image
-        #expect(held != nil)
+        let held = WeakPicture(ThumbnailCache.shared.entry(for: item.id, byteSize: item.byteSize)?.image)
+        #expect(held.image != nil)
 
         let grid = try #require(gridViews(in: window).first)
         for step in 1...12 {
@@ -155,13 +155,22 @@ struct RecycledCardPictureTests {
             try await settle(window, steps: 4)
         }
         ThumbnailCache.shared.remove(for: item.id)
-        for _ in 0..<50 where held != nil {
+        for _ in 0..<50 where held.image != nil {
             try await settle(window, steps: 2)
         }
-        #expect(held == nil)
+        #expect(held.image == nil)
     }
 
     private func gridViews(in view: UIView) -> [LibraryClipCollectionView] {
         ((view as? LibraryClipCollectionView).map { [$0] } ?? []) + view.subviews.flatMap(gridViews(in:))
+    }
+}
+
+@MainActor
+private final class WeakPicture {
+    weak var image: UIImage?
+
+    init(_ image: UIImage?) {
+        self.image = image
     }
 }

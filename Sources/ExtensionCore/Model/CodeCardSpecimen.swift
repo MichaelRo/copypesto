@@ -74,9 +74,9 @@ public enum CodeCardSpecimen: Equatable, Sendable {
 
     public static func parse(_ raw: String, language: String? = nil) -> CodeCardSpecimen {
         // Bound raw input before stripping bidi overrides so 500 KB single-line inputs never do O(N) work.
-        let rawPrefix = raw.count > 4096 ? String(raw.prefix(4096)) : raw
+        let rawPrefix = String(raw.prefix(4096))
         let cleaned = DisplayTextSanitizer.stripBidiOverrides(rawPrefix)
-        let hitPreviewCap = raw.count > CardPreviewText.previewLength
+        let hitPreviewCap = rawPrefix.count > CardPreviewText.previewLength
             || cleaned.count >= CardPreviewText.previewLength
         let trailingWhitespaceAtCap = hitPreviewCap &&
             (cleaned.prefix(CardPreviewText.previewLength).last?.isWhitespace == true)

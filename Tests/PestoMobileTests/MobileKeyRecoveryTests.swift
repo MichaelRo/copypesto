@@ -184,4 +184,27 @@ final class MobileKeyRecoveryTests {
         #expect(id != "old-phone")
         #expect(!defaults.value(for: Setting.syncEnabled))
     }
+
+    @Test("the same phone starts sync fresh when its Keychain was out of reach at launch and Try Again reaches it")
+    func whenTheKeychainAnswersOnTryAgain_thenSyncStartsFresh() async {
+        defaults.set("old-phone", for: Setting.deviceID)
+        defaults.set(true, for: Setting.syncEnabled)
+        let state = MobileAppState(defaults: defaults)
+        state.quickInsert = nil
+        state.widget = nil
+        state.syncMarksURL = marks
+        let inMemory = StorageBoot.Openers(
+            clips: { try ModelContainerSetup.makeInMemory() }, inMemory: { try ModelContainerSetup.makeInMemory() }
+        )
+        state.boot(openers: inMemory, environment: { .testing() }, keyStartupCheck: { _ in .keychainUnavailable })
+        let idBefore: String = defaults.value(for: Setting.deviceID)
+        #expect(idBefore == "old-phone", "nothing changes while the Keychain is out of reach")
+
+        #expect(state.retryKeyRecovery(keyStartupCheck: { _ in .freshInstall }, relaunchActivate: false))
+        await state.launchWork?.value
+
+        let id: String = defaults.value(for: Setting.deviceID)
+        #expect(id != "old-phone")
+        #expect(!defaults.value(for: Setting.syncEnabled))
+    }
 }

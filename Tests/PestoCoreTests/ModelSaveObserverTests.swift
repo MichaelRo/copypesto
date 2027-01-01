@@ -10,7 +10,8 @@ final class ModelSaveObserverTests: XCTestCase {
         let observer = ModelSaveObserver.observe {}
         defer { NotificationCenter.default.removeObserver(observer) }
         let posted = DispatchSemaphore(value: 0)
-        DispatchQueue.global().async {
+        // A thread of its own: the global queue's threads can all be taken by the tests that run beside this one.
+        Thread.detachNewThread {
             NotificationCenter.default.post(name: ModelContext.didSave, object: nil)
             posted.signal()
         }
@@ -31,7 +32,7 @@ final class ModelSaveObserverTests: XCTestCase {
         }
         defer { NotificationCenter.default.removeObserver(observer) }
 
-        DispatchQueue.global().async { NotificationCenter.default.post(name: ModelContext.didSave, object: nil) }
+        Thread.detachNewThread { NotificationCenter.default.post(name: ModelContext.didSave, object: nil) }
 
         await fulfillment(of: [ran], timeout: 5)
     }

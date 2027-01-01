@@ -59,21 +59,14 @@ Check each line against the build being submitted: a feature that is not in it c
 
 > The library slides better, and the lid closes tighter.
 >
-> • Tap a clip to open it. Prefer a tap that copies, as before? Choose Copy in Settings, History & Capture, When you tap a clip
-> • With Open, cards get a Copy button, and a picture opens in Details, where one more tap shows it full screen
-> • Typing fast in a note, a snippet, or a clip's text no longer moves the cursor back and scrambles the word
-> • Moved to a new device? When it can't open the clips that came with it, Pesto offers Restore from Backup and Set Up Sync before you start over
-> • A device set up from an iCloud backup or a transfer now joins Sync as its own device
-> • Smoother scrolling through long histories on iPhone and iPad, with less memory used by pictures and GIFs
-> • Faster updates for the Pesto keyboard, AutoFill, and widgets after you copy or unlock
-> • Link cards for GitHub Enterprise and self-hosted GitLab, recognized from the link alone with no network request
-> • New Snippet is now a button in the New Note toolbar
-> • One or two lines of code wrap on the card instead of being cut off
-> • Opening the keyboard in landscape no longer closes the iPad sidebar, and the library keeps its place when a window changes size
-> • Cards and the sidebar fit the largest text sizes
-> • When Pesto covers your clips, every secret you had shown is hidden again, and a secret changed by an edit or by sync is hidden until you show it
+> • Tap a clip to open it, and use its Copy button to copy. Prefer a tap that copies, as before? Choose Copy in Settings, History & Capture
+> • Moved to a new iPhone or iPad? If it can't open your clips, Pesto offers Restore from Backup and Set Up Sync before you start over
+> • Long histories scroll better, and the Pesto keyboard, AutoFill, and widgets are ready sooner
+> • Fast typing no longer scrambles a word
+> • Covering Pesto hides every clip you had shown, and two-factor QR codes are covered like any other secret
+> • Pull requests, issues, and commits on a company GitHub or your own GitLab get link cards
 
-Going forward, write What's New following the "Release notes" section of `docs/copy-guide.md`: one subtle Pesto opener or closer, plain scannable bullets, no em dashes, and plain wording for security or privacy changes.
+Going forward, write What's New following the "Release notes" section of `docs/copy-guide.md`: one subtle Pesto opener or closer, at most 8 plain bullets and 1,000 characters (the page shows only the first lines), the change most people will notice first, no em dashes, and plain wording for security or privacy changes.
 
 The default upload updates only `en-US`. Other Store listing copy lives in [app-store-localizations.md](app-store-localizations.md).
 Verify each storefront separately. The listing language and the language of the app interface can differ.

@@ -58,13 +58,20 @@ struct KeychainPermissionTests {
     func whenASilentReadIsUnderWay_thenTheQuestionWaits() {
         let state = Switch()
         let gate = KeychainGate { state.set($0) }
-        let question = DispatchGroup()
+        let hasStarted = DispatchSemaphore(value: 0)
+        let isOpen = DispatchSemaphore(value: 0)
         let isOver: Bool? = gate.touch(isAsking: false, isUnlocked: { true }, {
-            DispatchQueue.global().async(group: question) { gate.beginQuestion() }
-            return question.wait(timeout: .now() + 0.1) == .success
+            // A thread of its own: the global queue's threads can all be taken by the tests that run beside this one.
+            Thread.detachNewThread {
+                hasStarted.signal()
+                gate.beginQuestion()
+                isOpen.signal()
+            }
+            hasStarted.wait()
+            return isOpen.wait(timeout: .now() + 0.1) == .success
         })
         #expect(isOver == false)
-        #expect(question.wait(timeout: .now() + 10) == .success)
+        #expect(isOpen.wait(timeout: .now() + 10) == .success)
         #expect(state.history == [false, true])
         gate.endQuestion()
     }

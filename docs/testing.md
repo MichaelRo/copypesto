@@ -546,6 +546,7 @@ Backup by hand (ADR 0010) is unit-tested in `MobileBackupTests` (a backup made o
 - **State set in `.task` is not on the first frame**, so a screenshot taken straight away misses it; set it in `init`.
 - **Look at the screenshots after a layout change**, not only at the assertions: a pane header with `.fixedSize` shifted the whole Settings window 48 pt up and nothing failed. Four visible defects once passed every test and showed only in the gate's pictures.
 - **A test that lists a shared directory races every parallel test.** Give it a private directory (`PasteLibraryReader` takes a `FileManager` for this).
+- **A Swift Testing test that waits for work on another thread starts that thread itself** (`Thread.detachNewThread`), never `DispatchQueue.global()`: beside thousands of parallel tests the global queue can have no free thread for ten seconds, and the wait times out though nothing is wrong (`KeychainPermissionTests`, `AutoBackupServiceTests`).
 - **A test that touches the Keychain writes one real item under a unique service and deletes it.**
 - **Swift Testing: a mutating call cannot sit inside `#expect`.**
 - **"Timed out while enabling automation mode" is a macOS stall**, not a test failure; a re-run clears it. If `automationmodetool` says the device requires user authentication, repeat the one-time setup above after an OS update.

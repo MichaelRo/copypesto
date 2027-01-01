@@ -3,9 +3,9 @@ import PestoCore
 import SwiftUI
 import UIKit
 
-/// One clip as a Pesto card: the content is the card, one quiet line of facts at its foot. A tap copies (a secret too,
-/// without showing it) or, when the person chose Open, opens the clip (`CardTap`). A long press opens the menu, a drag
-/// hands the content to another app unless the card is covered (ADR 0003).
+/// One clip as a Pesto card: the content is the card, one quiet line of facts at its foot. A tap opens the clip or,
+/// when the person chose Copy, copies it (a secret too, without showing it; `CardTap`). A long press opens the menu, a
+/// drag hands the content to another app unless the card is covered (ADR 0003).
 struct ClipCard: View {
     let item: ClipboardItem
     let width: CGFloat

@@ -27,6 +27,7 @@ extension MobileAppState {
             keyRecoveryState = decision
             return false
         }
+        startSyncFreshIfCarriedOver(after: decision)
         BlobEncryption.setMintingLocked(false)
         finishKeyRecovery(relaunchActivate: relaunchActivate)
         return true

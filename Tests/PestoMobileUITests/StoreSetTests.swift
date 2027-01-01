@@ -4,18 +4,24 @@ import UIKit
 import XCTest
 
 /// The screens inside the App Store pictures (`docs/pictures.md`), each a capture of the real app, the real keyboard
-/// and
-/// the real Messages. `scripts/store-set.sh` runs it on a disposable Simulator, whose contact and messages it changes.
+/// and the real Messages. `scripts/store-set.sh` runs it on a disposable Simulator, whose contact and messages it
+/// changes.
 @MainActor
 final class StoreSetTests: StoreSetCase {
     // MARK: - Pesto
 
     func test_library() {
         let app = launchLibrary("everyday")
+        // The samples are saved oldest first, and only the cards on screen exist.
         XCTAssertTrue(
-            card(containing: "Pesto User Guide", in: app).waitForExistence(timeout: timeout),
+            card(containing: Self.address, in: app).waitForExistence(timeout: timeout),
             "the sample library is complete"
         )
+        // A new picture shows a placeholder, and no collection, until its text was read. The first read is slow.
+        let unread = cards(in: app)
+            .matching(NSPredicate(format: "label BEGINSWITH 'Image,' AND NOT label CONTAINS ', in '"))
+        XCTAssertTrue(waitForCondition(timeout: 90) { unread.firstMatch.exists == false }, "every picture is drawn")
+        sleep(2)
         capture("library")
     }
 

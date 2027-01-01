@@ -59,8 +59,8 @@ Check each line against the build being submitted: a feature that is not in it c
 
 > The library slides better, and the lid closes tighter.
 >
-> • Tap a clip to open it, and use its Copy button to copy. Prefer a tap that copies, as before? Choose Copy in Settings, History & Capture
-> • Moved to a new iPhone or iPad? If it can't open your clips, Pesto offers Restore from Backup and Set Up Sync before you start over
+> • Tap a clip to open it, and use its Copy button to copy. To have a tap copy, as before, choose Copy in Settings, History & Capture
+> • When a new iPhone or iPad can't open your clips, Pesto offers Restore from Backup and Set Up Sync before you start over
 > • Long histories scroll better, and the Pesto keyboard, AutoFill, and widgets are ready sooner
 > • Fast typing no longer scrambles a word
 > • Covering Pesto hides every clip you had shown, and two-factor QR codes are covered like any other secret

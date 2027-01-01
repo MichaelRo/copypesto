@@ -66,6 +66,7 @@ Release notes are one of the few places where the maker's voice can show through
 - **Security, privacy, and cryptography bullets stay completely plain.** Readers checking sync encryption, locks, or secret handling want exact facts, never jokes.
 - **Keep it short enough to read.** Say what a person will notice, most useful first, in one or two sentences each. Merge small fixes and leave out what nobody can see. Each place has a limit:
   `CHANGELOG.md` 500 words and 16 bullets, the website 220 words, App Store *What's New* 1,000 characters and 8 bullets.
+- **No AI slop.** Name what changed: no stock phrases ("seamless", "powerful", "quality-of-life"), em dashes or questions to the reader. `ChangelogCoversReleaseTests`, the App Store upload and the website's `sync-release` refuse them. Run `unslop-text` on all three before a release.
 - **Tailor the three surfaces:**
   - `CHANGELOG.md`: Keep a Changelog sections (`Added`, `Changed`, `Fixed`), with an optional one-line dry summary under the version heading and factual bullets.
   - Website `/releases/` and Sparkle (`copypesto-website/src/content/releases/<version>.md`): Lead with one dry Pesto line, followed by plain, human-paced paragraphs. Write them for this page; never paste the changelog entry. `npm run sync-release` refuses longer notes.

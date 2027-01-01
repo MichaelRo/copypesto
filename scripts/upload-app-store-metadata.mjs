@@ -126,6 +126,11 @@ export function validateAll(en, localized, onFail = fail) {
       .split("\n")
       .map(line => line.trim())
       .find(Boolean);
+    const stock = en.whatsNew.match(
+      /\b(?:seamless|effortless|powerful|blazing|supercharge|magical|revolutionary|best-in-class|military-grade|game-chang|cutting-edge|next-level|robust|elevate|empower|unleash|delve|streamline|leverag|like never before|we're (?:excited|thrilled)|whether you're|say goodbye to|quality-of-life|various (?:fixes|improvements))/gi
+    );
+    if (stock) onFail(`en-US whatsNew has stock phrases (${stock.join(", ")}); name what changed instead`);
+    if (strippedWhatsNew.includes("?")) onFail("en-US whatsNew asks a question; say it plainly");
     const bullets = en.whatsNew.split("\n").filter(line => /^\s*[•*-]\s/.test(line)).length;
     if (en.whatsNew.length > 1000 || bullets > 8) {
       onFail(

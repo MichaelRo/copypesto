@@ -30,11 +30,42 @@ struct ChangelogCoversReleaseTests {
     private enum Limit {
         static let words = 500
         static let bullets = 16
+        static let stockPhrases = [
+            "seamless", "effortless", "powerful", "blazing", "supercharge",
+            "magical", "revolutionary", "best-in-class", "military-grade", "game-chang",
+            "cutting-edge", "next-level", "robust", "elevate", "empower",
+            "unleash", "delve", "streamline", "leverag", "like never before",
+            "we're excited", "we're thrilled", "whether you're", "say goodbye to", "quality-of-life",
+            "various fixes", "various improvements"
+        ]
+    }
+
+    private func stockPhrases(in text: String) -> [String] {
+        let plain = text.replacing(/`[^`]*`/, with: "").replacing("’", with: "'").lowercased()
+        return Limit.stockPhrases.filter(plain.contains) + (plain.contains("\u{2014}") ? ["an em dash"] : [])
+    }
+
+    @Test("release entries >= 1.15.0 say what changed, with no stock phrase or em dash")
+    func whenReleaseEntryIsRecent_thenItHasNoStockPhrase() throws {
+        #expect(stockPhrases(in: "A Seamless shelf \u{2014} whether you’re new") == [
+            "seamless",
+            "whether you're",
+            "an em dash"
+        ])
+        #expect(stockPhrases(in: "`robust` stays in code").isEmpty)
+        for section in try limitedSections() {
+            let found = stockPhrases(in: section.body.joined(separator: "\n"))
+            #expect(found.isEmpty, "CHANGELOG.md [\(section.version)] has \(found); name what changed instead")
+        }
+    }
+
+    private func limitedSections() throws -> [ChangelogSection] {
+        try sections().filter { $0.major > 1 || ($0.major == 1 && $0.minor >= 15) }
     }
 
     @Test("release entries >= 1.15.0 are short enough to read (<= 500 words, <= 16 bullets)")
     func whenReleaseEntryIsRecent_thenItIsShortEnoughToRead() throws {
-        let limited = try sections().filter { $0.major > 1 || ($0.major == 1 && $0.minor >= 15) }
+        let limited = try limitedSections()
         #expect(!limited.isEmpty, "expected at least one changelog entry >= 1.15.0")
         for section in limited {
             let words = section.body.joined(separator: " ").split(whereSeparator: \.isWhitespace)

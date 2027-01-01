@@ -110,8 +110,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: net.copypesto.pesto
         PRODUCT_NAME: Pesto
-        MARKETING_VERSION: "1.15.0"
-        CURRENT_PROJECT_VERSION: "17"
+        MARKETING_VERSION: "1.15.1"
+        CURRENT_PROJECT_VERSION: "18"
         INFOPLIST_FILE: Sources/Resources/Info.plist
         PESTO_ENTITLEMENTS: Sources/Resources/Pesto.entitlements
         PESTO_PROFILE: ""
@@ -138,8 +138,8 @@ targets:
         PRODUCT_NAME: PestoCore
         PRODUCT_MODULE_NAME: PestoCore
         PRODUCT_BUNDLE_IDENTIFIER: net.copypesto.pesto.core
-        MARKETING_VERSION: "1.15.0"
-        CURRENT_PROJECT_VERSION: "17"
+        MARKETING_VERSION: "1.15.1"
+        CURRENT_PROJECT_VERSION: "18"
         GENERATE_INFOPLIST_FILE: "YES"
         DEFINES_MODULE: "YES"
         SKIP_INSTALL: "YES"
@@ -187,8 +187,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: net.copypesto.pesto.media-helper
         PRODUCT_NAME: PestoMediaHelper
-        MARKETING_VERSION: "1.15.0"
-        CURRENT_PROJECT_VERSION: "17"
+        MARKETING_VERSION: "1.15.1"
+        CURRENT_PROJECT_VERSION: "18"
         INFOPLIST_FILE: Sources/MediaHelper/Info.plist
         CODE_SIGN_ENTITLEMENTS: Sources/MediaHelper/PestoMediaHelper.entitlements
         LD_RUNPATH_SEARCH_PATHS: ["$(inherited)", "@executable_path/../../../../Frameworks"]
@@ -213,8 +213,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: net.copypesto.pesto.image-decoder
         PRODUCT_NAME: PestoImageDecoder
-        MARKETING_VERSION: "1.15.0"
-        CURRENT_PROJECT_VERSION: "17"
+        MARKETING_VERSION: "1.15.1"
+        CURRENT_PROJECT_VERSION: "18"
         INFOPLIST_FILE: Sources/ImageDecoder/Info.plist
         CODE_SIGN_ENTITLEMENTS: Sources/ImageDecoder/PestoImageDecoder.entitlements
         LD_RUNPATH_SEARCH_PATHS: ["$(inherited)", "@executable_path/../../../../Frameworks"]
@@ -250,8 +250,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: net.copypesto.pesto.controls
         PRODUCT_NAME: PestoControls
-        MARKETING_VERSION: "1.15.0"
-        CURRENT_PROJECT_VERSION: "17"
+        MARKETING_VERSION: "1.15.1"
+        CURRENT_PROJECT_VERSION: "18"
         PESTO_CONTROLS_MIN_MACOS: "26.0"
         MACOSX_DEPLOYMENT_TARGET: $(PESTO_CONTROLS_MIN_MACOS)
         INFOPLIST_FILE: Sources/Controls/Info.plist

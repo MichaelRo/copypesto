@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [1.15.1] - 2027-01-01
+A small jar of fixes. Your pictures stay on their cards.
+
+### Fixed
+- **Picture and file cards on Mac**: a card no longer stays gray when the clips around it change while its picture loads.
+- **Covered clips**: Pesto covers a new clip while it checks for secrets. If saving the result failed, the clip stayed covered until you quit. Pesto now tries again.
+- **iPhone and iPad**, in the 1.15.0 update there: dragging a clip onto a collection in the iPad sidebar files it, picture cards no longer stay gray, and the last row scrolls clear of the search bar.
+
 ## [1.15.0] - 2027-01-01
 The shelf slides better, and the lid closes tighter.
 

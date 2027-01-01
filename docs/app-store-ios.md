@@ -59,6 +59,11 @@ Check each line against the build being submitted: a feature that is not in it c
 
 > The library slides better, and the lid closes tighter.
 >
+> • Tap a clip to open it. Prefer a tap that copies, as before? Choose Copy in Settings, History & Capture, When you tap a clip
+> • With Open, cards get a Copy button, and a picture opens in Details, where one more tap shows it full screen
+> • Typing fast in a note, a snippet, or a clip's text no longer moves the cursor back and scrambles the word
+> • Moved to a new device? When it can't open the clips that came with it, Pesto offers Restore from Backup and Set Up Sync before you start over
+> • A device set up from an iCloud backup or a transfer now joins Sync as its own device
 > • Smoother scrolling through long histories on iPhone and iPad, with less memory used by pictures and GIFs
 > • Faster updates for the Pesto keyboard, AutoFill, and widgets after you copy or unlock
 > • Link cards for GitHub Enterprise and self-hosted GitLab, recognized from the link alone with no network request

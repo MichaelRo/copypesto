@@ -28,7 +28,7 @@ Signing and the developer portal are in [ios-signing.md](ios-signing.md).
 | Support URL | `https://copypesto.net/docs/` |
 | Marketing URL | `https://copypesto.net/iphone-and-ipad/` |
 
-**Promotional text (170):** Paste saved text from the Pesto keyboard, or with AutoFill and no added keyboard. Find words inside pictures. Encrypted on your device. Free, no account.
+**Promotional text (170):** Paste saved text from the Pesto keyboard, organize clips in the app, and sync them with your Mac. Works without one too. Encrypted on your device. Free, no account.
 
 **Description:**
 
@@ -36,11 +36,11 @@ Signing and the developer portal are in [ios-signing.md](ios-signing.md).
 >
 > Add the Pesto keyboard and tap a text clip to insert it. Pictures and GIFs are copied, ready for you to paste. iOS asks for Full Access before the keyboard can show your clips, and the keyboard makes no network requests.
 >
-> Prefer your own keyboard? Turn on AutoFill and insert saved text from a text field's menu. It needs no Full Access.
->
 > Save clips with Paste, the Share sheet, drag and drop, the Add Clipboard to Pesto shortcut, or capture on open. Background clipboard watching is unavailable on iPhone and iPad. Search, pin, edit, and organize saved clips into collections.
 >
 > Use Pesto on its own, or turn on encrypted sync with your Mac and other devices through a folder you choose, such as iCloud Drive. Get the native Mac app at copypesto.net/download. Pesto requires no account.
+>
+> Prefer your own keyboard? Turn on AutoFill and insert saved text from a text field's menu. It needs no Full Access.
 >
 > Pesto masks detected secrets until you choose to see them and skips copies that other apps mark as private.
 >

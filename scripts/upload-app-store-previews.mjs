@@ -27,7 +27,7 @@ export const PREVIEW_SPECS = [
     fileName: "pesto-preview-iphone.mov",
     label: "iPhone preview",
     deviceFamily: "IPHONE",
-    screens: ["6.9"],
+    screens: ["6.9", "2868x1320"],
     width: 886,
     height: 1920,
     poster: 9,
@@ -37,7 +37,7 @@ export const PREVIEW_SPECS = [
     fileName: "pesto-preview-ipad.mov",
     label: "iPad preview",
     deviceFamily: "IPAD",
-    screens: ["13", "12.9"],
+    screens: ["13", "2752x2064"],
     width: 1600,
     height: 1200,
     poster: 9,
@@ -114,7 +114,10 @@ export function collectPreviews(dir, probeFn = probe) {
 
 export const timeCode = (seconds) => `00:00:${String(seconds).padStart(2, "0")}:00`;
 
-/** The App Store's name for a device's place, from Apple's list: the names are not fixed. */
+/**
+ * The App Store's name for a device's place, from Apple's list: the names are not fixed. A screen is listed by its
+ * inches or, since the end of 2026, by its pixels.
+ */
 export function placementGroupFor(spec, refData) {
   const { displayClasses = [], placementProfileGroups = [], placementTypes = [], videoSpecs = [] } = refData;
   const displays = new Set(
@@ -142,6 +145,14 @@ export function placementGroupFor(spec, refData) {
     throw new Error(`Expected one place for the ${spec.label}, found ${groups.length ? groups.join(", ") : "none"}`);
   }
   return groups[0];
+}
+
+/** Every place of the device's family, where an earlier preview may still be. */
+export function familyGroups(spec, { displayClasses = [], placementProfileGroups = [] }) {
+  const displays = new Set(displayClasses.filter((d) => d.deviceFamily === spec.deviceFamily).map((d) => d.displayClassId));
+  return new Set(
+    placementProfileGroups.filter((g) => displays.has(g.displayClassId)).map((g) => g.placementProfileGroupId)
+  );
 }
 
 const videoState = (video) => {
@@ -222,26 +233,27 @@ export async function uploadPreviews(
     log = console.log,
   }
 ) {
-  const planned = items.map((item) => ({ item, group: placementGroupFor(item, refData) }));
+  const planned = items.map((item) => ({ item, group: placementGroupFor(item, refData), family: familyGroups(item, refData) }));
   const library = await listAll(fetchFn, token, `/v1/appAssetLibraries/${libraryId}/videos?limit=200`);
-  for (const { item, group } of planned) {
+  for (const { item, group, family } of planned) {
     const stored = library.find((video) => isStored(video, item));
     const videoId = stored?.id ?? (await sendVideo(item, { libraryId, fetchFn, chunkUploader, token }));
     log(`${stored ? "Already in the library" : "Uploaded"}: ${item.fileName} (${item.referenceName})`);
     await waitUntilProcessed(item, videoId, { fetchFn, token, wait, tries });
 
     const inUse = await listAll(fetchFn, token, `/v1/appAssetLibraryVideos/${videoId}/placements?limit=200`);
-    const placed = await listAll(
+    const previews = await listAll(
       fetchFn,
       token,
-      `/v1/appStoreVersionLocalizations/${localizationId}/placements?filter[placementType]=APP_PREVIEW&filter[placementGroup]=${group}&limit=50`
+      `/v1/appStoreVersionLocalizations/${localizationId}/placements?filter[placementType]=APP_PREVIEW&limit=200`
     );
+    const placed = previews.filter((p) => family.has(p.attributes.placementGroup));
     const ours = new Set(inUse.map((p) => p.id));
     for (const old of placed.filter((p) => !ours.has(p.id))) {
       await fetchFn(token, `/v1/appAssetLibraryPlacements/${old.id}`, { method: "DELETE" });
-      log(`Took the earlier preview out of ${group}`);
+      log(`Took the earlier preview out of ${old.attributes.placementGroup}`);
     }
-    if (placed.some((p) => ours.has(p.id))) {
+    if (placed.some((p) => ours.has(p.id) && p.attributes.placementGroup === group)) {
       log(`Already placed: ${item.fileName} in ${group}`);
       continue;
     }

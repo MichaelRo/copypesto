@@ -186,7 +186,6 @@ extension ShelfCollectionCoordinator: NSCollectionViewPrefetching {
             isRTL: lastRTL
         )
         scrollTrigger.scrollOffsetX = offset
-        scrollTrigger.scrolledPastStart = offset > 200
         if isRecordingScroll {
             PerfSignposts.shelf.event("scrollFrame", ScrollReport.bodyTotals())
             scrollReport.note(Double(visibleRect.origin.x))
@@ -229,7 +228,6 @@ extension ShelfCollectionCoordinator: NSCollectionViewPrefetching {
         clipView.setBoundsOrigin(NSPoint(x: targetX, y: clipView.bounds.origin.y))
         scrollView.reflectScrolledClipView(clipView)
         scrollTrigger.scrollOffsetX = 0
-        scrollTrigger.scrolledPastStart = false
     }
 
     func restoreRTLLeadingOffset(_ leadingOffset: CGFloat, scrollView: ShelfRailScrollView) {
@@ -251,7 +249,6 @@ extension ShelfCollectionCoordinator: NSCollectionViewPrefetching {
             isRTL: true
         )
         scrollTrigger.scrollOffsetX = updated
-        scrollTrigger.scrolledPastStart = updated > 200
     }
 
     func clampScrollOffsetIfNeeded(scrollView: ShelfRailScrollView, isRTL: Bool) {
@@ -270,7 +267,6 @@ extension ShelfCollectionCoordinator: NSCollectionViewPrefetching {
             isRTL: isRTL
         )
         scrollTrigger.scrollOffsetX = offset
-        scrollTrigger.scrolledPastStart = offset > 200
     }
 
     func scroll(

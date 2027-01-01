@@ -13,7 +13,6 @@ final class ShelfScrollTrigger {
     var scrollToStartToken = 0
     var leadingItemID: UUID?
     /// Stored outside `@State` and `@Observable` so live scroll geometry updates never invalidate SwiftUI views.
-    @ObservationIgnored var scrolledPastStart = false
     @ObservationIgnored private let liveOffsetX = Mutex<CGFloat>(0)
 
     nonisolated var scrollOffsetX: CGFloat {
@@ -166,17 +165,14 @@ struct ShelfRailHostView: View {
                         .id(item.id)
                     }
                 }
-                .padding(.horizontal, CardMenuAnchor.leadingMargin)
                 .padding(.vertical, ShelfHeight.liftRoom / 2)
             }
+            .contentMargins(.horizontal, CardMenuAnchor.leadingMargin, for: .scrollContent)
             .defaultScrollAnchor(.leading)
             .onScrollGeometryChange(for: CGFloat.self) { geo in
-                isRTL
-                    ? max(0, geo.contentSize.width + geo.contentInsets.leading - geo.visibleRect.maxX)
-                    : max(0, geo.visibleRect.minX + geo.contentInsets.leading)
+                geo.leadingOffset(isRTL: isRTL)
             } action: { _, offset in
                 trigger.scrollOffsetX = offset
-                trigger.scrolledPastStart = offset > 4
             }
             .onScrollPhaseChange { _, phase in
                 onLiveScrollChanged(phase != .idle)

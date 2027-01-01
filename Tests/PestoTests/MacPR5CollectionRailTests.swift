@@ -300,14 +300,15 @@ struct MacPR5CollectionRailTests {
         let collectionView: ShelfRailCollectionView
         let coordinator: ShelfCollectionCoordinator
         let window: NSWindow
+        let shared: ShelfCardSharedContext
     }
 
-    private func makeRailHarness(itemCount: Int) throws -> RailHarness {
+    private func makeRailHarness(itemCount: Int, isPicture: (Int) -> Bool = { _ in false }) throws -> RailHarness {
         let container = try ModelContainerSetup.makeInMemory()
         let ctx = ModelContext(container)
         let items = (0..<itemCount).map { idx -> ClipboardItem in
             let item = ClipboardItem(
-                type: .text, sourceAppName: "Notes", previewText: "Clip \(idx)",
+                type: isPicture(idx) ? .image : .text, sourceAppName: "Notes", previewText: "Clip \(idx)",
                 contentHash: "hash-\(idx)", byteSize: 8, deviceID: "dev", sequenceNumber: Int64(idx)
             )
             ctx.insert(item)
@@ -338,7 +339,8 @@ struct MacPR5CollectionRailTests {
         coordinator.attach(scrollView: scrollView, collectionView: collectionView, layout: layout)
         return RailHarness(
             items: items, cardSize: cardSize, trigger: trigger, scrollView: scrollView,
-            collectionView: collectionView, coordinator: coordinator, window: window
+            collectionView: collectionView, coordinator: coordinator, window: window,
+            shared: shared
         )
     }
 
@@ -350,7 +352,8 @@ struct MacPR5CollectionRailTests {
         isRTL: Bool = false,
         scrollToStartToken: Int = 0,
         scrollRequest: ShelfScrollRequest? = nil,
-        revision: Int = 1
+        revision: Int = 1,
+        animates: Bool = false
     )
     -> ShelfCollectionView.SnapshotState {
         ShelfCollectionView.SnapshotState(
@@ -367,23 +370,26 @@ struct MacPR5CollectionRailTests {
             suggestedID: nil,
             revealedCoverIDs: [],
             revealedSecretIDs: [],
-            shouldAnimateDiff: false,
+            shouldAnimateDiff: animates,
             scrollToStartToken: scrollToStartToken,
             scrollRequest: scrollRequest,
             visualRevision: revision
         )
     }
 
-    private func makeSharedContext(appState: AppState, modelContext: ModelContext) -> ShelfCardSharedContext {
-        let rowContext = GridView.CardRowContext(
+    private func makeRowContext(acceptsReorderDrop: Bool) -> GridView.CardRowContext {
+        GridView.CardRowContext(
             collections: [],
-            showsFirstCopyTime: false,
+            showsFirstCopyTime: acceptsReorderDrop,
             isBlurred: false,
             detailSuppressed: false,
             cardSettings: .current(),
-            acceptsReorderDrop: false
+            acceptsReorderDrop: acceptsReorderDrop
         )
-        return ShelfCardSharedContext(
+    }
+
+    private func makeSharedContext(appState: AppState, modelContext: ModelContext) -> ShelfCardSharedContext {
+        ShelfCardSharedContext(
             appState: appState,
             shelfActions: appState.asShelfActions,
             modelContext: modelContext,
@@ -402,7 +408,7 @@ struct MacPR5CollectionRailTests {
                 learnedRules: nil,
                 isLocked: { false }
             ),
-            rowContext: rowContext,
+            rowContext: makeRowContext(acceptsReorderDrop: false),
             onReorderItem: { _, _, _ in },
             onReorderAccessibilityMove: { _, _ in }
         )
@@ -419,5 +425,66 @@ struct MacPR5CollectionRailTests {
             revealedFromOutside: false,
             secretRevealedFromOutside: false
         )
+    }
+}
+
+extension MacPR5CollectionRailTests {
+    @Test("When the rail switches lists and reorder drops turn on, then a card that stays keeps its picture")
+    func whenTheRailSwitchesLists_thenCardsThatStayKeepTheirPictures() async throws {
+        let red = NSImage(size: NSSize(width: 64, height: 64), flipped: false) { rect in
+            NSColor(srgbRed: 1, green: 0, blue: 0, alpha: 1).setFill()
+            rect.fill()
+            return true
+        }
+        let harness = try makeRailHarness(itemCount: 12, isPicture: { $0.isMultiple(of: 2) })
+        defer { harness.coordinator.teardown() }
+        harness.window.isReleasedWhenClosed = false
+        harness.window.orderFront(nil)
+        defer { harness.window.orderOut(nil) }
+        let pictures = harness.items.filter { $0.type == .image }
+
+        func blankCards() throws -> Int {
+            let cells = harness.collectionView.visibleItems().filter {
+                ($0 as? ShelfCollectionItem)?.cellModel?.item?.type == .image
+            }
+            #expect(!cells.isEmpty)
+            return try cells.count(where: { cell in
+                cell.view.layoutSubtreeIfNeeded()
+                let rep = try #require(cell.view.bitmapImageRepForCachingDisplay(in: cell.view.bounds))
+                cell.view.cacheDisplay(in: cell.view.bounds, to: rep)
+                let color = try #require(
+                    rep.colorAt(x: rep.pixelsWide / 2, y: rep.pixelsHigh / 2)?.usingColorSpace(.sRGB)
+                )
+                return !(color.redComponent > 0.7 && color.greenComponent < 0.3)
+            })
+        }
+        func show(_ items: [ClipboardItem], inCollection: Bool, revision: Int) async throws {
+            harness.shared.rowContext = makeRowContext(acceptsReorderDrop: inCollection)
+            harness.shared.inCollection = inCollection
+            let state = makeSnapshotState(
+                items: items, cardSize: harness.cardSize, revision: revision, animates: true
+            )
+            harness.coordinator.apply(
+                state: state, scrollView: harness.scrollView, collectionView: harness.collectionView
+            )
+            try await Task.sleep(for: .milliseconds(500))
+        }
+
+        for (step, inCollection) in [false, true, false, true].enumerated() {
+            for item in pictures {
+                ThumbnailCache.shared.store(.init(image: red, isAnimated: false, byteSize: item.byteSize), for: item.id)
+            }
+            try await show(inCollection ? pictures : harness.items, inCollection: inCollection, revision: step * 2 + 1)
+            #expect(try blankCards() == 0)
+            // The shared cache hides a card that lost its own picture, so it goes before the cards draw again.
+            for item in pictures {
+                ThumbnailCache.shared.remove(for: item.id)
+            }
+            for cell in harness.collectionView.visibleItems() {
+                (cell as? ShelfCollectionItem)?.cellModel?.isSelected = true
+            }
+            try await Task.sleep(for: .milliseconds(200))
+            #expect(try blankCards() == 0, "step \(step)")
+        }
     }
 }

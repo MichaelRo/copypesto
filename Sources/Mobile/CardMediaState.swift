@@ -15,6 +15,10 @@ final class CardMediaState {
     private(set) var linkAnimation: GIFFrames.Animation?
     private(set) var linkIsAnimated = false
     private(set) var revealedText: String?
+    /// How often the card let its media go on a disappearance. A grid cell that stays on screen while the list changes
+    /// around it gets overlapping appearances, and its last message can be a disappearance: the count is part of the
+    /// load's key, so a card that is still there loads again and one that is gone does nothing.
+    private(set) var discards = 0
     private var loadedByteSize: Int?
     private var loadedLinkContentHash: String?
 
@@ -41,6 +45,7 @@ final class CardMediaState {
         var isPending: Bool = false
         var linkPreviews: Bool = false
         var allowsLinkPreview: Bool = true
+        var discards: Int = 0
     }
 
     /// A picture that holds a secret is decoded only while it is shown (ADR 0003); every other picture, once nothing
@@ -205,6 +210,11 @@ final class CardMediaState {
         if revealedText != nil { revealedText = nil }
         loadedByteSize = nil
         loadedLinkContentHash = nil
+    }
+
+    func discardOnDisappear() {
+        releaseMedia()
+        discards &+= 1
     }
 
     /// Plays a GIF only for a card that stayed on screen (`GIFPlayback.settleDelay`): a card scrolled past while the

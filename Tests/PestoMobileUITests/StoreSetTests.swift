@@ -17,10 +17,7 @@ final class StoreSetTests: StoreSetCase {
             card(containing: Self.address, in: app).waitForExistence(timeout: timeout),
             "the sample library is complete"
         )
-        // A new picture shows a placeholder, and no collection, until its text was read. The first read is slow.
-        let unread = cards(in: app)
-            .matching(NSPredicate(format: "label BEGINSWITH 'Image,' AND NOT label CONTAINS ', in '"))
-        XCTAssertTrue(waitForCondition(timeout: 90) { !unread.firstMatch.exists }, "every picture is drawn")
+        waitUntilPicturesAreDrawn(in: app)
         sleep(2)
         capture("library")
     }

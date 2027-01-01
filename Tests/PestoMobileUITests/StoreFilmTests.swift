@@ -13,6 +13,7 @@ final class StoreFilmTests: StoreSetCase {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "an iPhone's first scene")
         rehearseKeyboard()
         let app = launchLibrary("everyday", moves: true, copied: Self.copied)
+        waitUntilPicturesAreDrawn(in: app)
         let paste = element(MobileAccessibilityID.clipboardOffer, in: app).buttons["Paste"].firstMatch
         XCTAssertTrue(paste.waitForExistence(timeout: timeout), app.debugDescription)
         film("save", in: app) {
@@ -72,6 +73,7 @@ final class StoreFilmTests: StoreSetCase {
     func test_place() throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "an iPad's first scene")
         let app = launchLibrary("sorting", moves: true)
+        waitUntilPicturesAreDrawn(in: app)
         let recipe = card(containing: "grandmas-recipe", in: app)
         let dinner = element(MobileAccessibilityID.sidebar, in: app).staticTexts["Dinner"].firstMatch
         XCTAssertTrue(recipe.isHittable && dinner.isHittable, app.debugDescription)
@@ -91,6 +93,7 @@ final class StoreFilmTests: StoreSetCase {
     func test_search() {
         rehearseKeyboard()
         let app = launchLibrary("everyday", moves: true)
+        waitUntilPicturesAreDrawn(in: app)
         let field = app.searchFields.firstMatch
         film("search", in: app) {
             touch(field)
@@ -104,6 +107,7 @@ final class StoreFilmTests: StoreSetCase {
     /// A covered clip is copied, and stays covered.
     func test_secrets() {
         let app = launchLibrary("secrets", moves: true)
+        waitUntilPicturesAreDrawn(in: app)
         let covered = card(containing: "4242", in: app)
         XCTAssertTrue(covered.waitForExistence(timeout: timeout), app.debugDescription)
         film("secrets", in: app) {
@@ -118,6 +122,7 @@ final class StoreFilmTests: StoreSetCase {
     /// The invitation's Copy button asks for the name; it is filled in, copied, and pasted into a new note.
     func test_snippet() {
         let app = launchLibrary("everyday", moves: true, copiesForReal: true)
+        waitUntilPicturesAreDrawn(in: app)
         let pad = UIDevice.current.userInterfaceIdiom == .pad
         let dinner = pad ? element(MobileAccessibilityID.sidebar, in: app).staticTexts["Dinner"].firstMatch
             : element(MobileAccessibilityID.chipRow, in: app).buttons["Dinner"].firstMatch

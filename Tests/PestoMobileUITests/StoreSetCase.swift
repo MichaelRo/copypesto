@@ -16,7 +16,14 @@ class StoreSetCase: MobileUITestCase {
         if UIDevice.current.userInterfaceIdiom == .pad { XCUIDevice.shared.orientation = .landscapeLeft }
     }
 
+    /// A new picture shows a placeholder, and no collection, until its text was read. The first read is slow.
     @discardableResult
+    func waitUntilPicturesAreDrawn(in app: XCUIApplication) {
+        let unread = cards(in: app)
+            .matching(NSPredicate(format: "label BEGINSWITH 'Image,' AND NOT label CONTAINS ', in '"))
+        XCTAssertTrue(waitForCondition(timeout: 90) { !unread.firstMatch.exists }, "every picture is drawn")
+    }
+
     func launchLibrary(
         _ scene: String, handsClipsToKeyboard: Bool = false, moves: Bool = false, copied: String? = nil,
         copiesForReal: Bool = false

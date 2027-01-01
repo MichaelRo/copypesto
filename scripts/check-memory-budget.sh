@@ -13,6 +13,7 @@
 # --idle-cpu: measures 30 s idle CPU (< 0.5% default) with SyncFolderWatcher active.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+source scripts/uitest-command.sh
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
 IDLE_CPU_MODE=0
 IDLE_CPU_BUDGET="0.5"
@@ -64,10 +65,7 @@ PESTO_UITEST_SESSION="memory" PESTO_UITEST_DIR="$WORK" PESTO_UITEST_SEED="$SEED"
 PID=$!
 trap 'kill $PID 2>/dev/null || true; rm -rf "$OUT"' EXIT
 command_file() {
-  local file
-  file="$WORK/commands/$(printf '%020d' "$(python3 -c 'import time;print(time.monotonic_ns())')")-$(uuidgen).cmd"
-  printf '%s' "$1" >"$file.tmp"
-  mv "$file.tmp" "$file"
+  uitest_command "$WORK" "$1"
 }
 for _ in $(seq 1 900); do
   [ -f "$WORK/ready.json" ] && break

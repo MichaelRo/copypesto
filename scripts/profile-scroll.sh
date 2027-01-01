@@ -9,6 +9,7 @@ set -euo pipefail
 LABEL=${1:?label}; APP=${2:?app path}; SEED=${3:-large}
 export DEVELOPER_DIR=${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}
 HERE="$(cd "$(dirname "$0")" && pwd)"
+source "$HERE/uitest-command.sh"
 OUT="${PROFILE_OUT:-$(mktemp -d)}"
 W="$OUT/pesto-work-$LABEL"            # the app only accepts a work directory whose name starts with "pesto-"
 mkdir -p "$W/commands"
@@ -76,7 +77,7 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 for _ in $(seq 1 900); do [ -f "$W/ready.json" ] && break; sleep 1; done
 [ -f "$W/ready.json" ] || { echo "the app never became ready" >&2; exit 1; }
-printf showOverlay > "$W/commands/$(printf '%020d' "$(python3 -c 'import time;print(time.monotonic_ns())')")-$(uuidgen).cmd"
+uitest_command "$W" showOverlay
 sleep 6
 # The recording is stopped (Ctrl-C) a second after the scroll ends, not by a time limit: finishing a trace takes
 # longer the longer it ran (a 40 s limit took 87 s to finish on the 5,000-text history, past the old deadline, and one

@@ -11,6 +11,7 @@
 # Usage: scripts/soak-memory.sh [cycles] [budget-in-MB]
 set -euo pipefail
 cd "$(dirname "$0")/.."
+source scripts/uitest-command.sh
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
 
 CYCLES="${1:-5}"
@@ -43,7 +44,7 @@ codesign --force --sign - --entitlements Sources/Controls/PestoControls.entitlem
 codesign --force --sign - --entitlements Sources/Resources/Pesto.entitlements "$APP" >/dev/null 2>&1
 
 command_file() {
-  printf '%s' "$1" >"$WORK/commands/$(printf '%020d' "$(python3 -c 'import time;print(time.monotonic_ns())')")-$(uuidgen).cmd"
+  uitest_command "$WORK" "$1"
 }
 
 PID=""

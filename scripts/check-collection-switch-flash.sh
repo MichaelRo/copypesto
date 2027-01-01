@@ -6,6 +6,7 @@
 # Usage: scripts/check-collection-switch-flash.sh [cycles]
 set -euo pipefail
 cd "$(dirname "$0")/.."
+source scripts/uitest-command.sh
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
 
 CYCLES="${1:-12}"
@@ -38,7 +39,7 @@ PID=$!
 trap 'kill $PID 2>/dev/null || true; rm -rf "$OUT"' EXIT
 
 command_file() {
-  printf '%s' "$1" >"$WORK/commands/$(printf '%020d' "$(python3 -c 'import time;print(time.monotonic_ns())')")-$(uuidgen).cmd"
+  uitest_command "$WORK" "$1"
 }
 
 for _ in $(seq 1 300); do [ -f "$WORK/ready.json" ] && break; sleep 1; done

@@ -10,6 +10,7 @@
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 cd "$HERE/.."
+source scripts/uitest-command.sh
 export DEVELOPER_DIR=${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}
 SWEEPS=${1:-60}
 SEED=${2:-realistic}
@@ -185,7 +186,7 @@ if [[ "$SEED" == "realistic" ]]; then
   fi
 fi
 
-printf showOverlay >"$W/commands/$(printf '%020d' "$(python3 -c 'import time;print(time.monotonic_ns())')")-$(uuidgen).cmd"
+uitest_command "$W" showOverlay
 sleep 6
 
 RAM_BEFORE=$(sample_footprint_mb "$PID")

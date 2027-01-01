@@ -7,6 +7,7 @@
 #   scripts/bench-first-open.sh [launches-per-variant] [seed]       # default 4, imported; the Mac must be unlocked
 set -euo pipefail
 cd "$(dirname "$0")/.."
+source scripts/uitest-command.sh
 export DEVELOPER_DIR=${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}
 N=${1:-4}
 SEED=${2:-imported}
@@ -27,7 +28,6 @@ codesign -f -s "$IDENTITY" --entitlements Sources/ImageDecoder/PestoImageDecoder
 codesign -f -s "$IDENTITY" --entitlements Sources/Controls/PestoControls.entitlements "$APP/Contents/PlugIns/PestoControls.appex" >/dev/null 2>&1
 codesign -f -s "$IDENTITY" --entitlements Sources/Resources/Pesto.entitlements "$APP" >/dev/null 2>&1
 
-enqueue() { printf '%s' "$2" > "$1/commands/$(printf '%020d' "$(python3 -c 'import time;print(time.monotonic_ns())')")-$(uuidgen).cmd"; }
 footprint() { vmmap -summary "$1" 2>/dev/null | grep -E "^Physical footprint:" | head -1 | tr -s ' ' | cut -d' ' -f3; }
 
 for run in $(seq 1 "$N"); do
@@ -42,7 +42,7 @@ for run in $(seq 1 "$N"); do
     sleep 14          # past the pre-warm's 5 s delay and the seeding's own background work
     CLOSED_MB=$(footprint "$PID")
     sleep 1
-    enqueue "$W" showOverlay
+    uitest_command "$W" showOverlay
     sleep 6
     OPEN_FOOT=$(footprint "$PID")
     OPEN_MS=$(python3 - "$W/perf-timeline.tsv" <<'PY'

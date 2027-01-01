@@ -10,6 +10,7 @@
 # Usage: scripts/test-sleep-paste.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
+source scripts/uitest-command.sh
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
 
 DERIVED=".build/xcode-profile"
@@ -67,7 +68,7 @@ for _ in $(seq 1 300); do [ -f "$WORK/ready.json" ] && break; sleep 1; done
 [ -f "$WORK/ready.json" ] || { echo "test-sleep-paste: Pesto never became ready" >&2; exit 1; }
 
 mkdir -p "$WORK/commands"
-printf '%s' "showOverlay" >"$WORK/commands/$(printf '%020d' "$(python3 -c 'import time;print(time.monotonic_ns())')")-$(uuidgen).cmd"
+uitest_command "$WORK" showOverlay
 sleep 0.5
 osascript -e 'tell application "System Events" to key code 36' >/dev/null 2>&1 || true
 

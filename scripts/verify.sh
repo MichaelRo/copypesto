@@ -305,26 +305,7 @@ except subprocess.TimeoutExpired:
 PY
 }
 
-# Shut down every available simulator whose exact display name matches `$1` so no stale/wedged device or prior
-# simulator stays booted across stages.
-shutdown_simulator() {
-  local device_name="$1"
-  local udids
-  udids="$(xcrun simctl list devices available 2>/dev/null | python3 - "$device_name" <<'PY'
-import re, sys
-prefix = "    " + sys.argv[1] + " ("
-for line in sys.stdin:
-    if line.startswith(prefix):
-        m = re.search(r"\(([0-9A-Fa-f-]{36})\)", line)
-        if m:
-            print(m.group(1))
-PY
-)"
-  local udid
-  for udid in $udids; do
-    xcrun simctl shutdown "$udid" 2>/dev/null || true
-  done
-}
+source scripts/shutdown-simulator.sh
 
 step_lint() {
   if make lint >"$LOGS/lint.log" 2>&1; then

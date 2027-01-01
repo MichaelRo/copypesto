@@ -72,6 +72,7 @@ final class LibraryCollectionCoordinator: NSObject {
         view.alwaysBounceHorizontal = false
         view.showsHorizontalScrollIndicator = false
         view.keyboardDismissMode = .onDrag
+        if #available(iOS 26, *) { view.bottomEdgeEffect.style = .soft }
         view.allowsFocus = true
         view.accessibilityIdentifier = MobileAccessibilityID.clipGrid
         view.delegate = self
@@ -142,6 +143,8 @@ final class LibraryCollectionCoordinator: NSObject {
         if config.scenePhase != .active {
             endScrollTracking()
         }
+
+        collectionView.clearBottomBar(ofHeight: config.bottomBarHeight)
 
         panGesture?.isEnabled = config.library.isSelecting && !isLocked
         if !config.library.isSelecting || isLocked { resetDragSelect() }

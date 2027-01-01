@@ -69,7 +69,9 @@ public extension MarketingSeed {
         }
         items[Clip.gate.id]?.isPinned = true
         if showsHandoff { items[Clip.gate.id]?.syncOrigin = handoffDeviceID }
+        #if os(iOS)
         if storeScene == .synced { items.values.forEach { $0.syncOrigin = handoffDeviceID } }
+        #endif
         if let snippet = items[Clip.snippet.id] {
             // Keep the template in Dinner without asking the app to create an extra smart collection.
             snippet.customTitle = snippetTitle

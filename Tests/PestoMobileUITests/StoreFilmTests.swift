@@ -13,6 +13,7 @@ final class StoreFilmTests: StoreSetCase {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "an iPhone's first scene")
         rehearseKeyboard()
         let app = launchLibrary("everyday", moves: true, copied: Self.copied)
+        waitUntilPicturesAreDrawn(in: app)
         let paste = element(MobileAccessibilityID.clipboardOffer, in: app).buttons["Paste"].firstMatch
         XCTAssertTrue(paste.waitForExistence(timeout: timeout), app.debugDescription)
         film("save", in: app) {
@@ -72,6 +73,7 @@ final class StoreFilmTests: StoreSetCase {
     func test_place() throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "an iPad's first scene")
         let app = launchLibrary("sorting", moves: true)
+        waitUntilPicturesAreDrawn(in: app)
         let recipe = card(containing: "grandmas-recipe", in: app)
         let dinner = element(MobileAccessibilityID.sidebar, in: app).staticTexts["Dinner"].firstMatch
         XCTAssertTrue(recipe.isHittable && dinner.isHittable, app.debugDescription)
@@ -91,6 +93,7 @@ final class StoreFilmTests: StoreSetCase {
     func test_search() {
         rehearseKeyboard()
         let app = launchLibrary("everyday", moves: true)
+        waitUntilPicturesAreDrawn(in: app)
         let field = app.searchFields.firstMatch
         film("search", in: app) {
             touch(field)
@@ -104,10 +107,11 @@ final class StoreFilmTests: StoreSetCase {
     /// A covered clip is copied, and stays covered.
     func test_secrets() {
         let app = launchLibrary("secrets", moves: true)
+        waitUntilPicturesAreDrawn(in: app)
         let covered = card(containing: "4242", in: app)
         XCTAssertTrue(covered.waitForExistence(timeout: timeout), app.debugDescription)
         film("secrets", in: app) {
-            touch(covered)
+            touchCopyButton(of: covered)
             XCTAssertTrue(app.staticTexts["Copied"].firstMatch.waitForExistence(timeout: 3), app.debugDescription)
             Thread.sleep(forTimeInterval: 2)
             let shown = app.staticTexts.matching(NSPredicate(format: "label CONTAINS '4242 4242'")).firstMatch
@@ -115,9 +119,10 @@ final class StoreFilmTests: StoreSetCase {
         }
     }
 
-    /// The invitation is filled in, copied, and pasted into a new note.
+    /// The invitation's Copy button asks for the name; it is filled in, copied, and pasted into a new note.
     func test_snippet() {
         let app = launchLibrary("everyday", moves: true, copiesForReal: true)
+        waitUntilPicturesAreDrawn(in: app)
         let pad = UIDevice.current.userInterfaceIdiom == .pad
         let dinner = pad ? element(MobileAccessibilityID.sidebar, in: app).staticTexts["Dinner"].firstMatch
             : element(MobileAccessibilityID.chipRow, in: app).buttons["Dinner"].firstMatch
@@ -126,7 +131,7 @@ final class StoreFilmTests: StoreSetCase {
         XCTAssertTrue(snippet.waitForExistence(timeout: timeout), app.debugDescription)
         sleep(2)
         film("snippet", in: app) {
-            touch(snippet)
+            touchCopyButton(of: snippet)
             let guest = app.textFields["Guest"].firstMatch
             XCTAssertTrue(guest.waitForExistence(timeout: timeout), app.debugDescription)
             touch(guest)
@@ -141,10 +146,10 @@ final class StoreFilmTests: StoreSetCase {
             XCTAssertTrue(note.waitForExistence(timeout: timeout), app.debugDescription)
             Thread.sleep(forTimeInterval: 1)
             // Below the title bar, which the text's frame reaches under.
-            let line = note.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 60, dy: 84))
-            touch(line)
+            let line = CGVector(dx: 60, dy: 84)
+            touch(note, at: line)
             let paste = app.menuItems["Paste"].firstMatch
-            if !paste.waitForExistence(timeout: 1) { touch(line) }
+            if !paste.waitForExistence(timeout: 1) { touch(note, at: line) }
             XCTAssertTrue(paste.waitForExistence(timeout: timeout), app.debugDescription)
             touch(paste)
             Thread.sleep(forTimeInterval: 1)
@@ -179,9 +184,18 @@ final class StoreFilmTests: StoreSetCase {
         Thread.sleep(forTimeInterval: 0.6)
     }
 
-    private func touch(_ point: XCUICoordinate) {
-        say("touch", CGRect(origin: point.screenPoint, size: .zero))
-        point.tap()
+    /// A tap on a card opens it. A card speaks as one element, so its button is touched where it is drawn.
+    private func touchCopyButton(of card: XCUIElement) {
+        XCTAssertTrue(card.waitForExistence(timeout: timeout))
+        let size = card.frame.size
+        touch(card, at: CGVector(dx: size.width * 0.9, dy: size.height * 0.9))
+    }
+
+    /// The place comes from the element's frame: a coordinate's `screenPoint` stays upright on an iPad held sideways.
+    private func touch(_ target: XCUIElement, at offset: CGVector) {
+        let origin = target.frame.origin
+        say("touch", CGRect(x: origin.x + offset.dx, y: origin.y + offset.dy, width: 0, height: 0))
+        target.coordinate(withNormalizedOffset: .zero).withOffset(offset).tap()
         Thread.sleep(forTimeInterval: 0.6)
     }
 

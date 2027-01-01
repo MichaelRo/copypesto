@@ -180,14 +180,3 @@ private struct ForcedSizeClass: ViewModifier {
         }
     }
 }
-
-extension View {
-    @ViewBuilder
-    func softBottomScrollEdge() -> some View {
-        if #available(iOS 26, *) {
-            scrollEdgeEffectStyle(.soft, for: .bottom)
-        } else {
-            self
-        }
-    }
-}

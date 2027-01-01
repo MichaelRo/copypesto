@@ -17,9 +17,9 @@ cleanup() {
     xcrun simctl delete "$device"
 }
 trap cleanup EXIT
-# An iPad shows the date, so the day is always the same.
+# An iPad shows the date: today's, as the clips work out their own days from it.
 clock="9:41"
-[[ "$kind" == iphone ]] || clock="2026-09-15T09:41:00.000$(date -j -f %Y-%m-%d 2026-09-15 +%z | sed -E 's/([0-9]{2})$/:\1/')"
+[[ "$kind" == iphone ]] || clock="$(date +%Y-%m-%dT09:41:00.000%z | sed -E 's/([0-9]{2})$/:\1/')"
 runtime="$(scripts/pick-ios-simulator.sh --runtime)"
 type="$(scripts/pick-ios-simulator.sh --device-type "$model" --runtime-id "$runtime")"
 device="$(xcrun simctl create "Pesto Store Set $(uuidgen)" "$type" "$runtime")"

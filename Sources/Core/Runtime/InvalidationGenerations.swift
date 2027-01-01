@@ -14,6 +14,8 @@ struct InvalidationGenerations {
     private var purgeGlobal: UInt64 = 0
     private var retryableGlobal: UInt64 = 0
     private var perItem: [UUID: UInt64] = [:]
+    /// What `perItem` held at the last retryable clear, so a clip that changed before it is still told apart.
+    private var beforeClear: [UUID: UInt64] = [:]
 
     func token(for id: UUID) -> Token {
         Token(purgeGlobal: purgeGlobal, retryableGlobal: retryableGlobal, item: perItem[id] ?? 0)
@@ -21,23 +23,24 @@ struct InvalidationGenerations {
 
     /// True only when a retryable clear (such as Clear History keeping pinned clips) occurred since `prior` and no
     /// non-retryable purge (History Lock, Clear Everything, Key Recovery) occurred.
-    func shouldRetryAfterGlobalClear(since prior: Token) -> Bool {
-        purgeGlobal == prior.purgeGlobal && retryableGlobal != prior.retryableGlobal
+    func shouldRetryAfterGlobalClear(of id: UUID, since prior: Token) -> Bool {
+        guard purgeGlobal == prior.purgeGlobal, retryableGlobal != prior.retryableGlobal else { return false }
+        return perItem[id] == nil && (beforeClear[id] ?? 0) == prior.item
     }
 
+    /// Past the limit, work in flight for clips nobody changed may run again.
     mutating func invalidate(id: UUID) {
-        if perItem.count >= Self.maxItems, perItem[id] == nil {
-            invalidateAll()
-        } else {
-            perItem[id, default: 0] &+= 1
-        }
+        if perItem.count >= Self.maxItems, perItem[id] == nil { invalidateAll(retryable: true) }
+        perItem[id, default: 0] &+= 1
     }
 
     mutating func invalidateAll(retryable: Bool = false) {
         if retryable {
             retryableGlobal &+= 1
+            beforeClear = perItem
         } else {
             purgeGlobal &+= 1
+            beforeClear = [:]
         }
         perItem.removeAll(keepingCapacity: true)
     }

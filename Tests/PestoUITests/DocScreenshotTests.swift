@@ -92,6 +92,27 @@ final class DocScreenshotTests: PestoUITestCase {
         capture("showcase-sensitive")
     }
 
+    /// The Mac behind the iPhone in the App Store picture about sync: the same week-old clips as on the phone.
+    func test_syncedShelf() {
+        launch(
+            seed: "marketing",
+            defaults: [
+                "hasOnboarded": "true", "cardSize": "large", "accentColorHex": "brand", "appearanceMode": "light",
+                "appTheme": "basil"
+            ],
+            backdrop: "plain",
+            extraEnvironment: [
+                "PESTO_UITEST_MARKETING_OPENING": "storeSet", "PESTO_UITEST_MARKETING_SCENE": "synced",
+                "PESTO_UITEST_READ_PICTURES": "1"
+            ]
+        )
+        showOverlay()
+        XCTAssertTrue(cards.firstMatch.waitUntilExists(timeout: 10))
+        parkPointer()
+        RunLoop.current.run(until: Date().addingTimeInterval(2))
+        capture("showcase-synced")
+    }
+
     /// The guide's most-seen pictures come as a pair, light and dark, so a reader sees the one that matches their page
     /// (the website swaps them by the reader's appearance). The three Settings panes are named `<pane>-light` and
     /// `<pane>-dark`; the shelf pair is `shelf-light` and `shelf-dark`.

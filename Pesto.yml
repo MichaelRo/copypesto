@@ -110,8 +110,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: net.copypesto.pesto
         PRODUCT_NAME: Pesto
-        MARKETING_VERSION: "1.15.0"
-        CURRENT_PROJECT_VERSION: "17"
+        MARKETING_VERSION: "1.15.1"
+        CURRENT_PROJECT_VERSION: "18"
         INFOPLIST_FILE: Sources/Resources/Info.plist
         PESTO_ENTITLEMENTS: Sources/Resources/Pesto.entitlements
         PESTO_PROFILE: ""
@@ -138,8 +138,8 @@ targets:
         PRODUCT_NAME: PestoCore
         PRODUCT_MODULE_NAME: PestoCore
         PRODUCT_BUNDLE_IDENTIFIER: net.copypesto.pesto.core
-        MARKETING_VERSION: "1.15.0"
-        CURRENT_PROJECT_VERSION: "17"
+        MARKETING_VERSION: "1.15.1"
+        CURRENT_PROJECT_VERSION: "18"
         GENERATE_INFOPLIST_FILE: "YES"
         DEFINES_MODULE: "YES"
         SKIP_INSTALL: "YES"
@@ -187,8 +187,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: net.copypesto.pesto.media-helper
         PRODUCT_NAME: PestoMediaHelper
-        MARKETING_VERSION: "1.15.0"
-        CURRENT_PROJECT_VERSION: "17"
+        MARKETING_VERSION: "1.15.1"
+        CURRENT_PROJECT_VERSION: "18"
         INFOPLIST_FILE: Sources/MediaHelper/Info.plist
         CODE_SIGN_ENTITLEMENTS: Sources/MediaHelper/PestoMediaHelper.entitlements
         LD_RUNPATH_SEARCH_PATHS: ["$(inherited)", "@executable_path/../../../../Frameworks"]
@@ -213,8 +213,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: net.copypesto.pesto.image-decoder
         PRODUCT_NAME: PestoImageDecoder
-        MARKETING_VERSION: "1.15.0"
-        CURRENT_PROJECT_VERSION: "17"
+        MARKETING_VERSION: "1.15.1"
+        CURRENT_PROJECT_VERSION: "18"
         INFOPLIST_FILE: Sources/ImageDecoder/Info.plist
         CODE_SIGN_ENTITLEMENTS: Sources/ImageDecoder/PestoImageDecoder.entitlements
         LD_RUNPATH_SEARCH_PATHS: ["$(inherited)", "@executable_path/../../../../Frameworks"]
@@ -250,8 +250,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: net.copypesto.pesto.controls
         PRODUCT_NAME: PestoControls
-        MARKETING_VERSION: "1.15.0"
-        CURRENT_PROJECT_VERSION: "17"
+        MARKETING_VERSION: "1.15.1"
+        CURRENT_PROJECT_VERSION: "18"
         PESTO_CONTROLS_MIN_MACOS: "26.0"
         MACOSX_DEPLOYMENT_TARGET: $(PESTO_CONTROLS_MIN_MACOS)
         INFOPLIST_FILE: Sources/Controls/Info.plist
@@ -322,7 +322,7 @@ targets:
         # alone (ADR 0022), then the widget group it shares with PestoWidget alone (ADR 0023).
         CODE_SIGN_ENTITLEMENTS: Sources/Resources/PestoMobile.entitlements
         MARKETING_VERSION: "1.15.0"
-        CURRENT_PROJECT_VERSION: "23"
+        CURRENT_PROJECT_VERSION: "24"
         TARGETED_DEVICE_FAMILY: "1,2"
         ENABLE_HARDENED_RUNTIME: "NO"
         GENERATE_INFOPLIST_FILE: "YES"
@@ -363,7 +363,7 @@ targets:
         PRODUCT_MODULE_NAME: PestoExtensionCore
         PRODUCT_BUNDLE_IDENTIFIER: net.copypesto.pesto.extension-core
         MARKETING_VERSION: "1.15.0"
-        CURRENT_PROJECT_VERSION: "23"
+        CURRENT_PROJECT_VERSION: "24"
         TARGETED_DEVICE_FAMILY: "1,2"
         GENERATE_INFOPLIST_FILE: "YES"
         DEFINES_MODULE: "YES"
@@ -406,7 +406,7 @@ targets:
         PRODUCT_MODULE_NAME: PestoMobileUI
         PRODUCT_BUNDLE_IDENTIFIER: net.copypesto.pesto.mobile-ui
         MARKETING_VERSION: "1.15.0"
-        CURRENT_PROJECT_VERSION: "23"
+        CURRENT_PROJECT_VERSION: "24"
         TARGETED_DEVICE_FAMILY: "1,2"
         GENERATE_INFOPLIST_FILE: "YES"
         DEFINES_MODULE: "YES"
@@ -438,7 +438,7 @@ targets:
         PRODUCT_MODULE_NAME: PestoCore
         PRODUCT_BUNDLE_IDENTIFIER: net.copypesto.pesto.core
         MARKETING_VERSION: "1.15.0"
-        CURRENT_PROJECT_VERSION: "23"
+        CURRENT_PROJECT_VERSION: "24"
         TARGETED_DEVICE_FAMILY: "1,2"
         GENERATE_INFOPLIST_FILE: "YES"
         DEFINES_MODULE: "YES"
@@ -490,7 +490,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: net.copypesto.pesto.share
         PRODUCT_NAME: PestoShare
         MARKETING_VERSION: "1.15.0"
-        CURRENT_PROJECT_VERSION: "23"
+        CURRENT_PROJECT_VERSION: "24"
         TARGETED_DEVICE_FAMILY: "1,2"
         ENABLE_HARDENED_RUNTIME: "NO"
         INFOPLIST_FILE: Sources/MobileShare/Info.plist
@@ -521,7 +521,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: net.copypesto.pesto.autofill
         PRODUCT_NAME: PestoAutoFill
         MARKETING_VERSION: "1.15.0"
-        CURRENT_PROJECT_VERSION: "23"
+        CURRENT_PROJECT_VERSION: "24"
         TARGETED_DEVICE_FAMILY: "1,2"
         ENABLE_HARDENED_RUNTIME: "NO"
         INFOPLIST_FILE: Sources/MobileAutoFill/Info.plist
@@ -552,7 +552,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: net.copypesto.pesto.keyboard
         PRODUCT_NAME: PestoKeyboard
         MARKETING_VERSION: "1.15.0"
-        CURRENT_PROJECT_VERSION: "23"
+        CURRENT_PROJECT_VERSION: "24"
         TARGETED_DEVICE_FAMILY: "1,2"
         ENABLE_HARDENED_RUNTIME: "NO"
         INFOPLIST_FILE: Sources/MobileKeyboard/Info.plist
@@ -588,7 +588,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: net.copypesto.pesto.widget
         PRODUCT_NAME: PestoWidget
         MARKETING_VERSION: "1.15.0"
-        CURRENT_PROJECT_VERSION: "23"
+        CURRENT_PROJECT_VERSION: "24"
         TARGETED_DEVICE_FAMILY: "1,2"
         ENABLE_HARDENED_RUNTIME: "NO"
         INFOPLIST_FILE: Sources/MobileWidget/Info.plist

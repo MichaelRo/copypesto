@@ -4,18 +4,21 @@ import UIKit
 import XCTest
 
 /// The screens inside the App Store pictures (`docs/pictures.md`), each a capture of the real app, the real keyboard
-/// and
-/// the real Messages. `scripts/store-set.sh` runs it on a disposable Simulator, whose contact and messages it changes.
+/// and the real Messages. `scripts/store-set.sh` runs it on a disposable Simulator, whose contact and messages it
+/// changes.
 @MainActor
 final class StoreSetTests: StoreSetCase {
     // MARK: - Pesto
 
     func test_library() {
         let app = launchLibrary("everyday")
+        // The samples are saved oldest first, and only the cards on screen exist.
         XCTAssertTrue(
-            card(containing: "Pesto User Guide", in: app).waitForExistence(timeout: timeout),
+            card(containing: Self.address, in: app).waitForExistence(timeout: timeout),
             "the sample library is complete"
         )
+        waitUntilPicturesAreDrawn(in: app)
+        sleep(2)
         capture("library")
     }
 
@@ -49,6 +52,19 @@ final class StoreSetTests: StoreSetCase {
     func test_synced() {
         _ = launchLibrary("synced")
         capture("synced")
+    }
+
+    /// The two cards of the website's share picture.
+    func test_share() {
+        _ = launchLibrary("synced", showsCopyButtons: false)
+        capture("share")
+    }
+
+    func test_artwork() {
+        let app = launchLibrary("artwork", showsCopyButtons: false)
+        waitUntilPicturesAreDrawn(in: app)
+        sleep(2)
+        capture("artwork")
     }
 
     func test_snippet() {

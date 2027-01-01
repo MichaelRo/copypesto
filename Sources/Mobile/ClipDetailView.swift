@@ -273,9 +273,11 @@ struct ClipDetailView: View {
         } else {
             recognizedText = nil
         }
-        revealedText = await revealed(
+        let shownText = await revealed(
             id, type: item.type, isShown: appState.secretReveal.isShownNow(id, in: store), container: container
         )
+        guard !Task.isCancelled else { return }
+        revealedText = shownText
         await loadSimilarClips(for: item)
     }
 

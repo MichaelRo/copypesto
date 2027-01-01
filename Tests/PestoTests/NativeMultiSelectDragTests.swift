@@ -17,7 +17,10 @@ extension HostedGlobals {
     @Suite("Native macOS multi-select drag, file promises, and host isolation", .serialized)
     @MainActor
     struct NativeMultiSelectDragTests {
-        @Test("multi-select drop on Pinned pins all eligible clips in one Undo step and skips templates and locked")
+        @Test(
+            "multi-select drop on Pinned pins all eligible clips in one Undo step and skips templates and locked",
+            .isolatedDefaults
+        )
         func whenMultiSelectDroppedOnPinned_thenPinsEligibleInOneUndoStep() async throws {
             let container = try ModelContainerSetup.makeInMemory()
             let history = UndoHistory()
@@ -42,9 +45,7 @@ extension HostedGlobals {
             context.insert(vaultClip)
             try context.save()
 
-            let previousLocked = AppDefaults.store.value(for: Setting.lockedCollections)
             AppDefaults.store.set(LockedCollections.encode([lockedBoard.id]), for: Setting.lockedCollections)
-            defer { AppDefaults.store.set(previousLocked, for: Setting.lockedCollections) }
 
             let state = AppState()
             let service = StorageService(modelContainer: container, environment: .testing {

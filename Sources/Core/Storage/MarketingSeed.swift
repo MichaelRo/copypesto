@@ -80,7 +80,7 @@ public enum MarketingSeed {
 
     /// What an iPhone picture for the App Store is about (`PESTO_UITEST_MARKETING_SCENE`).
     enum StoreScene: String {
-        case everyday, secrets, synced, sorting, booking
+        case everyday, secrets, synced, sorting, booking, artwork
 
         /// The newest clips and how many minutes ago each one was saved.
         var clips: ([Clip], [Double]) {
@@ -95,8 +95,8 @@ public enum MarketingSeed {
                 )
             case .secrets:
                 (
-                    [.secret, .jwtSample, .apiKey, .wifi, .token, .hotel, .leaf, .guide, .groceries, .pass],
-                    [2, 12, 25, 95, 130, 190, 215, 250, 310, 430]
+                    [.secret, .jwtSample, .apiKey, .wifi, .hotel, .leaf, .guide, .groceries, .pass],
+                    [2, 12, 25, 95, 190, 215, 250, 310, 430]
                 )
             // The booking an event is named after.
             case .booking:
@@ -110,11 +110,17 @@ public enum MarketingSeed {
                     [.hotel, .pass, .pounding, .groceries, .clay, .recipeFile, .guide, .json, .secret, .leaf, .packing],
                     [2, 190, 205, 215, 250, 310, 370, 430, 560, 620, 800]
                 )
-            // The same clips as on the Mac behind the iPhone. A hidden clip stays on the device that copied it.
+            // The four clips in the bowl of the App Store artwork and its moving header.
+            case .artwork:
+                (
+                    [.pass, .clay, .groceries, .secret, .leaf, .guide, .json, .hotel],
+                    [180, 185, 190, 240, 310, 370, 430, 560]
+                )
+            // The same clips as on the Mac behind the iPhone. A hidden clip stays on the device that copied it, and a
+            // clip that names a day would show the day it is now.
             case .synced:
                 (
                     [
-                        .invitation,
                         .leaf,
                         .json,
                         .pounding,
@@ -126,14 +132,16 @@ public enum MarketingSeed {
                         .swift,
                         .packing
                     ],
-                    [10_200, 10_260, 10_500, 11_600, 11_900, 12_400, 13_100, 13_900, 14_600, 15_900, 17_400]
+                    [10_200, 10_500, 11_600, 11_900, 12_400, 13_100, 13_900, 14_600, 15_900, 17_400]
                 )
             }
         }
 
         func entries(now: Date) -> [Entry] {
             let (lead, minutes) = clips
-            let leftOut: Set<Clip> = self == .synced ? [.gate, .wifi, .apiKey, .token, .jwtSample, .secret] : [
+            let leftOut: Set<Clip> = self == .synced ? [
+                .gate, .wifi, .apiKey, .token, .jwtSample, .secret, .invitation, .hotel, .standup
+            ] : [
                 .gate,
                 .wifi,
                 .apiKey,
@@ -293,7 +301,7 @@ private extension MarketingSeed.Clip {
         case .clay: "#C85A32"
         case .git: "git log --oneline -n 10 --graph"
         case .swiftDocs: "https://copypesto.net/docs/shortcuts/"
-        case .standup: "Train to Genoa 9:12, platform 4. Window seats, coach 6."
+        case .standup: "Train to Genoa 9:12 AM, platform 4. Window seats, coach 6."
         case .designFile: "file:///Users/demo/Design/Design-Tokens-v2.json"
         case .groceries: "No blender. She will know."
         case .invitation: "Pesto night at Dana's, Friday at 7:00 pm. Bring the basil and pecorino."

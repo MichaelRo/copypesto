@@ -22,6 +22,14 @@ struct IngestAnalysisInput {
     var contentHash: String?
     var learned = LearnedSensitivityRules.empty
 
+    var withoutImage: Self {
+        Self(
+            clipType: clipType, image: nil, text: text, link: link, sourceURL: sourceURL, readsImages: readsImages,
+            screensContent: screensContent, needsPerceptualHash: needsPerceptualHash, knownNSFW: knownNSFW,
+            contentHash: contentHash, learned: learned
+        )
+    }
+
     /// Text larger than this is scanned after it is saved: the scan took 430 ms for 5 MB.
     static let backgroundTextBytes = 100_000
 
@@ -218,8 +226,8 @@ extension StorageService {
                 {
                     await ThumbnailService.prewarm(id: itemID, imageData: imageData, maxPixel: 480)
                 }
-                if !Task.isCancelled {
-                    await finishAnalysis(of: itemID, input: input, analysis: analysis)
+                if !Task.isCancelled, await !finishAnalysis(of: itemID, input: input, analysis: analysis) {
+                    await retryVerdict(of: itemID, input: input, analysis: analysis)
                 }
                 judging.end()
             }
@@ -333,12 +341,20 @@ extension StorageService {
         if keepsOutOfLastItemFile(item) { lastItemStore.clear(ifItemID: item.id) }
     }
 
-    /// Stores the verdict on the clip and uncovers it. A clip deleted meanwhile stays deleted.
-    func finishAnalysis(of itemID: UUID, input: IngestAnalysisInput, analysis: IngestAnalysis) {
+    /// Stores the verdict on the clip and uncovers it. A clip deleted meanwhile stays deleted. False when the store
+    /// refused the save.
+    @discardableResult
+    func finishAnalysis(of itemID: UUID, input: IngestAnalysisInput, analysis: IngestAnalysis) -> Bool {
         var descriptor = FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.id == itemID })
         descriptor.fetchLimit = 1
-        guard let item = try? modelContext.fetch(descriptor).first,
-              item.analysisPending || input.clipType == .image else { return }
+        let found: ClipboardItem?
+        do {
+            found = try modelContext.fetch(descriptor).first
+        } catch {
+            Self.analysisLogger.error("Clip not read for its verdict: \(error.localizedDescription, privacy: .public)")
+            return false
+        }
+        guard let item = found, item.analysisPending else { return true }
         // A copy a password manager marked concealed already carries its own hidden preview; the scan adds nothing to
         // it.
         if item.sensitivityRaw == nil {
@@ -387,14 +403,17 @@ extension StorageService {
             item.syncFingerprint = item.syncFingerprintValue()
         }
         do {
+            try verdictSaving.beforeSave?()
             try saveOrRollback()
         } catch {
+            modelContext.rollback()
             Self.analysisLogger.error("Analysis not saved: \(error.localizedDescription, privacy: .public)")
-            return
+            return false
         }
         keepRecognizedText(analysis.recognizedText, for: item)
-        mirrorToLastItemFile(item)
+        mirrorLateVerdict(of: item)
         startEmbedding(for: item, text: input.text)
+        return true
     }
 
     /// The whole text of a picture is kept in its own sealed file when the preview cut it (ADR 0002), after the clip is
@@ -407,27 +426,6 @@ extension StorageService {
             Self.analysisLogger
                 .error("Recognized text not kept: \(error.localizedDescription, privacy: .public)")
         }
-    }
-
-    /// Clips left pending by an app that quit mid-judging are judged again, from their stored data.
-    public func resumePendingAnalysis() async {
-        let descriptor = FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.analysisPending })
-        guard let pending = try? modelContext.fetch(descriptor) else { return }
-        for item in pending {
-            guard let data = item.blob?.decryptedData() else {
-                item.analysisPending = false
-                continue
-            }
-            let isImage = item.type == .image
-            let text = isImage ? "" : String(bytes: data, encoding: .utf8) ?? ""
-            startAnalysis(
-                of: item.id,
-                input: input(
-                    for: item.type, image: isImage ? data : nil, text: text, link: nil, contentHash: item.contentHash
-                )
-            )
-        }
-        try? saveOrRollback()
     }
 
     func finishIngest(
@@ -449,5 +447,6 @@ extension StorageService {
             noteSignature(of: item, text: payloadString)
             mirrorToLastItemFile(item)
         }
+        if verdictSaving.isOwed { judgeClipsLeftPending() }
     }
 }

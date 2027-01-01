@@ -32,7 +32,7 @@ class AppStoreMediaTests(unittest.TestCase):
             (self.root / "bin" / name).chmod(0o755)
         self.store = self.root / ".build/app-store"
         self.picture = self.store / "framed/iphone/1.png"
-        self.video = self.store / "previews/pesto-preview-ipad.mp4"
+        self.video = self.store / "previews/pesto-preview-ipad.mov"
         self.motion = self.store / "motion/header.mp4"
         for file in (self.picture, self.video, self.motion):
             file.parent.mkdir(parents=True)
@@ -55,7 +55,7 @@ class AppStoreMediaTests(unittest.TestCase):
         result = self.run_script("fetch")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.picture.read_bytes(), b"1.png")
-        self.assertEqual(self.video.read_bytes(), b"pesto-preview-ipad.mp4")
+        self.assertEqual(self.video.read_bytes(), b"pesto-preview-ipad.mov")
         self.assertEqual(self.motion.read_bytes(), b"header.mp4")
         self.assertFalse((self.store / "framed/iphone/9.png").exists())
 

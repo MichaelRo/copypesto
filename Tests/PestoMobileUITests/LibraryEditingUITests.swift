@@ -306,6 +306,16 @@ final class LibraryEditingUITests: MobileUITestCase {
         XCTAssertTrue(app.navigationBars["New Note"].waitForExistence(timeout: timeout))
     }
 
+    /// The card's layouts keep what does not fit far outside the card, and VoiceOver would aim there.
+    func test_whenLibraryShowsACard_thenItsFrameFitsTheScreen() {
+        let app = launch()
+        waitForSeededClips(in: app)
+        for card in cards(in: app).allElementsBoundByIndex {
+            XCTAssertLessThan(card.frame.width, app.frame.width, card.label)
+            XCTAssertLessThan(card.frame.height, app.frame.height, card.label)
+        }
+    }
+
     func test_whenPasteButtonAppears_thenLeadingWordmarkDoesNotShift() {
         let withoutPaste = launch()
         waitForSeededClips(in: withoutPaste)

@@ -19,8 +19,8 @@ const [iphone, ipad] = PREVIEW_SPECS;
 
 const info = (spec, video = {}, format = {}) => ({
   streams: [
-    { codec_type: "video", codec_name: "h264", width: spec.width, height: spec.height, avg_frame_rate: "30/1", ...video },
-    { codec_type: "audio", codec_name: "aac", channels: 2 },
+    { codec_type: "video", codec_name: "prores", profile: "HQ", width: spec.width, height: spec.height, avg_frame_rate: "30/1", ...video },
+    { codec_type: "audio", codec_name: "pcm_s16le", channels: 2 },
   ],
   format: { duration: "24.000", size: "32000000", ...format },
 });
@@ -121,7 +121,7 @@ test("previewProblems names what App Store Connect would refuse", () => {
   assert.match(previewProblems(iphone, info(iphone, {}, { size: "500000001" })).join(), /over 500 MB/);
   const silent = info(iphone);
   silent.streams.pop();
-  assert.match(previewProblems(iphone, silent).join(), /no stereo AAC/);
+  assert.match(previewProblems(iphone, silent).join(), /no stereo PCM/);
 });
 
 test("collectPreviews needs both files and names each after its content", () => {

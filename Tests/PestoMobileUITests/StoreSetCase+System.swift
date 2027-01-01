@@ -51,8 +51,10 @@ extension StoreSetCase {
     }
 
     func turnOnPestoAutoFill() {
-        // Opened once, so iOS lists Pesto and its clips are there to pick from.
-        launchLibrary("booking", handsClipsToKeyboard: true).terminate()
+        // Opened once and left with Home, which hands over its clips. Ended sooner, a new device has none to pick from.
+        launchLibrary("booking", handsClipsToKeyboard: true)
+        XCUIDevice.shared.press(.home)
+        sleep(5)
         let settings = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
         settings.launch()
         for title in ["General", "AutoFill & Passwords"] {
@@ -88,7 +90,7 @@ extension StoreSetCase {
         }
         // The first start's screen can animate on behind the alerts, and every step then waits a minute for it to end.
         calendar.terminate()
-        let day = try XCTUnwrap(DateComponents(calendar: .current, year: 2026, month: 9, day: 15, hour: 9).date)
+        let day = try XCTUnwrap(Calendar.current.date(bySettingHour: 9, minute: 0, second: 0, of: .now))
         try XCUIDevice.shared.system.open(XCTUnwrap(URL(string: "calshow:\(day.timeIntervalSinceReferenceDate)")))
         // Held rather than added with the plus, which starts an event at the hour of the recording.
         let nine = calendar.otherElements.matching(NSPredicate(format: "label MATCHES '9:00.AM'")).firstMatch
@@ -124,6 +126,10 @@ extension StoreSetCase {
         tap(pesto)
         let clip = calendar.buttons.matching(NSPredicate(format: "label CONTAINS %@", Self.train)).firstMatch
         XCTAssertTrue(clip.waitForExistence(timeout: timeout), calendar.debugDescription)
+        // iOS can place a card of this sheet far off the screen at first, and a tap there lands on the card beside it.
+        XCTAssertTrue(
+            waitForCondition(timeout: timeout) { calendar.frame.contains(clip.frame) }, calendar.debugDescription
+        )
         return clip
     }
 }

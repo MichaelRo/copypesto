@@ -56,6 +56,59 @@ final class LibrarySmokeUITests: MobileUITestCase {
         XCTAssertTrue(moving.waitForExistence(timeout: timeout))
     }
 
+    func test_whenCardIsDroppedOnSidebarRows_thenItIsFiledPinnedAndUnfiled() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "the iPad sidebar")
+        let app = launch()
+        waitForSeededClips(in: app)
+        let sidebar = element(MobileAccessibilityID.sidebar, in: app)
+        let moving = card(containing: "3F7D4E", in: app)
+        func drop(on row: String) {
+            let target = sidebar.staticTexts[row].firstMatch
+            XCTAssertTrue(target.waitForExistence(timeout: timeout))
+            XCTAssertTrue(moving.waitForExistence(timeout: timeout))
+            moving.press(forDuration: 0.55, thenDragTo: target, withVelocity: .default, thenHoldForDuration: 0.3)
+        }
+
+        drop(on: "Trip")
+        sidebar.staticTexts["Trip"].firstMatch.tap()
+        XCTAssertTrue(moving.waitForExistence(timeout: timeout), "the clip joined Trip")
+
+        drop(on: "Pinned")
+        sidebar.staticTexts["Pinned"].firstMatch.tap()
+        XCTAssertTrue(moving.waitForExistence(timeout: timeout), "the clip is pinned")
+
+        drop(on: "All Clips")
+        sidebar.staticTexts["Trip"].firstMatch.tap()
+        XCTAssertTrue(card(containing: "copypesto.net", in: app).waitForExistence(timeout: timeout))
+        XCTAssertTrue(moving.waitForNonExistence(timeout: timeout), "the clip left Trip")
+    }
+
+    func test_whenSelectedCardsAreDroppedOnACollection_thenTheyAllJoinIt() {
+        let app = launch()
+        waitForSeededClips(in: app)
+        let color = card(containing: "3F7D4E", in: app)
+        let list = card(containing: "Packing list", in: app)
+        element(MobileAccessibilityID.selectClipsButton, in: app).tap()
+        color.tap()
+        list.tap()
+        XCTAssertTrue(app.staticTexts["2 clips selected"].waitForExistence(timeout: timeout))
+
+        let trip = collection("Trip", in: app)
+        color.press(forDuration: 0.8, thenDragTo: trip, withVelocity: .default, thenHoldForDuration: 0.3)
+        XCTAssertTrue(
+            app.staticTexts["2 clips selected"].waitForNonExistence(timeout: timeout), "the drop ends the selection"
+        )
+        trip.tap()
+        XCTAssertTrue(color.waitForExistence(timeout: timeout), "the color joined Trip")
+        XCTAssertTrue(list.waitForExistence(timeout: timeout), "the note joined Trip")
+    }
+
+    private func collection(_ name: String, in app: XCUIApplication) -> XCUIElement {
+        UIDevice.current.userInterfaceIdiom == .pad
+            ? element(MobileAccessibilityID.sidebar, in: app).staticTexts[name].firstMatch
+            : element(MobileAccessibilityID.chipRow, in: app).buttons[name]
+    }
+
     func test_whenAClipIsHeldAtTheChipRowEdge_thenOffscreenCollectionsScrollIntoView() throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "the iPhone chip row")
         let app = launch(environment: ["PESTO_UITEST_SCROLL_COLLECTIONS": "1"])
@@ -70,6 +123,20 @@ final class LibrarySmokeUITests: MobileUITestCase {
         moving.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
             .press(forDuration: 0.55, thenDragTo: edge, withVelocity: .default, thenHoldForDuration: 1.1)
         XCTAssertTrue(lateChips.contains { row.frame.intersection($0.frame).width > 20 })
+    }
+
+    func test_whenACollectionChipIsDraggedPastAnother_thenTheOrderChanges() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "the iPhone chip row")
+        let app = launch(environment: ["PESTO_UITEST_SCROLL_COLLECTIONS": "1"])
+        waitForSeededClips(in: app)
+        let trip = collection("Trip", in: app)
+        let other = collection("Collection 1", in: app)
+        XCTAssertTrue(other.waitForExistence(timeout: timeout))
+        XCTAssertLessThan(trip.frame.midX, other.frame.midX)
+        let pastOther = other.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5))
+        trip.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .press(forDuration: 0.8, thenDragTo: pastOther, withVelocity: .default, thenHoldForDuration: 0.3)
+        XCTAssertTrue(waitForCondition(timeout: timeout) { other.frame.midX < trip.frame.midX }, "Trip moved after it")
     }
 
     func test_whenPinnedChipIsTappedAgain_thenAllClipsReturn() throws {
@@ -87,11 +154,10 @@ final class LibrarySmokeUITests: MobileUITestCase {
         XCTAssertTrue(card(containing: "Packing list", in: app).waitForExistence(timeout: timeout))
     }
 
-    func test_whenACardIsDraggedBeforeAnother_thenManualCollectionOrderChanges() throws {
-        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "the iPhone collection grid")
+    func test_whenACardIsDraggedBeforeAnother_thenManualCollectionOrderChanges() {
         let app = launch(environment: ["PESTO_UITEST_REORDER_COLLECTION": "1"])
         waitForSeededClips(in: app)
-        app.buttons["Trip"].tap()
+        collection("Trip", in: app).tap()
 
         let gate = card(containing: "Gate B7", in: app)
         let link = card(containing: "copypesto.net", in: app)

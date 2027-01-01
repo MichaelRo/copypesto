@@ -23,6 +23,7 @@ public actor StorageService: ModelActor {
         recognizedTexts = environment.recognizedTexts
         linkPreviewCache = environment.linkPreviewCache
         previewSealer = environment.previewSealer
+        verdictSaving = environment.verdictSaving
         imageScreener = environment.imageScreener
         textRecognizer = environment.textRecognizer
         embedder = environment.embedder
@@ -86,6 +87,7 @@ public actor StorageService: ModelActor {
 
     /// Seals a preview with the given associated data; nil seals with the install's key.
     let previewSealer: (@Sendable (Data, Data) throws -> BlobEncryption.EncryptedEnvelope)?
+    var verdictSaving: VerdictSaving
 
     /// Decides whether a captured picture is sensitive.
     let imageScreener: any ImageSensitivityScreening
@@ -435,18 +437,6 @@ public actor StorageService: ModelActor {
             await self.finishEmbedding(taskID, for: idToEmbed)
         }
         trackBackgroundTask(taskID, for: idToEmbed, in: &pendingEmbeddings, task: task)
-    }
-
-    /// Every non-empty preview — including colors and masked secret previews — is stored as AES-GCM ciphertext bound
-    /// to `itemID`, leaving zero plaintext previews in the SQLite store (ADR 0002).
-    func storedPreview(
-        for itemID: UUID, clipType _: ClipboardType, sensitivity _: SensitiveContentDetector.Result?, preview: String
-    ) throws
-    -> (plain: String, envelope: BlobEncryption.EncryptedEnvelope?) {
-        if !preview.isEmpty, let data = preview.data(using: .utf8) {
-            return try ("", sealPreview(data, itemID: itemID))
-        }
-        return (preview, nil)
     }
 
     // MARK: - Bulk deletion

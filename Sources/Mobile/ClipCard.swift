@@ -135,7 +135,8 @@ struct ClipCard: View {
                 isConcealed: concealment.isConcealed,
                 isPending: item.analysisPending,
                 linkPreviews: appearance.linkPreviews,
-                allowsLinkPreview: item.type == .url && appearance.linkPreviews ? !appState.showsWelcome : true
+                allowsLinkPreview: item.type == .url && appearance.linkPreviews ? !appState.showsWelcome : true,
+                discards: media.discards
             )) {
                 await media.load(
                     item, container: appState.historyContainer, isShown: appState.secretReveal.isShown(item),
@@ -149,7 +150,8 @@ struct ClipCard: View {
                 plays: isOnScreen && !Motion.reduceMotion && !concealment.isConcealed,
                 isAnimated: media.isAnimated,
                 byteSize: item.byteSize,
-                isLinkAnimated: media.isLinkAnimated
+                isLinkAnimated: media.isLinkAnimated,
+                discards: media.discards
             )) {
                 guard isOnScreen, !Motion.reduceMotion, !concealment.isConcealed else { return }
                 let id = item.id
@@ -194,7 +196,7 @@ struct ClipCard: View {
                 }
             }
             .onDisappear {
-                media.releaseMedia()
+                media.discardOnDisappear()
             }
             .modifier(CardAccessibility(card: self))
             .accessibilityIdentifier(MobileAccessibilityID.clipCard)
@@ -426,6 +428,7 @@ struct ClipCard: View {
         let isAnimated: Bool
         let byteSize: Int
         let isLinkAnimated: Bool
+        let discards: Int
     }
 }
 

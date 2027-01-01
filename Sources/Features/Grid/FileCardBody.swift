@@ -23,6 +23,7 @@ struct FileCardBody: View {
     @State private var missing: [URL] = []
     @State private var appBundleIcon: NSImage?
     @State private var isLocalDirectory = false
+    @State private var discards = 0
 
     private var urls: [URL] {
         FileClip.urls(from: text)
@@ -48,11 +49,12 @@ struct FileCardBody: View {
         }
         // On the wrapper, not on a branch: a task on the branch restarts whenever the branch swaps in, which reset
         // the picture it had just loaded.
-        .task(id: "\(isRemote):\(text)") { await loadThumbnail() }
+        .task(id: "\(isRemote):\(discards):\(text)") { await loadThumbnail() }
         .onDisappear {
             animatedPicture = nil
             thumbnail = nil
             appBundleIcon = nil
+            discards &+= 1
         }
     }
 
@@ -208,11 +210,15 @@ struct FileCardBody: View {
             onMissingCountChanged?(0)
             return
         }
-        missing = await FileClip.missing(inText: text)
+        let absent = await FileClip.missing(inText: text)
+        guard !Task.isCancelled else { return }
+        missing = absent
         onMissingCountChanged?(missing.count)
         if missing.isEmpty, let gif = FileClip.animatedPictureURL(inText: text) {
-            animatedPicture = await Self.loadAnimated(gif)
-            if animatedPicture != nil { return }
+            let animated = await Self.loadAnimated(gif)
+            guard !Task.isCancelled else { return }
+            animatedPicture = animated
+            if animated != nil { return }
         }
         guard urls.count == 1, let url = urls.first, missing.isEmpty else { return }
         if url.pathExtension.lowercased() == "app" {
@@ -220,16 +226,20 @@ struct FileCardBody: View {
             let tiff = await Task.detached(priority: .utility) {
                 NSWorkspace.shared.icon(forFile: path).tiffRepresentation
             }.value
+            guard !Task.isCancelled else { return }
             if let tiff { appBundleIcon = NSImage(data: tiff) }
             return
         }
         let isDir = await Task.detached(priority: .utility, operation: { FileClip.isFolder(url) }).value
+        guard !Task.isCancelled else { return }
         isLocalDirectory = isDir
         guard !isDir else { return }
         let request = QLThumbnailGenerator.Request(
             fileAt: url, size: CGSize(width: 48, height: 55), scale: 2, representationTypes: .thumbnail
         )
-        if let representation = try? await QLThumbnailGenerator.shared.generateBestRepresentation(for: request) {
+        if let representation = try? await QLThumbnailGenerator.shared.generateBestRepresentation(for: request),
+           !Task.isCancelled
+        {
             thumbnail = NSImage(cgImage: representation.cgImage, size: CGSize(width: 48, height: 55))
         }
     }

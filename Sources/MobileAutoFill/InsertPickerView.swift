@@ -490,6 +490,9 @@ private extension InsertPickerView {
             )
         }
         .buttonStyle(.plain)
+        // A button is as large as what is in it, and the card's layouts keep what does not fit far outside the card:
+        // VoiceOver and Voice Control would look for it there.
+        .contentShape(.accessibility, QuickInsertCardFace.shape)
         .accessibilityLabel(CardPreviewText.spokenExcerpt(entry.label()))
         .accessibilityValue(Self.detail(of: entry).map { CardPreviewText.spokenExcerpt($0) } ?? "")
         .accessibilityHint(isFillIn ? "Opens snippet fill-in" : "Inserts this clip")

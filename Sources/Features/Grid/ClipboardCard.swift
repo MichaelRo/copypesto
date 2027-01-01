@@ -74,6 +74,8 @@ struct ClipboardCard: View {
     @State var urlOGImage: NSImage?
     @State var urlOGImageIsAnimated = false
     @State var urlFavicon: NSImage?
+    /// Part of `loadKey`, so a card that let its media go and is still on screen loads them again.
+    @State var mediaDiscards = 0
     @State var showDetailPopover = false
     @State var detailSpent = false
     /// The card scrolls, so it takes the pointer and stays open while the pointer crosses to it or is on it.

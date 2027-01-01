@@ -84,6 +84,12 @@ final class LibraryClipCollectionView: UICollectionView {
         notifyEffectiveWidthIfChanged()
     }
 
+    func clearBottomBar(ofHeight height: CGFloat) {
+        guard contentInset.bottom != height else { return }
+        contentInset.bottom = height
+        verticalScrollIndicatorInsets.bottom = height
+    }
+
     func cancelPendingLayoutNotifications() {
         layoutNotifyTask?.cancel()
         layoutNotifyTask = nil
@@ -166,6 +172,8 @@ struct LibraryCollectionView: UIViewRepresentable {
         let focusedClip: UUID?
         let scrollToTopToken: Int
         let scrollToTopRequest: Int
+        /// UIKit gets the system's safe area but not what SwiftUI's `safeAreaInset` adds to it.
+        var bottomBarHeight: CGFloat = 0
         let typeSize: DynamicTypeSize
         let layoutDirection: LayoutDirection
         let scenePhase: ScenePhase

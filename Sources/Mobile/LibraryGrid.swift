@@ -41,6 +41,7 @@ struct LibraryGrid: View {
     @State private var wasSearching = false
     @State private var wasEmpty = false
     @State private var scrollToTopToken = 0
+    @State private var selectionBarHeight: CGFloat = 0
     @State private var ranking = SemanticRanking()
     @State private var reorderDrop = ReorderDropState()
     @AppStorage(Setting.nsfwMode) private var nsfwModeRaw: String
@@ -72,7 +73,7 @@ struct LibraryGrid: View {
                     .padding(.top, 8)
             }
             LibraryCollectionView(config: collectionConfig(ids: ids, displayedScope: displayedScope))
-                .softBottomScrollEdge()
+                .ignoresSafeArea(.container, edges: .bottom)
                 .overlay {
                     if let locked = lockedScope(for: displayedScope) {
                         LockedCollectionView(collectionID: locked)
@@ -112,6 +113,7 @@ struct LibraryGrid: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if library.isSelecting {
                 MobileSelectionBar(collections: collections, listing: listing)
+                    .onGeometryChange(for: CGFloat.self, of: \.size.height) { selectionBarHeight = $0 }
             }
         }
         .background(ground.ignoresSafeArea())
@@ -229,6 +231,7 @@ struct LibraryGrid: View {
             focusedClip: focusedClip,
             scrollToTopToken: scrollToTopToken,
             scrollToTopRequest: library.scrollToTopRequest,
+            bottomBarHeight: library.isSelecting ? selectionBarHeight : 0,
             typeSize: typeSize,
             layoutDirection: layoutDirection,
             scenePhase: scenePhase,

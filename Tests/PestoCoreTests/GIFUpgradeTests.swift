@@ -421,6 +421,34 @@ struct GIFAddressCaptureTests {
         #expect(emptyNotices.all.first?.contains("MB") == true)
     }
 
+    @Test("a fetched GIF the store refuses to save leaves no empty card, and says so")
+    func whenTheGIFIsNotSaved_thenTheEmptyPlaceholderGoesAndNotifies() async throws {
+        struct Refused: Error {}
+        let address = try #require(URL(string: "https://media.example.com/cat.gif"))
+        let container = try ModelContainerSetup.makeInMemory()
+        let gif = animatedGIF()
+        let notices = NoticeBox()
+        let service = StorageService(modelContainer: container, environment: .testing {
+            $0.textRecognizer = NilRecognizer()
+            $0.imageScreener = NeverFlagged()
+            $0.remoteGIFOutcomeFetcher = { _ in .data(gif) }
+            $0.onGIFRefused = { notices.append($0) }
+            $0.verdictSaving.beforeSave = { throw Refused() }
+            $0.verdictSaving.retryDelays = [.zero]
+        })
+
+        try await service.ingest(PasteboardCapture(
+            typeIdentifier: "com.compuserve.gif", payload: Data(),
+            contentHash: SHA256.hash(data: Data(address.absoluteString.utf8)).map { String(format: "%02x", $0) }
+                .joined(),
+            sourceImageURL: address
+        ))
+        await service.waitForBackgroundWork()
+
+        #expect(try ModelContext(container).fetch(FetchDescriptor<ClipboardItem>()).isEmpty)
+        #expect(notices.all.count == 1)
+    }
+
     @Test("an HTML-only 0-byte GIF placeholder upgrades on success and notifies when removed on failure (B51)")
     func whenHTMLOnlyGIFPlaceholder_thenUpgradesOrNotifiesOnFailure() async throws {
         let gif = animatedGIF()

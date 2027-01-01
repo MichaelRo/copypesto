@@ -25,6 +25,12 @@ private final class Gate: @unchecked Sendable {
         }
     }
 
+    static var opened: Gate {
+        let gate = Gate()
+        gate.open()
+        return gate
+    }
+
     func open() {
         let toResume = lock.withLock {
             isOpen = true
@@ -32,6 +38,30 @@ private final class Gate: @unchecked Sendable {
             return waiting
         }
         toResume.forEach { $0.resume() }
+    }
+}
+
+/// A store that refuses the first saves, as one on a full disk does.
+private final class Refusals: @unchecked Sendable {
+    struct Refused: Error {}
+
+    private let lock = NSLock()
+    private var remaining: Int
+
+    init(_ count: Int) {
+        remaining = count
+    }
+
+    var left: Int {
+        lock.withLock { remaining }
+    }
+
+    func refuse() throws {
+        try lock.withLock {
+            guard remaining > 0 else { return }
+            remaining -= 1
+            throw Refused()
+        }
     }
 }
 
@@ -243,6 +273,43 @@ struct CardFirstIngestTests {
         await service.waitForBackgroundWork()
 
         #expect(try ModelContext(container).fetch(FetchDescriptor<ClipboardItem>()).isEmpty)
+    }
+
+    @Test("a verdict the store refused once is saved on the next try, and the clip is uncovered")
+    func whenVerdictIsNotSavedAtFirst_thenItIsSavedOnARetry() async throws {
+        let refusals = Refusals(2)
+        let service = StorageService(modelContainer: container, environment: .testing {
+            $0.textRecognizer = HeldRecognizer(gate: .opened, text: "kept")
+            $0.imageScreener = HeldScreener(gate: .opened, verdict: false)
+            $0.nsfwMode = { .blur }
+            $0.verdictSaving.beforeSave = { try refusals.refuse() }
+            $0.verdictSaving.retryDelays = [.zero, .zero]
+        })
+        try await service.ingest(pictureCapture())
+        await service.waitForBackgroundWork()
+
+        let item = try onlyItem()
+        #expect(!item.analysisPending)
+        #expect(item.displayPreviewText == "kept")
+    }
+
+    @Test("a verdict the store keeps refusing leaves the clip covered, never shown without one")
+    func whenVerdictIsNeverSaved_thenTheClipStaysPending() async throws {
+        let refusals = Refusals(10)
+        let service = StorageService(modelContainer: container, environment: .testing {
+            $0.textRecognizer = HeldRecognizer(gate: .opened, text: "4242 4242 4242 4242")
+            $0.imageScreener = HeldScreener(gate: .opened, verdict: false)
+            $0.nsfwMode = { .blur }
+            $0.verdictSaving.beforeSave = { try refusals.refuse() }
+            $0.verdictSaving.retryDelays = [.zero, .zero]
+        })
+        try await service.ingest(pictureCapture())
+        await service.waitForBackgroundWork()
+
+        let item = try onlyItem()
+        #expect(item.analysisPending)
+        #expect(item.displayPreviewText.isEmpty)
+        #expect(refusals.left == 7)
     }
 
     @Test("a clip still pending when the app quit is judged the next time it starts")

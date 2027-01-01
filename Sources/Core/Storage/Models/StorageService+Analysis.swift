@@ -219,7 +219,7 @@ extension StorageService {
                     await ThumbnailService.prewarm(id: itemID, imageData: imageData, maxPixel: 480)
                 }
                 if !Task.isCancelled {
-                    await finishAnalysis(of: itemID, input: input, analysis: analysis)
+                    await saveVerdict(of: itemID, input: input, analysis: analysis)
                 }
                 judging.end()
             }
@@ -333,12 +333,24 @@ extension StorageService {
         if keepsOutOfLastItemFile(item) { lastItemStore.clear(ifItemID: item.id) }
     }
 
-    /// Stores the verdict on the clip and uncovers it. A clip deleted meanwhile stays deleted.
-    func finishAnalysis(of itemID: UUID, input: IngestAnalysisInput, analysis: IngestAnalysis) {
+    /// A clip whose verdict was not saved stays covered, and nothing else judges it before the next launch: so a store
+    /// that refuses once (a full disk, a busy file) is asked again.
+    private func saveVerdict(of itemID: UUID, input: IngestAnalysisInput, analysis: IngestAnalysis) async {
+        for delay in verdictSaving.retryDelays {
+            if finishAnalysis(of: itemID, input: input, analysis: analysis) { return }
+            do { try await Task.sleep(for: delay) } catch { return }
+        }
+        finishAnalysis(of: itemID, input: input, analysis: analysis)
+    }
+
+    /// Stores the verdict on the clip and uncovers it. A clip deleted meanwhile stays deleted. False when the store
+    /// refused the save.
+    @discardableResult
+    func finishAnalysis(of itemID: UUID, input: IngestAnalysisInput, analysis: IngestAnalysis) -> Bool {
         var descriptor = FetchDescriptor<ClipboardItem>(predicate: #Predicate { $0.id == itemID })
         descriptor.fetchLimit = 1
         guard let item = try? modelContext.fetch(descriptor).first,
-              item.analysisPending || input.clipType == .image else { return }
+              item.analysisPending || input.clipType == .image else { return true }
         // A copy a password manager marked concealed already carries its own hidden preview; the scan adds nothing to
         // it.
         if item.sensitivityRaw == nil {
@@ -387,14 +399,17 @@ extension StorageService {
             item.syncFingerprint = item.syncFingerprintValue()
         }
         do {
+            try verdictSaving.beforeSave?()
             try saveOrRollback()
         } catch {
+            modelContext.rollback()
             Self.analysisLogger.error("Analysis not saved: \(error.localizedDescription, privacy: .public)")
-            return
+            return false
         }
         keepRecognizedText(analysis.recognizedText, for: item)
         mirrorToLastItemFile(item)
         startEmbedding(for: item, text: input.text)
+        return true
     }
 
     /// The whole text of a picture is kept in its own sealed file when the preview cut it (ADR 0002), after the clip is

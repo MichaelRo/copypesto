@@ -23,6 +23,8 @@ public struct StorageEnvironment: Sendable {
     public var embedder: any TextEmbedding
     /// Seals a preview with the given associated data; nil seals with the install's key. A test injects a failure.
     public var previewSealer: (@Sendable (Data, Data) throws -> BlobEncryption.EncryptedEnvelope)?
+    /// When to try again to save the verdict on a picture or a long text. A test injects a store that refuses.
+    public var verdictSaving = VerdictSaving()
     /// Fetches the GIF a browser's Copy Image named (ADR 0005); nil keeps the still the browser put on the pasteboard.
     public var remoteGIFFetcher: (@Sendable (URL) async -> Data?)?
     /// Typed variant of `remoteGIFFetcher` that distinguishes size-limit refusals (`.tooLarge`) from other failures.

@@ -207,7 +207,7 @@ upload-app-store-previews: ## [Release] Upload the App Store preview videos and 
 	node scripts/upload-app-store-previews.mjs $(if $(filter 1 true,$(DRY_RUN)),--dry-run,)
 
 .PHONY: upload-app-store-motion
-upload-app-store-motion: ## [Release] Upload the moving product page header to App Store Connect Asset Library (requires ASC_KEY_ID, ASC_ISSUER_ID, ASC_PRIVATE_KEY_PATH; pass DRY_RUN=1 to validate)
+upload-app-store-motion: ## [Release] Upload the moving header and place it on the product page of the version being prepared (requires ASC_KEY_ID, ASC_ISSUER_ID, ASC_PRIVATE_KEY_PATH; pass DRY_RUN=1 to validate)
 	node scripts/upload-app-store-motion.mjs $(if $(filter 1 true,$(DRY_RUN)),--dry-run,)
 
 .PHONY: upload-app-store-metadata

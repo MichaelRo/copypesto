@@ -82,7 +82,10 @@ struct ClipCardMenuPreview: View {
                 return
             }
             let container = card.appState.historyContainer
-            await playback.load(card.item, container: container, isShown: false, isConcealed: false)
+            await playback.load(
+                card.item, container: container, isShown: false, isConcealed: false,
+                mayRetry: { !card.appState.isHistoryLockedNow() }
+            )
             guard !Task.isCancelled, playbackKey == key else { return }
             await playback.animate(settleDelay: .zero, decode: {
                 await CardMedia.gifFrames(

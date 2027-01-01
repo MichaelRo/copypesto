@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 import Foundation
+import os
 import SwiftData
 import Synchronization
 
@@ -43,6 +44,13 @@ public actor ThumbnailService {
 
     private nonisolated static var scope: CacheScope {
         taskScope ?? .shared
+    }
+
+    private static let logger = Logger(subsystem: AppIdentity.logSubsystem, category: "ThumbnailService")
+
+    private nonisolated static func logFailure(_ reason: String) {
+        guard !Task.isCancelled else { return }
+        logger.error("No card picture: \(reason, privacy: .public)")
     }
 
     public func isRunningOnMainThread() -> Bool {
@@ -228,11 +236,20 @@ public actor ThumbnailService {
             return Thumbnail(data: cached as Data, isAnimated: false)
         }
         guard !Task.isCancelled else { return nil }
-        let dto = fetchSealedBlobDTO(for: itemID)
-        guard let dto, !Task.isCancelled else { return nil }
+        guard let dto = fetchSealedBlobDTO(for: itemID) else {
+            Self.logFailure("the clip's stored picture was not found")
+            return nil
+        }
+        guard !Task.isCancelled else { return nil }
         let envelope = BlobEncryption.EncryptedEnvelope(ciphertext: dto.ciphertext, nonce: dto.nonce)
-        guard let imageData = try? BlobEncryption().decrypt(envelope, associatedData: dto.aad),
-              !Task.isCancelled else { return nil }
+        let imageData: Data
+        do {
+            imageData = try BlobEncryption().decrypt(envelope, associatedData: dto.aad)
+        } catch {
+            Self.logFailure("the stored picture did not open (\(error.localizedDescription))")
+            return nil
+        }
+        guard !Task.isCancelled else { return nil }
         let isAnimated = dto.mimeType == "com.compuserve.gif" || dto.mimeType == "public.gif" || imageData.isGIF
         return await decodeThumbnail(
             from: imageData, isAnimated: isAnimated, maxPixel: maxPixel, stillKey: stillKey,
@@ -278,19 +295,28 @@ public actor ThumbnailService {
             if let gif = await MediaDecoding.current.boundedAnimatedGIF(
                 from: imageData, maxBytes: Self.maxCardAnimatedBytes, tiers: tiers
             ) {
-                guard Self.storeAnimatedIfCurrent(gif, token: token, id: itemID) else { return nil }
+                guard Self.storeAnimatedIfCurrent(gif, token: token, id: itemID) else {
+                    Self.logFailure("the clip changed while its GIF was being made")
+                    return nil
+                }
                 return Thumbnail(data: gif, isAnimated: true)
             }
         }
         guard !Task.isCancelled else { return nil }
         if let png = await MediaDecoding.current.thumbnailPNG(from: imageData, maxPixel: maxPixel) {
-            guard Self.storeStillIfCurrent(png, forKey: stillKey, token: token, id: itemID) else { return nil }
+            guard Self.storeStillIfCurrent(png, forKey: stillKey, token: token, id: itemID) else {
+                Self.logFailure("the clip changed while its picture was being made")
+                return nil
+            }
             return Thumbnail(data: png, isAnimated: false)
         }
-        guard !Task.isCancelled,
-              let svg = await MediaDecoding.current.svgThumbnailPNG(from: imageData, maxPixel: maxPixel),
-              Self.isCurrent(token, for: itemID) else
-        {
+        guard !Task.isCancelled else { return nil }
+        guard let svg = await MediaDecoding.current.svgThumbnailPNG(from: imageData, maxPixel: maxPixel) else {
+            Self.logFailure("the picture could not be decoded")
+            return nil
+        }
+        guard Self.isCurrent(token, for: itemID) else {
+            Self.logFailure("the clip changed while its picture was being made")
             return nil
         }
         return Thumbnail(data: svg, isAnimated: false)

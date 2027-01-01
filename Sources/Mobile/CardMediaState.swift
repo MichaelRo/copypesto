@@ -52,6 +52,7 @@ final class CardMediaState {
     /// covers it.
     func load(
         _ item: ClipboardItem, container: ModelContainer?, isShown: Bool, isConcealed: Bool,
+        mayRetry: () -> Bool = { true },
         fetchPreview: (Bool) async -> Bool = { _ in false },
         loadPayload: ((UUID, String) async -> Data?)? = nil,
         loadPicture: ((UUID, Int) async -> CardMedia.Picture?)? = nil,
@@ -79,19 +80,20 @@ final class CardMediaState {
         switch item.type {
         case .image:
             guard picture == nil || loadedByteSize != item.byteSize else { return }
+            let id = item.id
             let byteSize = item.byteSize
-            let loaded = if let loadPicture {
-                await loadPicture(item.id, byteSize)
-            } else {
-                await CardMedia.picture(
-                    itemID: item.id,
-                    byteSize: byteSize,
-                    container: container,
-                    maxPixel: CardMedia.cardPixel,
-                    allowsBackdrop: item.sensitivityRaw == nil && !item.isNSFW && !item.isAlwaysCovered
-                        && !item.analysisPending && !isConcealed
-                )
-            }
+            let allowsBackdrop = item.sensitivityRaw == nil && !item.isNSFW && !item.isAlwaysCovered
+                && !item.analysisPending && !isConcealed
+            let loaded = await PictureLoadRetry.load(mayRetry: mayRetry, attempt: {
+                if let loadPicture {
+                    await loadPicture(id, byteSize)
+                } else {
+                    await CardMedia.picture(
+                        itemID: id, byteSize: byteSize, container: container, maxPixel: CardMedia.cardPixel,
+                        allowsBackdrop: allowsBackdrop
+                    )
+                }
+            })
             guard !Task.isCancelled else { return }
             picture = loaded
             loadedByteSize = byteSize

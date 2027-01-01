@@ -14,6 +14,9 @@ The shelf slides better, and the lid closes tighter.
 - **Keep your clips when you change iPhone or iPad**: when a new device can’t open the clips that came with it, Pesto now offers **Restore from Backup…** and **Set Up Sync…** right there, before **Start With Empty History**. If you have 100 clips or more with neither Sync nor a recent backup, Pesto reminds you once.
 - **Select while you search on Mac**: with clips selected, click a card to add or remove it, or press **⌥Return** or **⌥Space** on the focused result without leaving the search field. **⌘K** and the right-click menu offer **Select** and **Deselect**.
 - **Link cards for GitHub Enterprise and self-hosted GitLab**: pull requests, merge requests, issues, commits, and releases on your own host are recognized from the link alone, and a title your browser copied with the link is kept. Neither makes a network request.
+- **Keep a copy Pesto skipped**: when a screenshot or another ordinary copy is skipped only because a password manager was in front, the Mac shelf and menu bar offer **Keep This Clip** once. Copies an app marks as private are never offered.
+- **Drag several clips out at once on Mac**: select clips and drag them together into an app, Finder, or the desktop.
+- **Remove photo metadata when you drag**: turn on *Strip photo metadata when dragging out* in Settings → Privacy to leave out details such as location. It is off by default.
 - **New Snippet on iPhone and iPad**: the button now sits in the New Note toolbar, and the empty note has a placeholder.
 
 ### Changed
@@ -26,7 +29,7 @@ The shelf slides better, and the lid closes tighter.
 
 ### Fixed
 - **Sync on a new device**: an iPhone, iPad or Mac set up from an iCloud backup, a transfer or Migration Assistant now joins Sync as a device of its own, instead of getting stuck or sharing the old device’s identity in the sync folder.
-- **Privacy and locks**: the History Lock removes `last-item.json` when it locks and at a locked launch. On iPhone and iPad, a cover going up hides every clip you had shown, and a secret that you edit or a sync changes is hidden again, even with its card scrolled out of view. A secret's note in Details waits until you show the clip, as on the Mac. Commands padded with long runs of spaces show all of their text on the card.
+- **Privacy and locks**: the History Lock removes `last-item.json` when it locks and at a locked launch. On iPhone and iPad, a cover going up hides every clip you had shown, and a secret that you edit or a sync changes is hidden again, even with its card scrolled out of view. A secret's note in Details waits until you show the clip, as on the Mac. Commands padded with long runs of spaces show all of their text on the card. A picture of a two-factor QR code is covered like any other secret.
 - **Mac shelf**: the first letters typed after **⌘F** are kept, search in the shelf no longer affects the floating window, **Keep This Clip** no longer overlaps an empty search, and titles over link pictures are easier to read.
 - **Fast typing on iPhone and iPad**: in a snippet, a note, or a clip’s text, the cursor no longer slips back a letter and scrambles the word.
 - **iPhone and iPad**: a snippet with questions now asks them when you copy it from the opened clip, opening the keyboard in landscape no longer closes the iPad sidebar, the library keeps its place when an iPad window changes size, and cards and the sidebar fit the largest text sizes.

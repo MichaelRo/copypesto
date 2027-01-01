@@ -51,8 +51,10 @@ extension StoreSetCase {
     }
 
     func turnOnPestoAutoFill() {
-        // Opened once, so iOS lists Pesto and its clips are there to pick from.
-        launchLibrary("booking", handsClipsToKeyboard: true).terminate()
+        // Opened once and left with Home, which hands over its clips. Ended sooner, a new device has none to pick from.
+        launchLibrary("booking", handsClipsToKeyboard: true)
+        XCUIDevice.shared.press(.home)
+        sleep(5)
         let settings = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
         settings.launch()
         for title in ["General", "AutoFill & Passwords"] {

@@ -40,7 +40,20 @@ test("whenWhatsNewExceedsLimitOrHasEmDash_thenValidationFails", () => {
     {},
     msg => errors.push(msg)
   );
-  assert.equal(errors.length, 2);
+  assert.equal(errors.length, 3);
+});
+
+test("whenWhatsNewIsTooLongToRead_thenValidationFails", () => {
+  const base = parseEnglishDoc(docPath);
+  const problems = whatsNew => {
+    const errors = [];
+    validateAll({ ...base, whatsNew }, {}, msg => errors.push(msg));
+    return errors;
+  };
+  const bullets = count => `A short line.\n${"• One change\n".repeat(count)}`;
+  assert.deepEqual(problems(bullets(8)), []);
+  assert.match(problems(bullets(9))[0], /too long to read \(\d+ characters, 9 bullets\)/);
+  assert.match(problems(`A short line.\n• ${"a".repeat(1000)}`)[0], /too long to read/);
 });
 
 test("whenWhatsNewHasExclamationOrStartsWithBullet_thenValidationFails", () => {

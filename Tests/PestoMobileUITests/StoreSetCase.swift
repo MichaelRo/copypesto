@@ -16,6 +16,7 @@ class StoreSetCase: MobileUITestCase {
         if UIDevice.current.userInterfaceIdiom == .pad { XCUIDevice.shared.orientation = .landscapeLeft }
     }
 
+    @discardableResult
     func launchLibrary(
         _ scene: String, handsClipsToKeyboard: Bool = false, moves: Bool = false, copied: String? = nil,
         copiesForReal: Bool = false

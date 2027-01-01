@@ -126,6 +126,13 @@ export function validateAll(en, localized, onFail = fail) {
       .split("\n")
       .map(line => line.trim())
       .find(Boolean);
+    const bullets = en.whatsNew.split("\n").filter(line => /^\s*[•*-]\s/.test(line)).length;
+    if (en.whatsNew.length > 1000 || bullets > 8) {
+      onFail(
+        `en-US whatsNew is too long to read (${en.whatsNew.length} characters, ${bullets} bullets); ` +
+          "keep it to 1000 characters and 8 bullets (docs/copy-guide.md)"
+      );
+    }
     if (firstLine && /^[•*-]\s/.test(firstLine)) {
       onFail("en-US whatsNew must open with a short prose sentence before bullets");
     }

@@ -21,22 +21,26 @@ Signing and the developer portal are in [ios-signing.md](ios-signing.md).
 | Field | Value |
 |---|---|
 | Name | Pesto: Clipboard Manager |
-| Subtitle (30) | Encrypted History & Mac Sync |
+| Subtitle (30) | Paste Keyboard & Mac Sync |
 | Category | Productivity (secondary: Utilities) |
 | Price | Free. Every feature, no in-app purchase (ADR 0001) |
 | Age rating | 4+ (no web browser, no user-to-user content, nothing from a server) |
 | Support URL | `https://copypesto.net/docs/` |
 | Marketing URL | `https://copypesto.net/iphone-and-ipad/` |
 
-**Promotional text (170):** Save clips on iPhone and iPad. Find text, even inside pictures, and paste clips with AutoFill or the optional keyboard. Encrypted on your device.
+**Promotional text (170):** Paste saved text from the Pesto keyboard, organize clips in the app, and sync them with your Mac. Works without one too. Encrypted on your device. Free, no account.
 
 **Description:**
 
-> Save a link, a piece of text, or a picture now and find it when you need it again. Pesto keeps saved clip content encrypted on your iPhone or iPad.
+> Save a link, a piece of text, or a picture now, and use it later in the app you are in. Pesto keeps saved clip content encrypted on your iPhone or iPad.
+>
+> Add the Pesto keyboard and tap a text clip to insert it. Pictures and GIFs are copied, ready for you to paste. iOS asks for Full Access before the keyboard can show your clips, and the keyboard makes no network requests.
 >
 > Save clips with Paste, the Share sheet, drag and drop, the Add Clipboard to Pesto shortcut, or capture on open. Background clipboard watching is unavailable on iPhone and iPad. Search, pin, edit, and organize saved clips into collections.
 >
 > Use Pesto on its own, or turn on encrypted sync with your Mac and other devices through a folder you choose, such as iCloud Drive. Get the native Mac app at copypesto.net/download. Pesto requires no account.
+>
+> Prefer your own keyboard? Turn on AutoFill and insert saved text from a text field's menu. It needs no Full Access.
 >
 > Pesto masks detected secrets until you choose to see them and skips copies that other apps mark as private.
 >
@@ -44,7 +48,6 @@ Signing and the developer portal are in [ios-signing.md](ios-signing.md).
 > • Keep pinned clips, color-code clips, and sort them in collections and smart collections
 > • Expand snippets with fill-in fields as you paste
 > • Edit a clip's text, or format clips with Copy As (letter case, JSON, Markdown, encoding, colors, and hashes)
-> • Paste saved text with AutoFill, or use the optional Pesto keyboard in apps that support third-party keyboards
 > • Check recent clips and collections from Home Screen and Lock Screen widgets
 > • Lock your history with Face ID or Touch ID, and back up anytime with encrypted `.pestobackup` files
 > • On iPad: browse collections in a sidebar, use keyboard shortcuts, and drag clips between apps while multitasking
@@ -53,7 +56,7 @@ Signing and the developer portal are in [ios-signing.md](ios-signing.md).
 
 Check each line against the build being submitted: a feature that is not in it comes out of the description.
 
-**Keywords (100):** copypesto,copy,paste,clip,snippet,ocr,text,image,search,autofill,keyboard,widget,icloud,lock,private
+**Keywords (100):** copypesto,copy,clip,snippet,ocr,text,image,search,autofill,widget,encrypted,history,icloud,lock,note
 
 **What's New (4000):**
 
@@ -141,7 +144,7 @@ The pictures are put together in the website repo, with the renderer that made P
 video/pictures/make.sh store record
 ```
 
-It captures the app on a Simulator of its own (`scripts/store-set.sh`, `StoreSetTests`), renders the marble, sets the words and writes opaque pictures to `.build/app-store/framed/iphone` (6 pictures) and `.build/app-store/framed/ipad` (5) here, where the uploader looks for them. `video/pictures/make.sh previews record` does the same for the iPhone and the iPad preview video, in `.build/app-store/previews/`. Leave `record` out to redo the words or the layout from the last captures. Its `README.md` says where the words and the layout are.
+It captures the app on a Simulator of its own (`scripts/store-set.sh`, `StoreSetTests`), renders the marble, sets the words and writes opaque pictures to `.build/app-store/framed/iphone` (7 pictures) and `.build/app-store/framed/ipad` (7) here, where the uploader looks for them. `video/pictures/make.sh previews record` does the same for the iPhone and the iPad preview video, in `.build/app-store/previews/`. Leave `record` out to redo the words or the layout from the last captures. Its `README.md` says where the words and the layout are.
 
 To upload automatically via the App Store Connect API (`scripts/upload-app-store-screenshots.mjs`, `scripts/upload-app-store-metadata.mjs`, and `make upload-mobile`):
 ```bash

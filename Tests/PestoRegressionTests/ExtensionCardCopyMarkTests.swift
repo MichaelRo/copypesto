@@ -30,4 +30,15 @@ struct ExtensionCardCopyMarkTests {
         let asking = try Self.files().filter { $0.source.contains("copyMark: entry") }.map(\.name)
         #expect(asking.sorted() == ["KeyboardClipKey.swift", "KeyboardSizePreview.swift"])
     }
+
+    /// A button is as large as its contents, and `CardFootLineView` and `ParagraphColumn` keep what does not fit
+    /// 10,000 points outside the card. The unit host builds no accessibility tree; the recorder's `openPestoAutoFill`
+    /// checks the real frame.
+    @Test("An AutoFill card tells VoiceOver its own shape, not one as wide as what it hides")
+    func whenAutoFillDrawsACard_thenItsAccessibilityShapeIsTheCards() throws {
+        let picker = try #require(Self.files().first { $0.name == "InsertPickerView.swift" }).source
+        let card = try #require(picker.range(of: "func cardButton(")).upperBound
+        let button = try #require(picker[card...].components(separatedBy: "\n    }\n").first)
+        #expect(button.contains(".contentShape(.accessibility, QuickInsertCardFace.shape)"))
+    }
 }

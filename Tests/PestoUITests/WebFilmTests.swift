@@ -110,6 +110,9 @@ final class WebFilmTests: PestoUITestCase {
             let notes = card(containing: "field notes")
             XCTAssertTrue(notes.waitUntilExists(timeout: 5))
             Thread.sleep(forTimeInterval: 0.6)
+            // Both clips are still selected, and the menu would be theirs.
+            press("esc", .escape)
+            Thread.sleep(forTimeInterval: 1.2)
             say("click", notes.frame)
             notes.rightClick()
             click(app.menuItems["Paste As"].firstMatch)

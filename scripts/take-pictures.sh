@@ -94,7 +94,7 @@ print(sorted(found)[-1] if found else "")')"
   xcrun simctl status_bar "$udid" override --batteryState discharging --batteryLevel 100 --cellularBars 4 --wifiBars 3 || true
   # An iPad shows the date, so the day is always the same (as in store-simulator.sh).
   local clock="9:41"
-  [[ "$fallback_runtime_family" == iphone ]] || clock="2026-09-15T09:41:00.000$(date -j -f %Y-%m-%d 2026-09-15 +%z | sed -E 's/([0-9]{2})$/:\1/')"
+  [[ "$fallback_runtime_family" == iphone ]] || clock="$(date +%Y-%m-%dT09:41:00.000%z | sed -E 's/([0-9]{2})$/:\1/')"
   xcrun simctl status_bar "$udid" override --time "$clock" || true
   swift scripts/export-marketing-app-icons.swift "$PWD/$raw/source-icons" >/dev/null 2>&1 || true
   local code=0

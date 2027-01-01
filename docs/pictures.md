@@ -95,7 +95,7 @@ The App Store's own pictures and preview videos are made from other captures: se
 | `ios-store-ipad-04-smart-collection-rules-web-light.png`, `ios-store-ipad-04-smart-collection-rules-dark.png` | A smart collection's rules, light and dark | Website (`/iphone-and-ipad/`) |
 | `ios-store-iphone-02-keyboard.png`, `ios-store-iphone-02-keyboard-dark.png` | Optional Pesto keyboard in Messages (light and dark) | README (`iphone-*.png`) |
 | `ios-store-iphone-04-widget.png`, `ios-store-iphone-04-widget-dark.png` | The widget on the Home Screen (light and dark) | README (`iphone-*.png`) |
-| `ios-store-iphone-06-autofill.png`, `ios-store-iphone-06-autofill-dark.png` | Pesto's clips over a new event in Calendar, opened from AutoFill (light and dark) | Website (home) |
+| `ios-store-iphone-06-autofill.png`, `ios-store-iphone-06-autofill-dark.png` | Pesto's clips over a new event in Calendar, opened from AutoFill (light and dark) | Not published: the website shows AutoFill as a video |
 
 AutoFill, the keyboard and the widget are taken where a person meets them, by `StoreSetTests` in a Simulator of its own. iOS offers Pesto after **AutoFill → Passwords**, once Pesto is on under *Settings → General → AutoFill & Passwords*.
 

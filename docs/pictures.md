@@ -64,6 +64,8 @@ All come from `MarketingScreenshotTests` (`make pictures`, or `make marketing-im
 | Name | Test | Appears on |
 |---|---|---|
 | `05-secrets` | `test_secrets` | features |
+| `06-hidden` | `test_hiddenContents` | features |
+| `07-search` | `test_search` | features |
 | `theme-<theme>` | `test_themes` | theme try-on |
 | `scenes/loop-*` | `MarketingLoopTests` (`make marketing-loops`) | scroll scenes |
 | `public/og.jpg` | `video/pictures/make.sh share` in the website repo, from the iPad library | share card on every page |

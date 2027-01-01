@@ -23,7 +23,7 @@ work, out, mode = sys.argv[1:]
 tests = json.load(open(f"{work}/manifest.json"))
 if mode == "complete":
     shots = (
-        "05-secrets "
+        "05-secrets 06-hidden 07-search "
         "theme-basil theme-parmesan theme-pine-nut theme-mortar"
     ).split()
     expected = {f"{shot}-{appearance}@2x" for shot in shots for appearance in ("light", "dark")}

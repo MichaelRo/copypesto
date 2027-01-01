@@ -42,7 +42,9 @@ struct ChangelogCoversReleaseTests {
 
     private func stockPhrases(in text: String) -> [String] {
         let plain = text.replacing(/`[^`]*`/, with: "").replacing("’", with: "'").lowercased()
+        let question = plain.contains(/\?(?=\s|$)/)
         return Limit.stockPhrases.filter(plain.contains) + (plain.contains("\u{2014}") ? ["an em dash"] : [])
+            + (question ? ["a question"] : [])
     }
 
     @Test("release entries >= 1.15.0 say what changed, with no stock phrase or em dash")
@@ -52,6 +54,7 @@ struct ChangelogCoversReleaseTests {
             "whether you're",
             "an em dash"
         ])
+        #expect(stockPhrases(in: "Want more? Look here") == ["a question"])
         #expect(stockPhrases(in: "`robust` stays in code").isEmpty)
         for section in try limitedSections() {
             let found = stockPhrases(in: section.body.joined(separator: "\n"))

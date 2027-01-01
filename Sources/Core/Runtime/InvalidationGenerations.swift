@@ -25,9 +25,10 @@ struct InvalidationGenerations {
         purgeGlobal == prior.purgeGlobal && retryableGlobal != prior.retryableGlobal
     }
 
+    /// Past the limit the work in flight is for clips nobody changed, so it may run again.
     mutating func invalidate(id: UUID) {
         if perItem.count >= Self.maxItems, perItem[id] == nil {
-            invalidateAll()
+            invalidateAll(retryable: true)
         } else {
             perItem[id, default: 0] &+= 1
         }

@@ -53,19 +53,22 @@ final class CardMediaState {
     func load(
         _ item: ClipboardItem, container: ModelContainer?, isShown: Bool, isConcealed: Bool,
         fetchPreview: (Bool) async -> Bool = { _ in false },
+        loadPayload: ((UUID, String) async -> Data?)? = nil,
         loadPicture: ((UUID, Int) async -> CardMedia.Picture?)? = nil,
         loadLinkMedia: ((UUID) async -> (image: UIImage?, isAnimated: Bool))? = nil,
         waitUntilQuiet: () async -> Void = { await ActivityGate.shared.waitUntilQuiet() }
     ) async {
         if isShown, item.type != .image {
-            if let container {
-                let data = await ClipContent.payload(
-                    itemID: item.id, contentHash: item.contentHash, container: container
-                )
-                revealedText = HiddenClipReveal.revealed(type: item.type, payload: data)?.text
+            let payload = if let loadPayload {
+                await loadPayload(item.id, item.contentHash)
+            } else if let container {
+                await ClipContent.payload(itemID: item.id, contentHash: item.contentHash, container: container)
             } else {
-                revealedText = HiddenClipReveal.revealed(type: item.type, payload: item.blob?.decryptedData())?.text
+                item.blob?.decryptedData()
             }
+            // Hidden or gone while it was being opened: the release has already run, so nothing may be kept.
+            guard !Task.isCancelled else { return }
+            revealedText = HiddenClipReveal.revealed(type: item.type, payload: payload)?.text
         } else {
             revealedText = nil
         }

@@ -22,6 +22,7 @@ struct CardLoadKey: Hashable {
     let isAlwaysCovered: Bool
     /// A picture that holds a secret is decoded only while it is shown (ADR 0003).
     var secretPictureShown = false
+    var mediaDiscards = 0
 }
 
 // MARK: - Thumbnail loading
@@ -78,7 +79,8 @@ extension ClipboardCard {
             sensitivityRaw: item.sensitivityRaw,
             isNSFW: item.isNSFW,
             isAlwaysCovered: item.isAlwaysCovered,
-            secretPictureShown: revealedSecret == .picture
+            secretPictureShown: revealedSecret == .picture,
+            mediaDiscards: mediaDiscards
         )
     }
 

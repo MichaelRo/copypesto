@@ -487,4 +487,51 @@ extension MacPR5CollectionRailTests {
             #expect(try blankCards() == 0, "step \(step)")
         }
     }
+
+    @Test("When a clip on screen is pinned or edited, then an SVG card loads the picture it let go of")
+    func whenAnSVGClipChanges_thenItsPictureComesBack() async throws {
+        let container = try ModelContainerSetup.makeInMemory()
+        let ctx = ModelContext(container)
+        let item = ClipboardItem(
+            type: .code, sourceAppName: "Figma", previewText: "<svg/>", contentHash: UUID().uuidString,
+            byteSize: 6, deviceID: "dev", sequenceNumber: 1
+        )
+        item.detectedLanguage = ClipboardItem.svgLanguage
+        ctx.insert(item)
+        let red = NSImage(size: NSSize(width: 64, height: 64), flipped: false) { rect in
+            NSColor(srgbRed: 1, green: 0, blue: 0, alpha: 1).setFill()
+            rect.fill()
+            return true
+        }
+        ThumbnailCache.shared.store(.init(image: red, isAnimated: false, byteSize: item.byteSize), for: item.id)
+        defer { ThumbnailCache.shared.remove(for: item.id) }
+        let cell = ShelfCollectionItem()
+        cell.loadView()
+        cell.view.frame = NSRect(x: 0, y: 0, width: 200, height: 180 + ShelfHeight.liftRoom)
+        let window = NSWindow(
+            contentRect: cell.view.frame, styleMask: [.borderless], backing: .buffered, defer: false
+        )
+        window.isReleasedWhenClosed = false
+        window.contentView = cell.view
+        window.orderFront(nil)
+        defer { window.orderOut(nil) }
+        cell.configure(
+            with: makeConfig(item: item, index: 0),
+            shared: makeSharedContext(appState: AppState(), modelContext: ctx)
+        )
+        try await Task.sleep(for: .milliseconds(300))
+
+        cell.cellModel?.drawnStateHash = 7
+        try await Task.sleep(for: .milliseconds(300))
+        // The shared cache hides a card that lost its own picture, so it goes before the card draws again.
+        ThumbnailCache.shared.remove(for: item.id)
+        cell.cellModel?.isSelected = true
+        try await Task.sleep(for: .milliseconds(200))
+
+        cell.view.layoutSubtreeIfNeeded()
+        let rep = try #require(cell.view.bitmapImageRepForCachingDisplay(in: cell.view.bounds))
+        cell.view.cacheDisplay(in: cell.view.bounds, to: rep)
+        let color = try #require(rep.colorAt(x: rep.pixelsWide / 2, y: rep.pixelsHigh / 2)?.usingColorSpace(.sRGB))
+        #expect(color.redComponent > 0.7 && color.greenComponent < 0.3)
+    }
 }

@@ -104,15 +104,64 @@ struct RecycledCardPictureTests {
         for scope in [LibraryScope.collection(board.id), .all, .collection(board.id), .all] {
             withAnimation(.pestoQuick) { library.filter.scope = scope }
             try await settle(window)
-            let cells = gridCells(in: window).filter {
-                $0.cellState.isDisplayed && $0.cellState.item?.type == .image && window.bounds.contains($0.convert(
-                    $0.bounds,
-                    to: window
-                ))
+            // The fault is a card that stays blank, so a card still loading gets time.
+            var blank = blankPictures(in: window)
+            for _ in 0..<100 where blank != 0 {
+                try await settle(window, steps: 2)
+                blank = blankPictures(in: window)
             }
-            #expect(!cells.isEmpty)
-            let blank = cells.count(where: { !showsPicture($0) })
-            #expect(blank == 0, "\(blank) of \(cells.count) pictures are blank in \(scope)")
+            #expect(blank == 0, "\(scope)")
         }
+    }
+
+    /// The number of picture cards on screen with no picture, or nil when there is no picture card at all.
+    private func blankPictures(in window: UIWindow) -> Int? {
+        let cells = gridCells(in: window).filter {
+            $0.cellState.isDisplayed && $0.cellState.item?.type == .image
+                && window.bounds.contains($0.convert($0.bounds, to: window))
+        }
+        return cells.isEmpty ? nil : cells.count { !showsPicture($0) }
+    }
+
+    @Test("a picture card that scrolled away keeps no picture of its own")
+    func whenCardsScrollAway_thenTheyHoldNoPictures() async throws {
+        let scene = try await HostedScene.scene()
+        let clips = try await MobileTestLibrary()
+        for number in 0..<60 {
+            try await clips.service.ingest(#require(ClipCapture.text("Clip number \(number)")))
+        }
+        try await clips.service.ingest(#require(
+            ClipCapture.picture(picture(0), typeIdentifier: UTType.png.identifier)
+        ))
+        let item = try await clips.settle()
+        let window = UIWindow(windowScene: scene)
+        window.frame = CGRect(x: 0, y: 0, width: 402, height: 874)
+        window.rootViewController = UIHostingController(
+            rootView: LibraryGrid(store: clips.store, showsChipRow: false)
+                .environment(clips.state)
+                .environment(LibraryModel())
+                .modelContainer(clips.service.modelContainer)
+        )
+        window.isHidden = false
+        defer { window.isHidden = true }
+        try await settle(window, steps: 60)
+        #expect(blankPictures(in: window) == 0)
+        weak var held = ThumbnailCache.shared.entry(for: item.id, byteSize: item.byteSize)?.image
+        #expect(held != nil)
+
+        let grid = try #require(gridViews(in: window).first)
+        for step in 1...12 {
+            grid.setContentOffset(CGPoint(x: 0, y: CGFloat(step) * 250), animated: false)
+            try await settle(window, steps: 4)
+        }
+        ThumbnailCache.shared.remove(for: item.id)
+        for _ in 0..<50 where held != nil {
+            try await settle(window, steps: 2)
+        }
+        #expect(held == nil)
+    }
+
+    private func gridViews(in view: UIView) -> [LibraryClipCollectionView] {
+        ((view as? LibraryClipCollectionView).map { [$0] } ?? []) + view.subviews.flatMap(gridViews(in:))
     }
 }

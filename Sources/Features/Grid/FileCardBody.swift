@@ -23,6 +23,7 @@ struct FileCardBody: View {
     @State private var missing: [URL] = []
     @State private var appBundleIcon: NSImage?
     @State private var isLocalDirectory = false
+    @State private var discards = 0
 
     private var urls: [URL] {
         FileClip.urls(from: text)
@@ -48,11 +49,12 @@ struct FileCardBody: View {
         }
         // On the wrapper, not on a branch: a task on the branch restarts whenever the branch swaps in, which reset
         // the picture it had just loaded.
-        .task(id: "\(isRemote):\(text)") { await loadThumbnail() }
+        .task(id: "\(isRemote):\(discards):\(text)") { await loadThumbnail() }
         .onDisappear {
             animatedPicture = nil
             thumbnail = nil
             appBundleIcon = nil
+            discards &+= 1
         }
     }
 

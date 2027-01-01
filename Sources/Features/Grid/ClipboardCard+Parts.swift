@@ -398,6 +398,7 @@ extension ClipboardCard {
         urlOGImage = nil
         urlOGImageIsAnimated = false
         urlFavicon = nil
+        mediaDiscards &+= 1
     }
 
     /// Copy Payload, from the button or Return: the payload goes out concealed and the popover closes.

@@ -106,6 +106,30 @@ struct CardMediaCoverTests {
         #expect(state.picture == nil)
     }
 
+    @Test("a secret hidden while it is being opened leaves no text behind")
+    func whenHiddenDuringTheLoad_thenNoTextIsKept() async {
+        let state = CardMediaState()
+        let item = ClipboardItem(
+            type: .text, sourceAppName: "Notes", previewText: "", contentHash: UUID().uuidString,
+            byteSize: 16, deviceID: "test-device", sequenceNumber: 1
+        )
+        let (started, start) = AsyncStream.makeStream(of: Void.self)
+        let (opened, open) = AsyncStream.makeStream(of: Void.self)
+        let load = Task {
+            await state.load(item, container: nil, isShown: true, isConcealed: false, loadPayload: { _, _ in
+                start.finish()
+                await Task.detached { for await _ in opened {} }.value
+                return Data("4242 4242 4242 4242".utf8)
+            })
+        }
+        for await _ in started {}
+        load.cancel()
+        state.discardOnDisappear()
+        open.finish()
+        await load.value
+        #expect(state.revealedText == nil)
+    }
+
     @Test("CardMediaState.Key changes when analysisPending clears or linkPreviews toggles")
     func whenPendingOrLinkPreviewsChanges_thenKeyChanges() {
         let id = UUID()

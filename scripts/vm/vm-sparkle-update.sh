@@ -9,7 +9,8 @@
 #   3. Preserved clipboard history and blobKey
 #   4. AXIsProcessTrusted() == true after update
 #
-# Usage: scripts/vm/vm-sparkle-update.sh <prev-Pesto.app-or-dmg> <update-archive> <appcast.xml> [sparkle-cli]
+# Usage: scripts/vm/vm-sparkle-update.sh <prev-Pesto.app-or-dmg> <update-archive> <appcast.xml> <sparkle.app>
+# sparkle.app is the `sparkle-cli` scheme of the Sparkle version pinned in Pesto.yml.
 
 set -euo pipefail
 
@@ -73,7 +74,7 @@ REMOTE
 vm_log "Installed previous build version: ${PREV_VERSION}"
 
 vm_log "Launching previous build to seed clipboard history..."
-vm_ssh "$CLONE_NAME" bash <<'REMOTE'
+SEEDED="$(vm_ssh "$CLONE_NAME" bash <<'REMOTE'
 set -euo pipefail
 open /Applications/Pesto.app
 for _ in $(seq 1 30); do
@@ -84,9 +85,19 @@ for _ in $(seq 1 30); do
 done
 sleep 2
 
-printf 'sparkle-seed-clip-%s' "$(date +%s)" | pbcopy
-sleep 2
+store_db="$HOME/Library/Application Support/net.copypesto.pesto/clips.store"
+for n in 1 2 3; do
+  printf 'sparkle-seed-clip-%s' "$n" | pbcopy
+  sleep 3
+done
+rows="$(sqlite3 -readonly "$store_db" "SELECT count(*) FROM ZCLIPBOARDITEM;")"
+requirement="$(codesign -d -r- /Applications/Pesto.app 2>/dev/null)"
+printf '%s|%s\n' "$rows" "$requirement"
 REMOTE
+)"
+ROWS_BEFORE="${SEEDED%%|*}"
+REQUIREMENT_BEFORE="${SEEDED#*|}"
+vm_log "Clips before the update: ${ROWS_BEFORE}"
 
 # Verify AXIsProcessTrusted() == true before update
 AX_BEFORE="$(vm_ssh "$CLONE_NAME" swift -e 'import ApplicationServices; print(AXIsProcessTrusted())' 2>/dev/null || true)"
@@ -101,6 +112,10 @@ defaults write net.copypesto.pesto SUFeedURL "http://127.0.0.1:${port}/appcast.x
 
 python3 -m http.server "$port" --bind 127.0.0.1 --directory /tmp/sparkle-feed >/tmp/sparkle-http.log 2>&1 &
 http_pid=$!
+for _ in $(seq 1 60); do
+  curl -sf -o /dev/null "http://127.0.0.1:${port}/appcast.xml" && break
+  sleep 0.5
+done
 
 sec_agent_seen=0
 watch_sec_agent() {
@@ -122,14 +137,17 @@ cleanup_srv() {
 trap cleanup_srv EXIT
 
 sparkle_bin="/tmp/sparkle-cli"
+[[ -d "$sparkle_bin" ]] && sparkle_bin="$sparkle_bin/Contents/MacOS/sparkle"
 if [[ ! -x "$sparkle_bin" ]]; then
   sparkle_bin="$(command -v sparkle || true)"
 fi
 if [[ -z "$sparkle_bin" ]]; then
-  sparkle_bin="/Applications/Pesto.app/Contents/Frameworks/Sparkle.framework/Versions/B/Resources/Autoupdate.app/Contents/MacOS/Autoupdate"
+  echo "no Sparkle CLI in the VM: pass sparkle.app as the fourth argument" >&2
+  exit 1
 fi
 
 "$sparkle_bin" /Applications/Pesto.app --check-immediately --grant-automatic-checks >/tmp/sparkle-cli.log 2>&1 || true
+cat /tmp/sparkle-cli.log /tmp/sparkle-http.log >&2
 
 # Wait up to 60s for Sparkle to finish replacing /Applications/Pesto.app
 for _ in $(seq 1 60); do
@@ -175,9 +193,9 @@ if security find-generic-password -s "net.copypesto.pesto" -a "net.copypesto.pes
 fi
 
 store_rows=0
-store_db="$(find "$HOME/Library/Application Support" -maxdepth 3 -name 'default.store' 2>/dev/null | head -n 1 || true)"
-if [[ -n "$store_db" ]]; then
-  store_rows="$(sqlite3 "$store_db" "SELECT count(*) FROM ZCLIPBOARDITEM;" 2>/dev/null || echo "0")"
+store_db="$HOME/Library/Application Support/net.copypesto.pesto/clips.store"
+if [[ -f "$store_db" ]]; then
+  store_rows="$(sqlite3 -readonly "$store_db" "SELECT count(*) FROM ZCLIPBOARDITEM;" 2>/dev/null || echo "0")"
 fi
 
 keychain_page="$(osascript -e 'tell application "System Events" to tell process "Pesto" to return exists window "Pesto and your Keychain"' 2>/dev/null || echo "unknown")"
@@ -194,16 +212,24 @@ else
   vm_fail "Expected no Keychain page after the update, got '${KEYCHAIN_PAGE}'"
 fi
 
-if [[ "$HAS_KEY" == "1" && "${STORE_ROWS:-0}" -ge 1 ]]; then
-  vm_pass "Clipboard history preserved across update (rows=${STORE_ROWS}, blobKey present)"
+if [[ "$HAS_KEY" == "1" && "$ROWS_BEFORE" -ge 3 && "${STORE_ROWS:-0}" -ge "$ROWS_BEFORE" ]]; then
+  vm_pass "Clipboard history preserved across update (${ROWS_BEFORE} -> ${STORE_ROWS} clips, blobKey present)"
 else
-  vm_fail "History not preserved after update (has_key=${HAS_KEY}, store_rows=${STORE_ROWS})"
+  vm_fail "History not preserved after update (has_key=${HAS_KEY}, clips ${ROWS_BEFORE} -> ${STORE_ROWS})"
 fi
 
 if [[ "$AX_OK" == "true" ]]; then
   vm_pass "AXIsProcessTrusted() == true after update"
 else
   vm_fail "AXIsProcessTrusted() returned '${AX_OK}' after update"
+fi
+
+# macOS keeps an app's Accessibility grant and Keychain access only while its designated requirement stays the same.
+REQUIREMENT_AFTER="$(vm_ssh "$CLONE_NAME" codesign -d -r- /Applications/Pesto.app 2>/dev/null)"
+if [[ -n "$REQUIREMENT_BEFORE" && "$REQUIREMENT_AFTER" == "$REQUIREMENT_BEFORE" ]]; then
+  vm_pass "The update has the same designated requirement: ${REQUIREMENT_AFTER}"
+else
+  vm_fail "The designated requirement changed: '${REQUIREMENT_BEFORE}' -> '${REQUIREMENT_AFTER}'"
 fi
 
 vm_finish

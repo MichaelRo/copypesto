@@ -146,10 +146,10 @@ final class StoreFilmTests: StoreSetCase {
             XCTAssertTrue(note.waitForExistence(timeout: timeout), app.debugDescription)
             Thread.sleep(forTimeInterval: 1)
             // Below the title bar, which the text's frame reaches under.
-            let line = note.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 60, dy: 84))
-            touch(line)
+            let line = CGVector(dx: 60, dy: 84)
+            touch(note, at: line)
             let paste = app.menuItems["Paste"].firstMatch
-            if !paste.waitForExistence(timeout: 1) { touch(line) }
+            if !paste.waitForExistence(timeout: 1) { touch(note, at: line) }
             XCTAssertTrue(paste.waitForExistence(timeout: timeout), app.debugDescription)
             touch(paste)
             Thread.sleep(forTimeInterval: 1)
@@ -184,15 +184,18 @@ final class StoreFilmTests: StoreSetCase {
         Thread.sleep(forTimeInterval: 0.6)
     }
 
-    /// A tap on a card opens it. A card speaks as one element, so its button is touched where it is drawn. The place
-    /// comes from the card's frame: a coordinate's `screenPoint` stays upright on an iPad held sideways.
+    /// A tap on a card opens it. A card speaks as one element, so its button is touched where it is drawn.
     private func touchCopyButton(of card: XCUIElement) {
         XCTAssertTrue(card.waitForExistence(timeout: timeout))
-        let corner = CGVector(dx: 0.9, dy: 0.9)
-        let frame = card.frame
-        let origin = CGPoint(x: frame.minX + frame.width * corner.dx, y: frame.minY + frame.height * corner.dy)
-        say("touch", CGRect(origin: origin, size: .zero))
-        card.coordinate(withNormalizedOffset: corner).tap()
+        let size = card.frame.size
+        touch(card, at: CGVector(dx: size.width * 0.9, dy: size.height * 0.9))
+    }
+
+    /// The place comes from the element's frame: a coordinate's `screenPoint` stays upright on an iPad held sideways.
+    private func touch(_ target: XCUIElement, at offset: CGVector) {
+        let origin = target.frame.origin
+        say("touch", CGRect(x: origin.x + offset.dx, y: origin.y + offset.dy, width: 0, height: 0))
+        target.coordinate(withNormalizedOffset: .zero).withOffset(offset).tap()
         Thread.sleep(forTimeInterval: 0.6)
     }
 

@@ -293,7 +293,7 @@ private extension MarketingSeed.Clip {
         case .clay: "#C85A32"
         case .git: "git log --oneline -n 10 --graph"
         case .swiftDocs: "https://copypesto.net/docs/shortcuts/"
-        case .standup: "Train to Genoa 9:12, platform 4. Window seats, coach 6."
+        case .standup: "Train to Genoa 9:12 AM, platform 4. Window seats, coach 6."
         case .designFile: "file:///Users/demo/Design/Design-Tokens-v2.json"
         case .groceries: "No blender. She will know."
         case .invitation: "Pesto night at Dana's, Friday at 7:00 pm. Bring the basil and pecorino."

@@ -15,6 +15,7 @@
 # Prints, per history and drive: commit time per step (p50, p95, max) and how many view bodies ran per step.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+source scripts/uitest-command.sh
 export DEVELOPER_DIR=${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}
 LABEL=${1:-$(git rev-parse --abbrev-ref HEAD | tr '/' '-')}
 IDENTITY="Pesto Development"
@@ -39,10 +40,6 @@ codesign -f -s "$IDENTITY" --entitlements Sources/ImageDecoder/PestoImageDecoder
 codesign -f -s "$IDENTITY" --entitlements Sources/Controls/PestoControls.entitlements \
   "$APP/Contents/PlugIns/PestoControls.appex" > /dev/null 2>&1
 codesign -f -s "$IDENTITY" --entitlements Sources/Resources/Pesto.entitlements "$APP" > /dev/null 2>&1
-
-enqueue() { # <work dir> <command>
-  printf '%s' "$2" > "$1/commands/$(printf '%020d' "$(python3 -c 'import time;print(time.monotonic_ns())')")-$(uuidgen).cmd"
-}
 
 FAILED=0
 PID=""
@@ -127,7 +124,7 @@ for seed in ${SEEDS:-imported mixed large}; do
   TRACE_PID=""
   for _ in $(seq 1 900); do [ -f "$W/ready.json" ] && break; sleep 1; done
   [ -f "$W/ready.json" ] || { echo "== $seed: the app never became ready" >&2; FAILED=1; kill "$PID" 2>/dev/null || true; wait "$PID" 2>/dev/null || true; PID=""; rm -rf "$W"; continue; }
-  enqueue "$W" showOverlay
+  uitest_command "$W" showOverlay
   sleep 8
   PREV_LINES=$(wc -l < "$W/perf-timeline.tsv" 2>/dev/null || echo 0)
   QUIET_STREAK=0
@@ -157,10 +154,13 @@ for seed in ${SEEDS:-imported mixed large}; do
         TRACE_PID=$!
         sleep 5
       fi
-      enqueue "$W" "$drive"
+      uitest_command "$W" "$drive"
       for _ in $(seq 1 120); do [ -f "$W/bench-done" ] && break; sleep 1; done
       if [ ! -f "$W/bench-done" ]; then
         echo "== $seed/$drive: did not finish in 120 s" >&2
+        # "received" in this log tells a command the app never read from a shelf that stopped.
+        echo "-- commands the app read:" >&2
+        tail -5 "$W/commands.log" >&2 || true
         if [ -n "${TRACE_PID:-}" ]; then
           kill -INT "$TRACE_PID" 2>/dev/null || true
           wait "$TRACE_PID" 2>/dev/null || true

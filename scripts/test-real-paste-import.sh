@@ -8,6 +8,7 @@
 # Usage: scripts/test-real-paste-import.sh [clip-count] [budget-in-MB]
 set -euo pipefail
 cd "$(dirname "$0")/.."
+source scripts/uitest-command.sh
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
 
 CLIP_COUNT="${1:-1500}"
@@ -81,7 +82,7 @@ launch_and_measure() {
   PID=$!
   for _ in $(seq 1 30); do [ -f "$pass_work/ready.json" ] && break; sleep 1; done
   [ -f "$pass_work/ready.json" ] || { tail -n 30 "$OUT/app-$pass.log" >&2 || true; echo "test-real-paste-import: Pesto never became ready ($pass)" >&2; exit 1; }
-  printf '%s' "openSettingsAtData" >"$pass_work/commands/$(printf '%020d' "$(python3 -c 'import time;print(time.monotonic_ns())')")-$(uuidgen).cmd"
+  uitest_command "$pass_work" openSettingsAtData
   sleep 3
   local line mb
   line="$(footprint "$PID" 2>/dev/null | grep -m1 -E 'Footprint:' || true)"

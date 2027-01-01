@@ -5,7 +5,15 @@ import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
-import { ascFetch, findApp, findLibrary, listAll, tokenFromEnvironment, uploadChunked } from "./app-store-connect.mjs";
+import {
+  ascFetch,
+  findApp,
+  findEditableLocalization,
+  findLibrary,
+  listAll,
+  tokenFromEnvironment,
+  uploadChunked,
+} from "./app-store-connect.mjs";
 import { isStored, probe, sendVideo, waitUntilProcessed } from "./upload-app-store-previews.mjs";
 
 const root = path.resolve(import.meta.dirname, "..");
@@ -59,6 +67,57 @@ export async function uploadMotion(
   const id = stored?.id ?? (await sendVideo(item, { libraryId, fetchFn, chunkUploader, token }));
   await waitUntilProcessed(item, id, { fetchFn, token, wait, tries });
   log(`${stored ? "Already in the library" : "Uploaded"}: ${item.fileName} (${item.referenceName})`);
+  return id;
+}
+
+const HEADER = { placementType: "PRODUCT_PAGE_HEADER_ASSET", placementGroup: "DEFAULT_PROFILE" };
+const LIBRARY_TYPES = { image: "appAssetLibraryImages", video: "appAssetLibraryVideos" };
+
+export function buildHeaderPlacement(localizationId, kind, id) {
+  return {
+    data: {
+      type: "appAssetLibraryPlacements",
+      attributes: HEADER,
+      relationships: {
+        [kind]: { data: { type: LIBRARY_TYPES[kind], id } },
+        appStoreVersionLocalization: { data: { type: "appStoreVersionLocalizations", id: localizationId } },
+      },
+    },
+  };
+}
+
+/** The header holds one asset, so the one in it leaves first and comes back if Apple refuses the video. */
+export async function placeHeader(videoId, { localizationId, token, ascFetch: fetchFn, log = console.log }) {
+  const place = (kind, id) =>
+    fetchFn(token, "/v1/appAssetLibraryPlacements", {
+      method: "POST",
+      body: JSON.stringify(buildHeaderPlacement(localizationId, kind, id)),
+    });
+  const inHeader = await listAll(
+    fetchFn,
+    token,
+    `/v1/appStoreVersionLocalizations/${localizationId}/placements?filter[placementType]=${HEADER.placementType}&limit=50`
+  );
+  if (inHeader.length > 1) throw new Error(`Expected at most one asset in the header, found ${inHeader.length}`);
+  let before;
+  for (const { id } of inHeader) {
+    const { image, video } = (await fetchFn(token, `/v1/appAssetLibraryPlacements/${id}?include=image,video`)).data
+      .relationships;
+    if (video?.data?.id === videoId) {
+      log("Already in the product page header");
+      return;
+    }
+    before = image?.data ? ["image", image.data.id] : ["video", video?.data?.id];
+    if (!before[1]) throw new Error(`Cannot tell what is in the header now (placement ${id}), so it stays`);
+    await fetchFn(token, `/v1/appAssetLibraryPlacements/${id}`, { method: "DELETE" });
+  }
+  try {
+    await place("video", videoId);
+  } catch (error) {
+    if (before) await place(...before);
+    throw error;
+  }
+  log(`Placed in the product page header${before ? `, in place of an earlier ${before[0]}` : ""}`);
 }
 
 async function main() {
@@ -75,8 +134,13 @@ async function main() {
   }
   const app = await findApp(ascFetch, token, process.env.ASC_BUNDLE_ID || "net.copypesto.pesto");
   const library = await findLibrary(ascFetch, token, app.id);
-  await uploadMotion(item, { libraryId: library.id, token, ascFetch, uploadChunked });
-  console.log("Done. Choose it for the product page header in App Store Connect.");
+  const { version, localization } = await findEditableLocalization(ascFetch, token, app.id, {
+    locale: process.env.ASC_LOCALE || "en-US",
+    version: process.env.ASC_VERSION || "",
+  });
+  console.log(`Using iOS version ${version.attributes.versionString} (${version.attributes.appStoreState})`);
+  const videoId = await uploadMotion(item, { libraryId: library.id, token, ascFetch, uploadChunked });
+  await placeHeader(videoId, { localizationId: localization.id, token, ascFetch });
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

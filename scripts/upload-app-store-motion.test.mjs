@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { MOTION_SPEC, motionProblems, uploadMotion } from "./upload-app-store-motion.mjs";
+import { MOTION_SPEC, motionProblems, placeHeader, uploadMotion } from "./upload-app-store-motion.mjs";
 
 const info = (video = {}, format = {}, more = []) => ({
   streams: [{ codec_type: "video", codec_name: "h264", width: 3840, height: 1646, avg_frame_rate: "30/1", ...video }, ...more],
@@ -58,4 +58,50 @@ test("a new moving header is sent as a creative asset and waited for", async () 
 test("the same moving header is not sent twice", async () => {
   const stored = [{ id: "vid-1", attributes: { referenceName: item.referenceName, state: "APPROVED" } }];
   assert.ok(!(await run(stored)).includes("POST /v1/appAssetLibraryVideos"));
+});
+
+/** The product page header, holding what `assets` says: a list of ["image" or "video", id]. */
+const header = (assets, { refuses } = {}) => {
+  const held = assets.map(([kind, id], index) => ({ id: `p${index}`, kind, asset: id }));
+  return {
+    held,
+    ascFetch: async (_token, url, init = {}) => {
+      if (init.method === "DELETE") return void held.splice(held.findIndex((p) => url.endsWith(`/${p.id}`)), 1);
+      if (init.method === "POST") {
+        const { relationships, attributes } = JSON.parse(init.body).data;
+        assert.equal(attributes.placementType, "PRODUCT_PAGE_HEADER_ASSET");
+        assert.equal(held.length, 0, "the header holds one asset");
+        const kind = relationships.video ? "video" : "image";
+        if (relationships[kind].data.id === refuses) throw new Error("refused");
+        held.push({ id: "new", kind, asset: relationships[kind].data.id });
+        return { data: {} };
+      }
+      if (url.includes("/placements?")) return { data: held.map(({ id }) => ({ id })) };
+      const placement = held.find((p) => url.includes(`/${p.id}?`));
+      const data = { type: "", id: placement.asset };
+      return { data: { relationships: { image: { data: null }, video: { data: null }, [placement.kind]: { data } } } };
+    },
+  };
+};
+const place = (asc) => placeHeader("vid-1", { localizationId: "loc", token: "tok", ascFetch: asc.ascFetch, log: () => {} });
+const shown = (asc) => asc.held.map((p) => [p.kind, p.asset]);
+
+test("the video goes into the header, in place of the still picture", async () => {
+  for (const before of [[], [["image", "img-1"]], [["video", "vid-0"]]]) {
+    const asc = header(before);
+    await place(asc);
+    assert.deepEqual(shown(asc), [["video", "vid-1"]]);
+  }
+});
+
+test("a header that already has the video is left alone", async () => {
+  const asc = header([["video", "vid-1"]]);
+  await place(asc);
+  assert.equal(asc.held[0].id, "p0");
+});
+
+test("the earlier header comes back when Apple refuses the video", async () => {
+  const asc = header([["image", "img-1"]], { refuses: "vid-1" });
+  await assert.rejects(place(asc), /refused/);
+  assert.deepEqual(shown(asc), [["image", "img-1"]]);
 });

@@ -100,6 +100,7 @@ check-signing:
 # quits any Pesto that is running, so it refuses to quit one that is not a development build of this checkout.
 .PHONY: check-other-pesto
 check-other-pesto:
+	@scripts/with-locks.sh screen -- true
 	@for pid in $$(pgrep -x Pesto); do \
 		exe=$$(ps -p $$pid -o comm=); \
 		case "$$exe" in */CoreSimulator/*) continue ;; esac; \
@@ -175,10 +176,14 @@ UI_SIGNING = $(if $(CI),$(AD_HOC_SIGNING),$(if $(shell security find-identity -v
 
 .PHONY: marketing-images
 marketing-images: generate ## [Maintenance] Take the website screenshots into .build/marketing/ (the website repo copies them from there); quit other apps first
+	scripts/with-locks.sh heavy screen -- $(MAKE) marketing-images-unlocked
+
+.PHONY: marketing-images-unlocked
+marketing-images-unlocked:
 	@# A test that fails (the Ask picture needs Apple Intelligence) must not stop the pictures that were taken from
 	@# being exported; the run still ends with the tests' own status.
 	@status=0; \
-	$(XCODEBUILD) $(UI_SIGNING) $(MARKETING_TESTS) test || status=$$?; \
+	env $(XCODEBUILD) $(UI_SIGNING) $(MARKETING_TESTS) test || status=$$?; \
 	scripts/export-marketing-images.sh; \
 	exit $$status
 
@@ -243,8 +248,12 @@ teaser: generate ## [Maintenance] Retake the film's frames, then render, mix and
 
 .PHONY: marketing-loops
 marketing-loops: generate ## [Maintenance] Take the frames of the website's scenes into .build/marketing/loops/ and make the MP4, WebM and GIF for the README and launch posts in .build/marketing/video/ (needs ffmpeg and gifski); quit other apps first
+	scripts/with-locks.sh heavy screen -- $(MAKE) marketing-loops-unlocked
+
+.PHONY: marketing-loops-unlocked
+marketing-loops-unlocked:
 	@status=0; \
-	$(XCODEBUILD) $(UI_SIGNING) -only-testing:PestoUITests/MarketingLoopTests test || status=$$?; \
+	env $(XCODEBUILD) $(UI_SIGNING) -only-testing:PestoUITests/MarketingLoopTests test || status=$$?; \
 	scripts/export-marketing-images.sh; \
 	scripts/encode-marketing-loops.sh; \
 	exit $$status
@@ -252,7 +261,8 @@ marketing-loops: generate ## [Maintenance] Take the frames of the website's scen
 .PHONY: capture-real
 capture-real: generate ## [Maintenance] Retake the Touch ID lock and the Ask pictures with the real Touch ID view and the on-device model (needs Touch ID and Apple Intelligence; stay at the Mac; docs/testing.md)
 	@status=0; \
-	TEST_RUNNER_PESTO_REAL_DEVICE_CAPTURE=1 $(XCODEBUILD) $(UI_SIGNING) -only-testing:PestoUITests/RealDeviceCaptureTests test || status=$$?; \
+	scripts/with-locks.sh heavy screen -- env TEST_RUNNER_PESTO_REAL_DEVICE_CAPTURE=1 $(XCODEBUILD) $(UI_SIGNING) -only-testing:PestoUITests/RealDeviceCaptureTests test || status=$$?; \
+	[ $$status -ne 75 ] || exit 75; \
 	scripts/export-real-device-images.sh; \
 	exit $$status
 
@@ -400,26 +410,38 @@ upload-mobile: ## [Release] Upload .build/xcode-ios-app/Pesto-iOS.xcarchive to A
 		-authenticationKeyIssuerID "$(ASC_ISSUER_ID)"
 
 .PHONY: test-mobile
-test-mobile: MOBILE_SCHEME = PestoMobileCITests
 test-mobile: generate ## [Test] Run the iOS unit tests on an iPhone and then an iPad simulator
+	scripts/with-locks.sh heavy -- $(MAKE) test-mobile-unlocked
+
+.PHONY: test-mobile-unlocked
+test-mobile-unlocked: MOBILE_SCHEME = PestoMobileCITests
+test-mobile-unlocked:
 	$(XCODEBUILD_MOBILE) -destination 'platform=iOS Simulator,name=$(IPHONE_SIMULATOR)' test
 	$(XCODEBUILD_MOBILE) -destination 'platform=iOS Simulator,name=$(IPAD_SIMULATOR)' test
 
 .PHONY: test-mobile-ui
 test-mobile-ui: generate ## [Test] Run the iOS UI smoke tests on an iPhone and then an iPad simulator, one at a time
+	scripts/with-locks.sh heavy -- $(MAKE) test-mobile-ui-unlocked
+
+.PHONY: test-mobile-ui-unlocked
+test-mobile-ui-unlocked:
 	$(XCODEBUILD_MOBILE) -destination 'platform=iOS Simulator,name=$(IPHONE_SIMULATOR)' -only-testing:PestoMobileUITests test
 	$(XCODEBUILD_MOBILE) -destination 'platform=iOS Simulator,name=$(IPAD_SIMULATOR)' -only-testing:PestoMobileUITests test
 
 .PHONY: test
 test: generate ## [Test] Run integration tests via xcodebuild (snapshot + UI tests skipped)
 	-@caffeinate -u -t 3
-	caffeinate -dis env $(XCODEBUILD) \
+	scripts/with-locks.sh heavy screen -- caffeinate -dis env $(XCODEBUILD) \
 		-skip-testing:PestoSnapshotTests \
 		-skip-testing:PestoUITests \
 		test
 
 .PHONY: test-snapshots
 test-snapshots: generate ## [Test] Record/verify snapshot baselines (only on the macOS in Tests/PestoSnapshotTests/baseline-macos; run locally)
+	scripts/with-locks.sh heavy screen -- $(MAKE) test-snapshots-unlocked
+
+.PHONY: test-snapshots-unlocked
+test-snapshots-unlocked:
 	@scripts/snapshot-os.sh || { [ "$$PESTO_SNAPSHOT_OS_OVERRIDE" = 1 ] || { echo "Run on the recorded macOS, or re-record on this one with PESTO_SNAPSHOT_OS_OVERRIDE=1 and update baseline-macos"; exit 1; }; }
 	DEVELOPER_DIR=$(DEVELOPER_DIR) xcodebuild \
 		-project Pesto.xcodeproj \
@@ -433,7 +455,7 @@ test-snapshots: generate ## [Test] Record/verify snapshot baselines (only on the
 .PHONY: test-ui
 test-ui: generate ## [Test] Run XCUITest flows (PestoUITests target)
 	-@caffeinate -u -t 3
-	caffeinate -dis env $(XCODEBUILD) $(UI_SIGNING) -only-testing:PestoUITests test
+	scripts/with-locks.sh heavy screen -- caffeinate -dis env $(XCODEBUILD) $(UI_SIGNING) -only-testing:PestoUITests test
 
 .PHONY: lint
 lint: ## [Develop] Check formatting (swiftformat) and lint (swiftlint --strict)
@@ -543,6 +565,10 @@ bench-latency: ## [Benchmarks] Measure paste and copy latency per kind of clip w
 
 .PHONY: bench-undo
 bench-undo: generate ## [Benchmarks] Measure what Undo costs over a 5,000-clip store (recording, restoring, edits, the full stack's memory); prints PERF lines and fails over budget
+	scripts/with-locks.sh heavy screen -- $(MAKE) bench-undo-unlocked
+
+.PHONY: bench-undo-unlocked
+bench-undo-unlocked:
 	@mkdir -p $(BUILD_DIR)
 	caffeinate -dis env $(XCODEBUILD) \
 		-only-testing:PestoTests/UndoPerformanceTests \
@@ -551,8 +577,12 @@ bench-undo: generate ## [Benchmarks] Measure what Undo costs over a 5,000-clip s
 
 .PHONY: bench-sync
 bench-sync: ## [Benchmarks] Measure what sync costs over 5,000 clips (a copy with it off and on, the first send and receive, an idle pass); prints PERF lines and fails over budget
+	scripts/with-locks.sh heavy -- $(MAKE) bench-sync-unlocked
+
+.PHONY: bench-sync-unlocked
+bench-sync-unlocked:
 	@mkdir -p $(BUILD_DIR)
-	DEVELOPER_DIR=$(DEVELOPER_DIR) PESTO_SYNC_PERF_CLIPS=5000 swift test --filter SyncPerformanceTests 2>&1 | tee $(BUILD_DIR)/bench-sync.log | grep -E "PERF|error:|Test run with|✘"
+	env DEVELOPER_DIR=$(DEVELOPER_DIR) PESTO_SYNC_PERF_CLIPS=5000 swift test --filter SyncPerformanceTests 2>&1 | tee $(BUILD_DIR)/bench-sync.log | grep -E "PERF|error:|Test run with|✘"
 
 .PHONY: bench-shelf
 bench-shelf: ## [Benchmarks] Measure an arrow press, a held arrow and a collection switch (commit time, view bodies run, link previews on, stubbed) on an imported-shaped history; the Mac must be unlocked

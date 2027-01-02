@@ -9,6 +9,8 @@
 # mapping runs every UI suite, so the shortcut can only run more than needed, never silently less. Run the full
 # `scripts/verify.sh` once before merging.
 set -uo pipefail
+source "$(dirname "$0")/lib-lock.sh"
+take_locks heavy screen -- "$@"
 cd "$(dirname "$0")/.."
 export DEVELOPER_DIR=${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}
 BASE=${1:-main}

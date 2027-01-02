@@ -5,6 +5,8 @@
 #
 #   scripts/bench-scroll-cadence.sh [launches-per-variant] [seed]        # default 3, imported
 set -euo pipefail
+source "$(dirname "$0")/lib-lock.sh"
+take_locks heavy screen -- "$@"
 cd "$(dirname "$0")/.."
 source scripts/uitest-command.sh
 export DEVELOPER_DIR=${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}

@@ -51,9 +51,9 @@ step and the summary. Reading the logs is what costs time and tokens, so don't.
   from the result bundle. Open a log only for a failure whose line does not explain it.
 - The gate skips the suites that only draw pictures and film recordings (`MarketingScreenshotTests`, `DocScreenshotTests`, `ChapterFramesTests`, `WebFilmTests`, about 8 minutes): `make pictures` and `video/pictures/make.sh` run them. They judge no behavior.
 - Run the gate on a quiet desktop. XCUITest checks every open app's windows for interruptions on each query, so with an editor, terminals and chat windows open a status-menu test took 130 s instead of 17 s.
-- Start exactly one gate, and look first: `pgrep -f verify.sh`. A second `verify.sh` (or a `-only-testing` run) next to a running one locks the shared build database ("database is locked") and every step after it fails for no reason.
+- Start exactly one gate. With `mac-lock` a second one refuses to start ("One heavy job at a time", below); without it, look first: `pgrep -f verify.sh`. A second `verify.sh` (or a `-only-testing` run) next to a running one locks the shared build database ("database is locked") and every step after it fails for no reason.
 - The gate shuts each simulator down before it uses it (`scripts/shutdown-simulator.sh`). One left booted for days of test runs reaches its `cfprefsd`'s limit of 256 open files and then saves no settings, so a test that launches the app twice finds the first launch's choices gone. If that happens in a run of your own, `xcrun simctl shutdown` the simulator first.
-- To abandon a gate, kill the script, `caffeinate`, `xcodebuild` and `swift-frontend`, **and the test host it left running** (`pkill -f "xcode-profile.*Pesto.app/Contents/MacOS/Pesto"`); the next `verify.sh` refuses to start next to any running Pesto.
+- To abandon a gate, kill the script, `caffeinate`, `xcodebuild` and `swift-frontend`, **and the test host it left running** (`pkill -f "xcode-profile.*Pesto.app/Contents/MacOS/Pesto"`); the next `verify.sh` refuses to start next to any running Pesto. `mac-lock status` then shows whether something it started still holds a lock, with its pid.
 - The first step that fails (Core tests) ends the useful part of a run: read `failures.txt` at once, not at the end of the hour. A timing test ("a cancelled wait returns at once") fails when the Mac is busy with something else (a browser tab or a music player at 100% CPU); start the gate again before blaming code.
 - The first UI run after an unlock often fails with "Timed out while enabling automation mode". Re-run just the failed
   tests with `scripts/verify-rerun-failed.sh` (Pesto quit, as for the gate). It prints the same kind of summary and
@@ -75,6 +75,20 @@ each passed 770 iPhone tests. The timed verification step took 1,004, 1,031 and 
 parallelization disabled took 1,388, 1,514 and 1,411 seconds. Boot finished before the build in all three trial runs,
 but the median verification time increased from 17 minutes 11 seconds to 23 minutes 31 seconds. Keep the existing
 invocation. Measure queue time separately. One of the baseline jobs waited about 28 minutes for a runner.
+
+## One heavy job at a time
+
+A gate, a benchmark, a recording and a render spoil each other on one Mac. Scripts that do such work therefore start through `scripts/lib-lock.sh`, and `make` targets through `scripts/with-locks.sh`. Both use `mac-lock`, a small tool the maintainer keeps outside the repository at `~/.local/bin/mac-lock`. Without it, and on CI, everything runs as if the locks did not exist.
+
+| Lock | At a time | Taken by |
+|---|---|---|
+| `heavy` and `screen` | 1 | The gate with its hosted tests, `make test`, `make test-ui` and `make test-snapshots`, pictures, recordings, and benchmarks that open Pesto on the desktop |
+| `heavy` | 1 | iOS Simulator tests and recordings, `make bench-sync`, and `make bench-ios-device` |
+| `vm` | 2, or 1 beside a heavy job | `scripts/vm/` and `qa-vm`; none starts while memory is tight |
+
+- Builds, lint, the Core tests, `verify.sh --fast` and narrow test runs take no lock. Start a UI test by hand with `mac-lock run heavy screen -- xcodebuild …`.
+- A busy lock ends the script at once with exit code 75 and a line that starts with `mac-lock: BUSY`, the job that holds it, and the command that waits. Through `make` the script's 75 shows as `Error 75` and make itself ends with 2. `mac-lock status` shows every lock, and `MAC_LOCK=off` runs one command without them.
+- A new script that opens Pesto, or runs its UI or simulator tests, takes its locks before its first `cd`. `scripts/test_locks.py` fails if it doesn't.
 
 ## Latency and memory on a real target app (`make bench-latency`)
 

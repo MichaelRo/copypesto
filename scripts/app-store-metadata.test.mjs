@@ -25,7 +25,7 @@ test("whenKeywordsDuplicateTitleOrContainEmDash_thenValidationFails", () => {
   const base = parseEnglishDoc(docPath);
   const errors = [];
   validateAll(
-    { ...base, promo: "Search—everything", keywords: base.keywords.replace("private", "mac") },
+    { ...base, promo: "Search—everything", keywords: `paste,${base.name.split(/\W+/)[0]}` },
     {},
     msg => errors.push(msg)
   );

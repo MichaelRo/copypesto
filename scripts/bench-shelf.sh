@@ -14,6 +14,8 @@
 #
 # Prints, per history and drive: commit time per step (p50, p95, max) and how many view bodies ran per step.
 set -euo pipefail
+source "$(dirname "$0")/lib-lock.sh"
+take_locks heavy screen -- "$@"
 cd "$(dirname "$0")/.."
 source scripts/uitest-command.sh
 export DEVELOPER_DIR=${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}

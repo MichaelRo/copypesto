@@ -22,6 +22,8 @@
 # One-time machine setup for the UI tests: docs/testing.md.
 
 set -uo pipefail
+[[ -n "${VERIFY_PRINT_PLAN:-}" ]] || source "$(dirname "$0")/lib-lock.sh"
+ARGUMENTS=("$@")
 cd "$(dirname "$0")/.."
 
 # A sleeping display hangs the UI tests, so the whole run holds the Mac awake.
@@ -86,6 +88,24 @@ if [[ $SINCE_PASS -eq 1 && ($FAST -eq 1 || $SKIP_UI -eq 1 || $SCOPED -eq 1 || $L
   echo "verify.sh: --since-pass runs the whole gate and cannot be combined with a flag that runs part of it" >&2
   exit 2
 fi
+
+# The Core tests, lint and a build share the Mac; the rest needs its desktop, or at least its full speed.
+gate_locks() {
+  if [[ $SCOPED -eq 1 ]]; then
+    python3 scripts/verify_scope.py | python3 -c 'import json,sys
+plan = json.load(sys.stdin)
+print("heavy screen" if plan.get("run_hosted") or plan.get("run_ui") else "heavy" if plan.get("run_mobile") else "")' || echo "heavy screen"
+    return
+  fi
+  [[ $FAST -eq 1 || "$STAGE" == core ]] && return
+  [[ "$STAGE" == mobile ]] && echo "heavy" || echo "heavy screen"
+}
+if [[ -z "${VERIFY_PRINT_PLAN:-}" ]]; then
+  LOCKS="$(gate_locks)"
+  # shellcheck disable=SC2086
+  [[ -z "$LOCKS" ]] || take_locks $LOCKS -- ${ARGUMENTS[@]+"${ARGUMENTS[@]}"}
+fi
+
 if [[ $SINCE_PASS -eq 1 ]]; then
   if [[ -n "$(git status --porcelain 2>/dev/null)" ]]; then
     echo "verify.sh: --since-pass requires a clean working tree, new files included" >&2
@@ -273,7 +293,8 @@ import os, signal, subprocess, sys
 
 timeout = int(sys.argv[1])
 cmd = sys.argv[2:]
-proc = subprocess.Popen(cmd, start_new_session=True)
+# The job keeps the lock (scripts/lib-lock.sh) even if this script dies, so it gets the open descriptor too.
+proc = subprocess.Popen(cmd, start_new_session=True, close_fds=False)
 
 def forward(signum, _frame):
     try:
@@ -595,7 +616,8 @@ step_hosted_and_ui() {
   [[ -n "${CI:-}" ]] && ci_flag=(TEST_RUNNER_PESTO_CI=1 TEST_RUNNER_PESTO_DISABLE_TEXT_RECOGNITION=1)
   # A test host that dies of SIGTERM mid-run (2026-10-15, twice in 15 s) left no trace of what else was running:
   # sample the build and test processes so the next one can be matched against what was running (concurrent.log).
-  ( while true; do
+  # It ends with the gate, or a killed gate would leave it behind, holding the locks.
+  ( while kill -0 $$ 2>/dev/null; do
       { date '+%H:%M:%S'; pgrep -fl 'xcodebuild|swift-build|swift-frontend|bench-latency|Pesto' | cut -c1-140; } >>"$LOGS/concurrent.log"
       sleep 5
     done ) &

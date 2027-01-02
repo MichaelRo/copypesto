@@ -217,6 +217,8 @@ build with warnings as errors, the hosted and UI tests, the iOS app's tests on a
 `.build/ui-screenshots/`; it exits non-zero on any failure (`--fast` skips the UI tests). Setup, how the UI-test mode
 works, how to write a UI test and the manual checklist for what cannot be automated are in `docs/testing.md`.
 
+**Heavy jobs take a lock** (`scripts/lib-lock.sh`; `docs/testing.md`, "One heavy job at a time"). A script that ends with exit code 75 and `mac-lock: BUSY` did not run: another session holds the Mac. Wait for it or do other work; never delete a lock file, stop the other job or set `MAC_LOCK=off` to get past it.
+
 The git hooks (`.githooks/`) run only what takes seconds: formatting, lint and the decision index on commit, a secrets scan on push. They run no tests: run the tests of what you changed, and CI runs the rest. If `xcode-select -p` points to CommandLineTools rather than Xcode, prefix commands with `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer`.
 
 **`main` requires `verify` on every pull request** (`docs/development.md`, "Merging"): `verify` runs on every code pull request (including stacked branches) and pushes to `main`. Retargeting a stacked pull request to `main` also triggers `retarget.yml` so `main`'s ruleset gets a fresh `verify` check on the head commit. Run `make setup-merge-drivers` once per clone: String Catalogs then merge entry by entry and the ADR index keeps both sides' rows; merge `main` into a branch locally rather than through GitHub's conflict editor.

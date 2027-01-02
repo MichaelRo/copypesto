@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: MIT
 set -euo pipefail
+source "$(dirname "$0")/lib-lock.sh"
+take_locks heavy screen -- "$@"
 cd "$(dirname "$0")/.."
 case "${PESTO_MOVIE_APPEARANCE:-light}" in
     light|dark) export TEST_RUNNER_PESTO_MOVIE_APPEARANCE="${PESTO_MOVIE_APPEARANCE:-light}" ;;

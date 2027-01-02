@@ -8,6 +8,8 @@
 #
 #   scripts/bench-sustained.sh [sweeps] [seed]   # default 60 sweeps, realistic (PESTO_UITEST_REALISTIC_COUNT=5000)
 set -euo pipefail
+source "$(dirname "$0")/lib-lock.sh"
+take_locks heavy screen -- "$@"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 cd "$HERE/.."
 source scripts/uitest-command.sh

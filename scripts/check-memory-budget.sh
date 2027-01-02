@@ -12,6 +12,8 @@
 # walked to its last clip, so every 480-pixel thumbnail is drawn once (P-06).
 # --idle-cpu: measures 30 s idle CPU (< 0.5% default) with SyncFolderWatcher active.
 set -euo pipefail
+source "$(dirname "$0")/lib-lock.sh"
+take_locks heavy screen -- "$@"
 cd "$(dirname "$0")/.."
 source scripts/uitest-command.sh
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"

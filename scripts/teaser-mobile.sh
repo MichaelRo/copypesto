@@ -4,6 +4,8 @@
 # and exports them into copypesto-website/video/teaser/public/frames/mobile/{light,dark}/.
 #   scripts/teaser-mobile.sh [--website DIR]
 set -euo pipefail
+source "$(dirname "$0")/lib-lock.sh"
+take_locks heavy -- "$@"
 cd "$(dirname "$0")/.."
 
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"

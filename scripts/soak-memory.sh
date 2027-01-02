@@ -10,6 +10,8 @@
 #
 # Usage: scripts/soak-memory.sh [cycles] [budget-in-MB]
 set -euo pipefail
+source "$(dirname "$0")/lib-lock.sh"
+take_locks heavy screen -- "$@"
 cd "$(dirname "$0")/.."
 source scripts/uitest-command.sh
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"

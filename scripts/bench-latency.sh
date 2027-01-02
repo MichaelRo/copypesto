@@ -11,6 +11,8 @@
 # The clipboard is saved first and put back at the end, even on Ctrl-C. Needs: Pesto quit, the Mac unlocked, awake and
 # left alone for about five minutes, and Accessibility for the app that runs this script (it posts key events).
 set -euo pipefail
+source "$(dirname "$0")/lib-lock.sh"
+take_locks heavy screen -- "$@"
 cd "$(dirname "$0")/.."
 FAILED=0
 export DEVELOPER_DIR=${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}

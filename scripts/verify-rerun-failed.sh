@@ -6,6 +6,8 @@
 #
 #   scripts/verify-rerun-failed.sh [.build/verify/<run>]
 set -uo pipefail
+source "$(dirname "$0")/lib-lock.sh"
+take_locks heavy screen -- "$@"
 cd "$(dirname "$0")/.."
 
 if [[ -z "${VERIFY_CAFFEINATED:-}" ]] && command -v caffeinate >/dev/null; then

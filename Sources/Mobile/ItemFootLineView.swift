@@ -123,4 +123,7 @@ extension EnvironmentValues {
     @Entry var cardShowsMarkDot = true
     /// Room the foot line leaves at its end for the card's Copy button (`CardCopyButton`).
     @Entry var cardFootReserve: CGFloat = 0
+    /// Room the card's content leaves at its top end for the pick badge while clips are being picked. The card's own
+    /// buttons step aside there too: a tap anywhere picks.
+    @Entry var cardPickReserve: CGFloat = 0
 }

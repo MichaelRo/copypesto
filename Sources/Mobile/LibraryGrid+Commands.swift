@@ -164,7 +164,7 @@ extension LibraryGrid {
                   canRunGridCommand(),
                   !appState.secretReveal.isContentCovered,
                   lockedScope == nil,
-                  !library.selectedClipIDs.isEmpty else { return }
+                  !library.selection.isEmpty else { return }
             let lock = appState.secretReveal.collectionLock(locked: lockedCollectionsStored)
             let selected = MobileSelectionBar.selectedItems(library.selection, in: store).filter { lock.admits(
                 collectionID: $0.collectionID,

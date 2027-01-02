@@ -353,7 +353,8 @@ struct MacPR5CollectionRailTests {
         scrollToStartToken: Int = 0,
         scrollRequest: ShelfScrollRequest? = nil,
         revision: Int = 1,
-        animates: Bool = false
+        animates: Bool = false,
+        selection: GridSelection = GridSelection()
     )
     -> ShelfCollectionView.SnapshotState {
         ShelfCollectionView.SnapshotState(
@@ -365,7 +366,7 @@ struct MacPR5CollectionRailTests {
             isPrivacyBlurred: false,
             cardSize: cardSize,
             isRTL: isRTL,
-            selection: GridSelection(),
+            selection: selection,
             flashedID: nil,
             suggestedID: nil,
             revealedCoverIDs: [],
@@ -418,7 +419,7 @@ struct MacPR5CollectionRailTests {
         ShelfCardCellModel.Configuration(
             item: item,
             index: index,
-            isSelected: false,
+            pickNumber: nil,
             hasSelection: false,
             isFlashing: false,
             isSuggested: false,
@@ -481,11 +482,34 @@ extension MacPR5CollectionRailTests {
                 ThumbnailCache.shared.remove(for: item.id)
             }
             for cell in harness.collectionView.visibleItems() {
-                (cell as? ShelfCollectionItem)?.cellModel?.isSelected = true
+                (cell as? ShelfCollectionItem)?.cellModel?.pickNumber = 1
             }
             try await Task.sleep(for: .milliseconds(200))
             #expect(try blankCards() == 0, "step \(step)")
         }
+    }
+
+    @Test("When a picked clip is taken out, then the other cards on the rail show their new numbers")
+    func whenAPickIsTakenOut_thenTheOtherCardsAreRenumbered() throws {
+        let harness = try makeRailHarness(itemCount: 40)
+        defer { harness.coordinator.teardown() }
+        let ids = harness.items.map(\.id)
+        func numbers(picking picked: [UUID]) throws -> [Int?] {
+            harness.coordinator.apply(
+                state: makeSnapshotState(
+                    items: harness.items, cardSize: harness.cardSize, selection: GridSelection(picked)
+                ),
+                scrollView: harness.scrollView, collectionView: harness.collectionView
+            )
+            harness.collectionView.layoutSubtreeIfNeeded()
+            return try (0..<3).map { index in
+                let cell = harness.collectionView.item(at: IndexPath(item: index, section: 0))
+                return try #require((cell as? ShelfCollectionItem)?.cellModel).pickNumber
+            }
+        }
+
+        #expect(try numbers(picking: [ids[0], ids[2], ids[1]]) == [1, 3, 2])
+        #expect(try numbers(picking: [ids[2], ids[1]]) == [nil, 2, 1])
     }
 
     @Test("When a clip on screen is pinned or edited, then an SVG card loads the picture it let go of")
@@ -525,7 +549,7 @@ extension MacPR5CollectionRailTests {
         try await Task.sleep(for: .milliseconds(300))
         // The shared cache hides a card that lost its own picture, so it goes before the card draws again.
         ThumbnailCache.shared.remove(for: item.id)
-        cell.cellModel?.isSelected = true
+        cell.cellModel?.pickNumber = 1
         try await Task.sleep(for: .milliseconds(200))
 
         cell.view.layoutSubtreeIfNeeded()

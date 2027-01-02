@@ -171,7 +171,7 @@ extension ClipboardCard {
                 fill: fill,
                 swatchColor: detectedColor ?? Color.purple.opacity(0.5),
                 cornerRadius: 12,
-                avoidsTopTrailingBadge: isSelected || hasSelection
+                badgeRoom: pickBadgeRoom
             )
             contentFirstChrome(
                 MetaLineStyle(over: over),

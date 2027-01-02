@@ -51,6 +51,7 @@ enum MobileSeed {
     static func runIfAsked(state: MobileAppState, configuration: RuntimeConfiguration = .current) async {
         guard configuration.mode == .uiTest, configuration.seed != .empty,
               let service = state.storageService else { return }
+        defer { tellTheTestItIsDone() }
         if configuration.seed == .realistic {
             await seedRealistic(state, service: service)
         } else {
@@ -448,3 +449,13 @@ enum MobileSeed {
     }
 }
 #endif
+
+extension MobileSeed {
+    /// The cards are on screen before the pin, the collection and the pictures are, and a test that taps in between
+    /// fails now and then.
+    private static func tellTheTestItIsDone() {
+        guard let session = ProcessInfo.processInfo.environment["PESTO_UITEST_SESSION"] else { return }
+        let name = CFNotificationName("pesto.uitest.seeded.\(session)" as CFString)
+        CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), name, nil, nil, true)
+    }
+}

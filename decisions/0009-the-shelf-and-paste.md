@@ -36,6 +36,12 @@ so the watcher never re-ingests Pesto's own writes. Pasted secrets use `AppState
 - **Clips keep the order they were picked in** (`GridSelection.inPickOrder`), wherever they stand on the shelf: Paste One
   by One, Paste All and Copy follow it. ⌘A adds the rest in the shelf's order; a clip picked again goes last.
   iPhone and iPad keep the same order, and a finger that drags over cards picks them in the order it touched them.
+  A drag of several clips carries them in that order too, whichever card it starts from.
+- **A picked card shows its place, not a checkmark** (`PickBadge`), from the first pick, so the order is seen before
+  anything is pasted. The numbers close up when a clip is taken out. The badge is a circle that widens with the digits.
+  On a card that a picture or a color fills it has a ring, because its own green would vanish there. The ⌘1–⌘9 labels dim
+  while clips are picked, so they do not compete with the place, and the shortcuts keep working. A covered card keeps its
+  number: it says nothing of the content.
 - **One capsule at a time under the cards (`ShelfBottomSlot`):** Undo, then a suggestion, a notice, the click hint. While
   the selection bar shows, only Undo stays, at the leading edge.
 - **Three-zone Find bar** (one 28 pt row inside the 46 pt command block, moving zero cards:
@@ -63,7 +69,7 @@ so the watcher never re-ingests Pesto's own writes. Pasted secrets use `AppState
   (`AppState.copyRecognizedText`) so the copied text becomes its own new clip at the front while the picture stays put.
 
 **Paste stacks, Split to Stack & Advance Key:**
-- Two+ selected text/code clips offer **Paste All** (⌘P, joined by blank line) and **Paste One by One** (⇧⌘P), which
+- Two+ selected text/code clips offer **Paste All** (⌘P, one-line clips joined by a newline, longer ones by a blank line) and **Paste One by One** (⇧⌘P), which
   readies the next clip 300 ms after each user plain-⌘V via `StackPasteSession` (Accessibility + `usesSystemIntegrations`
   only; without Accessibility, the shelf hotkey advances). The watch ignores the ⌘V Pesto posts itself
   (`KeystrokeSynthesizer.isOwn`), and a ⌘V pressed before the next clip is ready does not move the stack on. The panel

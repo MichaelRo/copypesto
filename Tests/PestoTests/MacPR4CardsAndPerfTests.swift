@@ -118,10 +118,10 @@ struct MacPR4CardsAndPerfTests {
         #expect(fill.hasTranslucentAlpha)
         #expect(fill.alphaPercent == 40)
 
-        let normal = ColorSwatchBackdrop(fill: fill, swatchColor: .green.opacity(0.4), avoidsTopTrailingBadge: false)
-        let offset = ColorSwatchBackdrop(fill: fill, swatchColor: .green.opacity(0.4), avoidsTopTrailingBadge: true)
-        #expect(!normal.avoidsTopTrailingBadge)
-        #expect(offset.avoidsTopTrailingBadge)
+        let normal = ColorSwatchBackdrop(fill: fill, swatchColor: .green.opacity(0.4), badgeRoom: nil)
+        let offset = ColorSwatchBackdrop(fill: fill, swatchColor: .green.opacity(0.4), badgeRoom: 28)
+        #expect(normal.badgeRoom == nil)
+        #expect(offset.badgeRoom == 28)
 
         let host = NSHostingController(rootView: offset.frame(width: 200, height: 180))
         #expect(host.view.fittingSize.width == 200)

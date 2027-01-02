@@ -349,7 +349,9 @@ extension ClipboardCard {
                         shortcutKeycap(number)
                     }
                 }
-                .opacity(restingOpacity)
+                // At full strength it would be read as the same kind of number as the card's place among the picks.
+                .opacity(hasSelection ? restingOpacity * 0.4 : restingOpacity)
+                .animation(Motion.animation(.pestoQuick), value: hasSelection)
             }
             HStack(alignment: .center, spacing: 5) {
                 sourceTile

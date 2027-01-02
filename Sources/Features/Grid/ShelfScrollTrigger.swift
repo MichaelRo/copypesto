@@ -137,7 +137,7 @@ struct ShelfRailHostView: View {
                                     index: idx,
                                     isFocused: isFocused,
                                     revealsDetail: revealsDetail,
-                                    isSelected: selection.contains(item.id),
+                                    pickNumber: selection.number(of: item.id),
                                     hasSelection: !selection.isEmpty,
                                     isFlashing: flashedID == item.id,
                                     isSuggested: suggestedID == item.id,

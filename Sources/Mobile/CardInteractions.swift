@@ -10,8 +10,8 @@ struct CardDragSource: ViewModifier {
     func body(content: Content) -> some View {
         let isMultiSelectDrag = card.concealment.allowsDrag
             && card.library.isSelecting
-            && card.library.selectedClipIDs.contains(card.item.id)
-            && card.library.selectedClipIDs.count > 1
+            && card.library.selection.contains(card.item.id)
+            && card.library.selection.count > 1
         if isMultiSelectDrag {
             content.overlay {
                 MultiSelectDragOverlay(
@@ -94,6 +94,7 @@ struct CardAccessibility: ViewModifier {
             )
             .accessibilityAddTraits(.isButton)
             .accessibilityAddTraits(selecting && card.isSelected ? .isSelected : [])
+            .accessibilityValue(Text(verbatim: card.pickNumber.map { String(localized: "number \($0)") } ?? ""))
             .accessibilityAction { card.tap() }
             .modifier(OptionalAction(name: "Copy", isOffered: card.showsCopyButton) { card.copy() })
             .accessibilityAction(named: Text(card.appState.canEditTextLightweight(item) ? "Edit" : "Details")) {
@@ -203,7 +204,7 @@ struct SelectionAwareCard: View {
         ClipCard(
             item: item, width: width, height: height, collections: collections, isFocused: isFocused,
             collectionBadge: collectionBadge,
-            isSelected: library.isSelecting && library.selectedClipIDs.contains(item.id),
+            pickNumber: library.isSelecting ? library.selection.number(of: item.id) : nil,
             nsfwMode: nsfwMode, appearance: appearance, reorder: reorder, isDisplayed: isDisplayed, revision: revision
         )
         .equatable()

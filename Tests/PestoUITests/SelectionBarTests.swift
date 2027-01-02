@@ -46,6 +46,31 @@ final class SelectionBarTests: PestoUITestCase {
         }
     }
 
+    func test_pickedCards_whenOneIsTakenOut_thenTheOthersCloseUp() {
+        inBothAppearances { mode in
+            pick([0, 1, 2, 3, 4])
+            assertNumbers([1, 2, 3, 4, 5])
+            settle()
+            capture("selection-numbers-\(mode)")
+
+            (0..<3).forEach { _ in overlay.typeKey(.leftArrow, modifierFlags: []) }
+            overlay.typeKey(.space, modifierFlags: [])
+            assertNumbers([1, nil, 2, 3, 4])
+        }
+    }
+
+    private func assertNumbers(_ numbers: [Int?]) {
+        for (index, number) in numbers.enumerated() {
+            XCTAssertTrue(
+                waitForCondition {
+                    let value = (self.cards.element(boundBy: index).value as? String) ?? ""
+                    return number.map { value.contains("number \($0)") } ?? !value.contains("number")
+                },
+                "the card at \(index) shows \(number.map(String.init) ?? "no number")"
+            )
+        }
+    }
+
     func test_selectionBar_ofMixedClips_offersNoPasteAll() {
         inBothAppearances { mode in
             pick([1, 8])

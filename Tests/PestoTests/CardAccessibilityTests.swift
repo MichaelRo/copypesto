@@ -10,13 +10,13 @@ struct CardAccessibilityTests {
         type: ClipboardType = .text, source: String? = "Safari", preview: String = "hello",
         hidden: Bool = false, pinned: Bool = false, slot: Int? = nil, burns: Bool = false, expires: Date? = nil,
         tags: [String] = [], collection: String? = nil, remote: Bool = false, age: TimeInterval = 30,
-        selected: Bool = false, title: String? = nil, secret: SensitivityCategory? = nil, mark: String? = nil
+        number: Int? = nil, title: String? = nil, secret: SensitivityCategory? = nil, mark: String? = nil
     )
     -> CardAccessibility {
         CardAccessibility(
             type: type, sourceName: source, preview: preview, isHiddenSensitive: hidden, isPinned: pinned,
             hotkeySlot: slot, burnsAfterPaste: burns, expiresAt: expires, tags: tags, collectionName: collection,
-            isRemote: remote, age: age, isSelected: selected, title: title, secretCategory: secret, mark: mark
+            isRemote: remote, age: age, pickNumber: number, title: title, secretCategory: secret, mark: mark
         )
     }
 
@@ -86,11 +86,11 @@ struct CardAccessibilityTests {
     func value_listsState() {
         let spoken = card(
             pinned: true, slot: 3, burns: true, tags: ["work", "pesto"], collection: "Recipes", remote: true,
-            age: 300, selected: true
+            age: 300, number: 3
         )
 
         #expect(spoken.value == "pinned, control 3, burns after paste, 2 tags: work and pesto, in Recipes, "
-            + "from another device, 5 minutes ago, selected")
+            + "from another device, 5 minutes ago, selected, number 3")
     }
 
     @Test("a marked card says its color in the value, before the pin")
@@ -114,10 +114,22 @@ struct CardAccessibilityTests {
         #expect(CardAccessibility.spokenAge(seconds) == expected)
     }
 
+    @Test("a covered card still says its place among the picked clips, and nothing of its content")
+    @MainActor
+    func whenAPickedCardIsCovered_thenItsNumberIsSpoken() {
+        let item = ClipboardItem(
+            type: .text, previewText: "the surprise", contentHash: "c", byteSize: 12, deviceID: "d", sequenceNumber: 1
+        )
+        let picked = ClipboardCard(item: item, pickNumber: 2, hasSelection: true)
+        #expect(picked.accessibilityValueText(from: "just now", concealed: true) == "just now, selected, number 2")
+        let other = ClipboardCard(item: item, hasSelection: true)
+        #expect(other.accessibilityValueText(from: "just now", concealed: true) == "just now")
+    }
+
     @Test("one tag and one selected card read naturally")
     func value_singularForms() {
         #expect(card(tags: ["work"], age: 30).value == "1 tag: work, just now")
-        #expect(card(age: 30, selected: true).value == "just now, selected")
+        #expect(card(age: 30, number: 1).value == "just now, selected, number 1")
     }
 
     private func makeItem(

@@ -30,20 +30,20 @@ extension MobilePasteboardGlobals {
 
             model.beginSelection(with: first)
             #expect(model.isSelecting)
-            #expect(model.selectedClipIDs == [first])
+            #expect(model.selection.inPickOrder == [first])
 
             model.toggleSelection(second)
-            #expect(model.selectedClipIDs == [first, second])
+            #expect(model.selection.inPickOrder == [first, second])
 
             model.toggleSelection(first)
-            #expect(model.selectedClipIDs == [second])
+            #expect(model.selection.inPickOrder == [second])
 
             model.selectAll([first, second])
-            #expect(model.selectedClipIDs == [first, second])
+            #expect(model.selection.inPickOrder == [second, first])
 
             model.closeEverything()
             #expect(!model.isSelecting)
-            #expect(model.selectedClipIDs.isEmpty)
+            #expect(model.selection.inPickOrder.isEmpty)
         }
 
         @Test("drag-selection selects and deselects contiguous ranges across visible cards")
@@ -55,12 +55,12 @@ extension MobilePasteboardGlobals {
             model.applyDragSelection(
                 from: ids[1], to: ids[3], in: ids, baseSelection: GridSelection(), selecting: true
             )
-            #expect(model.selectedClipIDs == Set([ids[1], ids[2], ids[3]]))
+            #expect(model.selection.inPickOrder == [ids[1], ids[2], ids[3]])
 
             model.applyDragSelection(
                 from: ids[3], to: ids[2], in: ids, baseSelection: model.selection, selecting: false
             )
-            #expect(model.selectedClipIDs == Set([ids[1]]))
+            #expect(model.selection.inPickOrder == [ids[1]])
         }
 
         @Test("hidden mobile collections filter the iPhone chip row without removing the collections")

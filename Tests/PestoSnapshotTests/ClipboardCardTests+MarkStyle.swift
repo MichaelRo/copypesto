@@ -43,11 +43,35 @@ extension ClipboardCardTests {
     func test_selectedColoredCard_keepsItsTintAndShowsTheTab() throws {
         let ctx = try makeContext()
         let item = markedText(in: ctx, .pink)
-        snapshotCard(ClipboardCard(item: item, shortcutNumber: 2, isSelected: true), named: "selected-dark")
+        snapshotCard(ClipboardCard(item: item, shortcutNumber: 2, pickNumber: 1), named: "selected-dark")
         snapshotCard(
-            ClipboardCard(item: item, shortcutNumber: 2, isSelected: true), named: "selected-light",
+            ClipboardCard(item: item, shortcutNumber: 2, pickNumber: 1), named: "selected-light",
             colorScheme: .light
         )
+    }
+
+    /// One, two and three digits over text, a picture and a color: the number stays readable and the text makes room.
+    func test_pickedCards_showTheirNumber() throws {
+        defer { ThumbnailCache.shared.clear() }
+        let ctx = try makeContext()
+        let text = makeItem(
+            in: ctx, type: .text, preview: "Send the Q4 invoice before Friday, and copy the whole team on the message"
+        )
+        let picture = pictureItem(in: ctx, aspect: 1.5, source: "Preview")
+        let color = makeItem(in: ctx, type: .color, preview: "#2F7D4F")
+        for scheme in [ColorScheme.dark, .light] {
+            let row = HStack(spacing: 12) {
+                ClipboardCard(item: text, shortcutNumber: 1, pickNumber: 1, hasSelection: true)
+                ClipboardCard(item: picture, shortcutNumber: 2, pickNumber: 12, hasSelection: true)
+                ClipboardCard(item: color, shortcutNumber: 3, pickNumber: 3, hasSelection: true)
+                ClipboardCard(item: text, shortcutNumber: 4, pickNumber: 128, hasSelection: true)
+                ClipboardCard(item: text, shortcutNumber: 5, hasSelection: true)
+            }
+            snapshotCard(
+                row, named: scheme == .dark ? "numbers-dark" : "numbers-light", colorScheme: scheme,
+                cardSize: CGSize(width: 5 * 200 + 4 * 12, height: 180)
+            )
+        }
     }
 
     func test_tenMarks_underDifferentiateWithoutColor_drawTenShapes() {

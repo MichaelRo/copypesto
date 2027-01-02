@@ -77,6 +77,14 @@ final class StackPasteTests: PestoUITestCase {
         overlay.typeKey(.space, modifierFlags: [])
         overlay.typeKey(.leftArrow, modifierFlags: [])
         overlay.typeKey(.space, modifierFlags: [])
+        for (place, number) in [(2, 1), (1, 2), (0, 3)] {
+            XCTAssertTrue(
+                waitForCondition {
+                    (self.cards.element(boundBy: place).value as? String)?.contains("number \(number)") == true
+                },
+                "the card at \(place) shows when it is pasted"
+            )
+        }
 
         element(AccessibilityID.pasteOneByOneButton).click()
 

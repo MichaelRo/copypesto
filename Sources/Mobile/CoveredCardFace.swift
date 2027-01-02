@@ -13,6 +13,7 @@ struct CoveredCardFace: View {
     var hidesTitle = false
     var collectionBadge: CardCollectionBadge?
     @Environment(MobileAppState.self) private var appState
+    @Environment(\.cardPickReserve) private var pickReserve
 
     var body: some View {
         if waitsAsAPicture {
@@ -31,6 +32,7 @@ struct CoveredCardFace: View {
                             .foregroundStyle(.primary.opacity(0.95))
                             .lineLimit(1)
                             .truncationMode(.tail)
+                            .padding(.trailing, pickReserve)
                     }
                     if isSecret { secretBody } else { coveredBody }
                 }
@@ -64,7 +66,7 @@ struct CoveredCardFace: View {
                     .pestoQuiet()
                     .lineLimit(1)
                     .truncationMode(.tail)
-                Spacer(minLength: appState.secretReveal.canAuthenticate ? 28 : 4)
+                Spacer(minLength: pickReserve > 0 ? pickReserve : appState.secretReveal.canAuthenticate ? 28 : 4)
             }
             if item.type == .image {
                 Label("Picture", systemImage: "photo")
@@ -75,7 +77,7 @@ struct CoveredCardFace: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .overlay(alignment: .topTrailing) {
-            if appState.secretReveal.canAuthenticate {
+            if appState.secretReveal.canAuthenticate, pickReserve == 0 {
                 Button("Show", systemImage: "eye") { show() }
                     .labelStyle(.iconOnly)
                     .font(.callout)
@@ -155,6 +157,7 @@ struct SecretShownBody: View {
     let metrics: CardMetrics
     var hasTitle = false
     @Environment(MobileAppState.self) private var appState
+    @Environment(\.cardPickReserve) private var pickReserve
 
     var body: some View {
         HStack(alignment: .top, spacing: 6) {
@@ -163,13 +166,15 @@ struct SecretShownBody: View {
                 .lineLimit(metrics.lines(.footnote, hasTitle: hasTitle))
                 .textSelection(.disabled)
             Spacer(minLength: 4)
-            Button("Hide", systemImage: "eye.slash") { appState.secretReveal.hide(item.id) }
-                .labelStyle(.iconOnly)
-                .pestoQuiet()
-                .frame(minWidth: 44, minHeight: 44, alignment: .topTrailing)
-                .contentShape(.rect)
-                .padding(.top, -12)
-                .padding(.trailing, -6)
+            if pickReserve == 0 {
+                Button("Hide", systemImage: "eye.slash") { appState.secretReveal.hide(item.id) }
+                    .labelStyle(.iconOnly)
+                    .pestoQuiet()
+                    .frame(minWidth: 44, minHeight: 44, alignment: .topTrailing)
+                    .contentShape(.rect)
+                    .padding(.top, -12)
+                    .padding(.trailing, -6)
+            }
         }
     }
 }

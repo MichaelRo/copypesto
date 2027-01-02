@@ -231,9 +231,7 @@ struct MultiSelectDragOverlay: UIViewRepresentable {
         }
 
         static func orderedDragIDs(lead: UUID, selection: GridSelection) -> [UUID] {
-            guard selection.contains(lead) else { return [lead] }
-            // Put the lead card first so UIKit uses it as the top platter of the stack.
-            return [lead] + selection.inPickOrder.filter { $0 != lead }
+            selection.contains(lead) ? selection.inPickOrder : [lead]
         }
     }
 }

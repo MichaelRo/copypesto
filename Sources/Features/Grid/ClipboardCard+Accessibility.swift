@@ -24,7 +24,7 @@ extension ClipboardCard {
             collectionName: item.collectionID.flatMap { id in availableCollections.first { $0.id == id }?.name },
             isRemote: item.isRemote,
             age: CardAge.interval(for: item, inCollection: showsFirstCopyTime),
-            isSelected: isSelected,
+            pickNumber: pickNumber,
             title: personTitle,
             pageTitle: faceLinkTitle,
             secretCategory: item.sensitivity,

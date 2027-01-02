@@ -432,30 +432,36 @@ extension MobilePasteboardGlobals {
                 sequenceNumber: 1
             )
             let base = ClipCard(
-                item: item, width: 170, collections: [], isSelected: false, nsfwMode: .blur,
+                item: item, width: 170, collections: [], pickNumber: nil, nsfwMode: .blur,
                 revision: ClipCard.Revision(item)
             )
             let same = ClipCard(
-                item: item, width: 170, collections: [], isSelected: false, nsfwMode: .blur,
+                item: item, width: 170, collections: [], pickNumber: nil, nsfwMode: .blur,
                 revision: ClipCard.Revision(item)
             )
             #expect(base == same)
 
             let selected = ClipCard(
-                item: item, width: 170, collections: [], isSelected: true, nsfwMode: .blur,
+                item: item, width: 170, collections: [], pickNumber: 1, nsfwMode: .blur,
                 revision: ClipCard.Revision(item)
             )
             #expect(base != selected)
 
+            let renumbered = ClipCard(
+                item: item, width: 170, collections: [], pickNumber: 2, nsfwMode: .blur,
+                revision: ClipCard.Revision(item)
+            )
+            #expect(selected != renumbered, "a card that moves up in the order draws its new number")
+
             let shownNSFW = ClipCard(
-                item: item, width: 170, collections: [], isSelected: false, nsfwMode: .show,
+                item: item, width: 170, collections: [], pickNumber: nil, nsfwMode: .show,
                 revision: ClipCard.Revision(item)
             )
             #expect(base != shownNSFW)
 
             item.analysisPending = true
             let pending = ClipCard(
-                item: item, width: 170, collections: [], isSelected: false, nsfwMode: .blur,
+                item: item, width: 170, collections: [], pickNumber: nil, nsfwMode: .blur,
                 revision: ClipCard.Revision(item)
             )
             #expect(base != pending)
@@ -463,7 +469,7 @@ extension MobilePasteboardGlobals {
 
             item.byteSize = 42
             let resized = ClipCard(
-                item: item, width: 170, collections: [], isSelected: false, nsfwMode: .blur,
+                item: item, width: 170, collections: [], pickNumber: nil, nsfwMode: .blur,
                 revision: ClipCard.Revision(item)
             )
             #expect(base != resized)
@@ -471,7 +477,7 @@ extension MobilePasteboardGlobals {
 
             item.isPinned = true
             let pinned = ClipCard(
-                item: item, width: 170, collections: [], isSelected: false, nsfwMode: .blur,
+                item: item, width: 170, collections: [], pickNumber: nil, nsfwMode: .blur,
                 revision: ClipCard.Revision(item)
             )
             #expect(base != pinned)
@@ -479,7 +485,7 @@ extension MobilePasteboardGlobals {
 
             item.detectedLanguage = "swift"
             let tagged = ClipCard(
-                item: item, width: 170, collections: [], isSelected: false, nsfwMode: .blur,
+                item: item, width: 170, collections: [], pickNumber: nil, nsfwMode: .blur,
                 revision: ClipCard.Revision(item)
             )
             #expect(base != tagged)

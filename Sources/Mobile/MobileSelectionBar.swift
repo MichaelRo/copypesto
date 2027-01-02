@@ -12,7 +12,7 @@ struct MobileSelectionBar: View {
     @State private var isConfirmingBulkDelete = false
 
     private var count: Int {
-        library.selectedClipIDs.count
+        library.selection.count
     }
 
     /// Every selected clip in the order it was picked, also those the current scope or search hides.
@@ -44,6 +44,10 @@ struct MobileSelectionBar: View {
         .padding(.horizontal, 16)
         .padding(.bottom, 8)
         .transition(.move(edge: .bottom).combined(with: .opacity))
+        .onChange(of: count) { _, count in
+            guard library.isSelecting else { return }
+            Announcer.announce(String(localized: "\(count) clips selected"))
+        }
         .confirmationDialog(
             String(localized: "Delete \(count) clips?"),
             isPresented: $isConfirmingBulkDelete,
@@ -101,7 +105,7 @@ struct MobileSelectionBar: View {
             Image(systemName: anyUnpinned ? "pin" : "pin.slash")
                 .frame(minWidth: TouchTarget.minimum, maxWidth: .infinity, minHeight: TouchTarget.minimum)
         }
-        .disabled(library.selectedClipIDs.isEmpty)
+        .disabled(library.selection.isEmpty)
         .accessibilityLabel(String(localized: anyUnpinned ? "Pin" : "Unpin"))
 
         Button(role: .destructive) {
@@ -114,7 +118,7 @@ struct MobileSelectionBar: View {
             Image(systemName: "trash")
                 .frame(minWidth: TouchTarget.minimum, maxWidth: .infinity, minHeight: TouchTarget.minimum)
         }
-        .disabled(library.selectedClipIDs.isEmpty)
+        .disabled(library.selection.isEmpty)
         .accessibilityLabel(String(localized: "Delete"))
     }
 
@@ -148,7 +152,7 @@ struct MobileSelectionBar: View {
             Image(systemName: "folder.badge.plus")
                 .frame(minWidth: TouchTarget.minimum, maxWidth: .infinity, minHeight: TouchTarget.minimum)
         }
-        .disabled(library.selectedClipIDs.isEmpty)
+        .disabled(library.selection.isEmpty)
         .accessibilityLabel(String(localized: "Move to Collection"))
     }
 
@@ -176,7 +180,7 @@ struct MobileSelectionBar: View {
             Image(systemName: "circle.fill")
                 .frame(minWidth: TouchTarget.minimum, maxWidth: .infinity, minHeight: TouchTarget.minimum)
         }
-        .disabled(library.selectedClipIDs.isEmpty)
+        .disabled(library.selection.isEmpty)
         .accessibilityLabel(String(localized: "Color"))
         .accessibilityIdentifier(MobileAccessibilityID.markSelectedMenu)
     }

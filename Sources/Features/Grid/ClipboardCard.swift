@@ -25,8 +25,12 @@ struct ClipboardCard: View {
     var revealsDetail: Bool = false
     var detailSuppressed: Bool = false
     var scrollState: ShelfScrollState?
-    /// `true` when this card is part of the active multi-select for stack creation.
-    var isSelected: Bool = false
+    /// The card's place in the multi-select, from 1, or nil when it is not picked.
+    var pickNumber: Int?
+    var isSelected: Bool {
+        pickNumber != nil
+    }
+
     /// `true` when any clip in the shelf is selected so unselected cards show a subtle selection circle (MS-1).
     var hasSelection: Bool = false
     var showRequest: ShowRequest?
@@ -268,9 +272,7 @@ struct ClipboardCard: View {
                 isFocused && NSWorkspace.shared.isVoiceOverEnabled && !covered && !blurred
                     ? voiceOverContent : VoiceOverDetails()
             )
-            .accessibilityHint(hidesItsContent
-                ? (canRevealHidden ? "Hidden. Pastes without showing. Use Show to reveal it." : "Hidden.")
-                : "Pastes this clip.")
+            .accessibilityHint(accessibilityHintText)
             .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
             // The card is a plain `.onTapGesture`, not a `Button`, so nothing answers VoiceOver's own
             // default activation (Return in the rotor, double-tap) without this.
@@ -413,16 +415,16 @@ struct ClipboardCard: View {
                         .padding(1)
                 }
             }
-            .overlay(alignment: .topTrailing) { selectionIndicator }
             .overlay {
                 if isCoveredForPrivacy {
                     privacyCoverOverlay
                 }
             }
+            .overlay(alignment: .topTrailing) { selectionIndicator }
             .offset(y: isLifted ? -6 : 0)
             .animation(Motion.animation(.pestoMove), value: isLifted)
             .animation(Motion.animation(.pestoQuick), value: isFocused)
-            .animation(Motion.animation(.pestoQuick), value: isSelected)
+            .animation(Motion.animation(.pestoQuick), value: pickNumber)
             .animation(Motion.animation(.pestoPop), value: isSuggested)
     }
 
@@ -497,8 +499,16 @@ struct ClipboardCard: View {
         CoverFacts(item: item, number: shortcutNumber, inCollection: showsFirstCopyTime)
     }
 
-    private func accessibilityValueText(from baseValue: String, concealed: Bool) -> String {
-        if concealed { return baseValue }
+    private var accessibilityHintText: LocalizedStringKey {
+        if hasSelection { return "Selects or deselects the clip." }
+        guard hidesItsContent else { return "Pastes this clip." }
+        return canRevealHidden ? "Hidden. Pastes without showing. Use Show to reveal it." : "Hidden."
+    }
+
+    func accessibilityValueText(from baseValue: String, concealed: Bool) -> String {
+        if concealed {
+            return [baseValue, pickNumber.map(CardAccessibility.spokenPick)].compactMap(\.self).joined(separator: ", ")
+        }
         var value = switch revealedSecret {
         case let .text(shown): "\(baseValue), shown: \(shown)"
         case .picture: "\(baseValue), picture shown"
@@ -532,7 +542,8 @@ struct ClipboardCard: View {
                 VStack(alignment: .leading, spacing: 3) {
                     if topTitle {
                         classicTitleSlot
-                            .padding(.horizontal, 4)
+                            .padding(.leading, 4)
+                            .padding(.trailing, pickBadgeRoom.map { $0 - 6 } ?? 4)
                             .padding(.top, CardLayout.contentTopInset - 4)
                     }
                     cardContent(current)
@@ -548,7 +559,7 @@ struct ClipboardCard: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .topLeading)
                 .padding(.leading, 10)
-                .padding(.trailing, (isSelected || hasSelection) ? 28 : 10)
+                .padding(.trailing, pickBadgeRoom ?? 10)
                 .padding(.top, CardLayout.contentTopInset)
                 Spacer(minLength: 4)
             }

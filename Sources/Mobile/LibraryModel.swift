@@ -94,10 +94,6 @@ final class LibraryModel {
     var copyCount = 0
     var isSelecting = false
     var selection = GridSelection()
-    var selectedClipIDs: Set<UUID> {
-        selection.ids
-    }
-
     var isAsking = false
     private(set) var activeAskSentence: String?
     private(set) var lastAppliedAskKeywords: String?
@@ -271,7 +267,7 @@ final class LibraryModel {
     /// a
     /// search that holds other clips.
     var selectsEveryVisibleResult: Bool {
-        !visibleResultIDs.isEmpty && Set(visibleResultIDs).isSubset(of: selectedClipIDs)
+        !visibleResultIDs.isEmpty && visibleResultIDs.allSatisfy { selection.contains($0) }
     }
 
     func selectAll(_ ids: [UUID]) {

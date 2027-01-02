@@ -96,7 +96,7 @@ struct Wave4MobileTests {
         model.beginSelection(with: first)
         model.selectAll([second, third])
 
-        #expect(model.selectedClipIDs == [first, second, third])
+        #expect(model.selection.inPickOrder == [first, second, third])
     }
 
     @Test("When clips are picked across scopes, then they keep the order of the picks")

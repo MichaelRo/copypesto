@@ -419,7 +419,7 @@ final class ShelfCollectionCoordinator: NSObject, NSCollectionViewDelegate {
         let config = ShelfCardCellModel.Configuration(
             item: item,
             index: index,
-            isSelected: state.selection.contains(id),
+            pickNumber: state.selection.number(of: id),
             hasSelection: !state.selection.isEmpty,
             isFlashing: state.flashedID == id,
             isSuggested: state.suggestedID == id,

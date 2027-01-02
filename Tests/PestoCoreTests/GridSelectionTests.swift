@@ -88,6 +88,30 @@ struct GridSelectionTests {
         #expect(selection.inPickOrder == [b, c, a])
     }
 
+    @Test("a picked clip has its place in the order as its number, from 1, also while a search hides others")
+    func whenPicked_thenNumbered() {
+        var selection = GridSelection()
+        selection.toggle(c)
+        selection.toggle(a)
+
+        #expect(selection.number(of: c) == 1)
+        #expect(selection.number(of: a) == 2)
+        #expect(selection.number(of: b) == nil)
+    }
+
+    @Test("the numbers close up when a clip is taken out, and it gets the last one when it is picked again")
+    func whenOneIsTakenOut_thenNumbersCloseUp() {
+        var selection = GridSelection([a, b, c])
+
+        selection.toggle(a)
+        #expect([a, b, c].map { selection.number(of: $0) } == [nil, 1, 2])
+        selection.toggle(a)
+        #expect([a, b, c].map { selection.number(of: $0) } == [3, 1, 2])
+
+        selection.prune { $0 != b }
+        #expect([a, b, c].map { selection.number(of: $0) } == [2, nil, 1])
+    }
+
     @Test("clear empties the selection")
     func whenCleared_thenEmpty() {
         var selection = GridSelection()
@@ -97,5 +121,6 @@ struct GridSelectionTests {
 
         #expect(selection.isEmpty)
         #expect(selection.inPickOrder.isEmpty)
+        #expect(selection.number(of: a) == nil)
     }
 }

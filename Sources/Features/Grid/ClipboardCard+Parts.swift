@@ -7,24 +7,28 @@ import UniformTypeIdentifiers
 
 @MainActor
 extension ClipboardCard {
+    /// What the card's text and its opacity label leave free for the badge, or nil while nothing is picked.
+    var pickBadgeRoom: CGFloat? {
+        guard isSelected || hasSelection else { return nil }
+        return PickBadge.room(for: pickNumber, size: PickBadge.macSize, inset: PickBadge.macInset, gap: 2)
+    }
+
     @ViewBuilder
     var selectionIndicator: some View {
-        if isSelected {
-            Image(systemName: "checkmark.circle.fill")
-                .font(.system(size: 16, weight: .semibold))
-                .foregroundStyle(accentLabel, accent)
-                .padding(7)
+        if let pickNumber {
+            PickBadge(number: pickNumber, fill: accent, ink: accentLabel, isRinged: hasVisualFullBleed)
+                .padding(PickBadge.macInset)
                 .allowsHitTesting(false)
                 .transition(.scale.combined(with: .opacity))
         } else if hasSelection {
             let unselectedStroke = contrast == .increased
                 ? Color.primary.opacity(0.85)
-                : Color.secondary.opacity(0.65)
-            Image(systemName: "circle")
-                .font(.system(size: 16, weight: .medium))
-                .foregroundStyle(isPointed || isFocused ? accent : unselectedStroke)
-                .background(Circle().fill(surface.opacity(0.75)).padding(2))
-                .padding(7)
+                : Color.secondary
+            Circle()
+                .strokeBorder(isPointed || isFocused ? accent : unselectedStroke, lineWidth: 1.5)
+                .background(Circle().fill(surface.opacity(0.75)))
+                .frame(width: PickBadge.macSize, height: PickBadge.macSize)
+                .padding(PickBadge.macInset)
                 .allowsHitTesting(false)
                 .transition(.opacity)
         }

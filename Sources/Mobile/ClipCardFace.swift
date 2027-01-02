@@ -13,6 +13,7 @@ struct ClipCardFace: View {
     let revision: ClipCard.Revision
     var playsAnimation = false
     var collectionBadge: CardCollectionBadge?
+    @Environment(\.cardPickReserve) private var pickReserve
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.pestoAccent) private var accent
     @Environment(\.colorScheme) private var colorScheme
@@ -84,7 +85,7 @@ struct ClipCardFace: View {
                         collectionBadge: collectionBadge
                     )
                 }
-                HidePictureButton(id: item.id)
+                if pickReserve == 0 { HidePictureButton(id: item.id) }
             }
         case let .picture(fit, isAnimated):
             let signals = item.metadata.pictureSignals
@@ -222,6 +223,7 @@ struct ClipCardFace: View {
                 }
                 content()
             }
+            .padding(.trailing, pickReserve)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             ItemFootLineView(item: item, showsTitleOnFace: showsCustomTitleOnFace, collectionBadge: collectionBadge)
         }

@@ -185,7 +185,7 @@ struct MacPR3KeyboardAndOverlayTests {
         actions.toggleSelection = { _ in }
         actions.offersSelect = { _ in true }
 
-        let card = ClipboardCard(item: item, isSelected: false, hasSelection: true)
+        let card = ClipboardCard(item: item, pickNumber: nil, hasSelection: true)
         let menu = card.buildNativeContextMenu(anchorView: NSView(), actions: actions)
         let pasteItem = menu.items.first { $0.title == "Paste" }
         #expect(pasteItem != nil)
@@ -193,7 +193,7 @@ struct MacPR3KeyboardAndOverlayTests {
         #expect(pasteItem?.badge?.stringValue == "\u{21A9}")
         #expect(menu.items.contains { $0.title == "Select" })
 
-        let selectedCard = ClipboardCard(item: item, isSelected: true, hasSelection: true)
+        let selectedCard = ClipboardCard(item: item, pickNumber: 1, hasSelection: true)
         let selectedMenu = selectedCard.buildNativeContextMenu(anchorView: NSView(), actions: actions)
         #expect(selectedMenu.items.contains { $0.title == "Deselect" })
     }
@@ -205,14 +205,14 @@ struct MacPR3KeyboardAndOverlayTests {
         let image = CardAccessibility(
             type: .image, sourceName: "Finder", preview: "",
             isHiddenSensitive: false, isPinned: false, hotkeySlot: nil, burnsAfterPaste: false,
-            expiresAt: nil, tags: [], collectionName: nil, isRemote: false, age: 10, isSelected: false
+            expiresAt: nil, tags: [], collectionName: nil, isRemote: false, age: 10, pickNumber: nil
         )
         #expect(image.label == "image from Finder")
 
         let noSource = CardAccessibility(
             type: .image, sourceName: nil, preview: "   ",
             isHiddenSensitive: false, isPinned: false, hotkeySlot: nil, burnsAfterPaste: false,
-            expiresAt: nil, tags: [], collectionName: nil, isRemote: false, age: 10, isSelected: false
+            expiresAt: nil, tags: [], collectionName: nil, isRemote: false, age: 10, pickNumber: nil
         )
         #expect(noSource.label == "image")
     }

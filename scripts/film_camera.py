@@ -20,6 +20,8 @@ def follow(path):
             line = log.readline()
             if line.endswith("\n"):
                 yield line
+            elif os.getppid() == 1:
+                sys.exit("The script that started this camera is gone.")
             else:
                 log.seek(log.tell() - len(line))
                 time.sleep(0.02)

@@ -16,6 +16,8 @@
 # Usage: scripts/vm/vm-tcc-matrix.sh [path/to/Pesto.app-or-dmg]
 
 set -euo pipefail
+source "$(dirname "$0")/../lib-lock.sh"
+take_locks vm -- "$@"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=scripts/vm/vm-lib.sh

@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: MIT
 set -euo pipefail
+source "$(dirname "$0")/lib-lock.sh"
+take_locks heavy -- "$@"
 cd "$(dirname "$0")/.."
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
 for tool in xcodegen ffmpeg ffprobe python3; do command -v "$tool" >/dev/null; done

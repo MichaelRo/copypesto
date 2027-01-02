@@ -6,6 +6,8 @@
 #   3. iPad joins via Recovery Key, verifies Mac + iPhone clips, and pushes an iPad clip
 #   4. A fresh empty Mac peer joins via Recovery Key and verifies iPhone + iPad clips
 set -euo pipefail
+source "$(dirname "$0")/lib-lock.sh"
+take_locks heavy screen -- "$@"
 cd "$(dirname "$0")/.."
 
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"

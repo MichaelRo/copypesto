@@ -5,6 +5,8 @@
 # mixes and finishes both films there. Run by `make teaser` and `make teaser-frames`; docs/teaser.md is the guide.
 #   scripts/teaser.sh [--website DIR] [--music FILE] [--frames-only]
 set -euo pipefail
+source "$(dirname "$0")/lib-lock.sh"
+take_locks heavy screen -- "$@"
 cd "$(dirname "$0")/.."
 
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"

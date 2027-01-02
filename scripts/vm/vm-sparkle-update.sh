@@ -13,6 +13,8 @@
 # sparkle.app is the `sparkle-cli` scheme of the Sparkle version pinned in Pesto.yml.
 
 set -euo pipefail
+source "$(dirname "$0")/../lib-lock.sh"
+take_locks vm -- "$@"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=scripts/vm/vm-lib.sh

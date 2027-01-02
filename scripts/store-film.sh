@@ -4,6 +4,8 @@
 # scripts/store-film.sh <iphone|ipad> <folder> [test...]
 # Each scene becomes <scene>.mov, and <scene>.txt says when the recording started and when and where each touch landed.
 set -euo pipefail
+source "$(dirname "$0")/lib-lock.sh"
+take_locks heavy -- "$@"
 cd "$(dirname "$0")/.."
 kind="${1:?iphone or ipad}"
 output="${2:?a folder for the recordings}"

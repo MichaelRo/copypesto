@@ -2,6 +2,8 @@
 # SPDX-License-Identifier: MIT
 # Runs Pesto's headless-safe CPU, memory, and latency benchmarks and checks results against scripts/bench-thresholds.json.
 set -euo pipefail
+source "$(dirname "$0")/lib-lock.sh"
+take_locks heavy screen -- "$@"
 
 cd "$(dirname "$0")/.."
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"

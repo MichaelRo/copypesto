@@ -4,6 +4,8 @@
 #
 # Usage: scripts/drag-and-hover/run.sh [all|chip-drop|card-reorder|chip-reorder|hover-copy|onboarding-strip|ax-announcements]
 set -euo pipefail
+source "$(dirname "$0")/../lib-lock.sh"
+take_locks heavy screen -- "$@"
 cd "$(dirname "$0")/../.."
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
 

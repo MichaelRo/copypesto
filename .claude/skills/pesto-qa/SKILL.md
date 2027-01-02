@@ -43,7 +43,7 @@ If something can't be tested inside the walls, list it as not covered.
 - On the Mac test the newest public release, because that is what people download. Build the iPhone and iPad app from `origin/main`. When asked to test unreleased `main`, build a Release QA DMG from `origin/main` (and audit the website's `main` branch against it). Name the version in every finding, and check whether `origin/main` already fixes it.
 - **Test the oldest macOS Pesto supports, the newest, and the one between.** A window can work on one and fail on another, and the repository's tests run on the newest only.
 - **`-UITestMode` and Simulator seeds:** Pair `basic` or `marketing` with **`PESTO_UITEST_SEED=realistic`** (`RealisticSeed`, cross-platform on macOS and iOS/iPadOS) whenever checking card faces, scrolling, memory, or visual polish — it packs heavy 15–65 KB JSON/logs, animated GIFs, every picture aspect ratio and adaptive matte, RTL Hebrew/Arabic, tables, Markdown, valid snippets, all secret/cover states, all 10 file families/stacks/missing/remote states, and manual/smart/locked collections into one feed. Keep `mixed` for benchmark comparisons only (never mutate it).
-- Before heavy work run `pgrep -fl 'xcodebuild|filmrender'` and wait while either runs. One build and one virtual Mac at a time.
+- Before heavy work run `mac-lock status` (without that tool, `pgrep -fl 'xcodebuild|filmrender'`) and wait while `heavy` is held. Start a UI test with `mac-lock run heavy screen -- …`, and a Simulator test with `mac-lock run heavy -- …`. `qa-vm` takes its own lock: one virtual Mac per checkout, and two on the Mac.
 
 ### The virtual Mac
 

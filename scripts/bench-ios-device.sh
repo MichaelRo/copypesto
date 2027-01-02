@@ -16,6 +16,8 @@
 #   TRACE=1            Also record an Instruments "Animation Hitches" .trace you can open in Xcode Instruments
 #   PESTO_BENCH_CONFIRM=1  Skip the interactive safety prompt about replacing an App Store binary with Profile
 set -euo pipefail
+source "$(dirname "$0")/lib-lock.sh"
+take_locks heavy -- "$@"
 cd "$(dirname "$0")/.."
 
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"

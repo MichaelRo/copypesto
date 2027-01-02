@@ -3,6 +3,8 @@
 # Takes the picture of the Mac's shelf that stands behind the iPhone and iPad in the App Store picture about sync, with
 # the same clips as theirs: scripts/store-mac.sh <file.png>. It drives real windows, so quit Pesto first.
 set -euo pipefail
+source "$(dirname "$0")/lib-lock.sh"
+take_locks heavy screen -- "$@"
 file="${1:?usage: scripts/store-mac.sh <file.png>}"
 mkdir -p "$(dirname "$file")"
 file="$(cd "$(dirname "$file")" && pwd)/$(basename "$file")"

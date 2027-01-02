@@ -8,6 +8,8 @@
 # Usage: scripts/vm/vm-gatekeeper-dmg.sh <path/to/Pesto-<version>.dmg>
 
 set -euo pipefail
+source "$(dirname "$0")/../lib-lock.sh"
+take_locks vm -- "$@"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=scripts/vm/vm-lib.sh

@@ -16,6 +16,7 @@ umask 077
 
 here="$(cd "$(dirname "$0")" && pwd)"
 state="$(cd "$here/../../../.." && pwd)/.build/qa"
+source "$here/../../../../scripts/lib-lock.sh"
 bundle="net.copypesto.pesto"
 mkdir -p "$state/shots"
 
@@ -32,18 +33,30 @@ start() {
   tart clone "$base" "$vm"
   printf '%s' "$vm" > "$state/vm.name"
   tart set "$vm" --display 1440x900
-  boot
+  boot new
   inside sw_vers
 }
 
 boot() {
-  local vm
+  local vm job code=0
   vm="$(name)"
   ! inside true >/dev/null 2>&1 || die "$vm is already running."
   : > "$state/tart.log"
   # --no-clipboard keeps this Mac's clipboard out of it.
-  nohup tart run --no-clipboard --vnc-experimental --no-graphics "$vm" > "$state/tart.log" 2>&1 &
+  # The virtual Mac itself holds the lock, because it outlives this script. `--alone` leaves it none of the locks of
+  # a job that this script is part of.
+  (trap '' HUP; exec_locked vm --alone -- tart run --no-clipboard --vnc-experimental --no-graphics "$vm") > "$state/tart.log" 2>&1 &
+  job=$!
   for _ in $(seq 60); do
+    if ! kill -0 "$job" 2>/dev/null; then
+      wait "$job" || code=$?
+      cat "$state/tart.log" >&2
+      if [[ "$code" -eq 75 && "${1:-}" == new ]]; then
+        tart delete "$vm"
+        rm -f "$state/vm.name"
+      fi
+      die "$vm did not start."
+    fi
     if inside true >/dev/null 2>&1 && grep -q 'vnc://' "$state/tart.log"; then break; fi
     sleep 2
   done

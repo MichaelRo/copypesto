@@ -6,6 +6,8 @@
 #
 #   scripts/profile-scroll.sh <label> <path/to/Pesto.app> [seed]     # seed defaults to "large"; try "marketing"
 set -euo pipefail
+source "$(dirname "$0")/lib-lock.sh"
+take_locks heavy screen -- "$@"
 LABEL=${1:?label}; APP=${2:?app path}; SEED=${3:-large}
 export DEVELOPER_DIR=${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}
 HERE="$(cd "$(dirname "$0")" && pwd)"

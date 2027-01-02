@@ -3,6 +3,8 @@
 # Captures the screens inside the App Store pictures on a Simulator of its own:
 # scripts/store-set.sh <iphone|ipad> <folder> [test...]
 set -euo pipefail
+source "$(dirname "$0")/lib-lock.sh"
+take_locks heavy -- "$@"
 cd "$(dirname "$0")/.."
 kind="${1:?iphone or ipad}"
 output="${2:?a folder for the pictures}"
@@ -17,7 +19,7 @@ for name in "${@:-}"; do only+=("-only-testing:PestoMobileUITests/StoreSetTests$
 status=0
 # The test holds a clip in the air and cannot take a picture meanwhile, so the picture is taken here.
 (
-    until grep -q "store-set: holding" "$work/test.log" 2>/dev/null; do sleep 0.1; done
+    until grep -q "store-set: holding" "$work/test.log" 2>/dev/null; do kill -0 $$ 2>/dev/null || exit 0; sleep 0.1; done
     sleep 5.5
     xcrun simctl io "$device" screenshot "$output/drag.png"
 ) >/dev/null 2>&1 &

@@ -5,6 +5,8 @@
 # PESTO_WEB_WALLPAPER names a picture to stand behind the shelf in place of the green gradient.
 # Quit Pesto first, and leave the keyboard and the pointer alone while it runs.
 set -euo pipefail
+source "$(dirname "$0")/lib-lock.sh"
+take_locks heavy screen -- "$@"
 cd "$(dirname "$0")/.."
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
 case "${1:?light or dark}" in

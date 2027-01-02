@@ -448,7 +448,6 @@ enum MobileSeed {
         }
     }
 }
-#endif
 
 extension MobileSeed {
     /// The cards are on screen before the pin, the collection and the pictures are, and a test that taps in between
@@ -459,3 +458,4 @@ extension MobileSeed {
         CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), name, nil, nil, true)
     }
 }
+#endif

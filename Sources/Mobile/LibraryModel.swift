@@ -93,7 +93,7 @@ final class LibraryModel {
     var flashedClipID: UUID?
     var copyCount = 0
     var isSelecting = false
-    var selectedClipIDs: Set<UUID> = []
+    var selection = GridSelection()
     var isAsking = false
     private(set) var activeAskSentence: String?
     private(set) var lastAppliedAskKeywords: String?
@@ -256,34 +256,30 @@ final class LibraryModel {
 
     func beginSelection(with initialID: UUID? = nil) {
         isSelecting = true
-        if let initialID { selectedClipIDs.insert(initialID) }
+        if let initialID { selection.selectAll([initialID]) }
     }
 
     func toggleSelection(_ id: UUID) {
-        if selectedClipIDs.contains(id) {
-            selectedClipIDs.remove(id)
-        } else {
-            selectedClipIDs.insert(id)
-        }
+        selection.toggle(id)
     }
 
     /// Deselect All shows only when every clip on screen is selected; a count would match a selection kept from before
     /// a
     /// search that holds other clips.
     var selectsEveryVisibleResult: Bool {
-        !visibleResultIDs.isEmpty && Set(visibleResultIDs).isSubset(of: selectedClipIDs)
+        !visibleResultIDs.isEmpty && visibleResultIDs.allSatisfy { selection.contains($0) }
     }
 
     func selectAll(_ ids: [UUID]) {
         isSelecting = true
-        selectedClipIDs.formUnion(ids)
+        selection.selectAll(ids)
     }
 
     func applyDragSelection(
         from anchorID: UUID,
         to currentID: UUID,
         in visibleIDs: [UUID],
-        baseSelection: Set<UUID>,
+        baseSelection: GridSelection,
         selecting: Bool
     ) {
         guard let start = visibleIDs.firstIndex(of: anchorID),
@@ -301,27 +297,25 @@ final class LibraryModel {
         fromIndex start: Int,
         toIndex end: Int,
         in visibleIDs: [UUID],
-        baseSelection: Set<UUID>,
+        baseSelection: GridSelection,
         selecting: Bool
     ) {
         guard visibleIDs.indices.contains(start), visibleIDs.indices.contains(end) else { return }
-        let range = min(start, end)...max(start, end)
+        let touched = visibleIDs[min(start, end)...max(start, end)]
         var updated = baseSelection
-        for index in range {
-            if selecting {
-                updated.insert(visibleIDs[index])
-            } else {
-                updated.remove(visibleIDs[index])
-            }
+        if selecting {
+            // In the order the finger touched them, which may be backward.
+            updated.selectAll(start <= end ? Array(touched) : touched.reversed())
+        } else {
+            let dropped = Set(touched)
+            updated.prune { !dropped.contains($0) }
         }
-        if selectedClipIDs != updated {
-            selectedClipIDs = updated
-        }
+        if selection != updated { selection = updated }
     }
 
     func endSelection() {
         isSelecting = false
-        selectedClipIDs = []
+        selection.clear()
         clearDrag()
     }
 

@@ -13,7 +13,12 @@ struct ClipCard: View {
     let collections: [Pinboard]
     var isFocused = false
     var collectionBadge: CardCollectionBadge?
-    var isSelected = false
+    /// Its place among the picked clips, from 1, or nil when it is not picked.
+    var pickNumber: Int?
+    var isSelected: Bool {
+        pickNumber != nil
+    }
+
     var nsfwMode: NSFWMode = .blur
     var appearance: Appearance = .current()
     var reorder: ReorderContext?
@@ -27,6 +32,7 @@ struct ClipCard: View {
     @Environment(MobileAppState.self) var appState
     @Environment(LibraryModel.self) var library
     @Environment(\.pestoAccent) private var accent
+    @ScaledMetric(relativeTo: .title3) private var badgeSize: CGFloat = 24
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.pestoCardFill) private var themeCardFill
     @Environment(\.colorSchemeContrast) private var contrast
@@ -227,6 +233,10 @@ struct ClipCard: View {
                 .environment(\.clipRevision, revision ?? Revision(item))
                 .environment(\.cardShowsMarkDot, markStyle(face: face).showsDot)
                 .environment(\.cardFootReserve, showsCopyButton && !isMenuPreview ? CardCopyButton.footReserve : 0)
+                .environment(
+                    \.cardPickReserve,
+                    library.isSelecting && !isMenuPreview ? CardPickMark.reserve(for: pickNumber, size: badgeSize) : 0
+                )
             }
             .clipShape(shape)
             .background { cardBackground(face: face) }
@@ -237,14 +247,8 @@ struct ClipCard: View {
                 }
             }
             .overlay(alignment: .topTrailing) {
-                if library.isSelecting {
-                    Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                        .font(.title3)
-                        .symbolRenderingMode(.palette)
-                        .foregroundStyle(isSelected ? .white : .secondary, isSelected ? accent : .clear)
-                        .background(Circle().fill(isSelected ? Color.clear : Color.black.opacity(0.25)))
-                        .padding(8)
-                        .accessibilityHidden(true)
+                if library.isSelecting, !isMenuPreview {
+                    CardPickMark(number: pickNumber, isRinged: face.reachesFoot, size: badgeSize)
                 }
             }
             .overlay(alignment: .bottomTrailing) {
@@ -522,7 +526,7 @@ extension ClipCard: Equatable {
             && lhs.height == rhs.height
             && lhs.isFocused == rhs.isFocused
             && lhs.collectionBadge == rhs.collectionBadge
-            && lhs.isSelected == rhs.isSelected
+            && lhs.pickNumber == rhs.pickNumber
             && lhs.nsfwMode == rhs.nsfwMode
             && lhs.appearance == rhs.appearance
             && lhs.reorder == rhs.reorder

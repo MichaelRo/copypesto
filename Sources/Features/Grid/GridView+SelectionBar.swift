@@ -15,7 +15,7 @@ extension GridView {
     }
 
     var selectedItems: [ClipboardItem] {
-        clips(orderedSelection)
+        clips(selection.inPickOrder)
     }
 
     var canPasteAll: Bool {
@@ -27,7 +27,7 @@ extension GridView {
     }
 
     var actionBar: some View {
-        let ids = orderedSelection
+        let ids = selection.inPickOrder
         return SelectionActionBar(
             count: ids.count,
             hiddenCount: selection.hiddenCount(shown: cachedFilteredIDs),
@@ -35,7 +35,7 @@ extension GridView {
             canPasteAll: Self.canJoin(clips(ids)),
             onPasteAll: pasteAllSelected,
             onPasteOneByOne: pasteSelectedOneByOne,
-            onDelete: { pendingDelete = orderedSelection },
+            onDelete: { pendingDelete = selection.inPickOrder },
             pinPins: willPin(ids),
             revealPlan: revealPlan(ids),
             sensitivityPlan: sensitivityPlan(ids),
@@ -43,13 +43,13 @@ extension GridView {
             collections: pinboards.filter(CollectionTargets.accepts).map {
                 CollectionRef(id: $0.id, name: $0.name, symbolName: $0.symbolName)
             },
-            onPin: { togglePin(orderedSelection) },
-            onReveal: { toggleReveal(orderedSelection) },
-            onSensitive: { markSensitive(orderedSelection) },
-            onTreatAsSecret: { treatAsSecret(orderedSelection) },
-            onMark: { setMark($0, on: orderedSelection) },
-            onMove: { moveClips(orderedSelection, to: $0) },
-            onNewCollection: { beginNewCollection(orderedSelection) }
+            onPin: { togglePin(selection.inPickOrder) },
+            onReveal: { toggleReveal(selection.inPickOrder) },
+            onSensitive: { markSensitive(selection.inPickOrder) },
+            onTreatAsSecret: { treatAsSecret(selection.inPickOrder) },
+            onMark: { setMark($0, on: selection.inPickOrder) },
+            onMove: { moveClips(selection.inPickOrder, to: $0) },
+            onNewCollection: { beginNewCollection(selection.inPickOrder) }
         )
     }
 
@@ -58,13 +58,13 @@ extension GridView {
     /// The Delete key: the selection, or the focused clip.
     func requestDeleteForKey() {
         let focused = displayedItems.indices.contains(focusedIndex) ? displayedItems[focusedIndex].id : nil
-        let targets = ShelfDeletion.targets(selection: orderedSelection, focused: focused)
+        let targets = ShelfDeletion.targets(selection: selection.inPickOrder, focused: focused)
         if !targets.isEmpty { pendingDelete = targets }
     }
 
     /// A card's own Delete: the selection when the card is part of one, otherwise that card.
     func requestDelete(ofCard id: UUID) {
-        pendingDelete = ShelfDeletion.targets(selection: orderedSelection, requestedFor: id)
+        pendingDelete = ShelfDeletion.targets(selection: selection.inPickOrder, requestedFor: id)
     }
 
     /// A card's Mark menu: the selection when the card is part of one, otherwise that card, as one Undo step. A chosen

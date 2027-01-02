@@ -96,11 +96,11 @@ struct Wave4MobileTests {
         model.beginSelection(with: first)
         model.selectAll([second, third])
 
-        #expect(model.selectedClipIDs == [first, second, third])
+        #expect(model.selection.inPickOrder == [first, second, third])
     }
 
-    @Test("D2-iOS: orderedSelection includes off-scope clips after visible ones in newest-first order")
-    func whenOrderingSelectionAcrossScopes_thenVisibleComeFirstThenOffScopeNewestFirst() throws {
+    @Test("When clips are picked across scopes, then they keep the order of the picks")
+    func whenPickedAcrossScopes_thenSelectionKeepsThePickOrder() throws {
         let container = try ModelContainerSetup.makeInMemory()
         let context = container.mainContext
         let olderOffScope = try Self.makeTextClip(
@@ -120,12 +120,21 @@ struct Wave4MobileTests {
         let store = HistoryStore(container: container)
         store.refresh()
 
-        let ordered = MobileSelectionBar.orderedSelection(
-            ids: [olderOffScope.id, newerOffScope.id, visibleClip.id],
-            in: store,
-            indexByID: [visibleClip.id: 0]
+        let ordered = MobileSelectionBar.selectedItems(
+            GridSelection([olderOffScope.id, visibleClip.id, newerOffScope.id]), in: store
         )
-        #expect(ordered.map(\.id) == [visibleClip.id, newerOffScope.id, olderOffScope.id])
+        #expect(ordered.map(\.id) == [olderOffScope.id, visibleClip.id, newerOffScope.id])
+    }
+
+    @Test("When a finger drags backward over cards, then they are picked in the order it touched them")
+    func whenDraggedBackward_thenPicksFollowTheFinger() {
+        let model = LibraryModel()
+        let ids = (0..<5).map { _ in UUID() }
+        model.beginSelection(with: ids[4])
+
+        model.applyDragSelection(from: ids[3], to: ids[1], in: ids, baseSelection: model.selection, selecting: true)
+
+        #expect(model.selection.inPickOrder == [ids[4], ids[3], ids[2], ids[1]])
     }
 
     @Test("D6-iOS: snippet suggestion ignores JQ expressions and nested JSON braces")

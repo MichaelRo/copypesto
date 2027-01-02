@@ -13,6 +13,8 @@ class MobileUITestCase: XCTestCase {
 
     let timeout: TimeInterval = 15
     let session = "mobile-\(UUID().uuidString)"
+    /// Fulfilled once the app has put every sample in place (`MobileSeed`), not only the first cards.
+    private var seeding: XCTDarwinNotificationExpectation?
 
     override func setUp() async throws {
         try await super.setUp()
@@ -34,6 +36,8 @@ class MobileUITestCase: XCTestCase {
         for (key, value) in environment {
             app.launchEnvironment[key] = value
         }
+        seeding = app.launchEnvironment["PESTO_UITEST_SEED"] == "basic"
+            ? XCTDarwinNotificationExpectation(notificationName: "pesto.uitest.seeded.\(session)") : nil
         app.launch()
         return app
     }
@@ -88,6 +92,13 @@ class MobileUITestCase: XCTestCase {
         XCTAssertGreaterThanOrEqual(
             cards(in: app).count, count, "the seeded clips are on cards", file: file, line: line
         )
+        if let seeding {
+            XCTAssertEqual(
+                XCTWaiter.wait(for: [seeding], timeout: timeout), .completed, "the samples are in place",
+                file: file, line: line
+            )
+            self.seeding = nil
+        }
     }
 
     func capture(_ name: String, _ screenshot: XCUIScreenshot = XCUIScreen.main.screenshot()) {

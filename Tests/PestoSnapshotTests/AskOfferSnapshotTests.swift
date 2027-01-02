@@ -12,8 +12,8 @@ import XCTest
 @MainActor
 final class AskOfferSnapshotTests: XCTestCase {
     private func snapshot(
-        _ view: some View, size: CGSize, file: StaticString = #filePath, testName: String = #function,
-        line: UInt = #line
+        _ view: some View, size: CGSize, scrolls: Bool = false, file: StaticString = #filePath,
+        testName: String = #function, line: UInt = #line
     ) {
         let root = view
             .frame(width: size.width, height: size.height)
@@ -23,9 +23,12 @@ final class AskOfferSnapshotTests: XCTestCase {
             .inBrandAccent()
         let controller = NSHostingController(rootView: root)
         controller.view.appearance = NSAppearance(named: .aqua)
-        withSnapshotTesting(record: .missing) {
-            assertSnapshot(of: controller, as: .image(size: size), file: file, testName: testName, line: line)
+        let draw = {
+            withSnapshotTesting(record: .missing) {
+                assertSnapshot(of: controller, as: .image(size: size), file: file, testName: testName, line: line)
+            }
         }
+        if scrolls { settledInWindow(controller, size: size, draw) } else { draw() }
     }
 
     func test_whenSearchReadsLikeAQuestion_thenAskIsDrawnForwardWithItsShortcut() throws {
@@ -37,7 +40,7 @@ final class AskOfferSnapshotTests: XCTestCase {
         appState.searchText = "links from slack last week"
         snapshot(
             CommandBarView().padding(.horizontal, 16).environment(appState).modelContainer(container),
-            size: CGSize(width: 1512, height: 60)
+            size: CGSize(width: 1512, height: 60), scrolls: true
         )
     }
 

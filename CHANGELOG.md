@@ -7,8 +7,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- **Selected clips show their number** on Mac, iPhone and iPad: 1, 2, 3, in the order you picked them, which is the order they paste, copy and drag out in. Take one out and the rest close up. VoiceOver says the number.
+
 ### Fixed
 - **Picture cards on Mac, iPhone and iPad**: if a picture fails to load, its card tries again instead of staying gray until you switch views.
+- **Paste One by One, Paste All, Copy and drag**: several selected clips now keep the order you picked them in on Mac, iPhone and iPad, also after a search or a collection switch. Before, they followed the shelf or the grid.
+- **Mac shelf with 30 clips or fewer**: the first card keeps its margin when you open the shelf again, instead of moving against the edge. In right-to-left languages, the shelf also knows how far you scrolled.
 
 ## [1.15.1] - 2027-01-01
 A small jar of fixes. Your pictures stay on their cards.

@@ -21,7 +21,7 @@ extension ClipboardCard: Equatable {
             && lhs.shortcutNumber == rhs.shortcutNumber
             && lhs.revealsDetail == rhs.revealsDetail
             && lhs.detailSuppressed == rhs.detailSuppressed
-            && lhs.isSelected == rhs.isSelected
+            && lhs.pickNumber == rhs.pickNumber
             && lhs.hasSelection == rhs.hasSelection
             && lhs.showRequest == rhs.showRequest
             && lhs.isFlashing == rhs.isFlashing

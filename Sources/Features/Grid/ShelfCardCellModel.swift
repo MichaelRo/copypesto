@@ -207,7 +207,7 @@ final class ShelfCardCellModel {
     struct Configuration {
         let item: ClipboardItem
         let index: Int
-        let isSelected: Bool
+        let pickNumber: Int?
         let hasSelection: Bool
         let isFlashing: Bool
         let isSuggested: Bool
@@ -219,7 +219,7 @@ final class ShelfCardCellModel {
     let shared: ShelfCardSharedContext
     var item: ClipboardItem?
     var index = 0
-    var isSelected = false
+    var pickNumber: Int?
     var hasSelection = false
     var isFlashing = false
     var isSuggested = false
@@ -244,7 +244,7 @@ final class ShelfCardCellModel {
     func apply(_ config: Configuration) {
         if item?.id != config.item.id || item !== config.item { item = config.item }
         if index != config.index { index = config.index }
-        if isSelected != config.isSelected { isSelected = config.isSelected }
+        if pickNumber != config.pickNumber { pickNumber = config.pickNumber }
         if hasSelection != config.hasSelection { hasSelection = config.hasSelection }
         if isFlashing != config.isFlashing { isFlashing = config.isFlashing }
         if isSuggested != config.isSuggested { isSuggested = config.isSuggested }
@@ -259,7 +259,7 @@ final class ShelfCardCellModel {
     /// teardown of secrets, hover listeners, drag/menu providers, and thumbnail bitmaps (ADR 0003).
     func clear() {
         if item != nil { item = nil }
-        if isSelected { isSelected = false }
+        if pickNumber != nil { pickNumber = nil }
         if isFlashing { isFlashing = false }
         if isSuggested { isSuggested = false }
         if revealedFromOutside { revealedFromOutside = false }
@@ -324,7 +324,7 @@ struct ShelfCardCellRoot: View {
             index: model.index,
             isFocused: isFocused,
             revealsDetail: revealsDetail,
-            isSelected: model.isSelected,
+            pickNumber: model.pickNumber,
             hasSelection: model.hasSelection,
             isFlashing: model.isFlashing,
             isSuggested: model.isSuggested,
@@ -355,7 +355,7 @@ struct ShelfCardCellRoot: View {
         index idx: Int,
         isFocused: Bool,
         revealsDetail: Bool,
-        isSelected: Bool,
+        pickNumber: Int?,
         hasSelection: Bool,
         isFlashing: Bool,
         isSuggested: Bool,
@@ -387,7 +387,7 @@ struct ShelfCardCellRoot: View {
             revealsDetail: revealsDetail,
             detailSuppressed: context.detailSuppressed,
             scrollState: scrollState,
-            isSelected: isSelected,
+            pickNumber: pickNumber,
             hasSelection: hasSelection,
             showRequest: showRequest,
             isFlashing: isFlashing,

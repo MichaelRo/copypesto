@@ -55,6 +55,45 @@ final class StackPasteTests: PestoUITestCase {
         XCTAssertEqual(pastedTexts().count, 1, "only the first clip is pasted by Pesto itself")
     }
 
+    func test_stack_whenPickedFromRightToLeft_thenPastesInPickOrder() {
+        launch()
+        let clips = ["first copied", "second copied", "third copied"]
+        showOverlay()
+        for clip in clips {
+            copyToClipboard(clip)
+            _ = waitForCapture(containing: clip)
+        }
+        overlay.typeKey(.escape, modifierFlags: [])
+        waitForNonExistence(overlay, timeout: 5, "the shelf closes")
+        showOverlay()
+        XCTAssertTrue(
+            waitForCondition { self.cards.element(boundBy: 0).label.contains("third copied") },
+            "the newest copy stands first"
+        )
+        overlay.typeKey(.rightArrow, modifierFlags: [])
+        overlay.typeKey(.rightArrow, modifierFlags: [])
+        overlay.typeKey(.space, modifierFlags: [])
+        overlay.typeKey(.leftArrow, modifierFlags: [])
+        overlay.typeKey(.space, modifierFlags: [])
+        overlay.typeKey(.leftArrow, modifierFlags: [])
+        overlay.typeKey(.space, modifierFlags: [])
+        for (place, number) in [(2, 1), (1, 2), (0, 3)] {
+            XCTAssertTrue(
+                waitForCondition {
+                    (self.cards.element(boundBy: place).value as? String)?.contains("number \(number)") == true
+                },
+                "the card at \(place) shows when it is pasted"
+            )
+        }
+
+        element(AccessibilityID.pasteOneByOneButton).click()
+
+        XCTAssertEqual(waitForPaste(count: 1), ["first copied"])
+        XCTAssertEqual(waitForBoard(toDifferFrom: "first copied"), "second copied")
+        send(.stackUserPaste)
+        XCTAssertEqual(waitForBoard(toDifferFrom: "second copied"), "third copied")
+    }
+
     func test_cancelOnTheHUD_endsTheStack() {
         launch()
         showOverlay()

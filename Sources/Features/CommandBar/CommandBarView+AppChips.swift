@@ -125,9 +125,8 @@ extension CommandBarView {
                 ScrollView(.horizontal, showsIndicators: false) {
                     scrollableChips
                         // Room for focus ring, drop-target lift, and trailing reorder bar; taken back below.
-                            .padding(.horizontal, 6)
                             .padding(.vertical, 3)
-                            .onGeometryChange(for: CGFloat.self, of: \.size.width) { width in
+                            .onGeometryChange(for: CGFloat.self) { $0.size.width + 12 } action: { width in
                                 // The first measurement is placed as is; later ones (the creator opening) glide.
                                 if chipsContentWidth == nil {
                                     chipsContentWidth = width
@@ -136,6 +135,7 @@ extension CommandBarView {
                                 }
                             }
                 }
+                .contentMargins(.horizontal, 6, for: .scrollContent)
                 .layoutPriority(1)
                 // Hugs its chips so the app chips sit right after the last collection, and only scrolls (with the app
                 // chips held at the bar's end) once the collections run past the room there is.

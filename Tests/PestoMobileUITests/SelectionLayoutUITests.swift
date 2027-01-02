@@ -45,6 +45,37 @@ final class SelectionLayoutUITests: MobileUITestCase {
         assertSelectionChromeFits(selectTwoTextClips())
     }
 
+    func test_whenClipsArePicked_thenEachShowsItsPlaceAndTheNumbersCloseUp() {
+        let app = launch()
+        waitForSeededClips(in: app, atLeast: 4)
+        element(MobileAccessibilityID.selectClipsButton, in: app).tap()
+        XCTAssertFalse(app.buttons["Show"].exists, "a hidden clip's eye steps aside for the pick badge")
+        let picked = [2, 0, 1, 3].map { cards(in: app).element(boundBy: $0) }
+        picked.forEach { $0.tap() }
+        XCTAssertTrue(app.staticTexts["4 clips selected"].waitForExistence(timeout: timeout))
+        XCTAssertEqual(picked.map { $0.value as? String }, ["number 1", "number 2", "number 3", "number 4"])
+        capture("selection-numbers")
+
+        picked[0].tap()
+        XCTAssertTrue(app.staticTexts["3 clips selected"].waitForExistence(timeout: timeout))
+        XCTAssertEqual(picked.dropFirst().map { $0.value as? String }, ["number 1", "number 2", "number 3"])
+    }
+
+    func test_whenMoreThanNineClipsArePicked_thenTheWiderNumbersFitInDarkToo() {
+        let app = launch(environment: [
+            "PESTO_UITEST_EXTRA_CLIPS": "12", "PESTO_UITEST_DEFAULT_appearanceMode": "dark"
+        ])
+        waitForSeededClips(in: app, atLeast: 4)
+        element(MobileAccessibilityID.selectClipsButton, in: app).tap()
+        cards(in: app).element(boundBy: 1).tap()
+        app.buttons["Select All"].firstMatch.tap()
+        XCTAssertEqual(cards(in: app).element(boundBy: 1).value as? String, "number 1", "the first pick stays first")
+        XCTAssertEqual(cards(in: app).element(boundBy: 0).value as? String, "number 2")
+        capture("selection-numbers-dark")
+        app.swipeUp()
+        capture("selection-numbers-wide")
+    }
+
     func test_whenTextIsAtAccessibilitySize_thenSelectionChromeStillFits() {
         let app = selectTwoTextClips(arguments: [
             "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"

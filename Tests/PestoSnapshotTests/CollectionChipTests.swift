@@ -122,12 +122,14 @@ final class CollectionChipTests: XCTestCase {
                 .inBrandAccent()
             let controller = NSHostingController(rootView: root)
             controller.view.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
-            withSnapshotTesting(record: .missing) {
-                assertSnapshot(
-                    of: controller,
-                    as: .image(size: size),
-                    named: dark ? "dark" : "light"
-                )
+            settledInWindow(controller, size: size) {
+                withSnapshotTesting(record: .missing) {
+                    assertSnapshot(
+                        of: controller,
+                        as: .image(size: size),
+                        named: dark ? "dark" : "light"
+                    )
+                }
             }
         }
     }

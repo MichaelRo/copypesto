@@ -31,24 +31,38 @@ struct GridSelectionTests {
         #expect(selection.hiddenCount(shown: [a, b]) == 1)
     }
 
-    @Test("ordered follows the visible list, not the order of selection")
-    func whenSelectedOutOfOrder_thenOrderedByVisibleList() {
+    @Test("clips keep the order they were picked in, wherever they stand on the shelf")
+    func whenPickedOutOfShelfOrder_thenPickOrderStays() {
         var selection = GridSelection()
         selection.toggle(c)
         selection.toggle(a)
-
-        #expect(selection.ordered(in: [a, b, c]) == [a, c])
-    }
-
-    @Test("items that left the list are not returned, so a shifted list cannot select the wrong item")
-    func whenListChanges_thenSelectionFollowsItemsNotPositions() {
-        var selection = GridSelection()
         selection.toggle(b)
 
-        // A new item lands at index 0: b moves from index 0 to index 1.
-        let after = [c, b]
+        #expect(selection.inPickOrder == [c, a, b])
+    }
 
-        #expect(selection.ordered(in: after) == [b])
+    @Test("a clip that is taken out and picked again goes last")
+    func whenPickedAgain_thenLast() {
+        var selection = GridSelection()
+        selection.toggle(a)
+        selection.toggle(b)
+        selection.toggle(c)
+
+        selection.toggle(a)
+        #expect(selection.inPickOrder == [b, c])
+        selection.toggle(a)
+
+        #expect(selection.inPickOrder == [b, c, a])
+    }
+
+    @Test("select all keeps what was picked first and adds the rest in the shelf's order")
+    func whenSelectAllAfterAPick_thenPickThenShelfOrder() {
+        var selection = GridSelection()
+        selection.toggle(c)
+
+        selection.selectAll([a, b, c])
+
+        #expect(selection.inPickOrder == [c, a, b])
     }
 
     @Test("prune drops clips that are gone and keeps the ones a search hides")
@@ -58,36 +72,44 @@ struct GridSelectionTests {
 
         selection.prune { $0 != a }
 
-        #expect(selection.ordered(in: [a, b, c]) == [b, c])
+        #expect(selection.inPickOrder == [b, c])
+        #expect(!selection.contains(a))
     }
 
-    @Test("hidden clips follow the shown ones, in the order they are given")
-    func whenSomeAreHidden_thenShownFirst() {
+    @Test("a search that hides picked clips neither moves them nor loses count of them")
+    func whenSomeAreHidden_thenOrderStays() {
         var selection = GridSelection()
-        selection.selectAll([a, b, c])
+        selection.toggle(b)
+        selection.toggle(c)
+        selection.toggle(a)
 
-        let ids = selection.ordered(shown: [c]) { hidden in
-            #expect(Set(hidden) == [self.a, self.b])
-            return [self.b, self.a]
-        }
-
-        #expect(ids == [c, b, a])
         #expect(selection.hiddenCount(shown: [c]) == 2)
+        #expect(selection.hiddenCount(shown: [a, b, c]) == 0)
+        #expect(selection.inPickOrder == [b, c, a])
     }
 
-    @Test("nothing is sorted while every picked clip is on the shelf")
-    func whenNothingIsHidden_thenNoSort() {
+    @Test("a picked clip has its place in the order as its number, from 1, also while a search hides others")
+    func whenPicked_thenNumbered() {
         var selection = GridSelection()
-        selection.selectAll([a, b])
-        var sorts = 0
+        selection.toggle(c)
+        selection.toggle(a)
 
-        let ids = selection.ordered(shown: [b, a, c]) { hidden in
-            sorts += 1
-            return hidden
-        }
+        #expect(selection.number(of: c) == 1)
+        #expect(selection.number(of: a) == 2)
+        #expect(selection.number(of: b) == nil)
+    }
 
-        #expect(ids == [b, a])
-        #expect(sorts == 0)
+    @Test("the numbers close up when a clip is taken out, and it gets the last one when it is picked again")
+    func whenOneIsTakenOut_thenNumbersCloseUp() {
+        var selection = GridSelection([a, b, c])
+
+        selection.toggle(a)
+        #expect([a, b, c].map { selection.number(of: $0) } == [nil, 1, 2])
+        selection.toggle(a)
+        #expect([a, b, c].map { selection.number(of: $0) } == [3, 1, 2])
+
+        selection.prune { $0 != b }
+        #expect([a, b, c].map { selection.number(of: $0) } == [2, nil, 1])
     }
 
     @Test("clear empties the selection")
@@ -98,5 +120,7 @@ struct GridSelectionTests {
         selection.clear()
 
         #expect(selection.isEmpty)
+        #expect(selection.inPickOrder.isEmpty)
+        #expect(selection.number(of: a) == nil)
     }
 }

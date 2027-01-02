@@ -427,13 +427,12 @@ struct CommandBarView: View {
                 group("Other", id: "Other", [sensitiveEntry] + remoteEntries + hiddenEntries)
                     .id("filter-bar-tail")
             }
-            .padding(.horizontal, 4)
             .padding(.vertical, 3) // room for the keyboard ring the scroll view clipped; taken back below
         }
+        .contentMargins(.horizontal, 4, for: .scrollContent)
         .padding(.vertical, -3)
         .onScrollGeometryChange(for: Bool.self) { geo in
-            geo.contentSize.width > geo.containerSize.width + 6
-                && geo.contentOffset.x + geo.containerSize.width < geo.contentSize.width - 6
+            geo.hidesTrailingContent(isRTL: layoutDirection == .rightToLeft, slack: 6)
         } action: { _, hasOverflow in
             filterBarHasTrailingOverflow = hasOverflow
         }

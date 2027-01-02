@@ -65,15 +65,17 @@ final class FilterBarWidthSnapshotTests: XCTestCase {
             .inBrandAccent()
         let controller = NSHostingController(rootView: root)
         controller.view.appearance = NSAppearance(named: colorScheme == .dark ? .darkAqua : .aqua)
-        withSnapshotTesting(record: .missing) {
-            assertSnapshot(
-                of: controller,
-                as: .image(size: size),
-                named: name,
-                file: file,
-                testName: testName,
-                line: line
-            )
+        settledInWindow(controller, size: size) {
+            withSnapshotTesting(record: .missing) {
+                assertSnapshot(
+                    of: controller,
+                    as: .image(size: size),
+                    named: name,
+                    file: file,
+                    testName: testName,
+                    line: line
+                )
+            }
         }
     }
 

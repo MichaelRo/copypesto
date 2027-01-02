@@ -18,7 +18,8 @@ struct CardAccessibility {
     let collectionName: String?
     let isRemote: Bool
     let age: TimeInterval
-    let isSelected: Bool
+    /// Its place among the picked clips, or nil when it is not picked.
+    let pickNumber: Int?
     /// The name the person gave the clip, if any.
     var title: String?
     /// A link's own page title, beside the person's (ADR 0015).
@@ -83,6 +84,10 @@ struct CardAccessibility {
         }
     }
 
+    static func spokenPick(_ number: Int) -> String {
+        "selected, number \(number)"
+    }
+
     var value: String {
         var parts: [String] = []
         if let title = title?.trimmingCharacters(in: .whitespaces), !title.isEmpty { parts.append("named \(title)") }
@@ -98,7 +103,7 @@ struct CardAccessibility {
         if let collectionName { parts.append("in \(collectionName)") }
         if isRemote { parts.append("from another device") }
         parts.append(Self.spokenAge(age))
-        if isSelected { parts.append("selected") }
+        if let pickNumber { parts.append(Self.spokenPick(pickNumber)) }
         return parts.joined(separator: ", ")
     }
 

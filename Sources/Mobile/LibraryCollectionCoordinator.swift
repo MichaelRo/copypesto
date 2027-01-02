@@ -38,7 +38,7 @@ final class LibraryCollectionCoordinator: NSObject {
     var panGesture: UIPanGestureRecognizer?
     var anchorIndex: Int?
     var lastAppliedIndex: Int?
-    var baseSelection: Set<UUID> = []
+    var baseSelection = GridSelection()
     var dragSelecting = true
     let selectionFeedback = UISelectionFeedbackGenerator()
     var autoScrollDisplayLink: CADisplayLink?

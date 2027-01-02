@@ -56,23 +56,24 @@ struct LibraryToolbar: ToolbarContent {
     private var selectionItems: some ToolbarContent {
         ToolbarItem(placement: .topBarLeading) {
             let showsDeselect = everythingIsSelected
-                || (library.visibleResultIDs.isEmpty && !library.selectedClipIDs.isEmpty)
+                || (library.visibleResultIDs.isEmpty && !library.selection.isEmpty)
             Button(showsDeselect ? "Deselect All" : "Select All") {
                 if everythingIsSelected {
-                    library.selectedClipIDs.subtract(library.visibleResultIDs)
+                    let shown = Set(library.visibleResultIDs)
+                    library.selection.prune { !shown.contains($0) }
                 } else if library.visibleResultIDs.isEmpty {
-                    library.selectedClipIDs = []
+                    library.selection.clear()
                 } else {
                     library.selectAll(library.visibleResultIDs)
                 }
             }
             .lineLimit(1)
             .fixedSize()
-            .disabled(library.visibleResultIDs.isEmpty && library.selectedClipIDs.isEmpty)
+            .disabled(library.visibleResultIDs.isEmpty && library.selection.isEmpty)
             .accessibilityIdentifier(MobileAccessibilityID.selectAllButton)
         }
         ToolbarItem(placement: .principal) {
-            Text("\(CountText.clips(library.selectedClipIDs.count)) selected")
+            Text("\(CountText.clips(library.selection.count)) selected")
                 .font(.headline)
                 .monospacedDigit()
                 .lineLimit(1)
